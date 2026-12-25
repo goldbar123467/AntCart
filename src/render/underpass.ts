@@ -1,6 +1,19 @@
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { curve, elevation, bank, cutIn, routeLength, padDistances, padLanes, hazards } from "./course";
+import {
+  curve,
+  laneHeight,
+  laneTilt,
+  trackId,
+  width,
+  jumps,
+  tunnel,
+  cutIn,
+  routeLength,
+  padDistances,
+  padLanes,
+  hazards,
+} from "./course";
 import { mulberry32 } from "../game/random";
 import { inkPaint } from "./toon";
 
@@ -19,7 +32,9 @@ function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2
 function tarmac(narrow: boolean) {
   const rand = mulberry32(507);
   const texture = canvas(1536, 3072, (c) => {
-    c.fillStyle = narrow ? "#393344" : "#302e47";
+    const metro = trackId === "metro",
+      roof = trackId === "roof";
+    c.fillStyle = metro ? "#48465a" : roof ? "#181735" : narrow ? "#393344" : "#302e47";
     c.fillRect(0, 0, 1536, 3072);
     for (let i = 0; i < 34; i++) {
       c.fillStyle = i % 3 ? "#27293d" : "#38364c";
@@ -49,7 +64,7 @@ function tarmac(narrow: boolean) {
         c.fillStyle = y % 768 < 124 ? "#14152e" : "#53526b";
         c.fillRect(15, y, 40, y % 768 < 124 ? 7 : 1);
       }
-      const neon = s ? "#ff357f" : "#17dbed";
+      const neon = metro ? (s ? "#ff9b21" : "#00d8ac") : s ? "#ff357f" : "#17dbed";
       const wet = c.createLinearGradient(69, 0, 488, 0);
       wet.addColorStop(0, neon + "5a");
       wet.addColorStop(1, neon + "00");
@@ -79,6 +94,34 @@ function tarmac(narrow: boolean) {
       }
       c.restore();
     }
+    if (roof) {
+      for (let i = 0; i < 36; i++) {
+        const x = rand() * 1460,
+          y = rand() * 3072,
+          tint = ["#3afaff", "#fe399f", "#877eff", "#a9cbdf"][i % 4];
+        const w = 45 + rand() * 150;
+        for (let k = 0; k < 85; k++) {
+          c.fillStyle = tint + (k < 15 ? "34" : "17");
+          c.fillRect(x + rand() * w * 0.4, y + k * 3.9, w * (1 - k / 95) * rand(), 1 + rand() * 3.5);
+        }
+      }
+      if (narrow) {
+        c.fillStyle = "#38384b";
+        c.fillRect(224, 0, 1090, 3072);
+        for (let y = 0; y < 3072; y += 23) {
+          c.fillStyle = "#15152d";
+          c.fillRect(226, y, 1084, 8);
+        }
+      }
+    }
+    if (metro) {
+      for (let y = 0; y < 3072; y += 192) {
+        c.fillStyle = "#14172c60";
+        c.fillRect(0, y, 1536, 4);
+        c.fillStyle = "#9e93a550";
+        c.fillRect(0, y + 4, 1536, 3);
+      }
+    }
     c.fillStyle = "#cf9b54";
     if (!narrow) for (const x of [754, 775]) c.fillRect(x, 0, 6, 3072);
     for (let i = 0; i < 5200; i++) {
@@ -93,14 +136,14 @@ function tarmac(narrow: boolean) {
 function base(t: number, lane: number, y: number) {
   const p = curve.getPointAt(t),
     tan = curve.getTangentAt(t);
-  return new T.Vector3(p.x - tan.z * lane, elevation(t) + lane * Math.tan(bank(t)) + y, p.z + tan.x * lane);
+  return new T.Vector3(p.x - tan.z * lane, laneHeight(t, lane) + y, p.z + tan.x * lane);
 }
 function frame(t: number, lane: number, y: number) {
   const p = base(t, lane, y),
     v = curve.getTangentAt(t);
   const pitch = Math.atan2(base(t + 0.001, lane, 0).y - base(t - 0.001, lane, 0).y, 0.002 * routeLength());
   return new T.Matrix4()
-    .makeRotationFromEuler(new T.Euler(pitch, Math.atan2(-v.x, -v.z), bank(t), "YXZ"))
+    .makeRotationFromEuler(new T.Euler(pitch, Math.atan2(-v.x, -v.z), laneTilt(t, lane), "YXZ"))
     .setPosition(p);
 }
 
@@ -135,6 +178,17 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     Girders: 0x121329,
     Apron: 0x39374d,
   };
+  if (trackId === "metro")
+    Object.assign(palette, {
+      Fluoro: 0xdcfffd,
+      Tunnel: 0x19162a,
+      Platform: 0x726875,
+      Rose: 0xff9715,
+      Cyan: 0x1be6aa,
+      Concrete: 0x413c4f,
+      Edge: 0x696075,
+      Girders: 0x0e0e1f,
+    });
   road.traverse((o) => {
     if (!(o instanceof T.Mesh)) return;
     const id = o.userData.channel ?? o.name;
@@ -142,7 +196,40 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       o.visible = false;
       return;
     }
-    if (id === "Asphalt" || id === "Service") {
+    if (id === "Glass" || id === "Platform") {
+      const glass = id === "Glass";
+      const map = canvas(512, 512, (c) => {
+        c.fillStyle = glass ? "#1976a6" : "#626173";
+        c.fillRect(0, 0, 512, 512);
+        c.lineWidth = glass ? 6 : 3;
+        c.strokeStyle = glass ? "#82faff" : "#141422";
+        for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) c.strokeRect(i * 64, j * 64, 64, 64);
+        if (glass) {
+          for (let y = 48; y < 512; y += 160) {
+            c.strokeStyle = "#eaffff";
+            c.lineWidth = 16;
+            c.beginPath();
+            c.moveTo(105, y);
+            c.lineTo(256, y + 44);
+            c.lineTo(407, y);
+            c.stroke();
+          }
+        } else {
+          for (const x of [12, 464]) {
+            c.fillStyle = "#ffce36";
+            c.fillRect(x, 0, 36, 512);
+          }
+        }
+      });
+      map.wrapT = T.RepeatWrapping;
+      o.material = new T.MeshBasicMaterial({
+        map,
+        toneMapped: false,
+        side: T.DoubleSide,
+        transparent: glass,
+        opacity: glass ? 0.85 : 1,
+      });
+    } else if (id === "Asphalt" || id === "Service") {
       const mat = inkPaint(0xffffff);
       mat.side = T.DoubleSide;
       mat.map = tarmac(id === "Service");
@@ -177,9 +264,23 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     assembly.rotation.y = Math.atan2(-tan.x, -tan.z);
     scene.add(assembly);
   }
-  sign(0, 0, 9.2, 26.6, plate("ANTCARTS  //  07", "#ceff11", true));
-  sign(cutIn - 0.019, 0, 8.1, 26.8, plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"));
-  sign(0.438, 0, 8.9, 26.8, plate("高架   //   EXPRESS LEFT", "#15efff"));
+  sign(
+    0,
+    0,
+    9.2,
+    width + 2.6,
+    plate(
+      trackId === "roof" ? "SKYLINE  //  02" : trackId === "metro" ? "METRO  //  03" : "ANTCARTS  //  07",
+      "#ceff11",
+      true,
+    ),
+  );
+  sign(cutIn - 0.019, 0, 8.1, width + 2.8, plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"));
+  if (trackId === "roof")
+    for (const j of jumps.slice(1))
+      sign((j - 17) / 512, 0, 8.4, 28.6, plate("↑    SKY JUMP    ↑", "#18eeff"));
+
+  if (trackId === "tokyo") sign(0.438, 0, 8.9, 26.8, plate("高架   //   EXPRESS LEFT", "#15efff"));
   // Batch rubber lines, the grid boxes and brake markers by paint colour.
   const buffers = new Map<number, number[]>();
   function stripe(t: number, u: number, x: number, x2: number, w: number, col: number) {
@@ -191,7 +292,11 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       d = base(u, x2 - w, 0.112);
     for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
   }
-  for (const bend of [0.226, 0.252, 0.402, 0.625, 0.853]) {
+  for (const bend of trackId === "roof"
+    ? [0.19, 0.255, 0.794]
+    : trackId === "metro"
+      ? [0.23, 0.295, 0.749]
+      : [0.226, 0.252, 0.402, 0.625, 0.853]) {
     for (const lane of [-5.4, -3.85, 2.1, 3.75]) {
       const arc = (i: number) => lane + Math.sin(i * 0.096 + lane * 0.061) * 2.78;
       for (let i = 0; i < 36; i++) {
@@ -274,17 +379,29 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     }),
   );
   const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of [
-    [0.176, 1, 15],
-    [0.377, 1, 7],
-    [0.566, -1, 11],
-    [0.804, -1, 14],
-  ]) {
+  for (const [t, dir, n] of trackId === "roof"
+    ? [
+        [0.16, -1, 14],
+        [0.387, 1, 5],
+        [0.713, -1, 14],
+      ]
+    : trackId === "metro"
+      ? [
+          [0.153, 1, 21],
+          [0.665, 1, 12],
+          [0.84, -1, 9],
+        ]
+      : [
+          [0.176, 1, 15],
+          [0.377, 1, 7],
+          [0.566, -1, 11],
+          [0.804, -1, 14],
+        ]) {
     for (let i = 0; i < n; i++) {
       const angle = t + 0.008 * i;
       const plane = new T.PlaneGeometry(4.4, 1.88);
       plane.rotateY(dir * 0.97);
-      plane.applyMatrix4(frame(angle, -dir * 11.93, 2.16));
+      plane.applyMatrix4(frame(angle, -dir * (width * 0.5 - 0.07), 2.16));
       signs[dir > 0 ? 1 : 0].push(plane);
     }
   }

@@ -1,7 +1,8 @@
 import * as T from "three";
+import { installLandmark } from "./alleySalvage";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { bank, shortcutPoint } from "./course";
+import { bank, shortcutPoint, trackId } from "./course";
 import { Batch, pose, model, ink, tenement, highRise } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
 import { mulberry32 } from "../game/random";
@@ -154,6 +155,17 @@ export async function createWorld(
   _seed: number,
   _sunset: boolean,
 ) {
+  if (trackId !== "tokyo") {
+    const [animate, landmark] = await Promise.all([
+      (await import("./alleyRoutes")).buildRoute(scene, points, ventPlumes),
+      installLandmark(scene),
+    ]);
+    return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
+      animate(dt, p, seconds, lap);
+      landmark(dt, seconds ?? 0, lap);
+    };
+  }
+  const landmark = await installLandmark(scene);
   scene.background = new T.Color(0x292748);
   scene.fog = new T.Fog(0x292748, 26, 196);
   const asset = (
@@ -398,8 +410,9 @@ export async function createWorld(
       mesh.instanceMatrix.needsUpdate = true;
     }
   };
-  const tick = (dt: number, _player: T.Vector3) => {
+  const tick = (dt: number, _player: T.Vector3, _raceTime?: number, lap = 1) => {
     elapsed += dt;
+    landmark(dt, elapsed, lap);
     for (let i = 0; i < 5; i++)
       cars.setMatrixAt(i, pose(railX, 33.23, ((elapsed * 35 + 421) % 872) - 436 - i * 24.8, -halfPi));
     cars.instanceMatrix.needsUpdate = true;

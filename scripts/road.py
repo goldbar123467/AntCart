@@ -1,4 +1,4 @@
-"""Build the Midnight Underpass viaduct in a new scene, in metre units."""
+"""Build road, service, drainage and collision geometry in a new scene, in metre units."""
 
 import itertools
 import json
@@ -10,11 +10,14 @@ import bpy
 from mathutils import Vector
 
 
-def build(root: Path, out: Path):
-    data = json.loads((root / "public/assets/maps/tokyo.json").read_text())
+def build(root: Path, out: Path, key: str):
+    data = json.loads((root / f"public/assets/maps/{key}.json").read_text())
     old = bpy.context.window.scene
-    scene = bpy.data.scenes.new("MidnightUnderpass")
+    scene = bpy.data.scenes.new(data["name"])
     bpy.context.window.scene = scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1
+    roof, metro = key == "roof", key == "metro"
     previous = {}
     buffers = {}
 
@@ -52,8 +55,10 @@ def build(root: Path, out: Path):
             center = centers[index]
             t = i / count
 
-            def at(x, y, center=center, side=side):
-                return center + side * x + Vector((0, y, 0))
+            camber = points[index].get("camber", 0)
+
+            def at(x, y, center=center, side=side, camber=camber):
+                return center + side * x + Vector((0, y + camber * x * x, 0))
 
             def line(name, key, a, b, use=True, repeat=0, i=i):
                 if i and use:
@@ -72,16 +77,34 @@ def build(root: Path, out: Path):
                 previous[key] = (a, b)
 
             top = 0.087 if service else 0.055
-            line(
-                "Service" if service else "Asphalt",
-                "top",
-                at(-half, top),
-                at(half, top),
-                True,
-                3 if service else 16,
+            gap = not service and any(
+                j["takeoff"] < i <= j["landing"] for j in data.get("jumps", [])
             )
-            line("Girders", "bottom", at(half, -1.03), at(-half, -1.03))
-            line("Collision", "drive", at(-half, 0), at(half, 0))
+            glass = not service and any(
+                j["ramp"] < i <= j["takeoff"] for j in data.get("jumps", [])
+            )
+            sections = 12 if metro and not service else 1
+            for k in range(sections):
+                x0 = half * (2 * k / sections - 1)
+                x1 = half * (2 * (k + 1) / sections - 1)
+                line(
+                    "Service" if service else "Glass" if glass else "Asphalt",
+                    ("top", k),
+                    at(x0, top),
+                    at(x1, top),
+                    not gap,
+                    3 if service else 16,
+                )
+                if sections > 1 and i:
+                    uv = buffers["Asphalt"][2]
+                    uv[-4:] = [((k + x) / sections, y) for x, y in uv[-4:]]
+                line("Girders", ("bottom", k), at(x1, -1.03), at(x0, -1.03), not gap)
+                line("Collision", ("drive", k), at(x0, 0), at(x1, 0), not gap)
+            if glass and i % 3 == 0:
+                beam("Cyan", at(-half, 0), at(half, 0), 0.08)
+            if gap and i % 2 == 0:
+                for s in [-1, 1]:
+                    beam("Rose", at(s * half, -3.7), at(s * half, -2.7), 0.19, 6)
             # Expansion gaps at both ends leave room to merge and exit.
             for s in [-1, 1]:
                 clear = (
@@ -96,9 +119,24 @@ def build(root: Path, out: Path):
                         )
                     )
                 )
+                if key != "tokyo":
+                    if service:
+                        clear = (
+                            (0.05 < t < 0.95)
+                            if s < 0
+                            else ((0.19 < t < 0.89) if roof else (0.08 < t < 0.91))
+                        )
+                    else:
+                        clear = s > 0 or not (
+                            data["cutIn"] - 0.003
+                            < t
+                            < data["cutIn"] + (0.051 if roof else 0.022)
+                            or data["cutOut"] - 0.027 < t < data["cutOut"] + 0.003
+                        )
+                clear = clear and not gap
                 edge = half * s
-                line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05))
-                if not service:
+                line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05), not gap)
+                if not service and key == "tokyo":
                     line(
                         "Apron",
                         ("apron", s),
@@ -140,6 +178,93 @@ def build(root: Path, out: Path):
                         clear,
                     )
                 line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                if metro and not service:
+                    exposed = 0.108 < t < 0.365 or 0.677 < t < 0.865
+                    profile = [
+                        (0, 0),
+                        (2, 0.85),
+                        (3.5, 2.2),
+                        (4.4, 4.2),
+                        (4.85, 7),
+                        (5, 14),
+                    ]
+                    for k, (a, b) in enumerate(itertools.pairwise(profile)):
+                        line(
+                            "Concrete" if k % 2 else "Edge",
+                            ("flume", s, k),
+                            at(edge + s * a[0], a[1]),
+                            at(edge + s * b[0], b[1]),
+                            exposed,
+                        )
+                    for j, h in enumerate([6.4, 11.8]):
+                        line(
+                            "Sodium" if j else "Cyan",
+                            ("channel", s, j),
+                            at(edge + s * 4.4, h),
+                            at(edge + s * 4.4, h + 0.18),
+                            exposed,
+                        )
+                if service and roof and 0.15 < t < 0.89 and i % 4 == 0:
+                    beam("Girders", at(edge, -0.4), at(edge, -2.1), 0.24)
+                    beam("Girders", at(edge, -2.1), at(0, -1.1), 0.21)
+            if metro:
+                tube = service or t <= 0.108 or 0.365 <= t <= 0.677 or t >= 0.865
+                wall_half = half + 2.5 if service else half + 4.55
+                ceiling = 9 if service else 12.45
+                profile = [
+                    (wall_half, -1.5),
+                    (wall_half, ceiling - 3),
+                    (wall_half - 3, ceiling),
+                    (0, ceiling),
+                ]
+                entry = (service and (t < 0.13 or t > 0.85)) or (
+                    not service
+                    and (
+                        abs(t - data["cutIn"]) < 0.032
+                        or abs(t - data["cutOut"]) < 0.028
+                    )
+                )
+                for s in [-1, 1]:
+                    for k, (a, b) in enumerate(itertools.pairwise(profile)):
+                        line(
+                            "Tunnel" if k != 1 else "Girders",
+                            ("tube", s, k),
+                            at(a[0] * s, a[1]),
+                            at(b[0] * s, b[1]),
+                            tube and not entry,
+                        )
+                    for j, x in enumerate([0.4, 0.72]):
+                        x *= wall_half * s
+                        line(
+                            "Sodium" if j else "Fluoro",
+                            ("strip", s, j),
+                            at(x, ceiling - 0.29),
+                            at(x + s * 0.38, ceiling - 0.29),
+                            tube and not entry and i % 7 != 0,
+                        )
+                    line(
+                        "Platform",
+                        ("tiles", s),
+                        at(half * s, 0.52),
+                        at(wall_half * s, 0.52),
+                        tube and not entry,
+                        50,
+                    )
+                    if tube and not entry and i % 5 == 0:
+                        for a, b in itertools.pairwise(profile):
+                            beam(
+                                "Girders",
+                                at(a[0] * s, a[1]),
+                                at(b[0] * s, b[1]),
+                                0.26,
+                                5,
+                            )
+            if key != "tokyo" and not service and i % 11 == 0 and not gap:
+                for s in [-1, 1]:
+                    a = at(s * 8, -0.88)
+                    beam("Concrete", a, Vector((a.x, -70 if roof else -28, a.z)), 1.62)
+            if key != "tokyo":
+                continue
             if not service and i % 9 == 0 and center.y > 4 and abs(center.z) > 18:
                 for s in [-1, 1]:
                     a = at(s * 8, -0.78)
@@ -163,9 +288,13 @@ def build(root: Path, out: Path):
                 beam("Girders", at(-9.12, 10.6), at(9.12, 10.6), 0.4, 6)
                 beam("Sodium", at(-7, 10.17), at(7, 10.17), 0.074, 5)
 
-    path(data["main"], 12)
+    path(data["main"], data["width"] / 2)
     path(data["service"], 4.15, True)
     colors = {
+        "Glass": "3ccfe7",
+        "Tunnel": "35344e",
+        "Fluoro": "bdffff",
+        "Platform": "665b65",
         "Asphalt": "383452",
         "Service": "444159",
         "Girders": "15132e",
@@ -194,9 +323,22 @@ def build(root: Path, out: Path):
             ob = bpy.data.objects.new(name, mesh)
             scene.collection.objects.link(ob)
             ob["channel"] = name
+            if name == "Collision":
+                ob.display_type = "WIRE"
+        for row in data.get("ITEM_ROW", []):
+            for j, p in enumerate(row["pickups"]):
+                marker = bpy.data.objects.new(row["id"] + "_" + str(j), None)
+                scene.collection.objects.link(marker)
+                marker.location = (p["x"], -p["z"], p["y"] + 0.8)
+                marker["type"] = "ITEM_ROW"
+                marker["progress"] = row["t"]
         bpy.context.view_layer.update()
+        if key != "tokyo":
+            bpy.ops.wm.save_as_mainfile(
+                filepath=str(out / f"{key}.blend"), copy=True, compress=True
+            )
         bpy.ops.export_scene.gltf(
-            filepath=str(out / "tokyo.glb"),
+            filepath=str(out / f"{key}.glb"),
             use_active_scene=True,
             export_format="GLB",
             export_extras=True,
@@ -209,4 +351,6 @@ def build(root: Path, out: Path):
 
 
 if __name__ == "__main__":
-    build(Path(__file__).resolve().parents[1], Path(sys.argv[sys.argv.index("--") + 1]))
+    args = sys.argv[sys.argv.index("--") + 1 :]
+    for key in args[1:] or ["tokyo"]:
+        build(Path(__file__).resolve().parents[1], Path(args[0]), key)

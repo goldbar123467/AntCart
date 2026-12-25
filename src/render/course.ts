@@ -1,33 +1,92 @@
 import * as THREE from "three";
-export const width = 24,
+
+// The offline Blender exporter selects an environment variable. Browser routes
+// are immutable through a race, so collision and render data always agree.
+const requested =
+  typeof window === "undefined"
+    ? (globalThis as { process?: { env?: { ANTCARTS_TRACK?: string } } }).process?.env?.ANTCARTS_TRACK
+    : new URLSearchParams(window.location.search).get("track");
+export const trackId = requested === "roof" || requested === "metro" ? requested : "tokyo";
+export const width = trackId === "roof" ? 26 : trackId === "metro" ? 28 : 24,
   divisions = 512;
+const roof = [
+  [-93, 0],
+  [-38, 0],
+  [35, 0],
+  [99, 0],
+  [150, -15],
+  [182, -65],
+  [180, -125],
+  [146, -151],
+  [96, -153],
+  [64, -180],
+  [49, -241],
+  [4, -280],
+  [-53, -267],
+  [-101, -213],
+  [-155, -183],
+  [-222, -193],
+  [-266, -164],
+  [-272, -115],
+  [-230, -75],
+  [-212, -26],
+  [-168, 0],
+  [-131, 0],
+];
+const metro = [
+  [-93, 0],
+  [-50, 0],
+  [27, 0],
+  [97, 0],
+  [158, -24],
+  [225, -4],
+  [250, 46],
+  [225, 112],
+  [171, 154],
+  [104, 128],
+  [39, 124],
+  [-42, 124],
+  [-108, 128],
+  [-186, 155],
+  [-227, 199],
+  [-280, 201],
+  [-315, 160],
+  [-308, 119],
+  [-256, 84],
+  [-220, 67],
+  [-204, 29],
+  [-180, 6],
+  [-141, 0],
+  [-118, 0],
+];
+const tokyo = [
+  [-93, 0],
+  [-42, 0],
+  [0, 0],
+  [59, 0],
+  [126, 0],
+  [167, 16],
+  [184, 59],
+  [163, 102],
+  [119, 118],
+  [52, 117],
+  [13, 92],
+  [0, 52],
+  [0, 0],
+  [0, -43],
+  [29, -102],
+  [14, -157],
+  [-33, -182],
+  [-81, -166],
+  [-133, -115],
+  [-189, -112],
+  [-232, -90],
+  [-236, -41],
+  [-200, -5],
+  [-150, 0],
+];
 export const curve = new THREE.CatmullRomCurve3(
-  [
-    [-93, 0],
-    [-42, 0],
-    [0, 0],
-    [59, 0],
-    [126, 0],
-    [167, 16],
-    [184, 59],
-    [163, 102],
-    [119, 118],
-    [52, 117],
-    [13, 92],
-    [0, 52],
-    [0, 0],
-    [0, -43],
-    [29, -102],
-    [14, -157],
-    [-33, -182],
-    [-81, -166],
-    [-133, -115],
-    [-189, -112],
-    [-232, -90],
-    [-236, -41],
-    [-200, -5],
-    [-150, 0],
-  ].map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  { roof, metro, tokyo }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
 );
@@ -36,12 +95,35 @@ const total = curve.getLength();
 export const routeLength = () => total;
 const at = (i: number) => curve.getLengths(4096)[Math.round((i * 4096) / curve.points.length)] / total;
 const bridge = at(12);
-export const cutIn = at(13),
-  cutOut = at(18.72);
+export const cutIn = at(trackId === "roof" ? 7 : trackId === "metro" ? 8 : 13),
+  cutOut = at(trackId === "roof" ? 14 : trackId === "metro" ? 13 : 18.72);
 const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t, a, b);
 
+// Ramp and landing boundaries coincide exactly with exported road sections.
+export const jumps =
+  trackId === "roof" ? [Math.round((132 * divisions) / total), Math.round(at(12) * divisions)] : [];
+export function jumpAt(t: number) {
+  for (const j of jumps) {
+    const u = (t * divisions - j) / 11;
+    if (u >= 0 && u <= 1) return 3.9 * 4 * u * (1 - u);
+  }
+  return 0;
+}
 export function elevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "roof") {
+    let y = 14 * sweep(t, 3, 5.7, 7.8, 10) + 18 * sweep(t, 9, 11.1, 14, 16) + 8 * sweep(t, 16, 17, 18, 19.75);
+    for (const j of jumps) {
+      const x = t * divisions - j;
+      if (x >= -9 && x <= 0) y += 4.3 * Math.pow((x + 9) / 9, 2);
+      else if (x > 0 && x < 11) y += 4.3 * (1 - x / 11) + jumpAt(t);
+    }
+    return y;
+  }
+  if (trackId === "metro")
+    return (
+      13 * sweep(t, 2.9, 5.7, 6.1, 8) - 12 * sweep(t, 13, 15, 16, 18.6) + 8 * sweep(t, 17.65, 19, 19.15, 21)
+    );
   return (
     15 * (step(t, at(7), bridge - 0.035) - step(t, cutIn + 0.02, at(15))) +
     3.8 * (step(t, at(16), at(17)) - step(t, at(17), at(18)))
@@ -52,6 +134,21 @@ function sweep(t: number, a: number, b: number, c: number, d: number) {
 }
 export function bank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "roof")
+    return THREE.MathUtils.degToRad(
+      23 * sweep(t, 3, 4.6, 6.4, 7) -
+        17 * sweep(t, 7.4, 8.7, 9, 9.8) +
+        19 * sweep(t, 9.7, 10.7, 11.1, 11.45) +
+        22 * sweep(t, 14.5, 15.9, 17.3, 18.7),
+    );
+  if (trackId === "metro")
+    return THREE.MathUtils.degToRad(
+      16 * sweep(t, 2, 3.5, 3.9, 4.35) -
+        18 * sweep(t, 4.3, 5.35, 6.75, 7.82) +
+        18 * sweep(t, 13, 13.8, 14.1, 14.36) -
+        19 * sweep(t, 14.4, 15.7, 16.7, 18) -
+        17 * sweep(t, 18.2, 19.7, 20.1, 21.5),
+    );
   return THREE.MathUtils.degToRad(
     -22 * sweep(t, 3, 5, 7, 9) -
       17 * sweep(t, 9, 10, 10.4, 11.6) +
@@ -59,6 +156,22 @@ export function bank(t: number) {
       16 * sweep(t, 17.22, 17.62, 17.7, 18.03) +
       21 * sweep(t, 19, 20.1, 21.1, 22.7),
   );
+}
+// Canal walls steepen outside the centre lanes, capped at 25 degrees.
+export function pipeAt(t: number) {
+  return trackId === "metro" ? sweep(t, 3.65, 4.9, 7.1, 7.94) + sweep(t, 13.2, 14.6, 17.5, 18.7) : 0;
+}
+export function laneHeight(t: number, lane = 0) {
+  const a = Math.tan(bank(t));
+  return (
+    elevation(t) +
+    lane * a +
+    (pipeAt(t) * (Math.tan((Math.PI * 25) / 180) - Math.abs(a)) * lane * lane) / width
+  );
+}
+export function laneTilt(t: number, lane = 0) {
+  const a = Math.tan(bank(t));
+  return Math.atan(a + (pipeAt(t) * (Math.tan((Math.PI * 25) / 180) - Math.abs(a)) * 2 * lane) / width);
 }
 export function centerline() {
   return Array.from({ length: divisions }, (_, i) =>
@@ -73,13 +186,28 @@ function junction(t: number) {
 // The high service lane peels left and rejoins on the inside of the chicane.
 const service = new THREE.CubicBezierCurve3(
   junction(cutIn),
-  new THREE.Vector3(-15, 0, -114),
-  new THREE.Vector3(-99, 0, -74),
+  trackId === "roof"
+    ? new THREE.Vector3(39, 0, -113)
+    : trackId === "metro"
+      ? new THREE.Vector3(48, 0, 209)
+      : new THREE.Vector3(-15, 0, -114),
+  trackId === "roof"
+    ? new THREE.Vector3(-54, 0, -179)
+    : trackId === "metro"
+      ? new THREE.Vector3(-108, 0, 206)
+      : new THREE.Vector3(-99, 0, -74),
   junction(cutOut),
 );
 export const cutLength = service.getLength();
 export function shortcutPoint(u: number) {
   u = THREE.MathUtils.clamp(u, 0, 1);
+  if (trackId !== "tokyo")
+    return service
+      .getPointAt(u)
+      .setY(
+        THREE.MathUtils.lerp(laneHeight(cutIn, -7.6), laneHeight(cutOut, -7.6), step(u, 0.14, 0.84)) +
+          (trackId === "roof" ? 10 : -5) * (step(u, 0.04, 0.42) - step(u, 0.52, 0.9)),
+      );
   return service
     .getPointAt(u)
     .setY(
@@ -90,10 +218,33 @@ export function shortcutPoint(u: number) {
     );
 }
 export function padDistances(length: number) {
+  if (trackId === "roof") return [97, at(6) * length, at(11.5) * length, at(17.8) * length];
+  if (trackId === "metro") return [at(4), at(7), at(11.48), at(17.5)].map((t) => t * length);
   return [0.113, 0.339, 0.477, 0.816].map((t) => t * length);
 }
-export const padLanes = [-4, 4, 0, -3];
+export const padLanes = trackId === "metro" ? [-3, 5, -6, 3] : [-4, 4, 0, -3];
 export function hazards(length: number) {
+  if (trackId !== "tokyo")
+    return (
+      trackId === "roof"
+        ? [
+            [4.9, 4.1],
+            [4.98, 5.2],
+            [9, -4.9],
+            [10.62, 5.6],
+            [16, 4.1],
+            [16.06, 5.7],
+            [18.9, -3.6],
+          ]
+        : [
+            [5.62, 7],
+            [5.68, 5.48],
+            [7.2, -4.4],
+            [15.63, 6],
+            [15.7, 7.3],
+            [19.2, -5],
+          ]
+    ).map(([i, lane]) => ({ distance: length * at(i), lane }));
   return [
     [0.164, 3.6],
     [0.166, 5.5],
@@ -104,3 +255,24 @@ export function hazards(length: number) {
     [0.878, -2.8],
   ].map(([t, lane]) => ({ distance: length * t, lane }));
 }
+
+export const itemRows =
+  trackId === "tokyo"
+    ? [0.125, 0.385, 0.626, 0.869]
+    : [
+        80 / total,
+        200 / total,
+        ...(trackId === "roof"
+          ? [at(6.5), at(10.55), at(15.2), at(19)]
+          : [at(7), at(12.6), at(16.5), at(20.5)]),
+      ];
+export const tunnel = [at(8.75), at(12.25)];
+export function trainAt(seconds: number, lap = 1) {
+  if (trackId !== "metro") return null;
+  const nose = tunnel[1] * total + 32 - THREE.MathUtils.euclideanModulo(seconds + 2, 10) * 54;
+  const head = Math.max(tunnel[0] * total, nose),
+    tail = Math.min(tunnel[1] * total, nose + 73.6);
+  return head < tail ? { head, tail, lane: lap >= 3 ? 6.5 : 0 } : null;
+}
+export const trainNose = (seconds: number) =>
+  tunnel[1] * total + 32 - THREE.MathUtils.euclideanModulo(seconds + 2, 10) * 54;
