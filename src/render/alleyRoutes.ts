@@ -1,6 +1,5 @@
+import { installDistrict } from "./alleyBatches";
 import * as T from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import {
   curve,
   routeLength,
@@ -43,16 +42,16 @@ function rain(scene: T.Scene) {
   g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
   g.setAttribute("tip", new T.Float32BufferAttribute(seed, 1));
   const m = new T.ShaderMaterial({
-    uniforms: { time: { value: 0 } },
+    uniforms: { time: { value: 0 }, attenuation: { value: 1 } },
     vertexShader: `
-    uniform float time;
+    uniform float time,attenuation;
     attribute float tip;
     varying float glow;
     void main(){
      vec3 span=vec3(74.,32.,74.);
      vec3 p=position+vec3(time*4.,-time*26.,time*1.2);
      p=mod(p-cameraPosition+.5*span,span)-.5*span;
-     glow=(.19-.145*tip)*smoothstep(.9,6.,length(p))*(1.-smoothstep(21.,36.,length(p)));
+     glow=attenuation*(.19-.145*tip)*smoothstep(.9,6.,length(p))*(1.-smoothstep(21.,36.,length(p)));
      p+=cameraPosition+vec3(-.19,1.11,-.04)*tip;
      gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
@@ -63,6 +62,14 @@ function rain(scene: T.Scene) {
   });
   const field = new T.LineSegments(g, m);
   field.frustumCulled = false;
+  const pool = new T.Box3();
+  for (let d = water.start; d <= water.end; d += 7) pool.expandByPoint(curve.getPointAt(d / length));
+  pool.expandByScalar(width * 0.55);
+  field.onBeforeRender = (_renderer, _scene, camera) => {
+    m.uniforms.attenuation.value = pool.containsPoint(camera.position)
+      ? T.MathUtils.smoothstep(camera.position.y, water.surface - 0.42, water.surface + 0.68)
+      : 1;
+  };
   scene.add(field);
   return (t: number) => {
     m.uniforms.time.value = t;
@@ -142,14 +149,15 @@ function chiller() {
   return b.finish();
 }
 
-export async function buildRoute(
+export function buildRoute(
   scene: T.Scene,
   points: T.Vector3[],
+  root: T.Group,
+  signs: Signs,
   plumes: (scene: T.Scene, vents: T.Vector3[]) => (time: number) => void,
 ) {
   const rand = mulberry32(398);
-  const signs = new Signs(),
-    b = new Batch(),
+  const b = new Batch(),
     mat = ink();
   const vents: T.Vector3[] = [];
   const tint = roof ? 0x252850 : 0x16132a;
@@ -198,37 +206,11 @@ export async function buildRoute(
         const top = empty(p, 35) ? rand() * 116 - 26 : -53 - rand() * 25;
         city[type].push(pose(p.x, top - 56 - type * 11, p.z));
       }
-    const towers = city.map((places, i) => {
-      const g = highRise(i);
-      g.computeBoundingSphere();
-      const mesh = instances(g, places);
-      mesh.frustumCulled = false;
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      return { mesh, places, bounds: g.boundingSphere! };
-    });
-    const before = scene.onBeforeRender,
-      frustum = new T.Frustum(),
-      clip = new T.Matrix4(),
-      s = new T.Sphere();
-    scene.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
-      before.call(this, renderer, scene, camera, geometry, material, group);
-      frustum.setFromProjectionMatrix(
-        clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-      );
-      for (const { mesh, bounds, places } of towers) {
-        mesh.count = 0;
-        for (const m of places) {
-          s.copy(bounds).applyMatrix4(m);
-          if (
-            s.center.distanceToSquared(camera.position) < (300 + s.radius) ** 2 &&
-            frustum.intersectsSphere(s)
-          )
-            mesh.setMatrixAt(mesh.count++, m);
-        }
-        mesh.visible = mesh.count > 0;
-        mesh.instanceMatrix.needsUpdate = true;
-      }
-    };
+    installDistrict(
+      scene,
+      mat,
+      city.map((poses, i) => ({ name: "Skyline " + i, geometry: highRise(i), poses })),
+    );
     const coolers: T.Matrix4[] = [],
       fans: T.Matrix4[] = [];
     const used: T.Vector3[] = [];
@@ -294,7 +276,8 @@ export async function buildRoute(
     const fall = rain(scene);
     animate = (time) => {
       fall(time);
-      fans.forEach((m, i) => rotors.setMatrixAt(i, spin.makeRotationZ(time * 3.85 + i).premultiply(m)));
+      for (let i = 0; i < fans.length; i++)
+        rotors.setMatrixAt(i, spin.makeRotationZ(time * 3.85 + i).premultiply(fans[i]));
       rotors.instanceMatrix.needsUpdate = true;
     };
   } else {
@@ -419,10 +402,7 @@ export async function buildRoute(
         if (i % 4 === 0) box(f, 0xfab631, 0, 0.086, -1.68, 4, 0.071, 0.21, true);
       }
     }
-    const root = (
-      await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/props/alley.glb")
-    ).scene;
-    root.updateMatrixWorld(true);
+
     const cars = new T.InstancedMesh(model(root.getObjectByName("Express")!), mat, 3);
     cars.frustumCulled = false;
     scene.add(cars);
@@ -455,30 +435,34 @@ export async function buildRoute(
     cabin.add(stripe);
     scene.add(cabin);
     const steam = plumes(scene, vents);
+    const target = { head: 0, tail: 0, lane: 0 },
+      p = new T.Vector3(),
+      f = p.clone(),
+      k = p.clone(),
+      m = new T.Matrix4();
     animate = (time, race, lap) => {
       steam(time);
       const nose = trainNose(race);
       cars.count = 0;
       cabin.visible = false;
-      const train = trainAt(race, lap);
+      const train = trainAt(race, lap, target);
       if (train)
         for (let i = 0; i < 3; i++) {
           const a = Math.max(nose + i * 24.55, tunnel[0] * length),
             z = Math.min(nose + i * 24.55 + 24.42, tunnel[1] * length);
           if (z - a <= 0.1) continue;
-          const t = ((a + z) * 0.5) / length,
-            p = curve.getPointAt(t),
-            f = curve.getTangentAt(t);
-          const m = pose(
+          const t = ((a + z) * 0.5) / length;
+          curve.getPointAt(t, p);
+          curve.getTangentAt(t, f);
+          m.makeRotationY(Math.atan2(-f.z, f.x)).setPosition(
             p.x - train.lane * f.z,
             laneHeight(t, train.lane) + 0.16,
             p.z + train.lane * f.x,
-            Math.atan2(-f.z, f.x),
           );
-          m.scale(v((z - a) / 24.5, 1, 1));
+          m.scale(k.set((z - a) / 24.5, 1, 1));
           if (i === 0 && z - a > 2) {
             cabin.visible = true;
-            cabin.position.copy(v(-12.32, 0, 0).applyMatrix4(m));
+            cabin.position.set(-12.32, 0, 0).applyMatrix4(m);
             cabin.rotation.y = Math.atan2(-f.x, -f.z);
           }
           cars.setMatrixAt(cars.count++, m);
@@ -492,7 +476,8 @@ export async function buildRoute(
   const tick = (dt: number, _player: T.Vector3, raceTime?: number, lap = 1) => {
     elapsed += dt;
     animate(elapsed, raceTime ?? elapsed, lap);
-    for (const m of signs.flicker) m.color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
+    for (let i = 0; i < signs.flicker.length; i++)
+      signs.flicker[i].color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
   };
   tick(0, points[0]);
   return tick;

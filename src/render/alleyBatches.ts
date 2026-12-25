@@ -1,0 +1,220 @@
+import * as T from "three";
+
+/** Precompute panel UVs once. Road strips repeat vertically at independent
+ * rates, so they occupy full-height columns. Signs fit into padded shelves. */
+interface Tile {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+function atlas(maps: T.Texture[], ribbon: boolean) {
+  const tiles = new Map<T.Texture, Tile>();
+  const edge = 4,
+    width = ribbon ? Math.min(2048, 512 * maps.length) : maps.length <= 2 ? 1024 : 2048;
+  let x = 0,
+    y = 0,
+    next = 0;
+  const panels = maps
+    .map((map) => {
+      const source = map.image as HTMLCanvasElement;
+      const scale = Math.min(1, 768 / Math.max(source.width, source.height));
+      const w = ribbon ? Math.floor(width / maps.length) - edge * 2 : Math.round(source.width * scale);
+      const h = ribbon ? 1024 : Math.round(source.height * scale);
+      return { map, source, w, h };
+    })
+    .sort((a, b) => b.h - a.h);
+  for (const { map, w, h } of panels) {
+    if (x + w + edge * 2 > width) {
+      x = 0;
+      y = next;
+    }
+    tiles.set(map, { x: x + edge, y: ribbon ? 0 : y + edge, w, h });
+    x += w + edge * 2;
+    next = Math.max(next, y + h + (ribbon ? 0 : edge * 2));
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = next;
+  const c = canvas.getContext("2d")!;
+  c.imageSmoothingQuality = "high";
+  for (const { map, source } of panels) {
+    const { x, y, w, h } = tiles.get(map)!;
+    c.drawImage(source, x, y, w, h);
+    for (const side of [0, 1]) {
+      c.drawImage(source, side * (source.width - 1), 0, 1, source.height, x + (side ? w : -edge), y, edge, h);
+      if (!ribbon)
+        c.drawImage(
+          source,
+          0,
+          side * (source.height - 1),
+          source.width,
+          1,
+          x,
+          y + (side ? h : -edge),
+          w,
+          edge,
+        );
+    }
+  }
+  const map = new T.CanvasTexture(canvas);
+  map.colorSpace = T.SRGBColorSpace;
+  map.anisotropy = 4;
+  if (ribbon) map.wrapT = T.RepeatWrapping;
+  return { map, tiles };
+}
+
+type Solid = T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
+/** Bake static transforms and colors, retaining indexed geometry and exact
+ * positions for shared mesh seams. Source meshes have never been rendered. */
+export function bakeStatic(parent: T.Object3D, meshes: Solid[], name: string, ribbon = false) {
+  if (!meshes.length) return;
+  parent.updateWorldMatrix(true, true);
+  const inv = parent.matrixWorld.clone().invert();
+  let count = 0,
+    indices = 0;
+  const maps = new Set<T.Texture>();
+  for (const m of meshes) {
+    const g = m.geometry;
+    count += g.attributes.position.count;
+    indices += g.index?.count ?? g.attributes.position.count;
+    if (m.material.map) maps.add(m.material.map);
+  }
+  const sheet = maps.size ? atlas([...maps], ribbon) : null;
+  const pos = new T.BufferAttribute(new Float32Array(count * 3), 3);
+  const rgb = new T.BufferAttribute(new Uint16Array(count * 3), 3, true);
+  const uv = sheet ? new T.BufferAttribute(new Float32Array(count * 2), 2) : null;
+  const index = count >= 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  let vertex = 0,
+    offset = 0;
+  const transform = new T.Matrix4(),
+    p = new T.Vector3();
+  for (const mesh of meshes) {
+    const { position, color, uv: source } = mesh.geometry.attributes;
+    const mat = mesh.material,
+      tint = mat.color;
+    const tile = sheet?.tiles.get(mat.map!);
+    transform.multiplyMatrices(inv, mesh.matrixWorld);
+    for (let j = 0; j < position.count; j++) {
+      p.fromBufferAttribute(position, j).applyMatrix4(transform);
+      pos.setXYZ(vertex + j, p.x, p.y, p.z);
+      if (mat.vertexColors && color)
+        rgb.setXYZ(vertex + j, tint.r * color.getX(j), tint.g * color.getY(j), tint.b * color.getZ(j));
+      else rgb.setXYZ(vertex + j, tint.r, tint.g, tint.b);
+      if (sheet && uv && tile)
+        uv.setXY(
+          vertex + j,
+          (tile.x + tile.w * source.getX(j)) / sheet.map.image.width,
+          1 - (tile.y + tile.h * (1 - source.getY(j))) / sheet.map.image.height,
+        );
+    }
+    const idx = mesh.geometry.index;
+    for (let j = 0; j < (idx?.count ?? position.count); j++)
+      index[offset++] = vertex + (idx ? idx.getX(j) : j);
+    vertex += position.count;
+    mesh.removeFromParent();
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", pos);
+  g.setAttribute("color", rgb);
+  if (uv) g.setAttribute("uv", uv);
+  g.setIndex(new T.BufferAttribute(index, 1));
+  const m = new T.MeshBasicMaterial({
+    vertexColors: true,
+    side: T.DoubleSide,
+    toneMapped: false,
+    map: sheet?.map ?? null,
+    alphaTest: meshes[0].material.alphaTest,
+  });
+  const batch = new T.Mesh(g, m);
+  batch.name = name;
+  batch.castShadow = meshes[0].castShadow;
+  parent.add(batch);
+  return batch;
+}
+
+/** Only immutable roots are passed here. Keep glass and water separate, since
+ * their depth ordering and framebuffer sampling cannot be batched with solids. */
+export function bakeRoad(road: T.Group, furniture: T.Group) {
+  const paint: Solid[] = [],
+    shadow: Solid[] = [],
+    prints: Solid[] = [],
+    strips: Solid[] = [];
+  const visit = (o: T.Object3D) => {
+    if (
+      !(o instanceof T.Mesh) ||
+      !o.visible ||
+      !(o.material instanceof T.MeshBasicMaterial) ||
+      o.material.transparent
+    )
+      return;
+    if (!o.material.map) (o.castShadow ? shadow : paint).push(o as Solid);
+    else (o.material.map.wrapT === T.RepeatWrapping ? strips : prints).push(o as Solid);
+  };
+  road.traverse(visit);
+  furniture.traverse(visit);
+  bakeStatic(road, paint, "Road markings and barriers");
+  bakeStatic(road, shadow, "Girders");
+  bakeStatic(road, strips, "Track panels", true);
+  bakeStatic(road, prints, "Track signs");
+}
+
+interface District {
+  name: string;
+  geometry: T.BufferGeometry;
+  poses: T.Matrix4[];
+  far?: T.BufferGeometry | null;
+}
+/** Cull individual objects within each instance buffer. Static transforms and
+ * bounds are cached at load. Upload a matrix only if a visible slot changes. */
+export function installDistrict(scene: T.Scene, material: T.Material, district: District[]) {
+  function layer(geometry: T.BufferGeometry, name: string, capacity: number) {
+    const mesh = new T.InstancedMesh(geometry, material, capacity);
+    mesh.name = name;
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    scene.add(mesh);
+    return { mesh, ids: new Int32Array(capacity).fill(-1), count: 0, dirty: false };
+  }
+  const batches = district.map(({ name, geometry, poses, far }) => {
+    geometry.computeBoundingSphere();
+    const bounds = poses.map((m) => geometry.boundingSphere!.clone().applyMatrix4(m));
+    const near = layer(geometry, name, poses.length);
+    const low = far ? layer(far, name + " far", poses.length) : null;
+    return { bounds, poses, near, low };
+  });
+  function submit(l: ReturnType<typeof layer>) {
+    l.mesh.count = l.count;
+    l.mesh.visible = l.count > 0;
+    if (l.dirty) l.mesh.instanceMatrix.needsUpdate = true;
+    l.dirty = false;
+    l.count = 0;
+  }
+  const before = scene.onBeforeRender,
+    frustum = new T.Frustum(),
+    clip = new T.Matrix4();
+  scene.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
+    before.call(this, renderer, scene, camera, geometry, material, group);
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    const limit = scene.fog instanceof T.Fog ? scene.fog.far : Infinity;
+    const swap = renderer.shadowMap.enabled ? 82 * 82 : 64 * 64;
+    for (let i = 0; i < batches.length; i++) {
+      const { bounds, poses, near, low } = batches[i];
+      for (let j = 0; j < poses.length; j++) {
+        const sphere = bounds[j];
+        const d = camera.position.distanceToSquared(sphere.center);
+        if (d >= (limit + sphere.radius) ** 2 || !frustum.intersectsSphere(sphere)) continue;
+        const batch = low && d > swap ? low : near;
+        const slot = batch.count++;
+        if (batch.ids[slot] === j) continue;
+        batch.ids[slot] = j;
+        batch.mesh.setMatrixAt(slot, poses[j]);
+        batch.dirty = true;
+      }
+      submit(near);
+      if (low) submit(low);
+    }
+  };
+}

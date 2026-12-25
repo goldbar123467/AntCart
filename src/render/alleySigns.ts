@@ -1,4 +1,5 @@
 import * as T from "three";
+import { bakeStatic } from "./alleyBatches";
 import { mulberry32 } from "../game/random";
 
 export const neon = [0xff2865, 0x38efff, 0xff9343, 0xbc60ff, 0x5caaff, 0xff3862];
@@ -100,7 +101,7 @@ function graffiti(i: number) {
   });
 }
 
-/** Decals are indexed by texture, so the entire alley shares one draw per print. */
+/** Compile texture layers into a static atlas, a blinking atlas and a glow pass. */
 export class Signs {
   readonly signs = Array.from({ length: 12 }, (_, i) => marquee(i % 6, i >= 6));
   readonly tags = [graffiti(0), graffiti(1)];
@@ -172,6 +173,9 @@ export class Signs {
     }
   }
   install(scene: T.Scene) {
+    const steady: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [],
+      blink: typeof steady = [];
+
     for (const [map, layer] of this.layers) {
       const glow = map === this.halo;
       const g = new T.BufferGeometry();
@@ -196,8 +200,16 @@ export class Signs {
             "gl_FragColor.a *= 1. - smoothstep(30., 165., vFogDepth);",
           );
         };
-      if (map === this.signs[7] || map === this.signs[3]) this.flicker.push(m);
-      scene.add(new T.Mesh(g, m));
+      const panel = new T.Mesh(g, m);
+      if (glow) scene.add(panel);
+      else if (map === this.signs[7] || map === this.signs[3]) blink.push(panel);
+      else steady.push(panel);
     }
+    bakeStatic(scene, steady, "Neon signs");
+    const pulsing = bakeStatic(scene, blink, "Blinking signs");
+    if (pulsing) this.flicker.push(pulsing.material);
+    this.layers.clear();
+    // Source canvases have been copied; the render loop only uses the atlas.
+    this.signs.length = this.tags.length = 0;
   }
 }

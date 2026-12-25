@@ -85,7 +85,18 @@ const tokyo = [
   [-200, -5],
   [-150, 0],
 ];
-export const curve = new THREE.CatmullRomCurve3(
+// Match Three's finite difference, reusing the endpoints when callers
+// supply a target. The stock Curve.getTangent makes two vectors per sample.
+class Circuit extends THREE.CatmullRomCurve3 {
+  private readonly prev = new THREE.Vector3();
+  override getTangent(t: number, out = new THREE.Vector3()) {
+    this.getPoint(Math.max(0, t - 0.0001), this.prev);
+    return this.getPoint(Math.min(1, t + 0.0001), out)
+      .sub(this.prev)
+      .normalize();
+  }
+}
+export const curve = new Circuit(
   { roof, metro, tokyo }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
@@ -161,7 +172,8 @@ export function elevation(t: number) {
 // Ramp and landing boundaries coincide exactly with exported road sections.
 export const jumps = trackId === "roof" ? [Math.round(at(12) * divisions)] : [];
 export function jumpAt(t: number) {
-  for (const j of jumps) {
+  for (let i = 0; i < jumps.length; i++) {
+    const j = jumps[i];
     const u = (t * divisions - j) / 11;
     if (u >= 0 && u <= 1) return 3.9 * 4 * u * (1 - u);
   }
@@ -171,7 +183,8 @@ function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
   if (trackId === "roof") {
     let y = 14 * sweep(t, 3, 5.7, 7.8, 10) + 18 * sweep(t, 9, 11.1, 14, 16) + 8 * sweep(t, 16, 17, 18, 19.75);
-    for (const j of jumps) {
+    for (let i = 0; i < jumps.length; i++) {
+      const j = jumps[i];
       const x = t * divisions - j;
       if (x >= -9 && x <= 0) y += 4.3 * Math.pow((x + 9) / 9, 2);
       else if (x > 0 && x < 11) y += 4.3 * (1 - x / 11) + jumpAt(t);
@@ -266,23 +279,22 @@ const service = new THREE.CubicBezierCurve3(
   junction(cutOut),
 );
 export const cutLength = service.getLength();
-export function shortcutPoint(u: number) {
-  u = THREE.MathUtils.clamp(u, 0, 1);
+export function shortcutHeight(u: number) {
   if (trackId !== "tokyo")
-    return service
-      .getPointAt(u)
-      .setY(
-        THREE.MathUtils.lerp(laneHeight(cutIn, -7.6), laneHeight(cutOut, -7.6), step(u, 0.14, 0.84)) +
-          (trackId === "roof" ? 10 : -5) * (step(u, 0.04, 0.42) - step(u, 0.52, 0.9)),
-      );
-  return service
-    .getPointAt(u)
-    .setY(
-      15 +
-        5 * step(u, 0.09, 0.34) -
-        (20 - elevation(cutOut)) * step(u, 0.34, 0.813) -
-        7.6 * Math.tan(bank(cutOut)) * step(u, 0.7, 1),
+    return (
+      THREE.MathUtils.lerp(laneHeight(cutIn, -7.6), laneHeight(cutOut, -7.6), step(u, 0.14, 0.84)) +
+      (trackId === "roof" ? 10 : -5) * (step(u, 0.04, 0.42) - step(u, 0.52, 0.9))
     );
+  return (
+    15 +
+    5 * step(u, 0.09, 0.34) -
+    (20 - elevation(cutOut)) * step(u, 0.34, 0.813) -
+    7.6 * Math.tan(bank(cutOut)) * step(u, 0.7, 1)
+  );
+}
+export function shortcutPoint(u: number, out?: THREE.Vector3) {
+  u = THREE.MathUtils.clamp(u, 0, 1);
+  return service.getPointAt(u, out).setY(shortcutHeight(u));
 }
 export function padDistances(length: number) {
   if (trackId === "roof") return [97, 370, at(11.5) * length, at(17.8) * length];
@@ -334,12 +346,16 @@ export const itemRows =
           : [at(7), at(12.6), at(15.5), at(16.8)]),
       ];
 export const tunnel = [at(8.75), at(12.25)];
-export function trainAt(seconds: number, lap = 1) {
+export function trainAt(seconds: number, lap = 1, target = { head: 0, tail: 0, lane: 0 }) {
   if (trackId !== "metro") return null;
   const nose = tunnel[1] * total + 32 - THREE.MathUtils.euclideanModulo(seconds + 2, 10) * 54;
   const head = Math.max(tunnel[0] * total, nose),
     tail = Math.min(tunnel[1] * total, nose + 73.6);
-  return head < tail ? { head, tail, lane: lap >= 3 ? 6.5 : 0 } : null;
+  if (head >= tail) return null;
+  target.head = head;
+  target.tail = tail;
+  target.lane = lap >= 3 ? 6.5 : 0;
+  return target;
 }
 export const trainNose = (seconds: number) =>
   tunnel[1] * total + 32 - THREE.MathUtils.euclideanModulo(seconds + 2, 10) * 54;

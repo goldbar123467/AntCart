@@ -1,8 +1,9 @@
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { curve, routeLength, laneHeight, trackId, tunnel } from "./course";
+import { curve, routeLength, laneHeight, trackId, tunnel, flight } from "./course";
 import { model, ink, Batch } from "./alleyGeometry";
+import { bakeStatic } from "./alleyBatches";
 import { mulberry32 } from "../game/random";
 
 function label(word: string, bg: string, fg: string, width: number, height: number) {
@@ -85,6 +86,11 @@ export async function installLandmark(scene: T.Scene) {
     parent.add(shape);
     return shape;
   }
+  function instances(name: string, count: number, parent: T.Object3D = anchor) {
+    const mesh = new T.InstancedMesh(model(kit.getObjectByName(name)!), mats, count);
+    parent.add(mesh);
+    return mesh;
+  }
   const last = new T.Group(),
     early = new T.Group();
   anchor.add(last, early);
@@ -108,12 +114,16 @@ export async function installLandmark(scene: T.Scene) {
   let motion: (dt: number, time: number, lap: number) => void;
   if (trackId === "tokyo") {
     part("Radio", 0, 0, 0);
-    const a = part("Reel", -8, 16.21, 3.26),
-      b = part("Reel", 8, 16.21, 3.26);
+    const reels = instances("Reel", 2),
+      workers = instances("Worker", 5),
+      local = new T.Matrix4();
+    const staff = [-7.1, -4.42, 0.73, 4.26, 7.86];
+    let angle = 0;
+    const ribbons: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[] = [];
     caption(anchor, "FM 88.8   //   COLONY", "#ffd796", "#3c162b", 19.36, 3.15, 0, 21.86, 2.9);
     caption(early, "ON AIR", "#120e25", "#ffc557", 5.94, 2.87, 0, 16, 3.16);
     caption(last, "SIDE B", "#ff284a", "#fff7d2", 5.94, 2.87, 0, 16, 3.16);
-    const workers = [-7.1, -4.42, 0.73, 4.26, 7.86].map((x) => part("Worker", x, 8.16, 5.29));
+
     for (const s of [-1, 1]) {
       const curve = new T.CatmullRomCurve3(
         [
@@ -132,6 +142,7 @@ export async function installLandmark(scene: T.Scene) {
         new T.MeshBasicMaterial({ color: 0xff2883, toneMapped: false }),
       );
       last.add(ribbon);
+      ribbons.push(ribbon);
     }
     const stripe = new T.Mesh(
       new T.PlaneGeometry(5.2, 19).rotateX(-Math.PI / 2),
@@ -139,6 +150,7 @@ export async function installLandmark(scene: T.Scene) {
     );
     stripe.position.set(-5, 0.096, -0.5);
     last.add(stripe);
+    bakeStatic(last, ribbons, "Radio tape");
     const chasers = new T.Group();
     for (let i = 0; i < 6; i++)
       for (const s of [-1, 1]) {
@@ -151,20 +163,34 @@ export async function installLandmark(scene: T.Scene) {
         chasers.add(mesh);
       }
     last.add(chasers);
+    bakeStatic(
+      chasers,
+      chasers.children.slice() as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[],
+      "Conveyor",
+    );
     motion = (dt, time, lap) => {
-      a.rotation.z += dt * (lap >= 3 ? -5 : 1.24);
-      b.rotation.z = a.rotation.z;
+      angle += dt * (lap >= 3 ? -5 : 1.24);
+      reels.setMatrixAt(0, local.makeRotationZ(angle).setPosition(-8, 16.21, 3.26));
+      reels.setMatrixAt(1, local.setPosition(8, 16.21, 3.26));
+      reels.instanceMatrix.needsUpdate = true;
       chasers.position.z = 1.4 - ((time * 7.5) % 2.8);
-      workers.forEach((w, i) => {
-        w.position.y = 8.16 + 0.28 * Math.max(0, Math.sin(time * 4.33 + i));
-        w.rotation.z = 0.19 * Math.sin(time * 5 + i);
-      });
+      for (let i = 0; i < staff.length; i++) {
+        local
+          .makeRotationZ(0.19 * Math.sin(time * 5 + i))
+          .setPosition(staff[i], 8.16 + 0.28 * Math.max(0, Math.sin(time * 4.33 + i)), 5.29);
+        workers.setMatrixAt(i, local);
+      }
+      workers.instanceMatrix.needsUpdate = true;
     };
+    motion(0, 0, 1);
   } else if (trackId === "roof") {
     const pivot = part("Ribs", 0, 10.84, 0);
     pivot.scale.y = 0.74;
     const cloth = new T.Group();
     pivot.add(cloth);
+    const caps = instances("BottleCap", 8, pivot),
+      local = new T.Matrix4();
+    let capIndex = 0;
     const patches = [0xff157d, 0xfc6c38, 0xb352fc, 0x3064fb, 0xff4066, 0xd52bba];
     for (let i = 0; i < 12; i++) {
       const a = (i * Math.PI) / 6;
@@ -194,8 +220,20 @@ export async function installLandmark(scene: T.Scene) {
         side: T.DoubleSide,
       });
       cloth.add(new T.Mesh(g, m));
-      if (i % 3 !== 0) part("BottleCap", 23 * Math.cos(a), 11, 23 * Math.sin(a), pivot);
+      if (i % 3 !== 0)
+        caps.setMatrixAt(capIndex++, local.makeTranslation(23 * Math.cos(a), 11, 23 * Math.sin(a)));
     }
+    const canopy = bakeStatic(
+      cloth,
+      cloth.children.slice() as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[],
+      "Canopy",
+    )!;
+    Object.assign(canopy.material, {
+      transparent: true,
+      opacity: 0.81,
+      depthWrite: false,
+      forceSinglePass: true,
+    });
     const frame = new Batch();
     for (const s of [-1, 1]) {
       frame.box(0x343155, 16 * s, 1, 0, 1.83, 25, 1.8);
@@ -235,7 +273,7 @@ export async function installLandmark(scene: T.Scene) {
     const prop = new Batch(),
       foam = new Batch(),
       rnd = mulberry32(874);
-    const bubble = new T.IcosahedronGeometry(1, 1);
+    const bubble = new T.IcosahedronGeometry(1, 0);
     for (const s of [-1, 1]) {
       prop.box(0x141729, 19 * s, 4.1, 4.3, 3.79, 8.23, 5.6);
       for (let j = 0; j < 5; j++) prop.box(0x24e4cc, 19 * s, 1.4 + 1.33 * j, 7.19, 3.19, 0.27, 0.21, true);
@@ -243,6 +281,7 @@ export async function installLandmark(scene: T.Scene) {
     for (let i = 0; i < 880; i++) {
       const t = (i % 2 === 0 ? 0.14 : 0.696) + rnd() * 0.157,
         side = i % 4 < 2 ? -1 : 1;
+      if (t * length > flight.ramp && t * length < flight.end) continue;
       const lane = (15.41 + 1.2 * rnd()) * side;
       const p = curve.getPointAt(t),
         f = curve.getTangentAt(t),

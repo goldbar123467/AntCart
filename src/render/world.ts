@@ -1,3 +1,4 @@
+import { installDistrict } from "./alleyBatches";
 import { buildRoute } from "./alleyRoutes";
 import * as T from "three";
 import { installLandmark } from "./alleySalvage";
@@ -5,7 +6,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { installRouteScenery } from "./alleyFlights";
 import { bank, shortcutPoint, trackId, flight, water, routeLength } from "./course";
-import { Batch, pose, model, ink, tenement, highRise } from "./alleyGeometry";
+import { Batch, pose, model, ink, tenement, highRise, streetLod } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
 import { mulberry32 } from "../game/random";
 
@@ -157,42 +158,45 @@ export async function createWorld(
   _seed: number,
   _sunset: boolean,
 ) {
-  const animateLegs = await installRouteScenery(scene);
+  const [asset, landmark] = await Promise.all([
+    trackId === "roof"
+      ? new T.Group()
+      : new GLTFLoader()
+          .setMeshoptDecoder(MeshoptDecoder)
+          .loadAsync("/assets/props/alley.glb")
+          .then((g) => g.scene),
+    installLandmark(scene),
+  ]);
+  asset.updateMatrixWorld(true);
+  const signs = new Signs();
+  const kit = new Map<string, { geometry: T.BufferGeometry; poses: T.Matrix4[] }>();
+  function register(name: string, geometry: T.BufferGeometry) {
+    kit.set(name, { geometry, poses: [] });
+  }
+  if (trackId === "tokyo")
+    for (const name of ["Vendor", "MilkCrate", "Tank", "Sodium", "Shutter"])
+      register(name, model(asset.getObjectByName(name)!));
+  const animateLegs = installRouteScenery(scene, asset, signs, place);
   if (trackId !== "tokyo") {
-    const [animate, landmark] = await Promise.all([
-      buildRoute(scene, points, ventPlumes),
-      installLandmark(scene),
-    ]);
+    const animate = buildRoute(scene, points, asset, signs, ventPlumes);
     return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
       animate(dt, p, seconds, lap);
       animateLegs(dt, seconds);
       landmark(dt, seconds ?? 0, lap);
     };
   }
-  const landmark = await installLandmark(scene);
   scene.background = new T.Color(0x292748);
   scene.fog = new T.Fog(0x292748, 26, 196);
-  const asset = (
-    await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/props/alley.glb")
-  ).scene;
-  asset.updateMatrixWorld(true);
   const rand = mulberry32(2027);
-  const signs = new Signs();
-  const kit = new Map<string, { geometry: T.BufferGeometry; poses: T.Matrix4[] }>();
-  function register(name: string, geometry: T.BufferGeometry) {
-    kit.set(name, { geometry, poses: [] });
-  }
-  for (const name of ["Vendor", "MilkCrate", "Tank", "Sodium", "Shutter"])
-    register(name, model(asset.getObjectByName(name)!));
+  register("office", highRise(2));
   const heights: number[] = [];
   for (let i = 0; i < 6; i++) {
     const shop = tenement(i);
     heights.push(shop.height);
     register("shop" + i, shop.geometry);
-    register("office" + i, highRise(i));
   }
   const ground = new Batch(),
-    lines = new Batch();
+    lines = ground;
   const material = ink();
   relayStation(ground, signs);
   const vents: T.Vector3[] = [];
@@ -327,7 +331,8 @@ export async function createWorld(
         alleys.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 34)
       )
         continue;
-      place("office" + Math.floor(rand() * 6), pose(p.x, 0, p.z));
+      const style = Math.floor(rand() * 6);
+      place("office", pose(p.x, 0, p.z, style * halfPi).scale(v(1, (56 + style * 11) / 78, 1)));
     }
   // Sidewalk skirts are below the asphalt profile including the steepest banks.
   for (const side of [-1, 1]) {
@@ -380,57 +385,30 @@ export async function createWorld(
     ground.box(0x242443, railX, 41.32, z, 7.3, 0.25, 0.23);
   }
   ground.box(0x131028, railX, 40, 0, 0.09, 0.08, 815);
-  scene.add(new T.Mesh(ground.finish(), material), new T.Mesh(lines.finish(), material));
+  scene.add(new T.Mesh(ground.finish(), material));
   const cars = new T.InstancedMesh(model(asset.getObjectByName("Express")!), material, 5);
-  cars.frustumCulled = false;
+  cars.boundingSphere = new T.Sphere(new T.Vector3(), 64);
+  const carMatrix = new T.Matrix4().makeRotationY(-halfPi);
   scene.add(cars);
   signs.install(scene);
   const plume = ventPlumes(scene, vents);
-  const batches = [...kit.entries()].map(([name, item]) => {
-    const mesh = new T.InstancedMesh(item.geometry, material, item.poses.length);
-    mesh.name = name;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return { mesh, poses: item.poses };
-  });
+  installDistrict(
+    scene,
+    material,
+    [...kit.entries()].map(([name, item]) => ({ name, ...item, far: streetLod(name) })),
+  );
   let elapsed = 0;
-  // Compact visible instances after camera transforms update. InstancedMesh normally
-  // culls a single city-sized sphere and submits every machine behind the driver.
-  const frustum = new T.Frustum(),
-    clip = new T.Matrix4(),
-    sphere = new T.Sphere();
-  const before = scene.onBeforeRender;
-  scene.onBeforeRender = function (renderer, scene, camera, geometry, material, group) {
-    before.call(this, renderer, scene, camera, geometry, material, group);
-    frustum.setFromProjectionMatrix(
-      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
-    );
-    for (const { mesh, poses } of batches) {
-      if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere();
-      let count = 0;
-      for (const m of poses) {
-        sphere.copy(mesh.geometry.boundingSphere!).applyMatrix4(m);
-        if (
-          camera.position.distanceToSquared(sphere.center) < (222 + sphere.radius) ** 2 &&
-          frustum.intersectsSphere(sphere)
-        )
-          mesh.setMatrixAt(count++, m);
-      }
-      mesh.count = count;
-      mesh.visible = count !== 0;
-      mesh.instanceMatrix.needsUpdate = true;
-    }
-  };
   const tick = (dt: number, _player: T.Vector3, _raceTime?: number, lap = 1) => {
     elapsed += dt;
     animateLegs(dt, _raceTime);
     landmark(dt, elapsed, lap);
-    for (let i = 0; i < 5; i++)
-      cars.setMatrixAt(i, pose(railX, 33.23, ((elapsed * 35 + 421) % 872) - 436 - i * 24.8, -halfPi));
+    const nose = ((elapsed * 35 + 421) % 872) - 436;
+    cars.boundingSphere!.center.set(railX, 33.23, nose - 49.6);
+    for (let i = 0; i < 5; i++) cars.setMatrixAt(i, carMatrix.setPosition(railX, 33.23, nose - i * 24.8));
     cars.instanceMatrix.needsUpdate = true;
     plume(elapsed);
-    for (const m of signs.flicker) m.color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
+    for (let i = 0; i < signs.flicker.length; i++)
+      signs.flicker[i].color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
   };
   tick(0, points[0]);
   return tick;

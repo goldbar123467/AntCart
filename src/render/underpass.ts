@@ -18,6 +18,7 @@ import {
 } from "./course";
 import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
+import { bakeRoad } from "./alleyBatches";
 import { inkPaint } from "./toon";
 
 function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
@@ -34,7 +35,9 @@ function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2
 // One 80 m print, with interrupted paint, reflected tubes and sealed joints.
 function tarmac(narrow: boolean) {
   const rand = mulberry32(507);
-  const texture = canvas(1536, 3072, (c) => {
+  const res = narrow ? 512 : 1024;
+  const texture = canvas(res, res * 2, (c) => {
+    c.scale(res / 1536, res / 1536);
     const metro = trackId === "metro",
       roof = trackId === "roof";
     c.fillStyle = metro ? "#48465a" : roof ? "#181735" : narrow ? "#393344" : "#302e47";
@@ -241,6 +244,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
         toneMapped: false,
         side: T.DoubleSide,
         transparent: glass,
+        forceSinglePass: true,
         opacity: glass ? 0.85 : 1,
       });
     } else if (id === "Asphalt" || id === "Service") {
@@ -255,6 +259,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     }
   });
   scene.add(road);
+  const furniture = new T.Group();
   function sign(t: number, lane: number, h: number, width: number, map: T.Texture) {
     const assembly = new T.Group();
     const board = new T.Mesh(
@@ -276,7 +281,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     }
     assembly.position.copy(base(t, lane, 0));
     assembly.rotation.y = Math.atan2(-tan.x, -tan.z);
-    scene.add(assembly);
+    furniture.add(assembly);
   }
   sign(
     0,
@@ -354,7 +359,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       new T.MeshBasicMaterial({ map: pad, toneMapped: false }),
     );
     panel.applyMatrix4(frame(d / length, padLanes[i], 0.165));
-    scene.add(panel);
+    furniture.add(panel);
   });
   const cone = new T.Group();
   for (const [bottom, top, y, h, color] of [
@@ -375,7 +380,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     const group = new T.Group();
     group.add(cone.clone());
     group.applyMatrix4(frame(h.distance / length, h.lane, 0.095));
-    scene.add(group);
+    furniture.add(group);
   }
   const arrows = [-1, 1].map((s) =>
     canvas(256, 128, (c) => {
@@ -423,7 +428,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
   signs.forEach(
     (shapes, i) =>
       shapes.length &&
-      scene.add(
+      furniture.add(
         new T.Mesh(
           mergeGeometries(shapes),
           new T.MeshBasicMaterial({ map: arrows[i], toneMapped: false, side: T.DoubleSide }),
@@ -433,8 +438,10 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
   for (const [color, positions] of buffers) {
     const geo = new T.BufferGeometry();
     geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide, toneMapped: false })));
+    furniture.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide, toneMapped: false })));
   }
+  furniture.updateMatrixWorld(true);
+  bakeRoad(road, furniture);
 }
 export function paintPickup(isItem: boolean) {
   const size = isItem ? 3.3 : 2.25;

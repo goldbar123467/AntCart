@@ -1,7 +1,8 @@
 import * as T from "three";
 import { mulberry32 } from "../game/random";
 
-const cube = new T.BoxGeometry(),
+const facade = new T.PlaneGeometry(),
+  cube = new T.BoxGeometry(),
   unitY = new T.Vector3(0, 1, 0);
 
 export function pose(x: number, y: number, z: number, yaw = 0) {
@@ -35,6 +36,10 @@ export class Batch {
   box(color: number, x: number, y: number, z: number, w: number, h: number, d: number, lit = false) {
     this.append(cube, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z), new T.Color(color), lit);
   }
+  // A single outward-facing quad instead of a twelve-triangle box for a light pane.
+  window(color: number, x: number, y: number, z: number, yaw: number, w: number, h: number, lit = true) {
+    this.append(facade, pose(x, y, z, yaw).scale(new T.Vector3(w, h, 1)), new T.Color(color), lit);
+  }
   cable(a: T.Vector3, b: T.Vector3, gauge: number, color = 0x121228) {
     const q = new T.Quaternion().setFromUnitVectors(unitY, b.clone().sub(a).normalize());
     this.append(
@@ -50,8 +55,22 @@ export class Batch {
   finish() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute("normal", new T.Float32BufferAttribute(this.normals, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(this.colors, 3));
+    g.setAttribute(
+      "normal",
+      new T.BufferAttribute(
+        Int8Array.from(this.normals, (v) => Math.round(v * 127)),
+        3,
+        true,
+      ),
+    );
+    g.setAttribute(
+      "color",
+      new T.BufferAttribute(
+        Uint16Array.from(this.colors, (v) => Math.round(Math.min(v, 1) * 65535)),
+        3,
+        true,
+      ),
+    );
     g.setIndex(this.indices);
     return g;
   }
@@ -117,8 +136,8 @@ export function tenement(style: number) {
       const x = (j - 1.5) * 4.24;
       block.box(ink, x, y, 7, 3.9, 3.36, 0.32);
       const c = rand() > 0.75 ? (style % 2 ? 0xffc08a : 0x78bffe) : 0x202443;
-      block.box(c, x, y, 7.18, 3.46, 2.75, 0.095, true);
-      block.box(0x2c2340, x + 0.62, y, 7.24, 0.13, 2.8, 0.09);
+      block.window(c, x, y, 7.227, 0, 3.46, 2.75);
+      block.window(0x2c2340, x + 0.62, y, 7.285, 0, 0.13, 2.8, false);
       if (c !== 0x202443) block.box(0x53394f, x, y + 0.86, 7.27, 3.47, 0.12, 0.08);
     }
     if (style % 2) {
@@ -141,17 +160,17 @@ export function tenement(style: number) {
       for (const z of [-3.04, 0, 3.04]) {
         block.box(ink, s * 9.87, y, z, 0.18, 3.07, 2.78);
         const lit = rand() > 0.77;
-        block.box(
+        block.window(
           lit ? (rand() > 0.4 ? 0xc99681 : 0x669aca) : 0x2e3358,
-          s * 10.01,
+          s * 10.054,
           y,
           z,
-          0.087,
-          2.58,
+          s * Math.PI * 0.5,
           2.33,
+          2.58,
           lit,
         );
-        block.box(ink, s * 10.08, y + 0.35, z, 0.085, 0.15, 2.32);
+        block.window(ink, s * 10.123, y + 0.35, z, s * Math.PI * 0.5, 2.32, 0.15, false);
       }
     }
     block.box(ink, 0, y - 1.95, -7.62, 17.6, 0.34, 1.44);
@@ -159,7 +178,7 @@ export function tenement(style: number) {
     for (let x = -8; x <= 8; x += 2) block.box(ink, x, y - 1.22, -8.22, 0.1, 1.46, 0.11);
     for (let x = -6; x <= 6; x += 4) {
       block.box(ink, x, y, -7.1, 3.6, 3.55, 0.26);
-      block.box(rand() > 0.68 ? 0xd59d7e : 0x364164, x, y, -7.26, 3, 2.98, 0.07, true);
+      block.window(rand() > 0.68 ? 0xd59d7e : 0x364164, x, y, -7.295, Math.PI, 3, 2.98);
       block.box(ink, x, y, -7.33, 0.15, 2.98, 0.04);
     }
   }
@@ -188,10 +207,46 @@ export function highRise(style: number) {
   for (let y = 7; y < height - 3; y += 4.38) {
     for (let j = -10; j <= 10; j += 4) {
       for (const s of [-1, 1]) {
-        if (rand() < 0.38) b.box(rand() > 0.8 ? 0xefa278 : 0x535dad, j, y, s * 14, 3.34, 1.7, 0.22, true);
-        if (rand() < 0.35) b.box(0x596cbc, s * 14, y, j, 0.22, 1.7, 3.34, true);
+        if (rand() < 0.38)
+          b.window(rand() > 0.8 ? 0xefa278 : 0x535dad, j, y, s * 14.11, s > 0 ? 0 : Math.PI, 3.34, 1.7);
+        if (rand() < 0.35) b.window(0x596cbc, s * 14.11, y, j, s * Math.PI * 0.5, 3.34, 1.7);
       }
     }
   }
+  return b.finish();
+}
+
+/** Preserve the silhouette and major value shapes beyond the distance
+ * where the narrow bottle labels and crate wires resolve in chase view. */
+export function streetLod(name: string) {
+  const b = new Batch();
+  if (name === "MilkCrate") {
+    b.box(0x172435, 0, 1.48, 0, 3.96, 2.75, 3.96);
+    for (const h of [0.31, 2.72, 3.36]) b.box(0x2b7799, 0, h, 0, 4.37, 0.26, 4.37);
+    for (let i = -2; i <= 2; i++)
+      for (const s of [-1, 1]) {
+        b.box(0x2b7799, 1.02 * i, 1.73, 2.05 * s, 0.21, 3.21, 0.24);
+        b.box(0x2b7799, 2.05 * s, 1.73, 1.02 * i, 0.24, 3.21, 0.21);
+      }
+  } else if (name === "Vendor") {
+    b.box(0x6a2446, 0, 5.05, 0, 6.42, 9.85, 4.22);
+    b.box(0xb71e45, 0, 5.19, 2.07, 6.37, 9.58, 0.53);
+    b.window(0x6accef, 0, 7.04, 2.54, 0, 5.46, 4.59);
+    b.window(0x0e0e21, 0, 1.66, 2.45, 0, 4.99, 1.08);
+    for (let i = 0; i < 3; i++) {
+      const y = 4.73 + i * 1.53;
+      b.window(0x141129, 0, y + 0.165, 2.9, 0, 5.58, 0.33);
+      for (let j = 0; j < 8; j++)
+        b.window(
+          [0xd2385e, 0x6068b2, 0xff7b38, 0x293358][(i + j) % 4],
+          (j - 3.5) * 0.674,
+          y + 0.91,
+          2.88,
+          0,
+          0.49,
+          0.93,
+        );
+    }
+  } else return null;
   return b.finish();
 }

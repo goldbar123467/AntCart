@@ -1,6 +1,4 @@
 import * as T from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { Batch, pose, ink, model } from "./alleyGeometry";
 import { trackId, flight, water, laneHeight, routeLength, curve, width, shortcutPoint } from "./course";
 import { Signs } from "./alleySigns";
@@ -59,12 +57,13 @@ function bubbles(scene: T.Scene) {
   };
 }
 
-export async function installRouteScenery(scene: T.Scene) {
-  const kit = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/props/alley.glb"))
-    .scene;
-  kit.updateMatrixWorld(true);
-  const signs = new Signs(),
-    material = ink(),
+export function installRouteScenery(
+  scene: T.Scene,
+  kit: T.Group,
+  signs: Signs,
+  placeTokyo: (key: string, m: T.Matrix4) => void,
+) {
+  const material = ink(),
     batch = new Batch(),
     unit = new T.BoxGeometry();
   const place = (
@@ -196,7 +195,7 @@ export async function installRouteScenery(scene: T.Scene) {
           }
         }
       }
-    parts("MilkCrate", crates);
+    for (const f of crates) placeTokyo("MilkCrate", f);
   }
   if (roof) {
     // Close mechanical penthouses sit within the shorter underwater fog range.
@@ -372,12 +371,16 @@ export async function installRouteScenery(scene: T.Scene) {
       "Express",
       Array.from({ length: 8 }, () => new T.Matrix4()),
     );
-    train.frustumCulled = false;
+    train.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 16).applyMatrix4(railway), 67);
+    const transform = new T.Matrix4();
     animate = (time) => {
       for (let i = 0; i < 8; i++) {
         const near = i < 4,
           x = (((time * 53.3 + i * 24.8) % 99.2) - 49.6) * (near ? 1 : -1);
-        train.setMatrixAt(i, pose(x, near ? 0.14 : -5.86, near ? 0 : 33).premultiply(railway));
+        train.setMatrixAt(
+          i,
+          transform.makeTranslation(x, near ? 0.14 : -5.86, near ? 0 : 33).premultiply(railway),
+        );
       }
       train.instanceMatrix.needsUpdate = true;
     };
@@ -410,8 +413,7 @@ export async function installRouteScenery(scene: T.Scene) {
         place(f, 0x16f0fc, 0, 2.48, 0.65, 0.68, 3.24, 0.22, true);
       }
     }
-  signs.install(scene);
-  if (vending.length) parts("Vendor", vending);
+  for (const f of vending) placeTokyo("Vendor", f);
   scene.add(new T.Mesh(batch.finish(), material));
   const bubble = bubbles(scene);
   let elapsed = 0;

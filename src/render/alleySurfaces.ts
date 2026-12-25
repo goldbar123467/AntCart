@@ -94,6 +94,7 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
   const mat = new T.ShaderMaterial({
     uniforms: {
       time: { value: 0 },
+      refractScene: { value: false },
       sceneColor: { value: null as T.FramebufferTexture | null },
       size: { value: new T.Vector2(1, 1) },
     },
@@ -103,7 +104,7 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     vertexShader: waterVertex,
     fragmentShader: `
    uniform float time;
-   uniform sampler2D sceneColor;uniform vec2 size;
+   uniform bool refractScene; uniform sampler2D sceneColor;uniform vec2 size;
    varying vec3 p;varying vec2 tex;
    void main(){
     float line=sin(p.x*.77+time*.96+p.z*.44)+sin(p.z*1.64-time*.79)+cos(p.x*.84+p.z*1.24+time*.52);
@@ -113,6 +114,11 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     ${
       glass
         ? `
+     if(!refractScene){
+       float wave=step(.92,fract(.27*p.y+.08*line-time*.35));
+       gl_FragColor=vec4(.07,.62,.84,alpha*(.13+.14*wave+.12*band));
+       return;
+     }
      vec2 st=gl_FragCoord.xy/size;
      vec2 off=vec2(sin(p.y*1.48+time+sin(p.z)),cos(p.x*.6+time*.84+line))*.010;
      vec3 refraction=texture2D(sceneColor,clamp(st+off,vec2(.001),vec2(.999))).rgb;
@@ -132,11 +138,24 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     const u = mat.uniforms;
     u.time.value = performance.now() * 0.001;
     if (!glass) return;
-    const size = renderer.getDrawingBufferSize(u.size.value);
+    u.refractScene.value = renderer.shadowMap.enabled;
+    if (!u.refractScene.value) {
+      if (u.sceneColor.value) {
+        u.sceneColor.value.dispose();
+        u.sceneColor.value = null;
+      }
+      return;
+    }
+    const target = renderer.getRenderTarget();
+    const size = target
+      ? u.size.value.set(target.width, target.height)
+      : renderer.getDrawingBufferSize(u.size.value);
     let tex = u.sceneColor.value as T.FramebufferTexture | null;
-    if (!tex || tex.image.width !== size.x || tex.image.height !== size.y) {
+    const colorSpace = target?.texture.colorSpace ?? T.NoColorSpace;
+    if (!tex || tex.image.width !== size.x || tex.image.height !== size.y || tex.colorSpace !== colorSpace) {
       tex?.dispose();
       tex = new T.FramebufferTexture(size.x, size.y);
+      tex.colorSpace = colorSpace;
       u.sceneColor.value = tex;
     }
     renderer.copyFramebufferToTexture(tex);
