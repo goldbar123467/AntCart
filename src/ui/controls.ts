@@ -123,6 +123,7 @@ export function installControls(o: Options) {
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;
+  let lastFill = -1;
   function pulse(ms: number) {
     if (
       haptic &&
@@ -158,8 +159,14 @@ export function installControls(o: Options) {
                 : "LAP " + (lap + 1)
               : "";
       if (title.textContent !== msg) title.textContent = msg;
-      bar.hidden = charge === 0 && boost <= 0;
-      bar.style.setProperty("--fill", String(boost > 0 ? Math.min(1, boost) : charge));
+      const empty = charge === 0 && boost <= 0;
+      if (empty && bar.hidden) return;
+      if (empty !== bar.hidden) bar.hidden = empty;
+      const fill = Math.round((boost > 0 ? Math.min(1, boost) : charge) * 256);
+      if (fill !== lastFill) {
+        bar.style.setProperty("--fill", String(fill / 256));
+        lastFill = fill;
+      }
       bar.classList.toggle("armed", charge >= 0.46 || boost > 0);
       const state =
         boost > 0 ? (driftCue > 0 ? "DRIFT BOOST" : "OVERDRIVE") : charge >= 0.46 ? "RELEASE" : "DRIFT";

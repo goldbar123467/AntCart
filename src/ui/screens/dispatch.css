@@ -173,6 +173,65 @@ body .dispatch-cover .ac-between__title {
   top: 1.25em;
   transform: skew(-6deg);
 }
+.dispatch-roll[data-prize]:not([data-prize=""])::before,
+.dispatch-roll[data-prize]:not([data-prize=""])::after {
+  display: none;
+}
+.dispatch-prize:not([hidden]) {
+  --paint: var(--acid);
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  background: var(--paint);
+  color: var(--ink);
+  margin: -0.15em 0 0.42em;
+  padding: 0.22em 1.38em 0.27em 0.47em;
+  text-transform: uppercase;
+  border-left: 0.25em solid currentColor;
+  transform: rotate(-1.3deg);
+  animation: prize-stamp 0.24s cubic-bezier(0.18, 0.8, 0.29, 1.35);
+}
+.dispatch-roll[data-prize="Mixtape 99"] .dispatch-prize {
+  --paint: #49149b;
+  color: #ffeb49;
+}
+.dispatch-roll[data-prize="Last Transfer"] .dispatch-prize {
+  --paint: #1ce9ce;
+}
+.dispatch-prize svg {
+  width: 2.8em;
+  height: 2.12em;
+  transform: rotate(-10deg);
+}
+.dispatch-prize::after {
+  content: "";
+  position: absolute;
+  right: 0.36em;
+  inset-block: 0;
+  width: 1.47em;
+  transform: skewX(-16deg);
+  background: repeating-linear-gradient(90deg, currentColor 0 0.36em, transparent 0.36em 0.56em);
+}
+.dispatch-award {
+  display: block;
+  font:
+    700 max(10px, 0.61em) / 1.2 Barlow,
+    sans-serif;
+  letter-spacing: 0.08em;
+}
+.dispatch-paint {
+  display: block;
+  font: var(--face);
+  font-size: max(15px, 1.41em);
+  line-height: 1;
+}
+@keyframes prize-stamp {
+  from {
+    transform: rotate(-4deg) scale(1.18);
+    opacity: 0.3;
+  }
+}
 .dispatch-roll {
   justify-content: flex-start;
 }

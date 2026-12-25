@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { inkPaint } from "./toon";
 import { attachFlightRig, disposeFlightRig } from "./flightRig";
+import type { Tier } from "./quality";
+import { districtPaint } from "../game/economy/districtPaint";
 import { loadAtlas } from "./atlas";
 import { batchRacer, mergeItem } from "./racerBatch";
 
@@ -22,6 +24,13 @@ interface RacerRig {
   rearRadius: number;
   lean: number;
   boost: number;
+  pending: boolean;
+  steer: number;
+  speed: number;
+  hit: number;
+  win: boolean;
+  mobile: boolean;
+  parts: ReturnType<typeof attachFlightRig>;
 }
 
 // Animation belongs to the renderer. None of these values affects physics.
@@ -34,7 +43,7 @@ function node(root: THREE.Object3D, name: string): THREE.Object3D {
   return part;
 }
 
-function tintPaint(rig: RacerRig, key: string, hex: number, replace = false) {
+function tintPaint(rig: RacerRig, key: string, hex: THREE.ColorRepresentation, replace = false) {
   const ink = rig.batch.inks.get(key);
   if (!ink) return;
   const c = new THREE.Color(hex);
@@ -118,14 +127,24 @@ export function createRacer(
   if (scarf) actor.push(scarf);
   const key = chassis + "-" + pilot + (distant ? "-AI" : "");
   const batch = batchRacer(kit, group, car, distant, actor, parts, key);
-  parts.pose = batch.pose;
+  parts.pose = batch.poseFlight;
   const rig: RacerRig = {
     wheels, steering, torso, head, scarf, feelers, batch,
+    pending: false, steer: 0, speed: 0, hit: 0, win: false, mobile: !!kit.userData.mobile, parts,
     frontRadius: [0.332, 0.281, 0.302, 0.344, 0.303][kartIndex] ?? 0.332,
     rearRadius: [0.385, 0.352, 0.469, 0.388, 0.365][kartIndex] ?? 0.385,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
     glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
   };
+  if (batch.lod) {
+    parts.distant = () => batch.lod!.getCurrentLevel() === 1;
+    // Animation ticks precede Three's camera-dependent LOD switch. Resolve
+    // a pending near pose even on the very first frame after an overtake.
+    const near = batch.lod.levels[0].object;
+    near.onBeforeRender = near.onBeforeShadow = () => {
+      if (rig.pending) poseDriver(rig);
+    };
+  }
   rigs.set(group, rig);
   poseWheels(rig, 0);
   batch.pose();
@@ -134,6 +153,17 @@ export function createRacer(
     rig.time = color % 5;
   }
   return group;
+}
+
+/** Preserve the full-detail player and the existing High cutoffs. At a touch
+ * viewport of 844 x 390 the distant model takes over around 65 pixels wide. */
+export function setRacerTier(group: THREE.Group, tier: Tier) {
+  const rig = rigs.get(group);
+  if (!rig?.batch.lod) return;
+  rig.parts.distantBubbles = tier === "low" ? 6 : tier === "medium" ? 12 : rig.parts.spray.instanceMatrix.count;
+  const full = rig.mobile ? 11 : 14;
+  const low = rig.mobile ? 8 : 9;
+  rig.batch.lod.levels[1].distance = tier === "high" ? full : tier === "medium" ? (full + low) / 2 : low;
 }
 
 /** Release all owned draw data. The kit atlas and flight materials outlive the preview. */
@@ -149,6 +179,19 @@ export function disposeRacer(group: THREE.Group): void {
   rigs.delete(group);
 }
 
+// Three contrasting channels survive the shadow band in the chase camera.
+// Keep tires, carbon, silhouette ink and screen-printed white details intact.
+function applyDistrictPaint(rig: RacerRig, [body, suit, rim]: (typeof districtPaint)[number]["inks"]) {
+  for (const key of ["Candy", "Fairing", "Sakura", "Scarlet", "Gold", "Solar", "Tip", "Hose", "Wire"])
+    tintPaint(rig, key, body);
+  for (const key of ["Jacket", "Shell", "Ghost", "Night", "Flame", "Ember", "Stripe", "Stop", "Heat", "Lace"])
+    tintPaint(rig, key, suit);
+  for (const key of ["Rim", "Chrome", "Band", "Tapes", "Lamp", "Spark"]) tintPaint(rig, key, rim);
+  // Only replace the printed lime region on atlas faces, keeping edge wear.
+  for (const key of ["Wing", "Vents", "Iris"]) tintPaint(rig, key, body, true);
+  tintPaint(rig, "Axle", rim, true);
+}
+
 export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
   const rig = rigs.get(group);
   if (!rig) return;
@@ -159,6 +202,8 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
   } else {
     rig.glow.removeFromParent();
   }
+  const paint = districtPaint.find(p => p.id === cosmetic);
+  if (paint) return applyDistrictPaint(rig, paint.inks);
   const tint = (key: string, hex: number) => tintPaint(rig, key, hex);
   switch (cosmetic) {
     case "livery-honeydew": paintBody(rig, 0x2df58e); break;
@@ -205,10 +250,24 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   rig.time += dt;
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
   rig.rearSpin = (rig.rearSpin - speed * dt / rig.rearRadius) % (2 * Math.PI);
+  rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
+  rig.steer = steer;
+  rig.speed = speed;
+  rig.hit = hit;
+  rig.win = win;
+  if (rig.batch.lod?.getCurrentLevel() === 1) {
+    rig.pending = true;
+    return;
+  }
+  poseDriver(rig);
+}
+
+function poseDriver(rig: RacerRig) {
+  rig.pending = false;
+  const { speed, steer, hit, win } = rig;
   const reaction = THREE.MathUtils.clamp(hit, 0, 1);
   const pace = Math.min(1, Math.abs(speed) / 26);
   const corner = steer * pace;
-  rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
   poseWheels(rig, steer);
   rig.steering.quaternion.setFromAxisAngle(steeringAxis, steer * 0.35);
   const t = rig.time;

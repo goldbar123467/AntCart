@@ -119,6 +119,17 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
       fog.far = T.MathUtils.lerp(original.far, 88, uniforms.wet.value);
     }
   }
+  // The world is drawn into an offscreen target. Warming up the canvas
+  // variants instead would compile a second set on the first race frame.
+  async function prepare(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
+    const previous = renderer.getRenderTarget();
+    try {
+      renderer.setRenderTarget(input);
+      await renderer.compileAsync(scene, camera);
+    } finally {
+      renderer.setRenderTarget(previous);
+    }
+  }
   function render(renderer: T.WebGLRenderer, camera: T.PerspectiveCamera) {
     renderer.setRenderTarget(input);
     renderer.render(scene, camera);
@@ -137,5 +148,5 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
     finish.dispose();
     quad.geometry.dispose();
   }
-  return { resize, update, render, dispose };
+  return { resize, update, prepare, render, dispose };
 }

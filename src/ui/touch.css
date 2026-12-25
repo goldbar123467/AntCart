@@ -201,6 +201,33 @@ body .ac-pause .ac-options-panel__toggles {
     color: var(--ice);
     font-size: 19px;
   }
+
+  .overlay .pad [data-pad="item"]:not(.loaded) {
+    color: #cec5ee;
+    border-color: #bcaed7;
+    background: #100a2477;
+  }
+  .overlay .pad [data-pad="item"].loaded {
+    color: var(--hue);
+    border-color: currentColor;
+    background: #0e0626f5;
+  }
+  .overlay .pad [data-pad="item"].loaded span {
+    color: white;
+    font-size: 11px;
+  }
+  .overlay .pad [data-pad="item"] svg {
+    display: block;
+    height: calc(var(--base) * 0.55);
+    width: calc(var(--base) * 0.55);
+  }
+  .overlay .pad [data-pad="item"].pressed {
+    background: white;
+    color: var(--ink);
+  }
+  .overlay .pad [data-pad="item"].pressed span {
+    color: var(--ink);
+  }
   .overlay .pad [data-pad="cycle"] {
     width: 50px;
     height: 50px;
@@ -267,8 +294,25 @@ body .ac-pause .ac-options-panel__toggles {
   body .ac-pause .ac-options-panel {
     padding: 6px;
   }
+  body .arcade-hud {
+    left: var(--tl);
+    top: var(--tt);
+  }
+  body .coin-hud {
+    top: calc(var(--tt) + 51px);
+    left: var(--tl);
+    width: 64px;
+    justify-content: center;
+    font:
+      700 12px/1 Barlow,
+      sans-serif;
+    padding: 4px 5px;
+  }
+  body .coin-hud .coin-hud__icon {
+    font-size: 14px;
+  }
   body .mini-map {
-    top: calc(var(--tt) + 64px);
+    top: calc(var(--tt) + 84px);
     bottom: auto;
     left: var(--tl);
     width: clamp(68px, 16vh, 120px);
@@ -278,16 +322,41 @@ body .ac-pause .ac-options-panel__toggles {
     right: calc(var(--tr) + 68px);
     top: var(--tt);
     bottom: auto;
-    width: 86px;
+    width: clamp(106px, 21vh, 148px);
+    gap: 5px;
+    background: #100920e8;
+    padding: 0 9px 8px;
+    -webkit-text-stroke: 0;
+    text-shadow: none;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
   }
-  /* A long achievement message used to hide the speedometer for four seconds.
-     Only show the earned title in the space below it while driving. */
+  body .speed-gauge .speed-value {
+    font-size: clamp(38px, 9.9vh, 59px);
+  }
+  body .speed-gauge .speed-unit {
+    font-size: clamp(15px, 3.7vh, 20px);
+  }
+  body .speed-gauge::before,
+  body .speed-gauge::after {
+    height: 5px;
+  }
+  body .speed-gauge::before {
+    background: #605379;
+  }
+  body .speed-gauge::after {
+    background: repeating-linear-gradient(90deg, var(--ice) 0px 9px, transparent 9px 11px);
+  }
+  /* Achievements share a line with the coin tally. Both stay outside the
+     glider, train and road-sign sightline, even under boost. */
   body[data-phase="race"] .ac-toast {
-    top: calc(var(--tt) + 72px);
-    right: var(--tr);
+    top: calc(var(--tt) + 51px);
+    left: calc(var(--tl) + 71px);
+    right: auto;
     scale: 1;
-    padding: 4px 8px;
-    max-width: min(28vw, 200px);
+    padding: 2px 6px;
+    max-width: min(18vw, 166px);
+    transform: none;
     gap: 3px;
     font-size: 14px;
     align-items: center;
@@ -314,7 +383,7 @@ body .ac-pause .ac-options-panel__toggles {
     width: 22vw;
   }
   .live-meters {
-    top: calc(var(--tt) + 69px);
+    top: calc(var(--tt) + 84px);
     left: calc(var(--tl) + clamp(68px, 16vh, 120px) + 6px);
     font-size: 10px;
   }
@@ -322,9 +391,6 @@ body .ac-pause .ac-options-panel__toggles {
     top: var(--tt);
     left: 50%;
     font-size: clamp(14px, 4vh, 19px);
-  }
-  body .combat {
-    top: calc(var(--tt) + 57px) !important;
   }
 }
 @media (pointer: coarse) and (max-height: 520px) {
@@ -370,14 +436,11 @@ body .ac-pause .ac-options-panel__toggles {
   body .ac-pause .ac-options-toggle {
     padding: 0;
   }
-  body .mini-map {
-    top: calc(var(--tt) + 76px);
-    left: var(--tl);
-  }
 }
 @media (pointer: coarse) and (min-height: 501px) and (min-width: 676px) {
-  body[data-phase="race"] .ac-toast {
-    top: calc(var(--tt) + 108px);
+  body[data-phase="race"] .ac-toast,
+  body .coin-hud {
+    top: calc(var(--tt) + 76px);
   }
   body .mini-map,
   body .live-meters {

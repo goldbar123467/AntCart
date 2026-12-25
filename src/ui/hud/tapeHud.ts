@@ -22,27 +22,38 @@ export function tapeHud(hud: HTMLElement, lap: LapTape) {
     pb = hud.querySelector("span")!,
     gap = hud.querySelector<HTMLElement>(".tape-gap")!;
   let last = -2,
-    priorLap = -1;
+    priorLap = -1,
+    priorBest = -1;
   function frame(distance: number, index: number, left: number) {
     if (last === lap.ticks && priorLap === index && left > 15) return;
     last = lap.ticks;
-    priorLap = index;
+    if (index !== priorLap) {
+      priorLap = index;
+      lapId.textContent = "LAP " + Math.min(3, index + 1) + " / 3";
+    }
     timer.textContent = lapClock(lap.elapsed);
-    lapId.textContent = "LAP " + Math.min(3, index + 1) + " / 3";
-    pb.textContent = lap.best ? "PB " + lapClock(lap.best.ticks / HZ) : "REC  ●";
-    gap.classList.remove("faster", "slower");
-    if (left <= 15) gap.textContent = Math.ceil(left) + " S LEFT";
-    else if (lap.ticks < 0) gap.textContent = "START AT STRIPE";
+    const best = lap.best?.ticks ?? 0;
+    if (priorBest !== best) {
+      pb.textContent = best ? "PB " + lapClock(best / HZ) : "REC  ●";
+      priorBest = best;
+    }
+    let cue = "RECORDING",
+      tone = "";
+    if (left <= 15) cue = Math.ceil(left) + " S LEFT";
+    else if (lap.ticks < 0) cue = "START AT STRIPE";
     else if (index > 0 && lap.elapsed < 2.3) {
       const previous = lap.times[index - 1];
       const record = !!lap.best && previous === lap.best.ticks / HZ;
-      gap.textContent = (record ? "PB  " : "LAP  ") + lapClock(previous);
-      gap.classList.toggle("faster", record);
+      cue = (record ? "PB  " : "LAP  ") + lapClock(previous);
+      if (record) tone = "faster";
     } else if (lap.best) {
       const seconds = lap.elapsed - splitTime(lap.best, distance);
-      gap.textContent = (seconds > 0 ? "+" : "") + seconds.toFixed(2) + " S   /   TAPE";
-      gap.classList.add(seconds > 0 ? "slower" : "faster");
-    } else gap.textContent = "RECORDING";
+      cue = (seconds > 0 ? "+" : "") + seconds.toFixed(2) + " S   /   TAPE";
+      tone = seconds > 0 ? "slower" : "faster";
+    }
+    if (gap.textContent !== cue) gap.textContent = cue;
+    const style = tone ? "tape-gap " + tone : "tape-gap";
+    if (gap.className !== style) gap.className = style;
   }
   function results(el: HTMLElement, retired: boolean) {
     el.querySelector(".ac-results__title")!.textContent = retired
@@ -81,8 +92,9 @@ export function draftCue() {
     label = meter.querySelector("strong")!;
   document.body.appendChild(meter);
   return (amount: number) => {
-    meter.hidden = amount < 0.08;
-    if (meter.hidden) return;
+    const empty = amount < 0.08;
+    if (meter.hidden !== empty) meter.hidden = empty;
+    if (empty) return;
     const ready = amount >= 0.999;
     meter.classList.toggle("ready", ready);
     bar.style.transform = "scaleX(" + amount + ")";

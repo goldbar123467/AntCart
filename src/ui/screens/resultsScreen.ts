@@ -18,6 +18,8 @@ export interface ResultsData {
   lapTimes?: readonly number[];
   trialTimes?: readonly number[];
   tapeBest?: number;
+  /** Set only for the race that first unlocks a circuit livery. */
+  paintPrize?: string;
 }
 
 export interface ResultsScreenOptions {

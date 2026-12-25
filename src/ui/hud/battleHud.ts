@@ -8,56 +8,99 @@ const shapes = [
   '<path d="M24 3L42 10L38 31L24 45L10 31L6 10Z"/><path fill="#17112a" d="M24 10L35 14L32 28L24 37Z"/>',
   '<path d="M6 6H18V28Q24 39 30 28V6H42V29Q26 59 6 29Z"/><path fill="#17112a" d="M4 13H44V17H4Z"/>',
 ];
+
+// The same six die cuts are printed on the slot, the fire key and live timers.
+const symbols = shapes.map(
+  (shape) => '<svg aria-hidden="true" viewBox="0 0 48 48" fill="currentColor">' + shape + "</svg>",
+);
+const effects = ["Speed burst", "Seek ahead", "Drop slick", "Pulse blast", "Block hit", "Pull + phase"];
+
+function effectTimer(host: HTMLElement, id: number) {
+  const el = document.createElement("span");
+  el.style.color = items[id].color;
+  el.title = items[id].name;
+  el.innerHTML = symbols[id] + "<b></b>";
+  el.hidden = true;
+  host.appendChild(el);
+  const timer = el.querySelector("b")!;
+  let ticks = 0;
+  return (seconds: number) => {
+    const next = Math.max(0, Math.ceil(seconds * 10));
+    if (next === ticks) return;
+    if (!next || !ticks) el.hidden = next === 0;
+    if (next) timer.textContent = (next / 10).toFixed(1);
+    ticks = next;
+  };
+}
+
 export function battleHud() {
   const el = document.createElement("aside");
   el.className = "combat";
   el.hidden = true;
   el.innerHTML =
-    '<div class="item-badge"></div><div class="buffs"></div><strong class="rail-warn" hidden>Express train &nbsp; / &nbsp; Clear center</strong>';
+    '<div class="item-badge" hidden><i></i><div><strong></strong><small></small></div><b></b></div><div class="buffs"></div><strong class="rail-warn" hidden></strong>';
   document.body.appendChild(el);
-  const slot = el.children[0] as HTMLElement,
-    chips = el.children[1],
-    rail = el.children[2] as HTMLElement;
-  let prev = "";
+  const slot = el.querySelector<HTMLElement>(".item-badge")!,
+    icon = slot.querySelector("i")!,
+    name = slot.querySelector("strong")!,
+    effect = slot.querySelector("small")!,
+    stock = slot.querySelector("b")!,
+    chips = el.querySelector<HTMLElement>(".buffs")!,
+    rail = el.querySelector<HTMLElement>(".rail-warn")!;
+  const nitro = effectTimer(chips, 0),
+    shield = effectTimer(chips, 4),
+    phase = effectTimer(chips, 5);
+  let selected = -1,
+    amount = 0,
+    danger = 0;
+  let fire: HTMLElement | null = null;
+  function paintKey() {
+    if (!fire) return;
+    const info = items[selected];
+    fire.classList.toggle("loaded", !!info);
+    fire.setAttribute("aria-label", info ? "Fire " + info.name : "Item slot empty");
+    fire.style.setProperty("--hue", info?.color ?? "var(--ice)");
+    fire.querySelector("strong")!.innerHTML = info ? symbols[selected] : "ITEM";
+    fire.querySelector("span")!.textContent = info ? "FIRE" : "EMPTY";
+  }
   return {
     show() {
       el.hidden = false;
+      // Touch controls mount after the inventory is first read.
+      if (!fire) {
+        fire = document.querySelector<HTMLElement>("[data-pad=item]");
+        paintKey();
+      }
     },
     hide() {
       el.hidden = true;
     },
     select(id: number, count: number) {
+      if (id === selected && count === amount) return;
+      const changed = id !== selected;
+      selected = id;
+      amount = count;
+      if (changed) paintKey();
       slot.hidden = id < 0;
       if (id < 0) return;
-      const info = items[id];
-      slot.style.setProperty("--hue", info.color);
-      slot.innerHTML =
-        '<svg viewBox="0 0 48 48" fill="currentColor">' +
-        shapes[id] +
-        "</svg><div>" +
-        info.name +
-        "<small>SPACE &nbsp; USE &nbsp; / &nbsp; Q &nbsp; NEXT</small></div><b>×" +
-        count +
-        "</b>";
+      if (changed) {
+        const info = items[id];
+        slot.style.setProperty("--hue", info.color);
+        icon.innerHTML = symbols[id];
+        name.textContent = info.name;
+        effect.textContent = effects[id];
+      }
+      stock.textContent = "×" + count;
     },
     frame(r: Fighter, warn: boolean, right: boolean) {
-      const next = [
-        [0, r.nitro],
-        [4, r.shield],
-        [5, r.phase],
-      ]
-        .filter(([, n]) => n > 0)
-        .map(
-          ([i, n]) =>
-            '<span style="color:' + items[i].color + '">' + items[i].name + " " + n.toFixed(1) + "</span>",
-        )
-        .join("");
-      if (next !== prev) {
-        prev = next;
-        chips.innerHTML = next;
-      }
+      nitro(r.nitro);
+      shield(r.shield);
+      phase(r.phase);
+      const warning = warn ? (right ? 2 : 1) : 0;
+      if (warning === danger) return;
+      danger = warning;
       rail.hidden = !warn;
-      if (warn) rail.textContent = right ? "Express train  /  Clear right" : "Express train  /  Clear center";
+      if (warn) rail.textContent = right ? "Train / Clear right" : "Train / Clear center";
     },
   };
 }

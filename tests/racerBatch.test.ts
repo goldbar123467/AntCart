@@ -8,7 +8,7 @@ import { Battle } from "../src/game/simulation/battle";
 import { createFlightState } from "../src/game/simulation/flight";
 import { createItem } from "../src/render/armory";
 import { animateFlightRig } from "../src/render/flightRig";
-import { animateRacer, createRacer, disposeRacer, equipRacer } from "../src/render/karts";
+import { animateRacer, createRacer, disposeRacer, equipRacer, setRacerTier } from "../src/render/karts";
 import { MAX_JOINTS, MAX_PAINTS } from "../src/render/toon";
 
 let kit: T.Group;
@@ -55,6 +55,81 @@ describe("racer and effect draw budgets", () => {
       const front = pose.joints.value[1].clone();
       animateRacer(kart, 1 / 60, 25, 0.7, 1, 0, false);
       expect(front.equals(pose.joints.value[1])).toBe(false);
+      // Verify the tighter folded bound against rendered vertices after a
+      // boost/steer pose, including the tipped antennae and both exhausts.
+      const { start, count } = geometry.drawRange;
+      const point = new T.Vector3();
+      const bounds = geometry.boundingSphere!;
+      let extent = 0;
+      for (let j = start; j < start + count; ++j) {
+        const i = geometry.index!.getX(j);
+        point.fromBufferAttribute(geometry.attributes.position, i).applyMatrix4(pose.joints.value[data.getX(i)]);
+        extent = Math.max(extent, point.distanceTo(bounds.center));
+      }
+      expect(extent).toBeLessThan(bounds.radius);
+      disposeRacer(kart);
+    }
+  });
+
+  it("uses camera hysteresis, keeps joint time across passes and preserves all player detail", () => {
+    const player = createRacer(kit);
+    const rival = createRacer(kit, 0x00bbff);
+    const lod = rival.children[0] as T.LOD;
+    const camera = new T.PerspectiveCamera();
+    const mesh = lod.levels[0].object as T.Mesh;
+    const joints = inspect(mesh).joints.value;
+    const initial = joints[1].clone();
+    function at(distance: number) {
+      camera.position.z = distance;
+      camera.updateMatrixWorld();
+      lod.update(camera);
+      return lod.getCurrentLevel();
+    }
+    const count = (player.children[0] as T.Mesh).geometry.drawRange.count;
+    setRacerTier(player, "low");
+    setRacerTier(rival, "low");
+    expect(at(11)).toBe(1);
+    expect(at(8.6)).toBe(1);
+    const motion = createFlightState();
+    motion.prop = 1;
+    for (const car of [rival, player]) {
+      animateFlightRig(car, motion, 1 / 60, 27);
+      animateRacer(car, 1 / 60, 27, 0.4, 0, 0, false);
+    }
+    expect((rival.getObjectByName("HydroBubbles") as T.InstancedMesh).count).toBe(6);
+    expect((player.getObjectByName("HydroBubbles") as T.InstancedMesh).count).toBe(18);
+    expect(joints[1].equals(initial)).toBe(true);
+    expect(at(8)).toBe(0);
+    mesh.onBeforeRender({} as T.WebGLRenderer, new T.Scene(), camera, mesh.geometry, mesh.material as T.Material, new T.Group());
+    expect(joints[1].equals(inspect(player.children[0] as T.Mesh).joints.value[1])).toBe(true);
+    expect(at(8.6)).toBe(0);
+    expect(at(11)).toBe(1);
+    setRacerTier(rival, "high");
+    expect(at(11)).toBe(0);
+    motion.prop = 0;
+    animateFlightRig(player, motion, 1 / 60, 27);
+    expect((player.children[0] as T.Mesh).geometry.drawRange.count).toBe(count);
+    disposeRacer(rival);
+    disposeRacer(player);
+  });
+
+  it("distinguishes every district wrap on all chassis and restores original inks", () => {
+    for (let i = 0; i < 5; ++i) {
+      const racer = createRacer(kit, undefined, i % 4, i);
+      const inks = inspect(racer.children[0] as T.Mesh).inks.value;
+      const initial = inks.map(v => v.clone());
+      const colors = new Set<string>();
+      for (const patch of ["sushi", "stereo", "transfer"]) {
+        equipRacer(racer, "trophy-" + patch);
+        const changed = inks.filter((v, n) => !v.equals(initial[n]));
+        expect(changed.length).toBeGreaterThan(5);
+        expect(new Set(changed.map(v => v.toArray().slice(0, 3).join(","))).size).toBe(3);
+        colors.add(JSON.stringify(inks));
+      }
+      expect(colors.size).toBe(3);
+      equipRacer(racer, null);
+      expect(inks).toEqual(initial);
+      disposeRacer(racer);
     }
   });
 

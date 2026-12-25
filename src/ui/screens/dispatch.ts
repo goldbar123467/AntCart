@@ -11,6 +11,13 @@ const seal = `<svg aria-hidden="true" viewBox="0 0 92 86" fill="currentColor">
 <path d="M11 37 1 52 13 72 41 84 37 74 18 64ZM81 37 91 52 79 72 51 84 55 74 74 64Z"/>
 </svg>`;
 
+// A stolen enamel can, punched out of the top of a first-clear ticket.
+const enamelCan = `<svg aria-hidden="true" viewBox="0 0 64 48" fill="currentColor">
+<path d="M9 17H37L36 43H10ZM10 15L15 9H31L36 15ZM19 7V2H28V7ZM9 45H37V48H9Z"/>
+<path fill="var(--paint)" d="M18 20L31 23L18 32L27 33L13 40L18 34L13 32L24 25L16 26Z"/>
+<path d="M31 4L53 0L39 5L62 9L32 7ZM45 12L60 18L42 15Z"/>
+</svg>`;
+
 function panel(tag: string, cls: string, text = "") {
   const n = document.createElement(tag);
   n.className = cls;
@@ -39,11 +46,24 @@ export function dispatchSlip(card: HTMLElement, headline: HTMLElement, eyebrow: 
   const note = panel("div", "dispatch-note");
   for (const n of [mark, route, headline, eyebrow, summary, splits, note]) cover.appendChild(n);
   const roll = panel("div", "dispatch-roll");
+  const prize = panel("div", "dispatch-prize");
+  const paint = panel("b", "dispatch-paint");
+  prize.hidden = true;
+  prize.innerHTML = enamelCan;
+  const copy = panel("div", "dispatch-paint-copy");
+  copy.appendChild(panel("span", "dispatch-award", "Paint unlocked"));
+  copy.appendChild(paint);
+  prize.appendChild(copy);
+  roll.appendChild(prize);
   card.appendChild(cover);
   card.appendChild(roll);
 
   function setRace(d: ResultsData) {
     const trial = !!d.trialTimes;
+    const unlocked = d.paintPrize ?? "";
+    roll.dataset.prize = unlocked;
+    paint.textContent = unlocked;
+    prize.hidden = !unlocked;
     route.textContent = [d.circuit, trial ? d.mode : null].filter(Boolean).join(" / ");
     const times = d.trialTimes ?? d.lapTimes ?? [];
     const fastest = Math.min(...times);

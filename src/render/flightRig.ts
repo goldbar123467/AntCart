@@ -40,6 +40,7 @@ function halfWing(kit: THREE.Group, index: number, side: number) {
 
 const segments = 6;
 const ribbons = 6;
+const bubbleCount = 18;
 const effectsPaint = new THREE.MeshBasicMaterial({
   vertexColors: true,
   side: THREE.DoubleSide,
@@ -105,6 +106,8 @@ interface FlightRig {
   wing: boolean;
   prop: boolean;
   pose?: () => void;
+  distant?: () => boolean;
+  distantBubbles: number;
   wings: ReturnType<typeof halfWing>[];
   fan: THREE.Group;
   spray: THREE.InstancedMesh;
@@ -121,7 +124,7 @@ export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex:
   if (cached) return cached;
   const wings = [halfWing(kit, kartIndex, -1), halfWing(kit, kartIndex, 1)];
   const fan = hinge(component(kit, "Hydro"));
-  const spray = new THREE.InstancedMesh(bubble, effectsPaint, 18);
+  const spray = new THREE.InstancedMesh(bubble, effectsPaint, bubbleCount);
   spray.name = "HydroBubbles";
   spray.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   spray.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.84, 2.55), 2.4);
@@ -135,7 +138,7 @@ export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex:
   // Panel and fan pivots feed the shared vertex palette, only trails need a separate draw.
   const rig: FlightRig = {
     wings, fan, spray, wind: stream, flight, dive, matrix: new THREE.Matrix4(),
-    time: 0, wing: false, prop: false,
+    time: 0, wing: false, prop: false, distantBubbles: bubbleCount,
   };
   rigs.set(racer, rig);
   return rig;
@@ -146,6 +149,9 @@ function wingPose(rig: FlightRig, state: FlightState, speed: number): void {
   const outer = 1 - THREE.MathUtils.smoothstep(state.wing, 0.21, 1);
   const pressure = Math.min(1, Math.abs(speed) / 33) * THREE.MathUtils.smoothstep(state.wing, 0.64, 1);
   rig.wind.mesh.visible = pressure > 0.04;
+  // Retain one white and one cyan ribbon per distant tip at reduced tiers.
+  const strips = rig.distantBubbles < bubbleCount && rig.distant?.() ? 2 : 3;
+  rig.wind.mesh.geometry.setDrawRange(0, 2 * strips * segments * 6);
   let v = 0;
   for (const wing of rig.wings) {
     const sign = wing.side;
@@ -155,7 +161,7 @@ function wingPose(rig: FlightRig, state: FlightState, speed: number): void {
     const tip = wing.tip.copy(wing.socket)
       .applyQuaternion(wing.outer.quaternion).add(wing.outer.position)
       .applyQuaternion(wing.inner.quaternion).add(wing.inner.position);
-    for (let j = 0; j < 3; j++) {
+    for (let j = 0; j < strips; j++) {
       const phase = rig.time * 17 + j * 2.1 + sign;
       const sweep = (2.33 - j * 0.54 + 0.23 * Math.sin(phase)) * pressure;
       for (let i = 0; i <= segments; i++) {
@@ -180,6 +186,7 @@ function hydroPose(rig: FlightRig, state: FlightState, dt: number, speed: number
   rig.fan.position.z = 1.505 - 0.413 * (1 - opening);
   rig.fan.rotation.z = (rig.fan.rotation.z + dt * (11 + Math.abs(speed) * 0.83)) % (Math.PI * 2);
   const pace = Math.min(Math.abs(speed) / 32, 1);
+  rig.spray.count = rig.distant?.() ? rig.distantBubbles : bubbleCount;
   for (let i = 0; i < rig.spray.count; ++i) {
     const age = (rig.time * (0.97 + 0.73 * pace) + i * 0.618) % 1;
     const radius = opening * (0.037 + 0.061 * (i % 4) / 3) * Math.sin(age * Math.PI);

@@ -4,10 +4,16 @@ export function createFx(scene: THREE.Scene) {
   const count = 190;
   const mesh = new THREE.InstancedMesh(
     new THREE.OctahedronGeometry(1),
-    new THREE.MeshBasicMaterial({ toneMapped: false }),
+    // r176 remembers the last explicit material precision. Keep world-space
+    // spark positions stable across the mediump lens and the first pickup.
+    new THREE.MeshBasicMaterial({ toneMapped: false, precision: "highp" }),
     count,
   );
   mesh.frustumCulled = false;
+  // Three chooses the instanced-color shader at compile time. Install its
+  // attribute before warm-up, even if the first pickup is a lap away.
+  mesh.setColorAt(0, new THREE.Color());
+  mesh.instanceColor!.setUsage(THREE.DynamicDrawUsage);
   scene.add(mesh);
   const sparks = Array.from({ length: count }, () => ({
     t: 0,
@@ -73,6 +79,10 @@ export function createFx(scene: THREE.Scene) {
       mesh.visible = i > 0;
       mesh.count = i;
       if (i) {
+        mesh.instanceMatrix.clearUpdateRanges();
+        mesh.instanceColor!.clearUpdateRanges();
+        mesh.instanceMatrix.addUpdateRange(0, i * 16);
+        mesh.instanceColor!.addUpdateRange(0, i * 3);
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor!.needsUpdate = true;
       }

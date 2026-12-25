@@ -20,7 +20,8 @@ import * as CANNON from "cannon-es";
 
 import { createArcadeKartState, stepArcadeKart, type ArcadeKartState } from "./game/arcadeKart";
 import { createRaceState } from "./game/raceState";
-import { getSpeedGaugeState } from "./game/speedGauge";
+import { SPEED_GAUGE_MAX_MPS } from "./game/speedGauge";
+import { raceMeters } from "./ui/hud/raceMeters";
 import { grid, tune, loadBuild, circuits } from "./game/simulation/roster";
 
 import { createFinishLineGroup } from "./game/finishLine";
@@ -40,6 +41,7 @@ import { createResultsScreen, computeCoinsEarned, type ResultsData } from "./ui/
 import { createBetweenRacesScreen, type StandingRow } from "./ui/screens/betweenRacesScreen";
 import { createStoreScreen } from "./ui/screens/storeScreen";
 import { addCoins } from "./game/economy/currency";
+import { awardFinishPaint, restoreFinishPaint } from "./game/economy/districtPaint";
 import {
   createCoinPlacements,
   createCoinStates,
@@ -79,7 +81,7 @@ interface Checkpoint {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { releaseGraph, capPrintedTextures } from "./render/dispose";
-import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer } from "./render/karts";
+import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, setRacerTier } from "./render/karts";
 import { createWorld } from "./render/world";
 import {
   bank as tiltAt,
@@ -168,6 +170,7 @@ let bestLap = Infinity;
 const lapTimes: number[] = [];
 const drive = driveAudio();
 upgradeArmory();
+restoreFinishPaint();
 
 type SfxKind =
   | "winglock"
@@ -401,6 +404,7 @@ let boostTimer = 0;
 const hud = createHud();
 const minimap = createMiniMap();
 const speedGauge = createSpeedGauge();
+const meters = raceMeters(hud, speedGauge, totalRaceLaps);
 
 const coinHud = createCoinHud();
 
@@ -500,6 +504,7 @@ screenManager.register("paused", pauseScreen);
 
 const shadowPass = groundShadows(scene, cars, [traversal, ...aiRacers.map((a) => a.surface)]);
 const graphicsManager = graphics(renderer.getContext(), touchDevice, (tier, scale) => {
+  for (const ai of aiRacers) setRacerTier(ai.group, tier);
   renderer.shadowMap.enabled = tier === "high";
   if (!renderer.shadowMap.enabled && sunLight.shadow.map) {
     sunLight.shadow.map.dispose();
@@ -712,7 +717,7 @@ const printLimit = capPrintedTextures(scene, touchDevice ? 1024 : 2048);
 const gridBodies = [kart, ...aiRacers.map((r) => r.group)];
 const deployed = { ...traversal.motion, wing: 1, prop: 1 };
 for (const body of gridBodies) animateFlightRig(body, deployed, 0, 31);
-await renderer.compileAsync(scene, camera);
+await lensEffects.prepare(renderer, camera);
 for (const body of gridBodies) animateFlightRig(body, traversal.motion, 0, 0);
 lastTime = performance.now();
 
@@ -749,12 +754,19 @@ window.addEventListener("resize", () => {
 
 let accumulator = 0,
   firstFrame = true;
-let lastHUD = "",
-  cameraPhase = "";
+let cameraPhase = "";
+let resumeFrame = true;
+document.addEventListener("visibilitychange", () => {
+  resumeFrame = true;
+});
 renderer.setAnimationLoop((time) => {
-  const dt = Math.max(0, Math.min(0.09, (time - lastTime) / 1000));
+  // Clamp only the simulation clock. A slow real frame must remain visible
+  // to the profiling overlay even when physics skips the elapsed time.
+  const frameDuration = resumeFrame ? 0 : Math.max(0, (time - lastTime) / 1000);
+  const dt = Math.min(0.09, frameDuration);
   lastTime = time;
   if (document.hidden) return;
+  resumeFrame = false;
   if (screenManager.current === "race" && raceUI.portrait()) {
     document.querySelector("#loading")?.remove();
     return;
@@ -762,7 +774,7 @@ renderer.setAnimationLoop((time) => {
   renderer.info.reset();
   if (screenManager.current === "trackSelect") {
     garage.render(renderer, dt);
-    graphicsManager.frame(dt, true, renderer.info.render.calls, renderer.info.render.triangles);
+    graphicsManager.frame(frameDuration, true, renderer.info.render.calls, renderer.info.render.triangles);
     document.querySelector("#loading")?.remove();
     return;
   }
@@ -835,13 +847,19 @@ renderer.setAnimationLoop((time) => {
     updateSpeedGauge();
     raceUI.frame(countdown, drift.charge, boostTimer, simTime, lapCue, raceState.lap, chargeCue);
   }
-  drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, traversal.mode);
+  drive.update(
+    Math.min(1, Math.abs(raceState.speed) / SPEED_GAUGE_MAX_MPS),
+    racing,
+    paused,
+    raceState.lap,
+    traversal.mode,
+  );
   boxBatch?.(kart.position);
   coinBatch?.(kart.position);
   shadowPass(renderer.shadowMap.enabled);
   lensEffects.render(renderer, camera);
   graphicsManager.frame(
-    dt,
+    frameDuration,
     racing && countdown <= 0,
     renderer.info.render.calls,
     renderer.info.render.triangles,
@@ -1970,23 +1988,7 @@ function updateHud() {
     return;
   }
   drawWake(tactics.wake);
-  const rank = place(player, aiRacers);
-  const html =
-    "<b>" +
-    formatPlacement(rank) +
-    "</b><div><strong>LAP " +
-    Math.min(totalRaceLaps, raceState.lap + 1) +
-    " / " +
-    totalRaceLaps +
-    "</strong><span>" +
-    formatRaceTime(Math.ceil(raceTimeSeconds)) +
-    " &nbsp; · &nbsp; " +
-    Math.floor(score) +
-    " PTS</span></div>";
-  if (html !== lastHUD) {
-    hud.innerHTML = html;
-    lastHUD = html;
-  }
+  meters.updateHud(place(player, aiRacers), raceState.lap, raceTimeSeconds, score);
 }
 
 function updateMiniMap(): void {
@@ -2030,10 +2032,7 @@ function updateMiniMap(): void {
 }
 
 function updateSpeedGauge(): void {
-  const gauge = getSpeedGaugeState(raceState.speed);
-  speedGauge.style.setProperty("--speed", `${gauge.ratio}`);
-  speedGauge.querySelector(".speed-value")!.textContent = gauge.valueText;
-  speedGauge.querySelector(".speed-unit")!.textContent = gauge.unitText;
+  meters.updateSpeed(raceState.speed);
 }
 
 function createHud(): HTMLDivElement {
@@ -2352,6 +2351,7 @@ function finishRace() {
   }
   if (!data.retired) {
     recordFor(circuitKey, { place: data.placement, time: data.time });
+    data.paintPrize = awardFinishPaint(trackId);
     addCoins(computeCoinsEarned(data));
     unlockAchievement("first-crumb");
     if (data.placement === 1) unlockAchievement("mandible");

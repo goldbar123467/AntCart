@@ -1,3 +1,4 @@
+import { movingFleet } from "./alleyBatches";
 import * as T from "three";
 import { buildExpress } from "./alleyExpress";
 import { Batch, pose, ink, model } from "./alleyGeometry";
@@ -84,12 +85,6 @@ export function installRouteScenery(
       new T.Color(col),
       lit,
     );
-  function parts(name: string, locations: T.Matrix4[]) {
-    const mesh = new T.InstancedMesh(model(kit.getObjectByName(name)!), material, locations.length);
-    locations.forEach((m, i) => mesh.setMatrixAt(i, m));
-    scene.add(mesh);
-    return mesh;
-  }
   const rand = mulberry32(2243),
     vending: T.Matrix4[] = [],
     crates: T.Matrix4[] = [];
@@ -368,22 +363,13 @@ export function installRouteScenery(
         place(railway, 0xffb74a, x, level + 0.06, z + 4.3, 2, 0.13, 0.47, true);
       }
     }
-    const train = parts(
-      "Express",
-      Array.from({ length: 8 }, () => new T.Matrix4()),
-    );
-    train.boundingSphere = new T.Sphere(new T.Vector3(0, 0, 16).applyMatrix4(railway), 67);
-    const transform = new T.Matrix4();
+    const train = movingFleet(scene, material, model(kit.getObjectByName("Express")!), "Crossing trains", 8);
     animate = (time) => {
       for (let i = 0; i < 8; i++) {
         const near = i < 4,
           x = (((time * 53.3 + i * 24.8) % 99.2) - 49.6) * (near ? 1 : -1);
-        train.setMatrixAt(
-          i,
-          transform.makeTranslation(x, near ? 0.14 : -5.86, near ? 0 : 33).premultiply(railway),
-        );
+        train.poses[i].makeTranslation(x, near ? 0.14 : -5.86, near ? 0 : 33).premultiply(railway);
       }
-      train.instanceMatrix.needsUpdate = true;
     };
   }
   for (let d = water.start + 14; d < water.end - 14; d += 14)

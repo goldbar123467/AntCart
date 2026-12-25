@@ -1,14 +1,18 @@
+/* Keep the lane markers clear. The item, its action and the active timers
+   share a die cut and a hue with the touch fire key. */
 .combat {
   position: fixed;
-  left: 50%;
-  bottom: 10.2vh;
-  transform: translateX(-50%) skew(-8deg);
+  right: max(2.7vw, 30px);
+  bottom: max(137px, 17vh);
   z-index: 8;
-  color: white;
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: white;
   text-transform: uppercase;
   font: var(--face);
-  font-size: clamp(15px, 2.75vh, 32px);
+  font-size: clamp(16px, 2.65vh, 28px);
 }
 .combat [hidden],
 .combat[hidden],
@@ -16,69 +20,122 @@ body.no-hud .combat {
   display: none;
 }
 .item-badge {
+  background: #100920f5;
   display: flex;
   align-items: center;
-  background: #0f081ff5;
+  gap: 0.48em;
+  padding: 0.22em 0.56em 0.22em 0;
+  border-bottom: 0.13em solid var(--hue);
+  transform: skewX(-8deg);
   white-space: nowrap;
-  border-bottom: 0.16em solid var(--hue);
-  gap: 0.54em;
-  padding: 0.27em 0.65em 0.32em 0.32em;
-  box-shadow: 5px 4px #0e001788;
+  box-shadow: 0.17em 0.17em #0b051c77;
+}
+.item-badge i {
+  display: grid;
+  place-items: center;
+  background: var(--hue);
+  color: #0a071c;
+  margin: -0.22em 0;
+  height: 2.6em;
+  width: 2.4em;
+  clip-path: polygon(0 0, 100% 0, 100% 76%, 77% 100%, 0 100%);
 }
 .item-badge svg {
-  width: 1.98em;
-  height: 1.98em;
-  color: var(--hue);
-  transform: skew(8deg);
+  width: 1.92em;
+  height: 1.92em;
+  transform: skewX(8deg);
+}
+.item-badge i svg [fill="#17112a"] {
+  fill: var(--hue);
+}
+.item-badge strong {
+  display: block;
+  font: inherit;
+  line-height: 1;
 }
 .item-badge b {
   color: var(--hue);
 }
 .item-badge small {
-  font: bold 0.45em "Barlow";
-  color: #d4d2ed;
-  letter-spacing: 0.07em;
   display: block;
-  margin-top: 0.35em;
+  font:
+    700 max(10px, 0.51em) / 1.1 Barlow,
+    sans-serif;
+  letter-spacing: 0.055em;
+  color: #ddd8f4;
+  margin-top: 0.22em;
+}
+@media (pointer: fine) and (min-width: 761px) {
+  .item-badge small::after {
+    content: "  /  SPACE FIRE  ·  Q SWAP";
+    color: var(--hue);
+  }
 }
 .buffs {
   display: flex;
-  justify-content: center;
-  gap: 0.23em;
-  margin-top: 0.25em;
-  font-size: 0.72em;
-  white-space: nowrap;
+  gap: 0.22em;
+  margin-top: 0.28em;
+  font-size: 0.8em;
+  font-variant-numeric: tabular-nums;
 }
-.buffs span,
-.rail-warn {
+.buffs span {
+  display: flex;
+  align-items: center;
+  gap: 0.2em;
   background: #100921;
-  padding: 0.28em 0.5em;
+  padding: 0.08em 0.38em 0.08em 0.17em;
+  transform: skew(-8deg);
+}
+.buffs svg {
+  height: 1.2em;
+  width: 1.2em;
+}
+.buffs b {
+  font: inherit;
+  min-width: 1.38em;
+  text-align: center;
 }
 .rail-warn {
   position: fixed;
-  bottom: 64vh;
+  top: var(--tt, 22px);
   left: 50%;
-  transform: translateX(-50%);
-  background: #fa2044;
+  transform: translateX(-50%) skewX(-8deg);
+  background: #b40042;
+  border-left: 0.32em solid #fff;
+  padding: 0.22em 0.62em;
   white-space: nowrap;
 }
-@media (max-width: 760px), (pointer: coarse) {
-  .combat {
-    bottom: auto;
-    top: 14vh;
-    font-size: 16px;
-  }
-  .item-badge small {
-    display: none;
-  }
-  .rail-warn {
-    bottom: auto;
-    top: 15vh;
-  }
+body:not([data-surface="road"]) .rail-warn {
+  top: calc(var(--tt, 22px) + clamp(46px, 8vh, 80px));
 }
-body[data-phase="race"] :is(.speed-gauge, .arcade-hud, .coin-hud, .combat) {
+body[data-phase="race"] :is(.speed-gauge, .arcade-hud, .coin-hud, .item-badge) {
   rotate: var(--roll, 0deg);
   scale: 1 var(--squash, 1);
+}
+@media (max-width: 675px), (max-height: 500px) {
+  .combat {
+    right: 22px;
+    bottom: 90px;
+    font-size: 15px;
+  }
+}
+@media (pointer: coarse) {
+  body .combat {
+    top: calc(var(--tt) + clamp(57px, 10vh, 76px));
+    right: calc(var(--tr) + 3px);
+    bottom: auto;
+    font-size: clamp(14px, 3.8vh, 20px);
+  }
+  .item-badge {
+    padding-right: 0.42em;
+    gap: 0.39em;
+  }
+  .item-badge small {
+    margin-top: 0.12em;
+  }
+  .buffs {
+    font-size: max(13px, 0.84em);
+  }
 }
 body[data-phase="race"] .manga-page {
   position: fixed;
@@ -147,24 +204,6 @@ body[data-phase="race"] .ac-toast__icon {
 }
 body:not([data-phase="race"]) .manga-page {
   display: none;
-}
-@media (min-width: 761px) and (pointer: fine) {
-  .combat {
-    left: auto;
-    right: 2.7vw;
-    bottom: 18vh;
-    transform: skew(-8deg);
-  }
-  .buffs {
-    justify-content: flex-end;
-  }
-  .rail-warn {
-    position: absolute;
-    right: 35vw;
-    left: auto;
-    bottom: 56vh;
-    transform: none;
-  }
 }
 @media (max-width: 760px) {
   body[data-phase="race"] .ac-toast {

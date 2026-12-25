@@ -51,3 +51,25 @@ The build passed 261 tests in 50 files, TypeScript and a production build. Deskt
 Run `node scripts/junction-qa.mjs` for the player, `node scripts/racecraft-fork-qa.mjs integrated 1313` for AI, and `node scripts/dispatch-qa.mjs` for the post-race screens. The default dev URL is http://127.0.0.1:5174/. Set `ANTCARTS_URL` to test the built game.
 
 The route work used [Three.js curve parameterization](https://github.com/mrdoob/three.js/blob/r176/src/extras/core/Curve.js) and [Cannon collision filtering](https://github.com/pmndrs/cannon-es/blob/v0.20.0/src/collision/Broadphase.ts). [Raycaster](https://threejs.org/docs/pages/Raycaster.html) informed gantry clearance testing. The slip uses [tabular numbers](https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric) and follows the game's stricter 48 px target size. A pickup notification can still briefly overlap the distant shortcut sign on mobile. The pavement and arrow provide redundant cues.
+
+## Pass 3, December 25 at 6:46 p.m. EST
+
+**Circuit Inks** are permanent livery rewards for completing a three-lap race. Any placement and any class count. Previous local race records count too. A timeout or a solo trial leaves the paint locked. The finish slip names a new reward. Open **Pit Shop**, tap the illustrated ticket to equip its colors, then go back to see them on your racer. Tap an equipped ticket to restore the stock finish. Unlocking never spends coins or replaces an equipped item.
+
+| Finish | Earn | Colors |
+| --- | --- | --- |
+| Midnight Tokyo | Wasabi Rush | Wasabi green, salmon and pearl |
+| Neon Rooftop | Mixtape 99 | Violet, taxi yellow and hot pink |
+| Metro Driftway | Last Transfer | Turquoise, signal orange and ice blue |
+
+Metro's opening straight now runs under three illustrated carp lanterns with gold and cyan lighting. The HUD shows the selected item's symbol on the fire button. Pickup labels sit below the speedometer, leaving the centre of the road clear. Live mobile emulation verified a 50 px minimum action target and at least 22 px edge clearance on the tested driving views.
+
+### Verification
+
+A single browser profile finished all three races, earned three paints, equipped each in the shop, returned to the title screen and reloaded. Tests cover earlier saves, double awards, failed persistence and purchase bypass attempts. The isolated kart fixture exercised all 20 driver and vehicle pairings. The complete suite passed 278 tests in 54 files and the production build passed TypeScript.
+
+With low-tier rendering and 240 fixed viewpoints per track, culling reduced average static world and road triangles from 145,848 to 119,718 in Tokyo, 116,837 to 67,948 on Rooftop and 91,049 to 43,978 in Metro. Mean and peak draw calls held steady or fell. The lantern art contributed 537 mean triangles against the optimized Metro without it. Metro's mean dynamic buffer uploads rose 3.2% from the previous release. A separate passing test at Low retained the detailed player and reduced eight racers from 84,363 triangles to 62,052.
+
+The Tokyo opening linked 42 shader programs in the original desktop test, including one during play. A first attempt reduced this to 29 but still linked one at the first spark. Matching the actual offscreen target, preparing the color attribute and pinning particle precision brought the total to 28 with zero new links in the measured race. The HUD now uses real frame time independently of the capped physics step. Long gaps remain. The final desktop sample averaged 35.8 FPS with a 1.17 s worst interval. This is below target. Separate runs varied substantially and did not identify the cause of the longest stalls. Emulated viewports cannot establish phone performance.
+
+Reproduce with `node scripts/paint-qa.mjs`, `node scripts/meter-qa.mjs` and `node scripts/pacing-qa.mjs current desktop`. Pacing uses an unmodified animation clock on the production preview at port 4175. The scripted unlock runs accelerate race time. The changes follow [Three.js program selection](https://github.com/mrdoob/three.js/blob/r176/src/renderers/webgl/WebGLPrograms.js), [instance colors](https://github.com/mrdoob/three.js/blob/r176/src/objects/InstancedMesh.js), [distance-based detail](https://threejs.org/docs/pages/LOD.html), [attribute upload ranges](https://threejs.org/docs/pages/BufferAttribute.html) and [DOM mutation observation](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver).

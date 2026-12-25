@@ -1,4 +1,4 @@
-import { installDistrict } from "./alleyBatches";
+import { installDistrict, movingFleet } from "./alleyBatches";
 import { buildRoute } from "./alleyRoutes";
 import * as T from "three";
 import { installLandmark } from "./alleySalvage";
@@ -386,10 +386,8 @@ export async function createWorld(
   }
   ground.box(0x131028, railX, 40, 0, 0.09, 0.08, 815);
   scene.add(new T.Mesh(ground.finish(), material));
-  const cars = new T.InstancedMesh(model(asset.getObjectByName("Express")!), material, 5);
-  cars.boundingSphere = new T.Sphere(new T.Vector3(), 64);
-  const carMatrix = new T.Matrix4().makeRotationY(-halfPi);
-  scene.add(cars);
+  const cars = movingFleet(scene, material, model(asset.getObjectByName("Express")!), "Viaduct train", 5);
+  for (const car of cars.poses) car.makeRotationY(-halfPi);
   signs.install(scene);
   const plume = ventPlumes(scene, vents);
   installDistrict(
@@ -403,9 +401,7 @@ export async function createWorld(
     animateLegs(dt, _raceTime);
     landmark(dt, elapsed, lap);
     const nose = ((elapsed * 35 + 421) % 872) - 436;
-    cars.boundingSphere!.center.set(railX, 33.23, nose - 49.6);
-    for (let i = 0; i < 5; i++) cars.setMatrixAt(i, carMatrix.setPosition(railX, 33.23, nose - i * 24.8));
-    cars.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < 5; i++) cars.poses[i].setPosition(railX, 33.23, nose - i * 24.8);
     plume(elapsed);
     for (let i = 0; i < signs.flicker.length; i++)
       signs.flicker[i].color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);

@@ -12,6 +12,7 @@
 
 import { STORE_CATALOG, getCosmetics, getPowerups, type StoreItem } from "../../game/economy/storeCatalog";
 import { getWallet } from "../../game/economy/currency";
+import { paintRack } from "./paintRack";
 import { loadInventory, buyItem, equipCosmetic, type Inventory } from "../../game/economy/inventory";
 
 export interface StoreScreenOptions {
@@ -212,6 +213,7 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     while (gridWrap.firstChild) {
       gridWrap.removeChild(gridWrap.firstChild);
     }
+    gridWrap.appendChild(paintRack(inv, refresh));
     gridWrap.appendChild(renderSection("Paint & salvage", getCosmetics(), inv, coins));
     gridWrap.appendChild(renderSection("One-shot contraband", getPowerups(), inv, coins));
   }

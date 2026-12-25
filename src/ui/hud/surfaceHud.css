@@ -71,9 +71,6 @@ body.no-hud .flight-dial,
     font-size: 16px;
     left: 55%;
   }
-  body:not([data-surface="road"]) .combat {
-    top: calc(65px + 7vh);
-  }
 }
 @media (max-height: 510px) {
   .flight-dial {

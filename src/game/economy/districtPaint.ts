@@ -1,0 +1,23 @@
+import { courses, recordFor } from "../simulation/grandPrix";
+import { loadInventory, ownCosmetic } from "./inventory";
+
+// Race rewards live outside the purchase catalog. Buying or using an item
+// never substitutes for a recorded finish. IDs survive class and kit changes.
+export const districtPaint = [
+  { track: "tokyo", id: "trophy-sushi", name: "Wasabi Rush", inks: ["#bbff18", "#ff4056", "#fff8e0"] },
+  { track: "roof", id: "trophy-stereo", name: "Mixtape 99", inks: ["#9142ff", "#ffce15", "#ff258b"] },
+  { track: "metro", id: "trophy-transfer", name: "Last Transfer", inks: ["#00f4d2", "#ff680b", "#c4efff"] },
+] as const;
+
+export function awardFinishPaint(track: string) {
+  const prize = districtPaint.find((item) => item.track === track);
+  if (!prize || loadInventory().ownedCosmetics.includes(prize.id)) return;
+  if (!courses.some((c) => recordFor([c.id, track, c.seed].join("-")) !== null)) return;
+  ownCosmetic(prize.id);
+  // A private or full storage area must never display a false unlock.
+  return loadInventory().ownedCosmetics.includes(prize.id) ? prize.name : undefined;
+}
+
+export function restoreFinishPaint() {
+  for (const item of districtPaint) awardFinishPaint(item.track);
+}

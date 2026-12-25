@@ -172,8 +172,8 @@ export function batchRacer(
     mesh.customDepthMaterial = shadow;
     return mesh;
   }
-  if (baked.far) {
-    const lod = new T.LOD();
+  const lod = baked.far ? new T.LOD() : undefined;
+  if (lod && baked.far) {
     lod.addLevel(draw(baked.near), 0);
     lod.addLevel(draw(baked.far), kit.userData.mobile ? 11 : 14, 0.1);
     racer.add(lod);
@@ -187,25 +187,43 @@ export function batchRacer(
   function reset() {
     defaults.forEach(({ color }, i) => paints[i].set(color.r, color.g, color.b, 0));
   }
-  function pose() {
-    for (let i = 0; i < bones.length; ++i) {
+  // Distant bodies are baked to joint 0 and have no moving axles or heads.
+  // Attachments remain animated at both distances, independently of the driver.
+  const fanIndex = actor.length + 1;
+  function move(first: number, end: number) {
+    for (let i = first; i < end; ++i) {
       const bone = bones[i], parent = parents[i];
       bone.updateMatrix();
       if (parent < 0) matrices[i].copy(bone.matrix);
       else matrices[i].multiplyMatrices(matrices[parent], bone.matrix);
     }
+  }
+  function pose() {
+    move(1, fanIndex);
+  }
+  let range = -1;
+  function poseFlight() {
+    if (parts.prop) move(fanIndex, fanIndex + 1);
+    if (parts.wing) move(fanIndex + 1, bones.length);
+    const state = Number(parts.prop) + Number(parts.wing) * 2;
+    if (state === range) return;
+    range = state;
     for (const set of drawSets) {
+      // The folded chassis has no extended wingtips. Avoid drawing a near
+      // opponent whose enlarged flight bound grazes the rear of the camera.
+      set.geometry.boundingSphere!.radius = parts.wing ? 3.4 : 2.15;
       const start = parts.prop ? 0 : set.hydro;
       const end = set.geometry.index!.count - (parts.wing ? 0 : set.wing);
       set.geometry.setDrawRange(start, end - start);
     }
   }
   reset();
-  pose();
+  move(0, bones.length);
+  poseFlight();
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();
     material.dispose();
     shadow.dispose();
   }
-  return { pose, inks, reset, dispose };
+  return { pose, poseFlight, lod, inks, reset, dispose };
 }

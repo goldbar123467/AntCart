@@ -1,4 +1,5 @@
-import { installDistrict } from "./alleyBatches";
+import { kasumiLanterns } from "./alleyLanterns";
+import { installDistrict, movingFleet } from "./alleyBatches";
 import * as T from "three";
 import {
   curve,
@@ -189,12 +190,6 @@ export function buildRoute(
     b.append(cube, block, new T.Color(color), lit);
   };
   const cube = new T.BoxGeometry();
-  const instances = (g: T.BufferGeometry, places: T.Matrix4[]) => {
-    const mesh = new T.InstancedMesh(g, mat, places.length);
-    places.forEach((m, i) => mesh.setMatrixAt(i, m));
-    scene.add(mesh);
-    return mesh;
-  };
   let animate = (time: number, _race: number, _lap: number) => {};
   if (roof) {
     b.box(0x12112c, 0, -123, 0, 1180, 2, 1080);
@@ -270,17 +265,16 @@ export function buildRoute(
           box(ad, 0xff1259, w * 0.46 * side, h + 2.62, 0, 0.34, 0.62, 0.34, true);
         }
       }
-    instances(chiller(), coolers);
-    const rotors = instances(fanGeometry(), fans),
-      spin = new T.Matrix4();
+    installDistrict(scene, mat, [{ name: "Chillers", geometry: chiller(), poses: coolers }]);
+    const rotors = movingFleet(scene, mat, fanGeometry(), "Chiller rotors", fans.length);
     const fall = rain(scene);
     animate = (time) => {
       fall(time);
       for (let i = 0; i < fans.length; i++)
-        rotors.setMatrixAt(i, spin.makeRotationZ(time * 3.85 + i).premultiply(fans[i]));
-      rotors.instanceMatrix.needsUpdate = true;
+        rotors.poses[i].makeRotationZ(time * 3.85 + i).premultiply(fans[i]);
     };
   } else {
+    kasumiLanterns(b, signs);
     b.box(0x0c0d1d, 0, -31, 0, 1100, 1, 1050);
     const tiles = [
       stationSign("霞町 / KASUMI ▶", "01", "#39f3ce"),
@@ -403,9 +397,7 @@ export function buildRoute(
       }
     }
 
-    const cars = new T.InstancedMesh(model(root.getObjectByName("Express")!), mat, 3);
-    cars.frustumCulled = false;
-    scene.add(cars);
+    const cars = movingFleet(scene, mat, model(root.getObjectByName("Express")!), "Express service", 3);
     const cabin = new T.Group();
     const fascia = new T.Mesh(
       new T.PlaneGeometry(3.48, 0.92),
@@ -443,7 +435,7 @@ export function buildRoute(
     animate = (time, race, lap) => {
       steam(time);
       const nose = trainNose(race);
-      cars.count = 0;
+      cars.active = 0;
       cabin.visible = false;
       const train = trainAt(race, lap, target);
       if (train)
@@ -465,9 +457,8 @@ export function buildRoute(
             cabin.position.set(-12.32, 0, 0).applyMatrix4(m);
             cabin.rotation.y = Math.atan2(-f.x, -f.z);
           }
-          cars.setMatrixAt(cars.count++, m);
+          cars.poses[cars.active++].copy(m);
         }
-      cars.instanceMatrix.needsUpdate = true;
     };
   }
   scene.add(new T.Mesh(b.finish(), mat));

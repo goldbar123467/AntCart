@@ -145,6 +145,29 @@ describe("createResultsScreen", () => {
     restore();
   });
 
+  it("stamps only the slip for the finish which earned paint", () => {
+    const restore = installFakeDocument();
+    try {
+      const screen = createResultsScreen({ onContinue: vi.fn(), onStore: vi.fn(), onRetry: vi.fn() });
+      const root = screen as unknown as FakeEl;
+      const stamp = findByClassName(root, "dispatch-prize")[0] as FakeEl & { hidden: boolean };
+      const paint = findByClassName(root, "dispatch-paint")[0];
+      const result = { time: 125, score: 4200, placement: 3, laps: 3 };
+      expect(stamp.hidden).toBe(true);
+      for (const paintPrize of ["Wasabi Rush", "Mixtape 99", "Last Transfer"]) {
+        screen.setResults({ ...result, paintPrize });
+        expect(stamp.hidden).toBe(false);
+        expect(paint.textContent).toBe(paintPrize);
+        expect(findByClassName(root, "ac-results__stat")).toHaveLength(5);
+        screen.setResults(result);
+        expect(stamp.hidden).toBe(true);
+        expect(paint.textContent).toBe("");
+      }
+    } finally {
+      restore();
+    }
+  });
+
   it("exposes the setResults method on the returned overlay", () => {
     const restore = installFakeDocument();
     const screen = createResultsScreen({

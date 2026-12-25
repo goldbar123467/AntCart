@@ -164,6 +164,8 @@ interface District {
   geometry: T.BufferGeometry;
   poses: T.Matrix4[];
   far?: T.BufferGeometry | null;
+  moving?: boolean;
+  active?: number;
 }
 /** Cull individual objects within each instance buffer. Static transforms and
  * bounds are cached at load. Upload a matrix only if a visible slot changes. */
@@ -174,20 +176,48 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
     mesh.frustumCulled = false;
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(mesh);
-    return { mesh, ids: new Int32Array(capacity).fill(-1), count: 0, dirty: false };
+    return {
+      mesh,
+      ids: new Int32Array(capacity).fill(-1),
+      count: 0,
+      start: capacity,
+      end: 0,
+      range: { start: 0, count: 0 },
+    };
   }
-  const batches = district.map(({ name, geometry, poses, far }) => {
+  const batches = district.map((source) => {
+    const { name, geometry, poses, far } = source;
     geometry.computeBoundingSphere();
+    geometry.computeBoundingBox();
+    const local = geometry.boundingBox!.clone();
+    if (far) {
+      far.computeBoundingBox();
+      local.union(far.boundingBox!);
+    }
+    const boxes = poses.map((m) => local.clone().applyMatrix4(m));
     const bounds = poses.map((m) => geometry.boundingSphere!.clone().applyMatrix4(m));
     const near = layer(geometry, name, poses.length);
     const low = far ? layer(far, name + " far", poses.length) : null;
-    return { bounds, poses, near, low };
+    return { source, bounds, boxes, local, poses, near, low };
   });
   function submit(l: ReturnType<typeof layer>) {
     l.mesh.count = l.count;
     l.mesh.visible = l.count > 0;
-    if (l.dirty) l.mesh.instanceMatrix.needsUpdate = true;
-    l.dirty = false;
+    if (l.end > l.start) {
+      const matrices = l.mesh.instanceMatrix;
+      // Capacity can span the whole district. Upload only slots touched by
+      // this view, plus pending changes if a previous pass skipped the draw.
+      const prior = matrices.updateRanges.length > 0;
+      const first = prior ? Math.min(l.start * 16, l.range.start) : l.start * 16;
+      const last = prior ? Math.max(l.end * 16, l.range.start + l.range.count) : l.end * 16;
+      l.range.start = first;
+      l.range.count = last - first;
+      matrices.clearUpdateRanges();
+      matrices.updateRanges.push(l.range);
+      matrices.needsUpdate = true;
+      l.start = l.ids.length;
+      l.end = 0;
+    }
     l.count = 0;
   }
   const before = scene.onBeforeRender,
@@ -201,20 +231,58 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
     const limit = scene.fog instanceof T.Fog ? scene.fog.far : Infinity;
     const swap = renderer.shadowMap.enabled ? 82 * 82 : 42 * 42;
     for (let i = 0; i < batches.length; i++) {
-      const { bounds, poses, near, low } = batches[i];
-      for (let j = 0; j < poses.length; j++) {
+      const { source, bounds, boxes, local, poses, near, low } = batches[i];
+      const capacity = source.active ?? poses.length;
+      for (let j = 0; j < capacity; j++) {
         const sphere = bounds[j];
+        const box = boxes[j];
+        if (source.moving) {
+          sphere.copy(source.geometry.boundingSphere!).applyMatrix4(poses[j]);
+          box.copy(local).applyMatrix4(poses[j]);
+          // Three's linear fog uses view depth. A diagonal distance cutoff
+          // would drop visible carriages at the sides of wide cameras.
+          const e = camera.matrixWorldInverse.elements,
+            p = sphere.center;
+          if (-(e[2] * p.x + e[6] * p.y + e[10] * p.z + e[14]) > limit + sphere.radius) continue;
+        }
         const d = camera.position.distanceToSquared(sphere.center);
-        if (d >= (limit + sphere.radius) ** 2 || !frustum.intersectsSphere(sphere)) continue;
+        if (
+          (!source.moving && d >= (limit + sphere.radius) ** 2) ||
+          !frustum.intersectsSphere(sphere) ||
+          !frustum.intersectsBox(box)
+        )
+          continue;
         const batch = low && d > swap ? low : near;
         const slot = batch.count++;
-        if (batch.ids[slot] === j) continue;
+        if (!source.moving && batch.ids[slot] === j) continue;
         batch.ids[slot] = j;
         batch.mesh.setMatrixAt(slot, poses[j]);
-        batch.dirty = true;
+        batch.start = Math.min(batch.start, slot);
+        batch.end = slot + 1;
       }
       submit(near);
       if (low) submit(low);
     }
   };
+}
+
+/** Animated actors retain their world poses independently of the compact
+ * visible instance buffer. Reversing direction or rendering a second camera
+ * restores newly visible cars without waiting for the simulation to tick. */
+export function movingFleet(
+  scene: T.Scene,
+  material: T.Material,
+  geometry: T.BufferGeometry,
+  name: string,
+  capacity: number,
+) {
+  const fleet = {
+    name,
+    geometry,
+    poses: Array.from({ length: capacity }, () => new T.Matrix4()),
+    moving: true,
+    active: capacity,
+  };
+  installDistrict(scene, material, [fleet]);
+  return fleet;
 }
