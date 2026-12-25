@@ -1,4 +1,6 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { toonify } from "./toon";
 
 type Paint = THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
@@ -15,7 +17,10 @@ interface RacerRig {
   time: number;
   spin: number;
   rearSpin: number;
-  scarf: THREE.Group;
+  scarf?: THREE.Group;
+  frontRadius: number;
+  rearRadius: number;
+  lean: number;
   boost: number;
 }
 
@@ -26,7 +31,7 @@ const steeringAxis = new THREE.Vector3(0, Math.cos(1.02), Math.sin(1.02));
 
 function node(root: THREE.Object3D, name: string): THREE.Object3D {
   const part = root.getObjectByName(name);
-  if (!part) throw new Error("Missing roadster part " + name);
+  if (!part) throw new Error("Missing racer part " + name);
   return part;
 }
 
@@ -63,7 +68,9 @@ function repaint(map: THREE.Texture, color: number): THREE.Texture {
 }
 
 function paintBody(rig: RacerRig, color: number): void {
-  for (const name of ["Candy", "Fairing", "PackLivery", "Rim", "Tip"]) rig.paints.get(name)?.color.setHex(color);
+  for (const [name, paint] of rig.paints) {
+    if (/^(Candy|Fairing|PackLivery|Rim|Tip)(\.|$)/.test(name)) paint.color.setHex(color);
+  }
   for (const name of ["Wing", "Vents", "Iris", "Axle"]) {
     const paint = rig.paints.get(name);
     if (!paint) continue;
@@ -86,17 +93,47 @@ function buildGlow(): THREE.Mesh {
   return glow;
 }
 
-export function createRacer(kit: THREE.Group, color?: number): THREE.Group {
+const frames = ["Roadster", "Coupe", "Trike", "Rail", "Muscle"] as const;
+const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
+
+export async function loadKit(): Promise<THREE.Group> {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const bundle = await loader.loadAsync("/assets/karts/foundry.glb");
+  return bundle.scene;
+}
+
+// Meshopt recenters leaf geometry to quantize it. Restore the original Blender
+// hinge from exported object extras, keeping its local offset on the child.
+function pivotFor(mesh: THREE.Object3D): THREE.Group {
+  const anchor = new THREE.Group();
+  anchor.name = mesh.name + "Pivot";
+  anchor.position.fromArray(mesh.userData.socket);
+  mesh.position.sub(anchor.position);
+  mesh.parent!.add(anchor);
+  anchor.add(mesh);
+  return anchor;
+}
+
+export function createRacer(
+  kit: THREE.Group, color?: number, driverIndex = 0, kartIndex = 0,
+): THREE.Group {
   const group = new THREE.Group();
   group.name = color === undefined ? "Player" : "Rival";
-  const car = node(kit, "Roadster").clone();
+  const chassis = frames[kartIndex] ?? frames[0];
+  const pilot = pilots[driverIndex] ?? pilots[0];
+  const car = node(kit, chassis).clone();
+  const torso = node(kit, pilot).clone();
+  car.add(torso);
+  if (chassis !== "Roadster") car.add(node(kit, "Steering").clone());
   if (color === undefined) {
     group.add(car);
   } else {
+    // Both LOD parts already include the seat offset and the authored livery.
+    const distant = new THREE.Group();
+    distant.add(node(kit, chassis + "Far").clone(), node(kit, pilot + "Far").clone());
     const lod = new THREE.LOD();
     lod.addLevel(car, 0);
-    // Two materials and under 5k triangles for each distant opponent.
-    lod.addLevel(node(kit, "Rival").clone(), 18, 0.1);
+    lod.addLevel(distant, 14, 0.1);
     group.add(lod);
   }
   toonify(group);
@@ -113,39 +150,26 @@ export function createRacer(kit: THREE.Group, color?: number): THREE.Group {
     original.set(paint, { color: paint.color.clone(), map: paint.map });
   });
 
-  const head = node(car, "Pilot");
-  const torso = node(car, "Torso");
-  const scarf = new THREE.Group();
-  const tail = node(car, "Streamer");
-  scarf.position.set(.169, .48, .16);
-  tail.position.sub(scarf.position);
-  torso.add(scarf);
-  scarf.add(tail);
-  // Quantization recenters leaf nodes. Move antenna rotations back to the sockets.
-  const feelers = ["FeelerL", "FeelerR"].map((name, index) => {
-    const tip = node(head, name);
-    const pivot = new THREE.Group();
-    pivot.position.set(index === 0 ? -0.127 : 0.127, 0.483, -0.169);
-    tip.position.sub(pivot.position);
-    head.add(pivot);
-    pivot.add(tip);
-    return pivot;
-  });
+  const head = node(torso, pilot === "Torso" ? "Pilot" : pilot + "Head");
+  const tail = torso.getObjectByName(pilot === "Torso" ? "Streamer" : pilot + "Tail");
+  const feelers = ["L", "R"].map((side) =>
+    pivotFor(node(head, (pilot === "Torso" ? "Feeler" : pilot) + side)));
+  const prefix = chassis === "Roadster" ? "" : chassis;
+  const axles = chassis === "Trike" ? ["FrontL", "FrontR", "Rear"] : ["FrontL", "FrontR", "RearL", "RearR"];
   const rig: RacerRig = {
-    wheels: ["FrontL", "FrontR", "RearL", "RearR"].map((name) => node(car, name)),
-    feelers, head, steering: node(car, "Steering"), torso, scarf, rearSpin: 0,
-    paints, original, glow: buildGlow(), time: 0, spin: 0, boost: 0,
+    wheels: axles.map((name) => pivotFor(node(car, prefix + name))),
+    feelers, head, steering: pivotFor(node(car, "Steering")), torso,
+    scarf: tail ? pivotFor(tail) : undefined,
+    frontRadius: [0.332, 0.281, 0.302, 0.344, 0.303][kartIndex] ?? 0.332,
+    rearRadius: [0.385, 0.352, 0.469, 0.388, 0.365][kartIndex] ?? 0.385,
+    lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
+    paints, original, glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
   };
   rigs.set(group, rig);
   poseWheels(rig, 0);
   if (color !== undefined) {
     paintBody(rig, color);
-    // Separate driver profiles by feeler span, height, and helmet markings.
-    const style = color % 5;
-    for (const antenna of feelers) antenna.scale.set(0.76 + 0.16 * style, 1.22 - 0.11 * style, 1);
-    if (style % 2) paints.get("Stripe")?.color.setHex(0x181635);
-    if (style === 3) paints.get("Tip")?.color.setHex(0xffab1a);
-    rig.time = style;
+    rig.time = color % 5;
   }
   return group;
 }
@@ -174,11 +198,18 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
     case "carapace-sky-blue":
       tint("Shell", 0x31abff);
       tint("Jacket", 0x2587fd);
+      tint("Flame", 0x31abff);
+      tint("Ghost", 0x31abff);
       break;
-    case "stripe-pink-aphid": tint("Stripe", 0xff68cc); break;
+    case "stripe-pink-aphid":
+      tint("Stripe", 0xff68cc);
+      tint("Candy", 0xff68cc);
+      break;
     case "wheels-sugar": tint("Rim", 0xfffaee); break;
     case "eyes-cyan-compound": {
       tint("Iris", 0x6afaff);
+      tint("Iris.Fire", 0x6afaff);
+      tint("Iris.Soldier", 0x6afaff);
       const paint = rig.paints.get("Iris");
       if (paint?.map) paint.map = repaint(paint.map, 0x6afaff);
       break;
@@ -190,7 +221,7 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
 function poseWheels(rig: RacerRig, steer: number): void {
   for (let i = 0; i < rig.wheels.length; ++i) {
     const front = i < 2;
-    const camber = (front ? 0.054 : 0.111) * (i % 2 ? -1 : 1);
+    const camber = rig.wheels[i].position.x === 0 ? 0 : (front ? 0.054 : 0.111) * (i % 2 ? -1 : 1);
     rig.wheels[i].rotation.set(
       front ? rig.spin : rig.rearSpin, front ? steer * 0.36 : 0, camber, "YZX",
     );
@@ -202,8 +233,8 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   const rig = rigs.get(group);
   if (!rig || dt <= 0) return;
   rig.time += dt;
-  rig.spin = (rig.spin - speed * dt / 0.331) % (2 * Math.PI);
-  rig.rearSpin = (rig.rearSpin - speed * dt / 0.385) % (2 * Math.PI);
+  rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
+  rig.rearSpin = (rig.rearSpin - speed * dt / rig.rearRadius) % (2 * Math.PI);
   const reaction = THREE.MathUtils.clamp(hit, 0, 1);
   const pace = Math.min(1, Math.abs(speed) / 26);
   const corner = steer * pace;
@@ -214,8 +245,8 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   const bounce = (win ? 0.10 * Math.abs(Math.sin(t * 6)) : 0)
     + rig.boost * (0.024 + 0.018 * Math.sin(t * 23)) + 0.009 * Math.sin(t * 3);
   rig.torso.position.y = 0.52 + bounce;
-  rig.torso.rotation.set(-0.045 + 0.075 * rig.boost - 0.18 * reaction, steer * 0.04, corner * 0.27);
-  rig.scarf.rotation.set(Math.sin(t * 13) * (0.025 + pace * 0.086) - 0.16 * pace - 0.095 * rig.boost,
+  rig.torso.rotation.set(-0.045 + 0.075 * rig.boost - 0.18 * reaction, steer * 0.04, corner * rig.lean);
+  rig.scarf?.rotation.set(Math.sin(t * 13) * (0.025 + pace * 0.086) - 0.16 * pace - 0.095 * rig.boost,
     -corner * 0.48 + Math.cos(t * 9) * 0.066, Math.cos(t * 18) * pace * 0.058);
   rig.head.rotation.set(-0.056 - 0.035 * rig.boost - 0.16 * reaction, steer * 0.34 + Math.sin(t * 1.4) * 0.055,
     corner * 0.054 + (win ? Math.sin(t * 6) * 0.19 : 0));
@@ -223,4 +254,54 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
     rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction,
       0, Math.sin(t * 5 + i * 2.5) * 0.082 - corner * 0.18);
   }
+}
+
+interface MechanicRig {
+  head: THREE.Group;
+  torch: THREE.Group;
+  striker: THREE.Group;
+  wrench: THREE.Group;
+  guard: THREE.Group;
+  time: number;
+}
+
+const mechanics = new WeakMap<THREE.Group, MechanicRig>();
+
+/** Tick faces -Z. Read TorchTip's world position after animateMechanic for welding sparks. */
+export function createMechanic(kit: THREE.Group): THREE.Group {
+  const mechanic = new THREE.Group();
+  mechanic.name = "Tick";
+  mechanic.add(node(kit, "Mechanic").clone());
+  toonify(mechanic);
+  mechanic.traverse((part) => {
+    if (!(part instanceof THREE.Mesh)) return;
+    part.castShadow = part.receiveShadow = part.material.name !== "Outline";
+  });
+  const rig = {
+    head: pivotFor(node(mechanic, "TickHead")),
+    torch: pivotFor(node(mechanic, "WeldHand")),
+    striker: pivotFor(node(mechanic, "StrikerHand")),
+    wrench: pivotFor(node(mechanic, "WrenchHand")),
+    guard: pivotFor(node(mechanic, "GuardHand")),
+    time: 0,
+  };
+  mechanics.set(mechanic, rig);
+  const tip = new THREE.Object3D();
+  tip.name = "TorchTip";
+  tip.position.set(0.9, 1.22, -0.9).sub(rig.torch.position);
+  rig.torch.add(tip);
+  return mechanic;
+}
+
+export function animateMechanic(mechanic: THREE.Group, dt: number): void {
+  const rig = mechanics.get(mechanic);
+  if (!rig || dt <= 0) return;
+  const t = rig.time += dt;
+  const flick = Math.pow(Math.max(0, Math.sin(t * 3.1)), 8);
+  const arc = Math.sin(t * 2.3);
+  rig.head.rotation.set(-0.13 + 0.04 * arc - flick * 0.08, -0.19 - 0.12 * arc, -0.055);
+  rig.torch.rotation.set(0.041 * arc, 0.026 * Math.cos(t * 2.3), 0.038 * flick);
+  rig.striker.rotation.set(0.061 * arc - 0.105 * flick, 0.03 * Math.cos(t * 2.3), 0.04 * flick);
+  rig.guard.rotation.set(-0.137 * arc, -0.133 + 0.066 * flick, 0.075);
+  rig.wrench.rotation.set(Math.sin(t * 1.2) * 0.124, 0.062, -0.106 * flick);
 }
