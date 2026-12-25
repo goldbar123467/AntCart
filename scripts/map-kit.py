@@ -1,490 +1,382 @@
-"""Build the AntCarts kit in a dedicated Blender scene. Coordinates are metres, +Y forward."""
+"""Model the Night Run back alley from a factory Blender process. Negative Y faces the street."""
 
 import sys
-from math import copysign, cos, pi, sin, tau
+from math import cos, sin, tau
 from pathlib import Path
 
-import bmesh
 import bpy
-from mathutils import Euler, Vector
+from mathutils import Vector
 
-scene = bpy.context.scene
-materials = {}
-kit = []
-
-
-def paint(name, rgb, rough=0.36, metal=0.0, glow=0.0):
-    m = bpy.data.materials.new(name)
-    if m.node_tree is None:
-        m.use_nodes = True
-    p = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
-    color = [
-        ((int(rgb[i : i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4 for i in (0, 2, 4)
-    ] + [1]
-    for slot, value in [
-        ("Base Color", color),
-        ("Roughness", rough),
-        ("Metallic", metal),
-        ("Emission Color", color),
-        ("Emission Strength", glow),
-    ]:
-        p.inputs[slot].default_value = value
-    m.diffuse_color = color
-    materials[name] = m
-
-
-def part(name):
-    global verts, faces, colors, coords, origin
-    verts, faces, colors, coords = [], [], [], []
-    origin = Vector()
-    obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))
-    scene.collection.objects.link(obj)
-    kit.append(obj)
-    return obj
+PALETTE = {
+    "Tar": "0e0e21",
+    "Plum": "2d2548",
+    "Steel": "495678",
+    "Tin": "727ea1",
+    "Cell": "293358",
+    "Paint": "565079",
+    "Brick": "45304b",
+    "Rust": "aa6146",
+    "Cream": "dfceba",
+    "Rail": "897786",
+    "Cherry": "b71e45",
+    "Wine": "6a2446",
+    "Petrol": "2b7799",
+    "Ochre": "d78135",
+    "LitSodium": "ffb02e",
+    "LitIce": "56ecf6",
+    "LitGlass": "bcefff",
+    "LitWarm": "ffd796",
+    "LitCherry": "ff2051",
+    "LitGold": "fee34a",
+    "LitDusk": "7288ff",
+    "Outline": "0a0a1d",
+}
+mats = {}
+parts = []
 
 
-def seal(o):
-    mesh = o.data
-    mesh.from_pydata(verts, [], faces)
-    names = list(dict.fromkeys(colors))
-    for n in names:
-        mesh.materials.append(materials[n])
-    uv = mesh.uv_layers.new()
-    for face, mat, quad in zip(mesh.polygons, colors, coords):
-        face.material_index = names.index(mat)
-        face.use_smooth = o.name not in ("Pencil", "Sprout", "Cone", "Guard")
-        for j, pair in zip(face.loop_indices, quad):
-            uv.data[j].uv = pair
-    bm = bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.0002)
-    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
-    bm.to_mesh(mesh)
-    bm.free()
-    mesh.update()
-    if o.name not in ("Sprout", "Clover"):
-        mod = o.modifiers.new("Ink", "SOLIDIFY")
-        mod.offset = -1
-        mod.use_flip_normals = True
-        mod.use_rim = False
-        mod.material_offset = len(mesh.materials)
-        mod.thickness = -0.027 if o.name != "Pencil" else -0.047
-        mesh.materials.append(materials["Outline"])
-    bpy.context.view_layer.update()
+def prepare():
+    for key, value in PALETTE.items():
+        m = bpy.data.materials.new(key)
+        if m.node_tree is None:
+            m.use_nodes = True
+        m.use_backface_culling = True
+        m.use_backface_culling_shadow = True
+        c = [
+            ((int(value[i : i + 2], 16) / 255 + 0.055) / 1.055) ** 2.4
+            for i in (0, 2, 4)
+        ] + [1.0]
+        m.diffuse_color = c
+        p = next(node for node in m.node_tree.nodes if node.type == "BSDF_PRINCIPLED")
+        p.inputs["Base Color"].default_value = c
+        p.inputs["Roughness"].default_value = 1.0
+        mats[key] = m
 
 
-def surface(mat, rows):
-    n = len(rows[0])
-    start = len(verts)
-    for row in rows:
-        verts.extend([Vector(v) - origin for v in row])
-    for j in range(len(rows) - 1):
-        for i in range(n):
-            a = start + j * n + i
-            b = start + j * n + (i + 1) % n
-            faces.append((a, b, b + n, a + n))
-            colors.append(mat)
-            coords.append(
-                [
-                    (x / n, y / (len(rows) - 1))
-                    for x, y in [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)]
-                ]
-            )
+class Part:
+    def __init__(self, name):
+        self.name = name
+        self.vertices = []
+        self.faces = []
+        self.colors = []
 
+    def sweep(self, m, rows):
+        """Closed, convex profile. Counterclockwise as viewed from the final ring."""
+        k = len(rows[0])
+        i = len(self.vertices)
+        for row in rows:
+            self.vertices.extend(row)
+        self.faces.append(tuple(range(i + k - 1, i - 1, -1)))
+        for _ in range(len(rows) - 1):
+            for j in range(k):
+                a, b = i + j, i + (j + 1) % k
+                self.faces.append((a, b, b + k, a + k))
+            i += k
+        self.faces.append(tuple(range(i, i + k)))
+        self.colors.extend([m] * (2 + k * (len(rows) - 1)))
 
-def loft(mat, center, profile, rot=(0, 0, 0), n=24, power=1):
-    matrix = Euler(rot).to_matrix()
-
-    def exp(v):
-        return copysign(abs(v) ** power, v)
-
-    surface(
-        mat,
-        [
-            [
-                Vector(center)
-                + matrix
-                @ Vector((rx * exp(cos(i * tau / n)), ry * exp(sin(i * tau / n)), z))
-                for i in range(n)
+    def panel(self, m, x, y, z, w, d, h, bevel=0):
+        a, b = w / 2, d / 2
+        f = min(a * 0.88, b * 0.88, bevel)
+        corners = (
+            [(-a, -b), (a, -b), (a, b), (-a, b)]
+            if not f
+            else [
+                (-a + f, -b),
+                (a - f, -b),
+                (a, -b + f),
+                (a, b - f),
+                (a - f, b),
+                (-a + f, b),
+                (-a, b - f),
+                (-a, -b + f),
             ]
-            for z, rx, ry in profile
-        ],
-    )
-
-
-def oval(mat, center, radii, rot=(0, 0, 0), n=16, power=1):
-    x, y, z = radii
-    steps = n // 2
-    arcs = [(i / steps - 0.5) * (pi - 0.003) for i in range(steps + 1)]
-    loft(
-        mat,
-        center,
-        [
-            (
-                z * copysign(abs(sin(a)) ** power, sin(a)),
-                x * cos(a) ** power,
-                y * cos(a) ** power,
-            )
-            for a in arcs
-        ],
-        rot,
-        n,
-        power,
-    )
-
-
-def tube(mat, points, radius, n=8):
-    path = list(map(Vector, points))
-    v = None
-    rows = []
-    for i, p in enumerate(path):
-        axis = (path[min(i + 1, len(path) - 1)] - path[max(0, i - 1)]).normalized()
-        u = axis.orthogonal().normalized() if v is None else axis.cross(v).normalized()
-        v = u.cross(axis).normalized()
-        r = radius[i] if isinstance(radius, list) else radius
-        rows.append(
-            [p + r * (cos(j * tau / n) * u + sin(j * tau / n) * v) for j in range(n)]
         )
-    surface(mat, rows)
-
-
-def ring(mat, center, r, bore, rot=(0, 0, 0), n=24):
-    loft(
-        mat,
-        center,
-        [
-            (
-                bore * sin(i * pi / 4),
-                r + bore * cos(i * pi / 4),
-                r + bore * cos(i * pi / 4),
-            )
-            for i in range(9)
-        ],
-        rot,
-        n,
-    )
-
-
-def garden():
-    paint("Peridot", "9bdb26", 0.62)
-    paint("Jade", "25904a", 0.55)
-    paint("Fern", "55bb29", 0.51)
-    paint("Petal", "fffdf0", 0.49)
-    paint("PetalPink", "ff5287", 0.44)
-    paint("Pollen", "ff9e0a", 0.65)
-    paint("Scarlet", "ff4126", 0.35)
-    paint("Ivory", "fff0c6")
-    paint("Ink", "241d3d")
-    paint("Ferrule", "9be2fc")
-    paint("Honey", "ffbf0c")
-    paint("Outline", "100d25")
-    paint("Steel", "413364")
-    paint("Brick", "bc2562")
-    paint("Neon", "ffda7c")
-    paint("Lantern", "ff2b55")
-    paint("Chevron", "c7ff12")
-    for mat in materials.values():
-        mat.use_backface_culling = True
-        mat.use_backface_culling_shadow = True
-    for pink in [False, True]:
-        flower = part("Cosmos" if pink else "Daisy")
-        tube(
-            "Jade",
-            [(0, 0, 0), (0.16, 0, 1), (0.12, 0, 2), (-0.15, 0, 3), (-0.2, 0, 4)],
-            [0.113, 0.09, 0.08, 0.072, 0.07],
+        self.sweep(
+            m, [[(x + i, y + j, z + k) for i, j in corners] for k in [-h / 2, h / 2]]
         )
-        for sign in [-1, 1]:
-            oval(
-                "Fern",
-                (sign * 0.57, 0, 1.7 + sign * 0.4),
-                (0.89, 0.346, 0.08),
-                (0.24, -sign * 0.62, 0),
-                10,
-            )
-        center = Vector((-0.2, 0, 4))
-        tilt = Euler((1.14, 0, 0)).to_matrix()
-        for i in range(10):
-            az = i * tau / 10
-            base = center + tilt @ Vector((0.686 * cos(az), 0.686 * sin(az), 0.03))
-            rot = (tilt @ Euler((0, -0.15, az)).to_matrix()).to_euler()
-            oval("PetalPink" if pink else "Petal", base, (0.58, 0.223, 0.1), rot, 10)
-        oval(
-            "Pollen",
-            center + tilt @ Vector((0, 0, 0.138)),
-            (0.474, 0.474, 0.256),
-            (1.14, 0, 0),
-            16,
-        )
-        seal(flower)
-    sprout = part("Sprout")
-    for i in range(7):
-        angle = i * 2.4
-        rot = Euler((0, 0, angle)).to_matrix()
-        height = 1.08 + 0.41 * sin(i * 9.1)
-        surface(
-            ["Jade", "Fern", "Peridot"][i % 3],
+
+    def line(self, m, a, b, r, n=8):
+        axis = (Vector(b) - Vector(a)).normalized()
+        u = axis.orthogonal().normalized() * r
+        v = axis.cross(u)
+        self.sweep(
+            m,
             [
                 [
-                    rot @ Vector((x + 0.065 * cos(a), w * sin(a), height * h))
-                    for a in (0, pi / 2, pi, pi * 1.5)
+                    Vector(p) + u * cos(i * tau / n) + v * sin(i * tau / n)
+                    for i in range(n)
                 ]
-                for x, w, h in [
-                    (0.06, 0.045, 0),
-                    (0.25, 0.35, 0.42),
-                    (0.53, 0.275, 0.74),
-                    (0.91, 0.001, 0.88),
-                ]
+                for p in [a, b]
             ],
         )
-    seal(sprout)
-    cap = part("Toadstool")
-    oval("Ivory", (0, 0, 0.57), (0.45, 0.45, 0.58), n=12)
-    oval("Scarlet", (0, 0, 1.25), (1, 1, 0.683), n=18)
-    for i in range(8):
-        a = i * pi / 4
-        oval(
-            "Petal",
-            (0.78 * cos(a), 0.78 * sin(a), 1.66),
-            (0.172, 0.172, 0.056),
-            (0, 0.85, a),
-            10,
+
+    def end(self, outline=0):
+        mesh = bpy.data.meshes.new(self.name)
+        mesh.from_pydata(self.vertices, [], self.faces)
+        obj = bpy.data.objects.new(self.name, mesh)
+        bpy.context.scene.collection.objects.link(obj)
+        keys = list(dict.fromkeys(self.colors))
+        for k in keys:
+            mesh.materials.append(mats[k])
+        for face, key in zip(mesh.polygons, self.colors):
+            face.material_index = keys.index(key)
+        mesh.update()
+        if outline:
+            shell = obj.modifiers.new("Inverted ink", "SOLIDIFY")
+            shell.offset = -1
+            shell.thickness = -outline
+            shell.use_flip_normals = True
+            shell.use_rim = False
+            shell.material_offset = len(keys)
+            mesh.materials.append(mats["Outline"])
+        parts.append(obj)
+
+
+def vendor():
+    # 6.4 by 10 m drink machine. Cabinet face at y = -2.1.
+    p = Part("Vendor")
+    p.panel("Wine", 0, 0, 5.05, 6.42, 4.22, 9.85, 0.24)
+    p.panel("Cherry", 0, -2.07, 5.19, 6.37, 0.53, 9.58, 0.13)
+    p.panel("Tar", 0, 0, 0.27, 6.1, 4.03, 0.54, 0.13)
+    p.panel("Cream", 0, -2.35, 7.04, 5.93, 0.23, 5.06, 0.1)
+    p.panel("Petrol", 0, -2.47, 7.04, 5.68, 0.07, 4.81)
+    p.panel("LitGlass", 0, -2.525, 7.04, 5.46, 0.05, 4.59)
+    for row in range(3):
+        z = 4.73 + row * 1.53
+        p.panel("Tar", 0, -2.697, z + 0.165, 5.58, 0.38, 0.33)
+        p.panel(
+            "LitDusk" if row != 2 else "LitCherry",
+            0,
+            -2.903,
+            z + 0.281,
+            5.48,
+            0.05,
+            0.043,
         )
-    oval("Petal", (0, 0, 1.91), (0.264, 0.264, 0.044), n=12)
-    seal(cap)
-
-    pencil = part("Pencil")
-
-    def facet(mat, z0, z1, r0, r1, n=6):
-        loft(
-            mat,
-            (0, 0, 0),
-            [(z0, 0.0001, 0.0001), (z0, r0, r0), (z1, r1, r1), (z1, 0.0001, 0.0001)],
-            n=n,
-        )
-
-    facet("Honey", 0, 8.3, 1, 1)
-    facet("Ivory", 8.3, 10, 1, 0.24)
-    facet("Ink", 10, 10.6, 0.24, 0.015)
-    facet("Ferrule", 0, 1.65, 1.016, 1.016, 12)
-    for z in (0.21, 0.43, 1.2, 1.42):
-        ring("Ink", (0, 0, z), 1.016, 0.047, n=12)
-    seal(pencil)
-    cone = part("Cone")
-    facet("Ink", 0, 0.17, 0.66, 0.642, 8)
-    for mat, h0, h1 in [
-        ("Scarlet", 0.17, 0.52),
-        ("Ivory", 0.52, 0.75),
-        ("Scarlet", 0.75, 1.025),
-        ("Ivory", 1.025, 1.26),
-        ("Scarlet", 1.26, 1.6),
-    ]:
-        facet(mat, h0, h1, 0.57 - 0.292 * h0, 0.57 - 0.292 * h1, 12)
-    seal(cone)
-    # Prismatic clover bank. Darker lower planes act as painted occlusion.
-    hedge = part("Clover")
-    for i in range(7):
-        a = i * tau / 7
-        oval(
-            ["Fern", "Jade", "Peridot"][i % 3],
-            (0.87 * cos(a), 0.78 * sin(a), 0.53 + 0.11 * sin(a * 2)),
-            (0.73, 0.81, 0.82),
-            (0, a / 3, a),
-            8,
-        )
-    oval("Fern", (0, 0, 0.96), (1.06, 0.87, 1.08), n=10)
-    seal(hedge)
-    # Night market arch. The cable and lantern chain clear the road by 5.75 m.
-    arch = part("LanternGate")
-    for side in [-1, 1]:
-        x = 8 * side
-        tube("Steel", [(x, 0, 0), (x, 0, 7.96)], 0.176)
-        tube("Neon", [(x, 0, 0.32), (x, 0, 1.38)], 0.195)
-        ring("Neon", (x, 0, 7.5), 0.18, 0.054, n=10)
-
-    def hang(x):
-        return 7.732 - 0.998 * (1 - (x / 8) ** 2)
-
-    tube("Steel", [(x, 0, hang(x)) for x in range(-8, 9)], 0.056, 6)
-    for x in range(-7, 8, 2):
-        z = hang(x) - 0.57
-        oval("Lantern", (x, 0, z), (0.367, 0.367, 0.51), n=12, power=0.72)
-        for side in [-1, 1]:
-            tube("Ink", [(x, 0, z + side * 0.43), (x, 0, z + side * 0.59)], 0.219)
-            ring("Ink", (x, 0, z + side * 0.26), 0.324, 0.025, n=12)
-        ring("Neon", (x, 0, z), 0.369, 0.033, n=12)
-    seal(arch)
-
-    stack = part("Stack")
-    facet("Steel", 0, 12, 1.48, 1.05, 12)
-    for i in range(6):
-        facet(
-            "Brick" if i % 2 else "Steel",
-            12 + i * 1.36,
-            12 + (i + 1) * 1.36,
-            1.05,
-            1.05,
-            12,
-        )
-    for z in [5, 10, 15, 20]:
-        ring("Ink", (0, 0, z), 1.42, 0.24, n=12)
-        ring("Neon", (0, 0, z + 0.065), 1.65, 0.054, n=12)
-    for i in range(8):
-        theta = i * pi / 4
-        x, y = 1.22 * cos(theta), 1.22 * sin(theta)
-        tube("Steel", [(x, y, 0), (x, y, 11)], 0.19, 6)
-    seal(stack)
-
-    crane = part("Crane")
-    for side in [-1, 1]:
-        x = side * 2.27
-        for y in (-1.6, 1.6):
-            tube(
-                "Brick",
-                [
-                    (x * 1.53, y, 0),
-                    (x * 1.53, y, 4),
-                    (x, y * 0.6, 8),
-                    (x, y * 0.6, 12.2),
-                ],
-                0.41,
-                6,
-            )
-            tube("Steel", [(x * 1.53, y, 4), (0, 0, 10.5)], 0.232, 6)
-        tube("Steel", [(x * 1.53, -2, 1.31), (x * 1.53, 2, 1.31)], 0.38)
-    for y in [-0.95, 0.95]:
-        tube("Brick", [(-6, y, 11.3), (14, y, 11.32)], 0.45, 6)
-        tube("Brick", [(-6, y, 12.75), (14, y, 12.75)], 0.26, 6)
-        tube("Steel", [(i, y, 11.48 + (i % 2) * 1.27) for i in range(-6, 15)], 0.156, 5)
-        tube(
-            "Brick",
-            [(-3, y, 12.8), (-2, y, 17.92), (0.2, y, 17.92), (1, y, 12.8)],
-            0.285,
-            6,
-        )
-        for x in (-6, 7, 13.5):
-            tube("Steel", [(-0.4, y, 17.78), (x, y, 12.78)], 0.08, 5)
-        for x in (-5.23, -2.24, 2.5, 7.5, 12.5):
-            tube("Neon", [(x, y, 11.42), (x + 0.83, y, 11.42)], 0.49)
-        tube("Steel", [(9, y, 11.3), (9, y, 6.2)], 0.058, 5)
-    tube("Neon", [(9, -1, 6.2), (9, 1, 6.2)], 0.24, 6)
-    seal(crane)
-    guard = part("Guard")
-    # Chamfered guard with luminous, raised chevrons on both faces.
-    loft(
-        "Steel",
-        (0, 0, 0),
-        [
-            (0, 0.001, 0.001),
-            (0, 2.07, 0.41),
-            (0.26, 2.064, 0.404),
-            (0.49, 1.92, 0.225),
-            (1.285, 1.92, 0.225),
-            (1.413, 1.79, 0.179),
-            (1.414, 0.001, 0.001),
-        ],
-        n=16,
-        power=0.21,
-    )
-    for side in (-1, 1):
-        for center in (-1.19, 0, 1.19):
-            face = [
-                (center + x, z + 0.86)
-                for x, z in [
-                    (-0.49, -0.355),
-                    (-0.07, -0.355),
-                    (0.47, 0),
-                    (-0.07, 0.355),
-                    (-0.49, 0.355),
-                    (0.034, 0),
-                ]
+        for i in range(8):
+            x = (i - 3.5) * 0.674
+            h = 0.81 + 0.09 * ((i + row) % 3)
+            label = ["Cherry", "Petrol", "Ochre", "Cell", "Wine", "LitIce"][
+                (i + row * 4) % 6
             ]
-            rows = [[(x, side * d, z) for x, z in face] for d in [0.206, 0.282]]
-            start = len(verts)
-            surface("Chevron", rows)
-            for offset in [0, 6]:
-                for ids in [(0, 1, 2, 5), (5, 2, 3, 4)]:
-                    faces.append(tuple(start + offset + i for i in ids))
-                    colors.append("Chevron")
-                    coords.append([(0, 0), (0, 1), (1, 1), (1, 0)])
-        tube(
-            "Neon", [(-1.84, side * 0.412, 0.17), (1.84, side * 0.412, 0.17)], 0.045, 6
+            p.line("Tin", (x, -2.691, z + 0.36), (x, -2.691, z + 0.36 + h), 0.245)
+            p.line(label, (x, -2.694, z + 0.424), (x, -2.694, z + 0.296 + h), 0.256)
+            p.panel("Cream", x, -2.953, z + 0.71, 0.254, 0.019, 0.143)
+            p.panel(
+                "LitIce" if i != 2 else "LitCherry",
+                x,
+                -2.909,
+                z + 0.13,
+                0.23,
+                0.04,
+                0.094,
+            )
+    p.panel("LitGlass", 0, -2.42, 9.77, 5.78, 0.21, 0.14)
+    p.panel("Tar", 0, -2.35, 1.66, 4.99, 0.14, 1.08, 0.06)
+    p.panel("Steel", 0, -2.46, 1.72, 4.78, 0.1, 0.71)
+    p.panel("Tin", 0, -2.522, 1.99, 4.76, 0.05, 0.072)
+    p.panel("Tar", 2, -2.41, 3.39, 1.52, 0.218, 1.65)
+    p.panel("LitIce", 1.83, -2.55, 3.79, 0.76, 0.045, 0.211)
+    p.panel("Tin", 2, -2.55, 3.17, 1.13, 0.065, 0.31)
+    p.line("LitSodium", (2.52, -2.51, 3.81), (2.52, -2.61, 3.81), 0.137)
+    for i in range(17):
+        p.panel("Tar", -2.71 + i * 0.21, -2.374, 0.72, 0.1, 0.065, 0.32)
+    p.end(0.018)
+
+
+def crate():
+    p = Part("MilkCrate")
+    for z in [0.18, 0.46, 2.72, 3.36]:
+        for s in [-1, 1]:
+            p.panel("Petrol", 0, s * 2.12, z, 4.37, 0.22, 0.26, 0.05)
+            p.panel("Petrol", s * 2.12, 0, z, 0.22, 4.37, 0.26, 0.05)
+    for s in [-1, 1]:
+        for i in range(-4, 5):
+            h = 3.2 if abs(i) > 1 else 2.53
+            p.panel("Petrol", i * 0.505, s * 2.02, h / 2 + 0.1, 0.191, 0.22, h)
+            p.panel("Petrol", s * 2.02, i * 0.505, h / 2 + 0.1, 0.22, 0.191, h)
+        for j in [-1, 1]:
+            p.line(
+                "Steel",
+                (-2, 2.13 * s, 1.59 - j * 1.1),
+                (2, 2.13 * s, 1.59 + j * 1.1),
+                0.084,
+                4,
+            )
+            p.line(
+                "Steel",
+                (s * 2.13, -2, 1.59 - j * 1.1),
+                (s * 2.13, 2, 1.59 + j * 1.1),
+                0.084,
+                4,
+            )
+            p.line("Tar", (s * 1.32, j * 1.3, 0.28), (s * 1.32, j * 1.3, 2.53), 0.51)
+            p.line("Plum", (s * 1.32, j * 1.3, 2.53), (s * 1.32, j * 1.3, 3.25), 0.227)
+            p.line("Ochre", (s * 1.32, j * 1.3, 3.25), (s * 1.32, j * 1.3, 3.39), 0.239)
+    p.panel("Cell", 0, 0, 0.12, 4.28, 4.28, 0.24)
+    p.end(0.026)
+
+
+def tower():
+    p = Part("Tank")
+    for s in [-1, 1]:
+        for t in [-1, 1]:
+            x, y = s * 1.97, t * 1.97
+            p.line("Rail", (x, y, 0), (x, y, 4.2), 0.16, 6)
+            p.line("Rust", (x, y, 0), (-x, y, 4.2), 0.082, 5)
+            p.line("Rust", (x, y, 0), (x, -y, 4.2), 0.082, 5)
+        p.line("Steel", (3.72, s * 0.56, 0), (3.72, s * 0.56, 10.29), 0.068)
+    for i in range(20):
+        p.line(
+            "Tin", (3.73, -0.56, 0.47 + i * 0.5), (3.73, 0.56, 0.47 + i * 0.5), 0.046, 6
         )
-    seal(guard)
+    p.line("Rail", (0, 0, 4.1), (0, 0, 10.14), 3.24, 20)
+    for z in [4, 4.48, 6, 7.5, 9, 10.16]:
+        p.line("Plum", (0, 0, z), (0, 0, z + 0.173), 3.34, 20)
+    p.line("Steel", (0, 0, 10.33), (0, 0, 10.67), 2.93, 20)
+    p.line("Rust", (0, 0, 10.52), (0, 0, 11.05), 0.74, 10)
+    p.end(0.047)
 
 
-def preview(path: Path) -> None:
+def shutter():
+    p = Part("Shutter")
+    p.panel("Steel", 0, 0, 5.03, 12, 0.57, 10.06)
+    for i in range(34):
+        z = 0.34 + i * 0.272
+        p.panel("Cell", 0, -0.34, z, 11.49, 0.15, 0.062)
+        p.panel("Paint", 0, -0.35, z + 0.07, 11.5, 0.13, 0.042)
+    for x in [-5.82, 5.82]:
+        p.panel("Plum", x, -0.453, 4.9, 0.29, 0.45, 9.8)
+    p.panel("Tar", 0, -0.7, 9.68, 12.8, 1.78, 0.96, 0.17)
+    p.panel("LitWarm", 0, -1.26, 9.17, 8.7, 0.27, 0.18)
+    p.panel("Brick", 0, -0.48, 0.21, 11.53, 0.26, 0.42)
+    p.end()
+
+
+def streetlight():
+    p = Part("Sodium")
+    p.line("Steel", (0, 0, 0), (0, 0, 11), 0.17)
+    p.line("Tar", (0, 0, 0), (0, 0, 2.9), 0.265)
+    for z in [0.8, 1.47, 2.14]:
+        p.line("Ochre", (0, 0, z), (0, 0, z + 0.27), 0.28)
+    p.line("Steel", (0, 0, 10.87), (0, -1.8, 12.36), 0.155)
+    p.line("Steel", (0, -1.7, 12.33), (0, -4.68, 12.33), 0.159)
+    p.panel("Plum", 0, -4.83, 12.28, 1.19, 2.8, 0.54, 0.38)
+    p.panel("LitWarm", 0, -4.83, 11.98, 0.97, 2.5, 0.26, 0.32)
+    for x in [-0.29, 0.29]:
+        p.panel("LitSodium", x, -4.83, 11.824, 0.205, 2.13, 0.08)
+    p.end(0.031)
+
+
+def metro():
+    p = Part("Express")
+    p.panel("Tar", 0, 0, 1.05, 24, 3.95, 1.19, 0.18)
+    p.panel("Rail", 0, 0, 3.44, 24, 4.3, 4.12, 0.4)
+    p.panel("Steel", 0, 0, 5.61, 23.64, 4, 0.26, 0.36)
+    for s in [-1, 1]:
+        p.panel("Plum", 0, s * 2.151, 3.75, 23.24, 0.1, 1.99)
+        for i in range(12):
+            x = 1.92 * (i - 5.5)
+            p.panel(
+                "LitWarm" if i % 3 else "LitGlass",
+                x,
+                s * 2.23,
+                3.78,
+                1.63,
+                0.118,
+                1.36,
+                0.026,
+            )
+            p.panel("Steel", x, s * 2.31, 4.05, 1.64, 0.053, 0.091)
+        p.panel("Petrol", 0, s * 2.16, 2.37, 23.35, 0.096, 0.46)
+        p.panel("LitIce", 0, s * 2.21, 2.28, 23.41, 0.094, 0.094)
+        p.panel("Cell", s * 12.03, 0, 3.75, 0.18, 3.63, 1.97)
+        p.panel("Steel", s * 6, 0, 5.95, 4.92, 2.1, 0.57, 0.22)
+        for y in [-1.4, 1.4]:
+            p.line("LitGlass", (s * 12.13, y, 2.375), (s * 12.27, y, 2.375), 0.27)
+            for x in [7, 9.3]:
+                p.line(
+                    "Tar", (s * x, y - 0.34, 0.65), (s * x, y + 0.34, 0.65), 0.652, 12
+                )
+    p.end(0.028)
+
+
+def preview(path: Path):
     s = bpy.context.scene
     s.render.engine = "BLENDER_EEVEE"
-    s.eevee.taa_render_samples = 12
+    s.eevee.taa_render_samples = 16
     s.view_settings.view_transform = "Standard"
     for node in s.world.node_tree.nodes:
         if node.type == "BACKGROUND":
-            node.inputs[0].default_value = (0.067, 0.055, 0.225, 1)
-    bpy.ops.object.camera_add(location=(6, -21, 8))
-    s.camera = bpy.context.object
-    s.camera.rotation_euler = (
-        (Vector((0, 0, 4.9)) - s.camera.location).to_track_quat("-Z", "Y").to_euler()
-    )
-    s.camera.data.lens = 40
+            node.inputs[0].default_value = (0.045, 0.03, 0.14, 1)
+    for name, m in mats.items():
+        nodes = m.node_tree.nodes
+        out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+        wire = m.node_tree.links.new
+        lamp = nodes.new("ShaderNodeEmission")
+        wire(lamp.outputs[0], out.inputs["Surface"])
+        if name.startswith("Lit") or name == "Outline":
+            lamp.inputs[0].default_value = m.diffuse_color
+            continue
+        shade = nodes.new("ShaderNodeBsdfDiffuse")
+        converter = nodes.new("ShaderNodeShaderToRGB")
+        ramp = nodes.new("ShaderNodeValToRGB")
+        ramp.color_ramp.interpolation = "CONSTANT"
+        r, g, b, _ = m.diffuse_color
+        ramp.color_ramp.elements[0].color = (
+            0.29 * r,
+            0.24 * g,
+            0.55 * b + 0.047 * r,
+            1,
+        )
+        ramp.color_ramp.elements[1].color = m.diffuse_color
+        ramp.color_ramp.elements[1].position = 0.27
+        wire(shade.outputs[0], converter.inputs[0])
+        wire(converter.outputs[0], ramp.inputs[0])
+        wire(ramp.outputs[0], lamp.inputs[0])
+    for item, loc in zip(
+        parts,
+        [(-11, 0, 0), (-5, -1, 0), (11, 2, 0), (2, 1, 0), (-2, -3, 0), (0, 7, 13)],
+    ):
+        item.location = loc
     bpy.ops.object.light_add(type="SUN")
     sun = bpy.context.object
-    sun.data.energy = 3.8
+    sun.data.energy = 4
     sun.data.use_shadow = False
-    sun.rotation_euler = Vector((0.48, 0.45, -0.82)).to_track_quat("-Z", "Y").to_euler()
-    for m in materials.values():
-        n = m.node_tree.nodes
-        out = next(i for i in n if i.type == "OUTPUT_MATERIAL")
-        link = m.node_tree.links.new
-        shade = n.new("ShaderNodeBsdfDiffuse")
-        rgb = n.new("ShaderNodeShaderToRGB")
-        band = n.new("ShaderNodeValToRGB")
-        ink = n.new("ShaderNodeEmission")
-        link(shade.outputs[0], rgb.inputs[0])
-        link(rgb.outputs[0], band.inputs[0])
-        link(band.outputs[0], ink.inputs[0])
-        link(ink.outputs[0], out.inputs["Surface"])
-        ramp = band.color_ramp
-        ramp.interpolation = "CONSTANT"
-        ramp.elements[1].position = 0.35
-        r, g, b, _ = m.diffuse_color
-        ramp.elements[0].color = (r * 0.53, g * 0.39, b * 0.7 + r * 0.115, 1)
-        ramp.elements[1].color = (r, g, b, 1)
-    for obj in kit[:-4]:
-        obj.hide_render = True
-    for obj, x in zip(kit[-4:], [-13, -1, 5]):
-        obj.location.x = x
-    kit[-1].location = (-4, -8, 0.1)
-    kit[-1].scale = (3, 3, 3)
-    s.camera.location = (17, -58, 23)
+    sun.rotation_euler = Vector((0.6, 0.4, -0.7)).to_track_quat("-Z", "Y").to_euler()
+    bpy.ops.object.camera_add(location=(9, -43, 15))
+    s.camera = bpy.context.object
     s.camera.rotation_euler = (
         (Vector((0, 0, 8)) - s.camera.location).to_track_quat("-Z", "Y").to_euler()
     )
-    s.render.resolution_x = 960
-    s.render.resolution_y = 680
+    s.camera.data.lens = 43
+    s.render.resolution_x = 1130
+    s.render.resolution_y = 700
     s.render.resolution_percentage = 100
-    s.render.filepath = str(path / "meadow.png")
+    s.render.filepath = str(path / "night-kit.png")
     bpy.ops.render.render(write_still=True)
 
 
-def main() -> None:
+def main():
     if not bpy.app.background or bpy.data.filepath:
         raise RuntimeError(
-            "Use a new factory-default Blender process in background mode"
+            "Use a dedicated, factory-default background Blender process"
         )
     args = sys.argv[sys.argv.index("--") + 1 :]
-    destination = Path(args[0]).resolve()
-    destination.mkdir(parents=True, exist_ok=True)
-    for obj in list(scene.objects):
+    path = Path(args[0]).resolve()
+    path.mkdir(exist_ok=True, parents=True)
+    for obj in list(bpy.context.scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
-    garden()
+    prepare()
+    for model in [vendor, crate, tower, shutter, streetlight, metro]:
+        model()
     if "--export" in args:
         bpy.ops.export_scene.gltf(
-            filepath=str(destination / "grove.glb"),
-            export_apply=True,
-            export_format="GLB",
+            filepath=str(path / "alley.glb"), export_apply=True, export_format="GLB"
         )
     else:
-        preview(destination)
+        preview(path)
 
 
 if __name__ == "__main__":

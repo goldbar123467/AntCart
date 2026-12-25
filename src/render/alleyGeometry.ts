@@ -1,0 +1,197 @@
+import * as T from "three";
+import { mulberry32 } from "../game/random";
+
+const cube = new T.BoxGeometry(),
+  unitY = new T.Vector3(0, 1, 0);
+
+export function pose(x: number, y: number, z: number, yaw = 0) {
+  return new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z);
+}
+
+/** Collapse the Blender primitives per prop. The zero normal denotes a self-lit surface. */
+export class Batch {
+  private positions: number[] = [];
+  private normals: number[] = [];
+  private colors: number[] = [];
+  private indices: number[] = [];
+
+  append(g: T.BufferGeometry, transform: T.Matrix4, color: T.Color, lit = false) {
+    const pos = g.getAttribute("position"),
+      normals = g.getAttribute("normal"),
+      offset = this.positions.length / 3;
+    const normalMatrix = new T.Matrix3().getNormalMatrix(transform),
+      tmp = new T.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      tmp.fromBufferAttribute(pos, i).applyMatrix4(transform);
+      this.positions.push(tmp.x, tmp.y, tmp.z);
+      if (!lit) tmp.fromBufferAttribute(normals, i).applyNormalMatrix(normalMatrix);
+      else tmp.set(0, 0, 0);
+      this.normals.push(tmp.x, tmp.y, tmp.z);
+      this.colors.push(color.r, color.g, color.b);
+    }
+    for (let i = 0; i < (g.index?.count ?? pos.count); i++)
+      this.indices.push(offset + (g.index ? g.index.getX(i) : i));
+  }
+  box(color: number, x: number, y: number, z: number, w: number, h: number, d: number, lit = false) {
+    this.append(cube, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z), new T.Color(color), lit);
+  }
+  cable(a: T.Vector3, b: T.Vector3, gauge: number, color = 0x121228) {
+    const q = new T.Quaternion().setFromUnitVectors(unitY, b.clone().sub(a).normalize());
+    this.append(
+      cube,
+      new T.Matrix4().compose(
+        a.clone().lerp(b, 0.5),
+        q,
+        new T.Vector3(gauge, a.distanceTo(b) + 0.035, gauge),
+      ),
+      new T.Color(color),
+    );
+  }
+  finish() {
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
+    g.setAttribute("normal", new T.Float32BufferAttribute(this.normals, 3));
+    g.setAttribute("color", new T.Float32BufferAttribute(this.colors, 3));
+    g.setIndex(this.indices);
+    return g;
+  }
+}
+
+export function model(asset: T.Object3D) {
+  const batch = new Batch();
+  asset.traverse((obj) => {
+    if (!(obj instanceof T.Mesh)) return;
+    batch.append(obj.geometry, obj.matrixWorld, obj.material.color, /^(Lit|Outline)/.test(obj.material.name));
+  });
+  return batch.finish();
+}
+
+// Keep the two values independent of exposure, including lit storefronts at night.
+export function ink() {
+  const mat = new T.MeshBasicMaterial({ toneMapped: false, vertexColors: true });
+  mat.onBeforeCompile = (prog) => {
+    prog.vertexShader = prog.vertexShader.replace(
+      "#include <color_vertex>",
+      `
+    #include <color_vertex>
+    vec3 n = normal;
+    #ifdef USE_INSTANCING
+      n = mat3(instanceMatrix)*n;
+    #endif
+    if(dot(n,n)>0.01 && dot(normalize(n),vec3(-.45,.8,-.4))<.22){
+      vColor *= vec3(.31,.245,.48);
+      vColor.b += .08*max(0.,vColor.r-vColor.b);
+    }
+  `,
+    );
+  };
+  return mat;
+}
+
+/** A 20 m wide, 14 m deep tenement with the storefront along local +Z. */
+export function tenement(style: number) {
+  const block = new Batch();
+  const rand = mulberry32(style * 417 + 9),
+    stories = 2 + ((style * 7) % 5),
+    h = 14 + stories * 5;
+  const paint = [0x504354, 0x3a435e, 0x414762, 0x5d495d, 0x463551, 0x34385c][style];
+  const ink = 0x1d1933,
+    trim = 0x655373;
+  block.box(paint, 0, h / 2 - 16, 0, 19.7, h + 32, 14);
+  block.box(ink, 0, h - 0.28, 0, 20, 0.55, 14.6);
+  block.box(trim, 0, h + 0.12, 0, 20, 0.24, 14.6);
+  block.box(ink, 0, 12, 7.2, 19.9, 4.3, 1.25);
+  block.box(0x17152d, 0, 10.14, 8, 20, 0.53, 3.1);
+  block.box(trim, 0, 10.48, 8, 20, 0.19, 3.1);
+  block.box(0x141329, 0, -0.35, 10, 19.8, 0.68, 6.8);
+  for (let k = 0; k < 6; k++) block.box(0x514966, 3.26 * (k - 2.5), -0.164, 10.1, 3.23, 0.328, 6.36);
+  for (const x of [-9, 9]) {
+    block.box(0x1a172e, x, 5, 7.36, 0.9, 10, 1.15);
+    block.box(0x69536b, x, h * 0.5, 7.98, 0.32, h, 0.35);
+    for (let j = 0; j < h; j += 4) block.box(ink, x, j + 1, 8, 0.48, 0.39, 0.53);
+  }
+  for (let i = 0; i < stories; i++) {
+    const y = 16.6 + i * 5;
+    block.box(ink, 0, y - 2, 7, 19.62, 0.38, style % 2 ? 2.39 : 1.2);
+    for (let j = 0; j < 4; j++) {
+      const x = (j - 1.5) * 4.24;
+      block.box(ink, x, y, 7, 3.9, 3.36, 0.32);
+      const c = rand() > 0.75 ? (style % 2 ? 0xffc08a : 0x78bffe) : 0x202443;
+      block.box(c, x, y, 7.18, 3.46, 2.75, 0.095, true);
+      block.box(0x2c2340, x + 0.62, y, 7.24, 0.13, 2.8, 0.09);
+      if (c !== 0x202443) block.box(0x53394f, x, y + 0.86, 7.27, 3.47, 0.12, 0.08);
+    }
+    if (style % 2) {
+      block.box(ink, 0, y - 0.68, 8.06, 19.64, 0.12, 0.15);
+      for (let j = -9; j <= 9; j += 1.5) block.box(ink, j, y - 1.19, 8.06, 0.094, 1.15, 0.09);
+    }
+  }
+  // Side alleys carry exposed ductwork and staggered rear service stairs.
+  for (const s of [-1, 1]) {
+    for (const z of [-5.46, 5.57]) {
+      block.box(ink, 9.96 * s, h * 0.5 - 12, z, 0.38, h + 24, 0.42);
+      block.box(trim, 10.19 * s, h * 0.5 - 12, z, 0.085, h + 24, 0.23);
+    }
+    block.box(ink, s * 8.86, h * 0.5 - 12, -7.18, 0.58, h + 24, 0.44);
+  }
+  for (let j = -3; j < stories; j++) {
+    const y = 16.43 + j * 5;
+    for (const s of [-1, 1]) {
+      block.box(ink, s * 9.9, y - 2, 0, 0.39, 0.33, 12.65);
+      for (const z of [-3.04, 0, 3.04]) {
+        block.box(ink, s * 9.87, y, z, 0.18, 3.07, 2.78);
+        const lit = rand() > 0.77;
+        block.box(
+          lit ? (rand() > 0.4 ? 0xc99681 : 0x669aca) : 0x2e3358,
+          s * 10.01,
+          y,
+          z,
+          0.087,
+          2.58,
+          2.33,
+          lit,
+        );
+        block.box(ink, s * 10.08, y + 0.35, z, 0.085, 0.15, 2.32);
+      }
+    }
+    block.box(ink, 0, y - 1.95, -7.62, 17.6, 0.34, 1.44);
+    block.box(ink, 0, y - 0.46, -8.22, 17.6, 0.14, 0.1);
+    for (let x = -8; x <= 8; x += 2) block.box(ink, x, y - 1.22, -8.22, 0.1, 1.46, 0.11);
+    for (let x = -6; x <= 6; x += 4) {
+      block.box(ink, x, y, -7.1, 3.6, 3.55, 0.26);
+      block.box(rand() > 0.68 ? 0xd59d7e : 0x364164, x, y, -7.26, 3, 2.98, 0.07, true);
+      block.box(ink, x, y, -7.33, 0.15, 2.98, 0.04);
+    }
+  }
+  // Compressor, fan louvers, drain and breaker panels beside the shopfront.
+  for (const s of [-1, 1]) {
+    block.box(0x696783, s * 7.51, 7, 7.58, 2.05, 2.4, 1.06);
+    for (let j = 0; j < 8; j++) block.box(ink, s * 7.51, 6.25 + 0.22 * j, 8.17, 1.65, 0.113, 0.1);
+    block.box(0x242344, s * 7.82, 3.5, 7.69, 0.18, 5, 0.19);
+    block.box(0x605775, s * 7.32, 3.54, 7.91, 1.16, 1.88, 0.76);
+    block.box(0x391634, s * 7.32, 4, 8.31, 0.75, 0.22, 0.08);
+  }
+  for (const y of [11, 20]) block.box(trim, -8.62, y, 9.23, 0.44, 0.38, 4.4);
+  block.box(ink, -8.62, 15.5, 11.78, 0.78, 11.8, 3.26);
+  block.box(0x332346, 2, h + 1, 1, 7, 2, 7);
+  return { geometry: block.finish(), height: h };
+}
+
+export function highRise(style: number) {
+  const b = new Batch(),
+    rand = mulberry32(style + 88);
+  const height = 56 + style * 11;
+  b.box(0x262846, 0, height * 0.5 - 5, 0, 28, height + 10, 28);
+  b.box(0x23213a, 0, height + 2, 0, 19, 4, 17);
+  b.box(0x342747, 4, height + 5, 0, 0.18, 11, 0.18);
+  b.box(0xff3a5e, 4, height + 10.55, 0, 0.47, 0.42, 0.48, true);
+  for (let y = 7; y < height - 3; y += 4.38) {
+    for (let j = -10; j <= 10; j += 4) {
+      for (const s of [-1, 1]) {
+        if (rand() < 0.38) b.box(rand() > 0.8 ? 0xefa278 : 0x535dad, j, y, s * 14, 3.34, 1.7, 0.22, true);
+        if (rand() < 0.35) b.box(0x596cbc, s * 14, y, j, 0.22, 1.7, 3.34, true);
+      }
+    }
+  }
+  return b.finish();
+}
