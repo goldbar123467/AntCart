@@ -26,7 +26,7 @@ export interface RailColliderSpec {
 export const DEFAULT_ARCADE_PHYSICS_TUNING: ArcadePhysicsTuning = {
   playerMass: 95,
   aiMass: 120,
-  chassisSize: new THREE.Vector3(1.45, 0.56, 2.12),
+  chassisSize: new THREE.Vector3(1.8, 0.56, 2.55),
   chassisCenterY: 0.42,
   linearDamping: 0.22,
   angularDamping: 0.86,

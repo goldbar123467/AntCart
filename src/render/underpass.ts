@@ -1,0 +1,329 @@
+import * as T from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { curve, elevation, bank, cutIn, routeLength, padDistances, padLanes, hazards } from "./course";
+import { mulberry32 } from "../game/random";
+import { inkPaint } from "./toon";
+
+function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
+  const el = document.createElement("canvas");
+  el.width = width;
+  el.height = height;
+  draw(el.getContext("2d")!);
+  const tex = new T.CanvasTexture(el);
+  tex.colorSpace = T.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// One 80 m print, with interrupted paint, reflected tubes and sealed joints.
+function tarmac(narrow: boolean) {
+  const rand = mulberry32(507);
+  const texture = canvas(1536, 3072, (c) => {
+    c.fillStyle = narrow ? "#393344" : "#302e47";
+    c.fillRect(0, 0, 1536, 3072);
+    for (let i = 0; i < 34; i++) {
+      c.fillStyle = i % 3 ? "#27293d" : "#38364c";
+      c.globalAlpha = 0.39;
+      const x = rand() * 1600 - 130,
+        y = rand() * 3072;
+      c.fillRect(x, y, rand() * 440 + 30, rand() * 190);
+      c.fillStyle = "#11172a";
+      c.fillRect(x, y, 110, 3);
+    }
+    c.globalAlpha = 1;
+    for (let i = 0; i < 73000; i++) {
+      c.fillStyle = rand() < 0.5 ? "#10102440" : "#ece4ff25";
+      c.fillRect(rand() * 1536, rand() * 3072, 1 + rand() * 4, rand() * 2.7);
+    }
+    for (let s = 0; s < 2; s++) {
+      c.save();
+      if (s) {
+        c.translate(1536, 0);
+        c.scale(-1, 1);
+      }
+      c.fillStyle = "#131530";
+      c.fillRect(0, 0, 78, 3072);
+      c.fillStyle = "#6b6a7c";
+      c.fillRect(12, 0, 45, 3072);
+      for (let y = 0; y < 3072; y += 12) {
+        c.fillStyle = y % 768 < 124 ? "#14152e" : "#53526b";
+        c.fillRect(15, y, 40, y % 768 < 124 ? 7 : 1);
+      }
+      const neon = s ? "#ff357f" : "#17dbed";
+      const wet = c.createLinearGradient(69, 0, 488, 0);
+      wet.addColorStop(0, neon + "5a");
+      wet.addColorStop(1, neon + "00");
+      c.fillStyle = wet;
+      c.fillRect(69, 0, 430, 3072);
+      for (let i = 0; i < 860; i++) {
+        c.fillStyle = rand() < 0.55 ? neon + "22" : "#16132a47";
+        c.fillRect(65 + rand() ** 3 * 302, rand() * 3072, rand() * 135 + 12, rand() * 5 + 1);
+      }
+      c.fillStyle = "#e7dce4";
+      c.fillRect(103, 0, 7, 3072);
+      for (let y = 0; y < 3072; y += 256) {
+        c.fillStyle = y % 512 === 0 ? "#c9c7c4" : "#b6b9cb";
+        if (!narrow) c.fillRect(407, y, 9, 117);
+        c.fillStyle = neon;
+        c.fillRect(74, y, 16, 224);
+      }
+      for (let i = 0; i < 6; i++) {
+        const x = 270 + rand() * 465,
+          y = rand() * 3072;
+        c.beginPath();
+        c.moveTo(x, y);
+        for (let k = 0; k < 10; k++) c.lineTo(x + rand() * 43 - 20 + k * 7, y + k * 14);
+        c.lineWidth = 2;
+        c.strokeStyle = "#111327";
+        c.stroke();
+      }
+      c.restore();
+    }
+    c.fillStyle = "#cf9b54";
+    if (!narrow) for (const x of [754, 775]) c.fillRect(x, 0, 6, 3072);
+    for (let i = 0; i < 5200; i++) {
+      c.fillStyle = "#22213555";
+      c.fillRect(rand() * 1536, rand() * 3072, rand() * 16, rand() * 5);
+    }
+  });
+  texture.wrapT = T.RepeatWrapping;
+  return texture;
+}
+
+function base(t: number, lane: number, y: number) {
+  const p = curve.getPointAt(t),
+    tan = curve.getTangentAt(t);
+  return new T.Vector3(p.x - tan.z * lane, elevation(t) + lane * Math.tan(bank(t)) + y, p.z + tan.x * lane);
+}
+function frame(t: number, lane: number, y: number) {
+  const p = base(t, lane, y),
+    v = curve.getTangentAt(t);
+  const pitch = Math.atan2(base(t + 0.001, lane, 0).y - base(t - 0.001, lane, 0).y, 0.002 * routeLength());
+  return new T.Matrix4()
+    .makeRotationFromEuler(new T.Euler(pitch, Math.atan2(-v.x, -v.z), bank(t), "YXZ"))
+    .setPosition(p);
+}
+
+function plate(text: string, accent: string, flag = false) {
+  return canvas(1536, 256, (c) => {
+    c.fillStyle = "#0c0b20";
+    c.fillRect(0, 0, 1536, 256);
+    c.fillStyle = accent;
+    c.fillRect(0, 0, 1536, 10);
+    c.fillRect(0, 244, 1536, 12);
+    if (flag)
+      for (let i = 0; i < 6; i++)
+        for (let j = 0; j < 4; j++) {
+          if ((i + j) % 2 === 0) for (const x of [0, 1218]) c.fillRect(x + i * 53, 21 + j * 53, 53, 53);
+        }
+    c.fillStyle = "#f7f6ff";
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.font = 'italic 900 188px "Barlow Condensed",sans-serif';
+    c.fillText(text, 768, 117, flag ? 833 : 1430);
+  });
+}
+
+export async function installRoad(scene: T.Scene, road: T.Group) {
+  await document.fonts.load('italic 900 48px "Barlow Condensed"');
+  const palette: Record<string, number> = {
+    Cyan: 0x21eeff,
+    Rose: 0xff2461,
+    Sodium: 0xffb649,
+    Concrete: 0x555373,
+    Edge: 0x8b8099,
+    Girders: 0x121329,
+    Apron: 0x39374d,
+  };
+  road.traverse((o) => {
+    if (!(o instanceof T.Mesh)) return;
+    const id = o.userData.channel ?? o.name;
+    if (id === "Collision") {
+      o.visible = false;
+      return;
+    }
+    if (id === "Asphalt" || id === "Service") {
+      const mat = inkPaint(0xffffff);
+      mat.side = T.DoubleSide;
+      mat.map = tarmac(id === "Service");
+      o.material = mat;
+      o.receiveShadow = true;
+    } else {
+      o.material = new T.MeshBasicMaterial({ color: palette[id], side: T.DoubleSide, toneMapped: false });
+      o.castShadow = id === "Girders";
+    }
+  });
+  scene.add(road);
+  function sign(t: number, lane: number, h: number, width: number, map: T.Texture) {
+    const assembly = new T.Group();
+    const board = new T.Mesh(
+      new T.PlaneGeometry(width, width / 6),
+      new T.MeshBasicMaterial({ map, toneMapped: false }),
+    );
+    const tan = curve.getTangentAt(t);
+    board.position.y = h;
+    assembly.add(board);
+    const bar = new T.MeshBasicMaterial({ color: 0x120f27, toneMapped: false });
+    const tube = new T.MeshBasicMaterial({ color: 0x27ffe5, toneMapped: false });
+    for (const s of [-1, 1]) {
+      const leg = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, h + width / 6, 8), bar);
+      leg.position.set(s * width * 0.49, h * 0.5, -0.4);
+      assembly.add(leg);
+      const trim = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, h * 0.54, 6), tube);
+      trim.position.set(s * width * 0.492, h * 0.49, -0.105);
+      assembly.add(trim);
+    }
+    assembly.position.copy(base(t, lane, 0));
+    assembly.rotation.y = Math.atan2(-tan.x, -tan.z);
+    scene.add(assembly);
+  }
+  sign(0, 0, 9.2, 26.6, plate("ANTCARTS  //  07", "#ceff11", true));
+  sign(cutIn - 0.019, 0, 8.1, 26.8, plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"));
+  sign(0.438, 0, 8.9, 26.8, plate("高架   //   EXPRESS LEFT", "#15efff"));
+  // Batch rubber lines, the grid boxes and brake markers by paint colour.
+  const buffers = new Map<number, number[]>();
+  function stripe(t: number, u: number, x: number, x2: number, w: number, col: number) {
+    const v = buffers.get(col) ?? [];
+    buffers.set(col, v);
+    const a = base(t, x - w, 0.112),
+      b = base(t, x + w, 0.112),
+      c = base(u, x2 + w, 0.112),
+      d = base(u, x2 - w, 0.112);
+    for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
+  }
+  for (const bend of [0.226, 0.252, 0.402, 0.625, 0.853]) {
+    for (const lane of [-5.4, -3.85, 2.1, 3.75]) {
+      const arc = (i: number) => lane + Math.sin(i * 0.096 + lane * 0.061) * 2.78;
+      for (let i = 0; i < 36; i++) {
+        const t = bend - 0.022 + i * 0.00135;
+        stripe(t, t + 0.00135, arc(i), arc(i + 1), 0.105, 0x1a192c);
+      }
+    }
+  }
+  const length = routeLength();
+  for (const dist of [5, 11, 17]) {
+    for (const x of dist === 5 ? [-7.5, -2.5, 2.5, 7.5] : dist === 11 ? [-3.55, 0, 3.55] : [0]) {
+      const t = 1 - (dist - 1.6) / length;
+      stripe(t, t + 0.16 / length, x, x, 1.6, 0xc3c2d4);
+      for (const s of [-1, 1]) stripe(t, t - 0.9 / length, x + s * 1.5, x + s * 1.5, 0.1, 0xc3c2d4);
+    }
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const t = cutIn - 0.035 + i * 0.0058;
+      stripe(t, t + 0.0021, -7.3 + side * 1.9, -7.9, 0.31, 0x13f8ff);
+    }
+  }
+  const pad = canvas(512, 512, (c) => {
+    c.fillStyle = "#07e7ff";
+    c.fillRect(0, 0, 512, 512);
+    c.fillStyle = "#192344";
+    c.fillRect(12, 12, 488, 488);
+    for (let y = 0; y < 3; y++) {
+      c.beginPath();
+      c.strokeStyle = "#a8ff00";
+      c.lineWidth = 61;
+      c.moveTo(43, 143 + y * 154);
+      c.lineTo(256, 55 + y * 154);
+      c.lineTo(469, 143 + y * 154);
+      c.stroke();
+    }
+  });
+  padDistances(length).forEach((d, i) => {
+    const panel = new T.Mesh(
+      new T.PlaneGeometry(5.7, 5).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ map: pad, toneMapped: false }),
+    );
+    panel.applyMatrix4(frame(d / length, padLanes[i], 0.165));
+    scene.add(panel);
+  });
+  const cone = new T.Group();
+  for (const [bottom, top, y, h, color] of [
+    [0.53, 0.49, 0.09, 0.18, 0x0d0d20],
+    [0.33, 0.28, 0.58, 0.89, 0xff4c18],
+    [0.31, 0.295, 0.7, 0.17, 0xfffcdd],
+    [0.29, 0.28, 0.98, 0.14, 0x171124],
+    [0.25, 0.21, 1.13, 0.18, 0xffde54],
+  ]) {
+    const shell = new T.Mesh(
+      new T.CylinderGeometry(top, bottom, h, 12),
+      new T.MeshBasicMaterial({ color, toneMapped: false }),
+    );
+    shell.position.y = y;
+    cone.add(shell);
+  }
+  for (const h of hazards(length)) {
+    const group = new T.Group();
+    group.add(cone.clone());
+    group.applyMatrix4(frame(h.distance / length, h.lane, 0.095));
+    scene.add(group);
+  }
+  const arrows = [-1, 1].map((s) =>
+    canvas(256, 128, (c) => {
+      c.fillStyle = "#0b101d";
+      c.fillRect(0, 0, 256, 128);
+      c.strokeStyle = "#c5ff04";
+      c.lineWidth = 22;
+      for (const cx of [42, 117, 192]) {
+        c.beginPath();
+        c.moveTo(cx - s * 20, 11);
+        c.lineTo(cx + s * 23, 64);
+        c.lineTo(cx - s * 20, 117);
+        c.stroke();
+      }
+    }),
+  );
+  const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
+  for (const [t, dir, n] of [
+    [0.176, 1, 15],
+    [0.377, 1, 7],
+    [0.566, -1, 11],
+    [0.804, -1, 14],
+  ]) {
+    for (let i = 0; i < n; i++) {
+      const angle = t + 0.008 * i;
+      const plane = new T.PlaneGeometry(4.4, 1.88);
+      plane.rotateY(dir * 0.97);
+      plane.applyMatrix4(frame(angle, -dir * 11.93, 2.16));
+      signs[dir > 0 ? 1 : 0].push(plane);
+    }
+  }
+  signs.forEach((shapes, i) =>
+    scene.add(
+      new T.Mesh(
+        mergeGeometries(shapes),
+        new T.MeshBasicMaterial({ map: arrows[i], toneMapped: false, side: T.DoubleSide }),
+      ),
+    ),
+  );
+  for (const [color, positions] of buffers) {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    scene.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide, toneMapped: false })));
+  }
+}
+export function paintPickup(isItem: boolean) {
+  const size = isItem ? 3.3 : 2.25;
+  const map = canvas(256, 256, (c) => {
+    const color = isItem ? "#37f9ff" : "#ffe83f";
+    c.lineWidth = 11;
+    c.fillStyle = "#0d0c22";
+    c.strokeStyle = color;
+    c.beginPath();
+    if (isItem) c.roundRect(12, 12, 232, 232, 18);
+    else c.arc(128, 128, 118, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.fillStyle = color;
+    c.font = 'italic 900 203px "Barlow Condensed",sans-serif';
+    c.textAlign = "center";
+    c.fillText(isItem ? "?" : "C", 119, 198);
+  });
+  const mat = new T.MeshBasicMaterial({ map, toneMapped: false, alphaTest: 0.3 });
+  const geo = new T.PlaneGeometry(size, size * 1.3).rotateX(-Math.PI / 2);
+  return (t: number, lane: number) => {
+    const stamp = new T.Mesh(geo, mat);
+    stamp.applyMatrix4(frame(t, lane, 0.156));
+    return stamp;
+  };
+}
