@@ -1,8 +1,6 @@
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
-import { RectAreaLightUniformsLib } from "three/examples/jsm/lights/RectAreaLightUniformsLib.js";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { getStartGridPose } from "./game/checkpointVisual";
+
 import {
   DEFAULT_ARCADE_KART_CONFIG,
   createArcadeKartState,
@@ -12,35 +10,22 @@ import {
 import { createRaceState } from "./game/raceState";
 import { getSpeedGaugeState } from "./game/speedGauge";
 import { applyAiPowerupSpeedMultiplier } from "./game/aiPowerupSpeed";
-import { buildClosedCurbCurve, buildCurbPathPoints } from "./game/trackCurbs";
+
 import { createFinishLineGroup } from "./game/finishLine";
-import { buildRoadSurfaceGeometry } from "./game/trackSurface";
-import {
-  buildTrackLayout,
-  TRACK_TEMPLATES,
-  type TrackLayoutSection,
-  type TrackTemplateId,
-} from "./game/trackTemplates";
-import { TRACK_RAIL_CONFIG } from "./game/trackVisualConfig";
+
 import {
   DEFAULT_ARCADE_PHYSICS_TUNING,
   applyArcadeBodyVelocity,
-  buildRailColliderSpecs,
   createAiKartBody,
   createKartChassisBody,
   resetBodyPose,
 } from "./game/kartPhysics";
-import { computeAssetPlacements, type TrackInfo } from "./game/assetPlacement";
-import { spawnPlacedAssets } from "./render/assetSpawner";
-import { createRoomMaterials } from "./render/roomMaterials";
+
 import type { InputState } from "./game/types";
 import { createScreenManager, type GamePhase } from "./ui/screens/screenManager";
 import { createStartScreen } from "./ui/screens/startScreen";
 import { createResultsScreen, computeCoinsEarned, type ResultsData } from "./ui/screens/resultsScreen";
-import {
-  createBetweenRacesScreen,
-  type StandingRow,
-} from "./ui/screens/betweenRacesScreen";
+import { createBetweenRacesScreen, type StandingRow } from "./ui/screens/betweenRacesScreen";
 import { createStoreScreen } from "./ui/screens/storeScreen";
 import { addCoins } from "./game/economy/currency";
 import {
@@ -56,23 +41,11 @@ import {
   type PowerupContext,
   type PowerupRuntimeDelta,
 } from "./game/powerups/powerupRunner";
-import {
-  POWERUP_IDS,
-  type PowerupId,
-} from "./game/powerups/powerupCatalog";
+import { POWERUP_IDS, type PowerupId } from "./game/powerups/powerupCatalog";
 import { createPowerupHud, type PowerupHud } from "./ui/hud/powerupHud";
 import { createPauseScreen, type PauseScreen } from "./ui/screens/pauseScreen";
-import {
-  createTrackSelectScreen,
-  type TrackSelectScreen,
-  type TrackPreviewKind,
-  type TrackVariantInfo,
-} from "./ui/screens/trackSelectScreen";
-import {
-  createAchievementToaster,
-  tryUnlockAndToast,
-  type AchievementToaster,
-} from "./ui/hud/achievements";
+import { createTrackSelectScreen } from "./ui/screens/trackSelectScreen";
+import { createAchievementToaster, tryUnlockAndToast, type AchievementToaster } from "./ui/hud/achievements";
 import { loadSettings, updateSettings, type GameSettings } from "./game/settings";
 import "./style.css";
 
@@ -82,25 +55,85 @@ interface Checkpoint {
   passed: boolean;
 }
 
-interface EngineAudio {
-  start: () => Promise<void>;
-  update: (speedRatio: number) => void;
-  isRunning: () => boolean;
-  setMuted: (muted: boolean) => void;
-}
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { createRacer, animateRacer, equipRacer } from "./render/karts";
+import { createWorld } from "./render/world";
+import {
+  bank as tiltAt,
+  hazards,
+  padDistances,
+  padLanes,
+  curve as trackCurve,
+  centerline,
+  width as roadWidth,
+  routeLength,
+  cutIn,
+  cutOut,
+  cutLength,
+  shortcutPoint,
+} from "./render/course";
+import { installRoad, paintPickup } from "./render/underpass";
+import { locate, chooseDeck, heightAt, pitchAt, trackSamples, serviceSamples } from "./game/simulation/deck";
+import { gridLane } from "./game/simulation/grandPrix";
+import { createFx } from "./render/fx";
+import { driveAudio } from "./game/sound";
+import { installControls } from "./ui/controls";
+import { formatPlacement, formatRaceTime } from "./ui/screens/resultsScreen";
+import {
+  courses,
+  raceLimit,
+  laps as totalRaceLaps,
+  rivals,
+  place,
+  order,
+  Drift,
+  stepShot,
+  recordFor,
+  gridDistance,
+  startOffset,
+  unwrap,
+  type Competitor,
+  type Shot,
+} from "./game/simulation/grandPrix";
+import "@fontsource/barlow/latin-700.css";
+import "@fontsource/barlow-condensed/latin-900-italic.css";
+import "./overdrive.css";
 
-type SfxKind = "coin" | "mysteryBox" | "powerup";
+const query = new URLSearchParams(location.search);
+let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
+let shortcut = false;
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const drift = new Drift();
+const player: Competitor = { distance: gridDistance, finish: null };
+const shots: { serviceLap: number | null; state: Shot; mesh: THREE.Object3D }[] = [];
+let shift = false,
+  impact = 0,
+  skidSound = 0,
+  freeze = 0,
+  simTime = 0;
+let driftVisual = 0,
+  chargeCue = 0,
+  countdown = 2.45,
+  lastLapAt = 0,
+  lapCue = 0;
+let bestLap = Infinity;
+const drive = driveAudio();
+const kit = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/karts/roadster.glb"))
+  .scene;
+
+type SfxKind = "coin" | "mysteryBox" | "powerup" | "tap" | "rubber" | "thud" | "turbo";
 
 interface GameSfx {
   start: () => Promise<void>;
-  play: (kind: SfxKind) => void;
+  play: (kind: SfxKind, pan?: number) => void;
   setMuted: (muted: boolean) => void;
 }
 
-interface AiRacer {
+interface AiRacer extends Competitor {
   group: THREE.Group;
   body: CANNON.Body;
-  progress: number;
+  stun: number;
   baseSpeed: number;
   speed: number;
   laneOffset: number;
@@ -112,7 +145,7 @@ interface BoostPad {
 }
 
 interface MysteryBox {
-  mesh: THREE.Mesh;
+  mesh: THREE.Object3D;
   cooldown: number;
 }
 
@@ -123,38 +156,24 @@ if (!app) {
 }
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x8faabd);
-scene.fog = new THREE.FogExp2(0x8faabd, 0.0018);
-RectAreaLightUniformsLib.init();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, renderer.shadowMap.enabled ? 1.5 : 1));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 0.86;
 app.appendChild(renderer.domElement);
 
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1000);
 
 const physicsWorld = new CANNON.World({
-  gravity: new CANNON.Vec3(0, -9.82, 0),
+  gravity: new CANNON.Vec3(0, 0, 0),
 });
 physicsWorld.allowSleep = true;
 physicsWorld.broadphase = new CANNON.SAPBroadphase(physicsWorld);
 
-const staticPhysicsMaterial = new CANNON.Material("toy-room-static");
 const kartPhysicsMaterial = new CANNON.Material("ant-kart");
-physicsWorld.addContactMaterial(
-  new CANNON.ContactMaterial(staticPhysicsMaterial, kartPhysicsMaterial, {
-    friction: 0.18,
-    restitution: 0.22,
-    contactEquationStiffness: 2.5e6,
-    contactEquationRelaxation: 4,
-  }),
-);
 physicsWorld.addContactMaterial(
   new CANNON.ContactMaterial(kartPhysicsMaterial, kartPhysicsMaterial, {
     friction: 0.08,
@@ -164,27 +183,23 @@ physicsWorld.addContactMaterial(
   }),
 );
 
-const groundBody = new CANNON.Body({
-  type: CANNON.Body.STATIC,
-  shape: new CANNON.Plane(),
-  material: staticPhysicsMaterial,
-});
-groundBody.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
-physicsWorld.addBody(groundBody);
-
 const fixedPhysicsStep = 1 / 60;
-const maxPhysicsSubSteps = 4;
-const roomHalfWidth = 230;
-const roomHalfDepth = 160;
-const roomWallHeight = 45;
-const totalRaceLaps = 3;
+
 const SFX_SOURCES: Record<SfxKind, string> = {
+  tap: "/assets/tap.mp3",
+  rubber: "/assets/rubber.mp3",
+  turbo: "/assets/turbo.mp3",
+  thud: "/assets/thud.mp3",
   coin: "/audio/coin.ogg",
   mysteryBox: "/audio/mystery-box.ogg",
   powerup: "/audio/powerup.ogg",
 };
 const SFX_GAIN: Record<SfxKind, number> = {
-  coin: 0.78,
+  tap: 0.31,
+  rubber: 0.23,
+  turbo: 0.35,
+  thud: 0.46,
+  coin: 0.46,
   mysteryBox: 0.64,
   powerup: 0.72,
 };
@@ -192,85 +207,27 @@ const boostPads: BoostPad[] = [];
 const mysteryBoxes: MysteryBox[] = [];
 const mysteryBoxRespawnSeconds = 9;
 
-// --- Crumb Coin pickups (up to 15 per race) ---
 interface CoinMesh {
-  mesh: THREE.Group;
-  disc: THREE.Mesh;
+  mesh: THREE.Object3D;
 }
 const coinStates: CoinState[] = createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const ambientLight = new THREE.AmbientLight(0xfff3dc, 0.1);
-scene.add(ambientLight);
-
-const hemiLight = new THREE.HemisphereLight(0xd6e7f5, 0x8d7b68, 0.72);
-scene.add(hemiLight);
-
-const sunLight = new THREE.DirectionalLight(0xffe1a6, 2.25);
-sunLight.position.set(-78, 86, -44);
+const sunLight = new THREE.DirectionalLight(0xffdeae, 2.25);
+sunLight.position.set(-32, 54, -28);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.left = -260;
-sunLight.shadow.camera.right = 260;
-sunLight.shadow.camera.top = 200;
-sunLight.shadow.camera.bottom = -200;
-sunLight.shadow.camera.far = 280;
-sunLight.shadow.bias = -0.00004;
-sunLight.shadow.normalBias = 0.08;
-sunLight.shadow.radius = 4;
-sunLight.shadow.blurSamples = 12;
-scene.add(sunLight);
+sunLight.shadow.mapSize.set(1536, 1536);
+Object.assign(sunLight.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 2, far: 134 });
+sunLight.shadow.camera.updateProjectionMatrix();
+sunLight.shadow.bias = -0.00028;
+sunLight.shadow.normalBias = 0.025;
+scene.add(sunLight, sunLight.target);
 
-const trackTemplateId = getRaceTrackTemplateId();
-const seed = getRaceSeed();
-
-console.log(`Race track: ${trackTemplateId}, seed: ${seed}`);
-
-const roomMaterials = createRoomMaterials(renderer);
-const matTrack = new THREE.MeshStandardMaterial({ color: 0x2d6bbf, roughness: 0.82 });
-const matTrackStripe = new THREE.MeshStandardMaterial({ color: 0xf4d150, roughness: 0.7 });
-const matKartRed = new THREE.MeshStandardMaterial({ color: 0xc73128, roughness: 0.55, metalness: 0.08 });
-const matKartWhite = new THREE.MeshStandardMaterial({ color: 0xf8f4e9, roughness: 0.45 });
-const matKartBlack = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.74 });
-const matAnt = new THREE.MeshStandardMaterial({ color: 0x111111, roughness: 0.62 });
-const matToyRed = new THREE.MeshStandardMaterial({ color: 0xd83b45, roughness: 0.72 });
-const matToyYellow = new THREE.MeshStandardMaterial({ color: 0xf1cc35, roughness: 0.72 });
-const matDoorPanel = new THREE.MeshStandardMaterial({ color: 0x755238, roughness: 0.64 });
-const matDoorTrim = new THREE.MeshStandardMaterial({ color: 0xd6c9b8, roughness: 0.7 });
-const matDoorHardware = new THREE.MeshStandardMaterial({ color: 0xb9974a, roughness: 0.34, metalness: 0.8 });
-const matWindowFrame = new THREE.MeshStandardMaterial({ color: 0xcfc7b8, roughness: 0.72 });
-const matWindowGlass = new THREE.MeshBasicMaterial({
-  color: 0x8fc8e8,
-  transparent: true,
-  opacity: 0.34,
-  depthWrite: false,
-  side: THREE.DoubleSide,
-});
-const matWindowGlow = new THREE.MeshBasicMaterial({
-  color: 0x6fc6ff,
-  transparent: true,
-  opacity: 0.16,
-  depthWrite: false,
-  blending: THREE.AdditiveBlending,
-  side: THREE.DoubleSide,
-});
-const matSunPatch = new THREE.MeshBasicMaterial({
-  color: 0xc9eaff,
-  transparent: true,
-  opacity: 0.055,
-  depthWrite: false,
-  blending: THREE.AdditiveBlending,
-  side: THREE.DoubleSide,
-});
-
-const trackLayout = buildTrackLayout(trackTemplateId, seed);
-const roadWidth = trackLayout.roadWidth;
-const trackPoints = trackLayout.points;
-const trackCurve = new THREE.CatmullRomCurve3(trackPoints, true, "catmullrom", trackLayout.tension);
-const trackSamples = trackCurve.getSpacedPoints(360).slice(0, -1);
-const lapLengthMeters = trackLayout.lapLengthMeters;
-const checkpointPoints = makeCheckpointPoints(trackCurve, trackLayout.checkpointCount);
+const trackTemplateId = course.track;
+const seed = course.seed;
+const lapLengthMeters = routeLength();
+const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
 const input: InputState = {
   forward: false,
   backward: false,
@@ -280,32 +237,35 @@ const input: InputState = {
 const vehicleConfig = DEFAULT_ARCADE_KART_CONFIG;
 const raceState = createRaceState();
 
-createToyRoom();
-makeTrackVisual(trackSamples);
-// Procedural asset placement: deterministic per race seed, road kept clear,
-// solid pieces get static physics colliders. Parallel to (not replacing)
-// getRoomSetPieces() so worker 108's empty-decor contract stays intact.
-const assetTrackInfo: TrackInfo = {
-  points: trackSamples.map((p) => ({ x: p.x, z: p.z })),
-  roadWidth,
-  lapLengthMeters,
-};
-const assetPlacements = computeAssetPlacements(assetTrackInfo, seed);
-spawnPlacedAssets(assetPlacements, {
-  scene,
-  physicsWorld,
-  staticPhysicsMaterial,
-});
+let circuitKey = [course.id, trackTemplateId, seed].join("-");
+
+function lanePose(distance: number, lane = 0) {
+  const t = THREE.MathUtils.euclideanModulo(distance / lapLengthMeters, 1);
+  const pose = getAiRacerPose(t, lane);
+  pose.position.y = heightAt(t, lane);
+  return pose;
+}
+const startPose = lanePose(gridDistance);
+const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position);
+const fx = createFx(scene);
+const [tickWorld, road] = await Promise.all([
+  createWorld(scene, centerline(), roadWidth, seed, false),
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/maps/tokyo.glb"),
+]);
+await installRoad(scene, road.scene);
+const points = trackSamples;
+scene.add(createFinishLineGroup(points[0], points[1], roadWidth));
 const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = makeAiRacers();
-makeTrackPickups(trackCurve, lapLengthMeters);
-makeCoinPickups(trackCurve);
-const kart = makeKart();
-const startPose = getStartGridPose(checkpointPoints);
+makeTrackPickups();
+const kart = createRacer(kit);
+equipRacer(kart, loadInventory().equippedCosmetic);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
+kart.rotation.order = "YXZ";
 kart.rotation.y = playerHeading;
 scene.add(kart);
+
 const playerBody = createKartChassisBody(startPose.position, playerHeading, kartPhysicsMaterial);
 physicsWorld.addBody(playerBody);
 let kartDriveState: ArcadeKartState = createArcadeKartState({
@@ -316,13 +276,11 @@ let boostTimer = 0;
 const hud = createHud();
 const minimap = createMiniMap();
 const speedGauge = createSpeedGauge();
-const controlsHint = createControlsHint();
-const audioButton = createAudioButton();
+
 const coinHud = createCoinHud();
-const engineAudio = createEngineAudio();
+
 const sfxAudio = createGameSfx();
 
-// --- Wave 4: Powerup runtime + HUD ---
 // The runner is the single source of truth for active effects and per-frame
 // multipliers. The HUD shows the player's selected powerup slot + active-effect
 // timers. Both are only shown during the "race" phase. The runner NEVER touches
@@ -344,7 +302,8 @@ const shieldBubble = new THREE.Mesh(
 shieldBubble.visible = false;
 shieldBubble.name = "player-shield-bubble";
 kart.add(shieldBubble);
-let shieldActive = false;
+let shieldActive = false,
+  magnet = false;
 // The currently selected powerup id (null when nothing stocked). Q cycles, SPACE uses.
 let selectedPowerupId: PowerupId | null = pickDefaultSelectedPowerup();
 
@@ -366,17 +325,16 @@ function refreshPowerupHud(): void {
 }
 refreshPowerupHud();
 
-// --- Wave 5: persistent settings + achievements toaster ---
 // Settings are read once at startup and re-applied whenever a toggle changes
 // in the pause/options panel. engineAudio mutes the engine loop; showHud
-// toggles the in-race HUD overlays; cameraShake is a flag (host-applied later).
 let gameSettings: GameSettings = loadSettings();
 const achievementToaster: AchievementToaster = createAchievementToaster();
 document.body.appendChild(achievementToaster.element);
 
 function applyGameSettings(): void {
-  engineAudio.setMuted(!gameSettings.engineAudio);
+  drive.mute(!gameSettings.engineAudio);
   sfxAudio.setMuted(!gameSettings.engineAudio);
+  document.body.classList.toggle("no-hud", !gameSettings.showHud);
   const hudVisible = gameSettings.showHud;
   hud.style.display = hudVisible ? "" : "none";
   minimap.style.display = hudVisible ? "" : "none";
@@ -385,24 +343,18 @@ function applyGameSettings(): void {
   if (!hudVisible) {
     powerupHud.hide();
   }
-  // cameraShake flag is read by updateCamera when present (no-op for now).
 }
 applyGameSettings();
 
 let score = 0;
-let raceTimeSeconds = 240;
+let raceTimeSeconds = raceLimit;
 let raceFinished = false;
 let lastTime = performance.now();
-
-updateCamera(1);
 
 // --- Screen system: phase state machine + start/landing overlay ---
 // The race loop (physics, AI, timer) is gated on phase === "race" below, but
 // the renderer keeps drawing so the scene is visible behind the menu.
 const screenManager = createScreenManager();
-// Wave 5: track the phase the player was in before opening the pause overlay,
-// so Resume can return there (menu when paused from the front-end, race when
-// paused mid-race via Esc).
 let phaseBeforePause: GamePhase = "menu";
 const pauseScreen: PauseScreen = createPauseScreen({
   onResume: () => {
@@ -425,31 +377,87 @@ const pauseScreen: PauseScreen = createPauseScreen({
 document.body.appendChild(pauseScreen);
 screenManager.register("paused", pauseScreen);
 
-const trackVariantRoutes = buildTrackVariantRoutes();
-const trackRouteById = new Map(trackVariantRoutes.map((route) => [route.info.id, route]));
-const trackSelectScreen: TrackSelectScreen = createTrackSelectScreen({
-  onSelect: startSelectedTrack,
-  onBack: () => {
-    screenManager.goto("menu");
+const raceUI = installControls({
+  key: setKey,
+  pause: togglePause,
+  use: activateSelectedPowerup,
+  cycle: cycleSelectedPowerup,
+  quality: (high) => {
+    renderer.shadowMap.enabled = high;
+    resize();
+  },
+  music: (value) => {
+    drive.music(value);
+  },
+  hint: () => {
+    void startEngineAudio();
   },
 });
-trackSelectScreen.setVariants(trackVariantRoutes.map((route) => route.info));
+resize();
+const courseRoutes = courses.map((c, i) => ({
+  ...c,
+  kind: (["loop", "kidney", "dogleg"] as const)[i],
+}));
+function setCourseCards() {
+  trackSelectScreen.setVariants(
+    courseRoutes.map((c) => {
+      const record = recordFor([c.id, c.track, c.seed].join("-"));
+      return {
+        id: c.id,
+        kind: c.kind,
+        name: c.name + (record ? "  /  " + formatPlacement(record.place) : ""),
+      };
+    }),
+  );
+  for (const route of courseRoutes) {
+    const card = trackSelectScreen.querySelector<HTMLElement>(
+      '.ac-track-card[data-variant-id="' + route.id + '"]',
+    )!;
+    const path = trackSamples;
+    const d = "M" + path.map((p) => p.x.toFixed(1) + " " + p.z.toFixed(1)).join(" L") + " Z";
+    const split = "M" + serviceSamples.map((p) => p.x.toFixed(1) + " " + p.z.toFixed(1)).join(" L");
+    const accent = ["#c1ff0e", "#15efff", "#ff3165"][courseRoutes.indexOf(route)];
+    card.querySelector(".ac-track-preview")!.innerHTML =
+      '<svg viewBox="-260 -210 470 360" width="100%" height="100%"><path d="' +
+      d +
+      '" stroke="' +
+      accent +
+      '" fill="none" stroke-width="14" stroke-linejoin="round"/><path d="' +
+      split +
+      '" stroke="#fff" fill="none" stroke-width="6"/></svg>';
+    const record = recordFor([route.id, route.track, route.seed].join("-"));
+    card.querySelector(".ac-track-card__kind")!.textContent =
+      "1.28 KM  /  3 LAPS" + (record ? "  /  " + formatRaceTime(record.time) : "");
+  }
+}
+const trackSelectScreen = createTrackSelectScreen({
+  onSelect: (id) => {
+    course = courses.find((c) => c.id === id)!;
+    circuitKey = [course.id, trackTemplateId, seed].join("-");
+    history.replaceState(null, "", "?course=" + course.id);
+    resetRaceForNextRace();
+    screenManager.goto("race");
+  },
+  onBack: () => screenManager.goto("menu"),
+});
 document.body.appendChild(trackSelectScreen);
 screenManager.register("trackSelect", trackSelectScreen);
 
 const startScreen = createStartScreen({
+  name: "Midnight Tokyo",
+  onCourse: () => {
+    setCourseCards();
+    screenManager.goto("trackSelect");
+  },
   onStart: () => {
     screenManager.goto("race");
   },
   onStore: () => {
-    // Wave 3: store overlay is now registered below.
     storeScreen.refresh();
     checkInventoryAchievements();
     screenManager.goto("store");
   },
   onOptions: () => {
-    // Wave 5: open the pause/options overlay. From the menu, Resume returns
-    // to the menu (phaseBeforePause stays "menu" until a race starts).
     phaseBeforePause = screenManager.current;
     pauseScreen.refresh();
     screenManager.goto("paused");
@@ -458,13 +466,8 @@ const startScreen = createStartScreen({
 document.body.appendChild(startScreen);
 screenManager.register("menu", startScreen);
 
-// --- Wave 2: Results + Between-Races overlays ---
-// Both reuse the start-screen reset helper. The "Store" buttons navigate to
-// the "store" phase; Wave 3 registers the actual store overlay (until then
-// ScreenManager hides every overlay for that phase — graceful no-op).
 const resultsScreen = createResultsScreen({
   onContinue: () => {
-    resetRaceForNextRace();
     betweenRacesScreen.setStandings(buildStandings());
     screenManager.goto("betweenRaces");
   },
@@ -473,7 +476,6 @@ const resultsScreen = createResultsScreen({
     screenManager.goto("race");
   },
   onStore: () => {
-    // Wave 3: store overlay is now registered below.
     storeScreen.refresh();
     checkInventoryAchievements();
     screenManager.goto("store");
@@ -485,10 +487,11 @@ screenManager.register("results", resultsScreen);
 const betweenRacesScreen = createBetweenRacesScreen({
   onContinue: () => {
     resetRaceForNextRace();
-    screenManager.goto("race");
+    setCourseCards();
+    screenManager.goto("trackSelect");
   },
+
   onStore: () => {
-    // Wave 3: store overlay is now registered below.
     storeScreen.refresh();
     checkInventoryAchievements();
     screenManager.goto("store");
@@ -497,22 +500,35 @@ const betweenRacesScreen = createBetweenRacesScreen({
 document.body.appendChild(betweenRacesScreen);
 screenManager.register("betweenRaces", betweenRacesScreen);
 
-// --- Wave 3: Store overlay ---
-// Back returns to the menu. (Prior-phase tracking would be more invasive; the
-// menu is a safe hub from the store. The orchestrator may refine this later.)
 const storeScreen = createStoreScreen({
   onBack: () => {
+    resetRaceForNextRace();
     screenManager.goto("menu");
   },
 });
 document.body.appendChild(storeScreen);
 screenManager.register("store", storeScreen);
 
-// Wave 4: show the powerup HUD only during the race phase.
-screenManager.setOnChange((phase) => {
+screenManager.setOnChange((phase, previous) => {
+  document.body.dataset.phase = phase;
+  document.body.dataset.from = phaseBeforePause;
+  if (phase === "menu") {
+    checkInventoryAchievements();
+    equipRacer(kart, loadInventory().equippedCosmetic);
+    startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
+    const best = recordFor(circuitKey);
+    startScreen.querySelector(".record")!.textContent = best
+      ? formatPlacement(best.place) + "  ·  PB " + formatRaceTime(best.time)
+      : "";
+  }
+  if (phase === "paused") {
+    const menu = phaseBeforePause === "menu";
+    pauseScreen.querySelector(".ac-pause__title")!.textContent = menu ? "SETTINGS" : "PAUSED";
+    pauseScreen.querySelector("[data-action=resume]")!.textContent = menu ? "Back" : "Resume";
+  }
   if (phase === "race") {
     phaseBeforePause = "race";
-    selectedPowerupId = pickDefaultSelectedPowerup();
+    if (previous !== "paused") selectedPowerupId = pickDefaultSelectedPowerup();
     refreshPowerupHud();
     updateCoinHud();
     if (gameSettings.showHud) {
@@ -524,6 +540,7 @@ screenManager.setOnChange((phase) => {
     }
   } else {
     clearDrivingInput();
+    shift = false;
     powerupHud.hide();
     coinHud.hidden = true;
     // Clear visual shield when leaving the race (effects stop ticking anyway).
@@ -534,63 +551,200 @@ screenManager.setOnChange((phase) => {
 
 screenManager.goto(shouldAutoStartRace() ? "race" : "menu");
 
-audioButton.addEventListener("click", () => {
-  void startEngineAudio();
-});
-
 window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", (event) => setKey(event.code, false));
 window.addEventListener("resize", resize);
 
+let accumulator = 0,
+  firstFrame = true;
+let lastHUD = "",
+  cameraPhase = "";
 renderer.setAnimationLoop((time) => {
-  const deltaSeconds = Math.min((time - lastTime) / 1000, 0.05);
+  const dt = Math.max(0, Math.min(0.09, (time - lastTime) / 1000));
   lastTime = time;
-
-  // Gate simulation/race logic on the race phase so menus pause the race.
-  // The render loop keeps running so the 3D scene stays visible behind menus.
-  if (screenManager.current === "race") {
-    raceTimeSeconds = Math.max(0, raceTimeSeconds - deltaSeconds);
-    updateKart(deltaSeconds);
-    updateAiRacers(deltaSeconds);
-    physicsWorld.step(fixedPhysicsStep, deltaSeconds, maxPhysicsSubSteps);
-    syncKartFromPhysics(deltaSeconds);
-    handleBoostPads();
-    updateBoostPads(deltaSeconds);
-    handleMysteryBoxes(deltaSeconds);
-    updateCheckpoints();
-    updatePowerups(performance.now(), deltaSeconds);
-    handleCoins();
-    updateCoins(deltaSeconds);
+  const racing = screenManager.current === "race";
+  const paused = screenManager.current === "paused";
+  if (racing && freeze > 0) freeze -= dt;
+  else if (racing && countdown > 0) countdown = Math.max(0, countdown - dt);
+  else if (racing) {
+    accumulator = Math.min(accumulator + dt, 0.1);
+    while (accumulator + 1e-8 >= fixedPhysicsStep && screenManager.current === "race") {
+      accumulator -= fixedPhysicsStep;
+      stepRace(fixedPhysicsStep);
+    }
   }
-
-  updateCamera(deltaSeconds);
-  updateHud();
-  updateMiniMap();
-  updateSpeedGauge();
-  engineAudio.update(getSpeedGaugeState(raceState.speed).ratio);
+  if (!paused) {
+    tickWorld?.(dt, kart.position);
+    const display =
+      screenManager.current === "menu" ||
+      screenManager.current === "store" ||
+      screenManager.current === "trackSelect";
+    animateRacer(
+      kart,
+      dt,
+      raceState.speed,
+      kartDriveState.steer,
+      boostTimer,
+      impact,
+      raceFinished && player.finish !== null && place(player, aiRacers) === 1,
+    );
+    updateCamera(dt);
+    for (const ai of aiRacers) {
+      const dx = camera.position.x - ai.group.position.x,
+        dz = camera.position.z - ai.group.position.z;
+      ai.group.visible =
+        dx * dx + dz * dz > 13 &&
+        !display &&
+        ai.finish === null &&
+        ai.group.position.distanceToSquared(kart.position) < 125 * 125;
+      if (ai.group.visible)
+        animateRacer(ai.group, dt, racing && countdown <= 0 ? ai.speed : 0, 0, 0, ai.stun, false);
+    }
+    fx.frame(dt, kart, boostTimer, drift.charge, display, reduced);
+  }
+  if (racing || firstFrame) {
+    updateHud();
+    updateMiniMap();
+    updateSpeedGauge();
+    raceUI.frame(countdown, drift.charge, boostTimer, simTime, lapCue, raceState.lap, chargeCue);
+  }
+  drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, false);
   renderer.render(scene, camera);
+  if (firstFrame) {
+    document.querySelector("#loading")?.remove();
+    firstFrame = false;
+  }
 });
 
-(window as Window & {
-  antcartsDebug?: () => {
-    phase: GamePhase;
-    speedMps: number;
-    heading: number;
-    lapLengthMeters: number;
-    variantId: string;
-    lap: number;
-    nextCheckpointIndex: number;
-    boostTimer: number;
-    sectionKind: string;
-    position: { x: number; z: number };
-    aiSpeeds: { speed: number; baseSpeed: number }[];
-  };
-}).antcartsDebug = () => ({
+function stepRace(dt: number) {
+  simTime += dt;
+  raceTimeSeconds = Math.max(0, raceLimit - simTime);
+  impact = Math.max(0, impact - dt * 2.6);
+  skidSound = Math.max(0, skidSound - dt);
+  lapCue = Math.max(0, lapCue - dt);
+  chargeCue = Math.max(0, chargeCue - dt);
+  updatePowerups(simTime * 1000, dt);
+  updateKart(dt);
+  updateAiRacers(dt);
+  physicsWorld.step(dt);
+  syncKartFromPhysics(dt);
+  handleBoostPads();
+  updateBoostPads(dt);
+  handleMysteryBoxes(dt);
+  handleCoins();
+
+  updateShots(dt);
+  if (!shieldActive && impact <= 0 && danger.some((p) => pickupDistance(p, kart.position) < 1.38)) {
+    bump(0.53);
+  }
+  updateCheckpoints();
+  if (!raceFinished && raceTimeSeconds <= 0) finishRace();
+}
+
+function bump(factor: number, pan = 0) {
+  if (impact > 0 || shieldActive || Math.abs(raceState.speed) < 7) return;
+  impact = 1;
+  freeze = 0.044;
+  raceState.speed *= factor;
+  drift.charge = 0;
+  fx.burst(kart.position, 0xff662a, 19);
+  sfxAudio.play("thud", pan);
+}
+function fire(id: string) {
+  const kind = id.includes("aphid")
+    ? "aphid"
+    : id.includes("dart")
+      ? "dart"
+      : id.includes("marble")
+        ? "marble"
+        : "mine";
+  const lane = getNearestTrackSample(kart.position).lateral;
+  const trap = kind === "mine" || kind === "marble";
+  const lap = Math.floor(player.distance / lapLengthMeters);
+  const s = shortcut
+    ? (cutLength * (player.distance / lapLengthMeters - lap - cutIn)) / (cutOut - cutIn)
+    : player.distance;
+  shots.push({
+    serviceLap: shortcut ? lap : null,
+    state: { kind, lane, distance: s + (trap ? -1.7 : 1.7), life: trap ? 22 : 6 },
+    mesh: fx.shot(kind),
+  });
+}
+function updateShots(dt: number) {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const { state, mesh } = shots[i];
+    const serviceLap = shots[i].serviceLap;
+    if (serviceLap !== null) {
+      stepShot(state, dt, cutLength, []);
+      const u = state.distance / cutLength;
+      if (u >= 0 && u < 1 && state.life > 0) {
+        const f = shortcutPoint(u + 0.003)
+          .sub(shortcutPoint(u - 0.003))
+          .setY(0)
+          .normalize();
+        mesh.position.copy(shortcutPoint(u)).addScaledVector(new THREE.Vector3(-f.z, 0, f.x), state.lane);
+        mesh.position.y += 0.55;
+        mesh.rotation.y = Math.atan2(-f.x, -f.z);
+        continue;
+      }
+      if (state.life > 0) {
+        state.distance = (serviceLap + (u < 0 ? cutIn : cutOut)) * lapLengthMeters;
+        state.lane -= 7.6;
+        shots[i].serviceLap = null;
+      }
+    }
+    const hit = state.life <= 0 ? -1 : stepShot(state, dt, lapLengthMeters, aiRacers);
+    const pose = lanePose(state.distance, state.lane);
+    mesh.position.copy(pose.position);
+    mesh.position.y += state.kind === "mine" ? 0.14 : state.kind === "marble" ? 0.32 : 0.85;
+    mesh.rotation.y = pose.heading;
+    if (hit >= 0 || state.life <= 0) {
+      if (hit >= 0) {
+        aiRacers[hit].stun = state.kind === "mine" ? 2.4 : 1.6;
+        score += 350;
+        fx.burst(mesh.position, 0xffdc36, 24);
+        sfxAudio.play("thud", state.lane / (roadWidth * 0.5));
+      }
+      mesh.removeFromParent();
+      shots.splice(i, 1);
+    }
+  }
+}
+
+(
+  window as Window & {
+    antcartsDebug?: () => {
+      phase: GamePhase;
+      speedMps: number;
+      heading: number;
+      lapLengthMeters: number;
+      variantId: string;
+      lap: number;
+      nextCheckpointIndex: number;
+      boostTimer: number;
+      sectionKind: string;
+      position: { x: number; z: number };
+      aiSpeeds: { speed: number; baseSpeed: number }[];
+    };
+  }
+).antcartsDebug = () => ({
   phase: screenManager.current,
+  simTime,
+  drift: drift.charge,
+  rank: place(player, aiRacers),
+  countdown,
+  distance: player.distance,
+  calls: renderer.info.render.calls,
+  triangles: renderer.info.render.triangles,
+  lateral: getNearestTrackSample(kart.position).lateral,
   speedMps: Number(raceState.speed.toFixed(3)),
   heading: Number(playerHeading.toFixed(3)),
   lapLengthMeters: Number(lapLengthMeters.toFixed(1)),
-  variantId: trackLayout.variantId,
+  variantId: circuitKey,
+  shortcut,
+  height: kart.position.y,
+  bank: shortcut ? 0 : THREE.MathUtils.radToDeg(tiltAt(player.distance / lapLengthMeters)),
+  steer: kartDriveState.steer,
   lap: raceState.lap,
   nextCheckpointIndex: raceState.nextCheckpointIndex,
   boostTimer: Number(boostTimer.toFixed(2)),
@@ -605,283 +759,8 @@ renderer.setAnimationLoop((time) => {
   })),
 });
 
-function getRaceSeed(): number {
-  const seedParam = new URLSearchParams(window.location.search).get("seed");
-  const parsedSeed = seedParam ? Number(seedParam) : NaN;
-
-  if (Number.isFinite(parsedSeed)) {
-    return Math.abs(Math.floor(parsedSeed)) % 1_000_000;
-  }
-
-  return Math.floor(Math.random() * 999_999);
-}
-
-function getRaceTrackTemplateId(): TrackTemplateId {
-  const trackParam = new URLSearchParams(window.location.search).get("track");
-
-  if (trackParam && Object.prototype.hasOwnProperty.call(TRACK_TEMPLATES, trackParam)) {
-    return trackParam as TrackTemplateId;
-  }
-
-  return "toy-pretzel";
-}
-
 function shouldAutoStartRace(): boolean {
   return new URLSearchParams(window.location.search).get("start") === "1";
-}
-
-interface TrackVariantRoute {
-  info: TrackVariantInfo;
-  templateId: TrackTemplateId;
-  seed: number;
-}
-
-function buildTrackVariantRoutes(): TrackVariantRoute[] {
-  return (Object.entries(TRACK_TEMPLATES) as Array<[TrackTemplateId, (typeof TRACK_TEMPLATES)[TrackTemplateId]]>)
-    .flatMap(([templateId, template]) => template.variants.map((variant, index) => ({
-      templateId,
-      seed: index + 1,
-      info: {
-        id: `${templateId}:${variant.id}`,
-        name: `${template.name}: ${humanizeTrackVariant(variant.id)}`,
-        kind: getPreviewKindForVariant(variant.id, index),
-      },
-    })));
-}
-
-function startSelectedTrack(routeId: string): void {
-  const route = trackRouteById.get(routeId);
-
-  if (!route) {
-    return;
-  }
-
-  const nextUrl = new URL(window.location.href);
-  nextUrl.searchParams.set("track", route.templateId);
-  nextUrl.searchParams.set("seed", String(route.seed));
-  nextUrl.searchParams.set("start", "1");
-  window.location.assign(nextUrl.toString());
-}
-
-function humanizeTrackVariant(id: string): string {
-  return id
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function getPreviewKindForVariant(id: string, index: number): TrackPreviewKind {
-  if (id.includes("kidney") || id.includes("peanut") || id.includes("hourglass")) {
-    return "kidney";
-  }
-  if (id.includes("switchback") || id.includes("kink")) {
-    return "switchback";
-  }
-  if (id.includes("sweep") || id.includes("arc")) {
-    return "wide-S";
-  }
-  if (id.includes("dogleg") || id.includes("offset")) {
-    return "dogleg";
-  }
-
-  const fallback: TrackPreviewKind[] = ["loop", "dogleg", "kidney", "switchback", "wide-S"];
-  return fallback[index % fallback.length];
-}
-
-function createToyRoom(): void {
-  const floor = new THREE.Mesh(new THREE.BoxGeometry(460, 0.18, 320, 80, 1, 56), roomMaterials.carpet);
-  floor.position.y = -0.12;
-  floor.receiveShadow = true;
-  scene.add(floor);
-
-  addWall(0, -160.2, 460, roomWallHeight, 0.4, 0);
-  addWall(0, 160.2, 460, roomWallHeight, 0.4, 0);
-  addWall(-230.2, 0, 320, roomWallHeight, 0.4, Math.PI / 2);
-  addWall(230.2, 0, 320, roomWallHeight, 0.4, Math.PI / 2);
-  addWallWindows();
-  addWallDoors();
-  const ceiling = new THREE.Mesh(
-    new THREE.BoxGeometry(460, 0.35, 320, 60, 1, 44),
-    roomMaterials.ceiling,
-  );
-  ceiling.position.y = roomWallHeight + 0.2;
-  ceiling.receiveShadow = true;
-  scene.add(ceiling);
-}
-
-function addWallDoors(): void {
-  addDoorPanel(new THREE.Vector3(-229.86, 0, -40), Math.PI / 2, 27.5, roomWallHeight - 2.2);
-  addDoorPanel(new THREE.Vector3(229.86, 0, 40), -Math.PI / 2, 27.5, roomWallHeight - 2.2);
-}
-
-function addDoorPanel(position: THREE.Vector3, rotationY: number, width: number, height: number): void {
-  const group = new THREE.Group();
-  group.name = "room-wall-door";
-  group.position.copy(position);
-  group.rotation.y = rotationY;
-
-  const doorGeometry = makeMergedDoorGeometry(width, height, 0.34);
-  const door = new THREE.Mesh(doorGeometry, matDoorPanel);
-  door.name = "merged-door-panel";
-  door.castShadow = false;
-  door.receiveShadow = true;
-  group.add(door);
-
-  addDoorFramePiece(group, width + 1.8, 0.78, new THREE.Vector3(0, height + 0.35, 0.12));
-  addDoorFramePiece(group, 0.78, height + 1.45, new THREE.Vector3(-width * 0.5 - 0.55, height * 0.5, 0.12));
-  addDoorFramePiece(group, 0.78, height + 1.45, new THREE.Vector3(width * 0.5 + 0.55, height * 0.5, 0.12));
-  addDoorFramePiece(group, width + 2.3, 0.36, new THREE.Vector3(0, 0.18, 0.14));
-
-  const knob = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 12), matDoorHardware);
-  knob.name = "door-knob";
-  knob.position.set(width * 0.32, height * 0.46, 0.44);
-  knob.castShadow = false;
-  knob.receiveShadow = true;
-  group.add(knob);
-
-  scene.add(group);
-}
-
-function makeMergedDoorGeometry(width: number, height: number, depth: number): THREE.BufferGeometry {
-  const geometries: THREE.BufferGeometry[] = [];
-  const slab = new THREE.BoxGeometry(width, height, depth);
-  slab.translate(0, height * 0.5, 0.05);
-  geometries.push(slab);
-
-  for (const y of [height * 0.34, height * 0.69]) {
-    const panel = new THREE.BoxGeometry(width * 0.68, height * 0.22, depth * 0.52);
-    panel.translate(0, y, depth * 0.48);
-    geometries.push(panel);
-  }
-
-  const rail = new THREE.BoxGeometry(width * 0.74, 0.42, depth * 0.5);
-  rail.translate(0, height * 0.52, depth * 0.5);
-  geometries.push(rail);
-
-  const merged = mergeGeometries(geometries, false);
-  if (!merged) {
-    throw new Error("Could not merge door geometry.");
-  }
-  merged.computeVertexNormals();
-  return merged;
-}
-
-function addDoorFramePiece(group: THREE.Group, width: number, height: number, position: THREE.Vector3): void {
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.34), matDoorTrim);
-  frame.position.copy(position);
-  frame.castShadow = false;
-  frame.receiveShadow = true;
-  group.add(frame);
-}
-
-function addWallWindows(): void {
-  const y = 25.8;
-  const width = 26;
-  const height = 10.5;
-
-  addWindowPanel(new THREE.Vector3(-88, y, -159.88), 0, width, height, new THREE.Vector3(-34, 7, -70));
-  addWindowPanel(new THREE.Vector3(92, y, -159.88), 0, width, height, new THREE.Vector3(40, 7, -60));
-  addWindowPanel(new THREE.Vector3(-92, y, 159.88), Math.PI, width, height, new THREE.Vector3(-28, 7, 64));
-  addWindowPanel(new THREE.Vector3(88, y, 159.88), Math.PI, width, height, new THREE.Vector3(34, 7, 70));
-
-  addWindowPanel(new THREE.Vector3(-229.88, y, -70), Math.PI / 2, 24, height, new THREE.Vector3(-88, 7, -30));
-  addWindowPanel(new THREE.Vector3(-229.88, y, 74), Math.PI / 2, 24, height, new THREE.Vector3(-72, 7, 42));
-  addWindowPanel(new THREE.Vector3(229.88, y, -72), -Math.PI / 2, 24, height, new THREE.Vector3(82, 7, -40));
-  addWindowPanel(new THREE.Vector3(229.88, y, 72), -Math.PI / 2, 24, height, new THREE.Vector3(88, 7, 40));
-
-  addSunPatch(new THREE.Vector3(-86, 0.018, -78), 72, 20, 0.12);
-  addSunPatch(new THREE.Vector3(84, 0.019, -66), 68, 18, -0.08);
-  addSunPatch(new THREE.Vector3(-92, 0.02, 54), 60, 18, -0.18);
-  addSunPatch(new THREE.Vector3(94, 0.021, 58), 64, 20, 0.16);
-}
-
-function addWindowPanel(
-  position: THREE.Vector3,
-  rotationY: number,
-  width: number,
-  height: number,
-  lightTarget: THREE.Vector3,
-): void {
-  const group = new THREE.Group();
-  group.position.copy(position);
-  group.rotation.y = rotationY;
-
-  const glow = new THREE.Mesh(new THREE.PlaneGeometry(width + 2.6, height + 1.8), matWindowGlow);
-  glow.name = "room-window-blue-glow";
-  glow.position.z = 0.025;
-  glow.castShadow = false;
-  glow.receiveShadow = false;
-  group.add(glow);
-
-  const glass = new THREE.Mesh(new THREE.PlaneGeometry(width - 1.4, height - 1.4), matWindowGlass);
-  glass.name = "room-window-glass";
-  glass.position.z = 0.035;
-  glass.castShadow = false;
-  glass.receiveShadow = false;
-  group.add(glass);
-
-  addWindowFramePiece(group, width + 0.9, 0.42, new THREE.Vector3(0, height * 0.5, 0.08));
-  addWindowFramePiece(group, width + 0.9, 0.42, new THREE.Vector3(0, -height * 0.5, 0.08));
-  addWindowFramePiece(group, 0.42, height + 0.9, new THREE.Vector3(-width * 0.5, 0, 0.08));
-  addWindowFramePiece(group, 0.42, height + 0.9, new THREE.Vector3(width * 0.5, 0, 0.08));
-  addWindowFramePiece(group, 0.24, height - 0.2, new THREE.Vector3(0, 0, 0.1));
-  addWindowFramePiece(group, width - 0.4, 0.22, new THREE.Vector3(0, 0, 0.1));
-
-  scene.add(group);
-
-  const daylight = new THREE.RectAreaLight(0xa9dcff, 2.45, width * 0.95, height * 0.92);
-  daylight.name = "window-daylight";
-  daylight.position.copy(position).lerp(lightTarget, 0.16);
-  daylight.lookAt(lightTarget);
-  scene.add(daylight);
-}
-
-function addWindowFramePiece(group: THREE.Group, width: number, height: number, position: THREE.Vector3): void {
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.24), matWindowFrame);
-  frame.position.copy(position);
-  frame.castShadow = false;
-  frame.receiveShadow = false;
-  group.add(frame);
-}
-
-function addSunPatch(position: THREE.Vector3, width: number, depth: number, rotationZ: number): void {
-  const patch = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), matSunPatch);
-  patch.name = "window-sun-patch";
-  patch.position.copy(position);
-  patch.rotation.x = -Math.PI / 2;
-  patch.rotation.z = rotationZ;
-  scene.add(patch);
-}
-
-function addStaticBoxCollider(size: THREE.Vector3, position: THREE.Vector3, rotation?: THREE.Euler): void {
-  const body = new CANNON.Body({
-    type: CANNON.Body.STATIC,
-    shape: new CANNON.Box(new CANNON.Vec3(size.x * 0.5, size.y * 0.5, size.z * 0.5)),
-    material: staticPhysicsMaterial,
-  });
-  body.position.set(position.x, position.y, position.z);
-
-  if (rotation) {
-    body.quaternion.setFromEuler(rotation.x, rotation.y, rotation.z);
-  }
-
-  physicsWorld.addBody(body);
-}
-
-function addWall(x: number, z: number, width: number, height: number, depth: number, rotationY: number): void {
-  const wall = new THREE.Mesh(
-    new THREE.BoxGeometry(width, height, depth, Math.max(1, Math.floor(width / 8)), 8, 1),
-    roomMaterials.wall,
-  );
-  wall.position.set(x, height / 2 - 0.05, z);
-  wall.rotation.y = rotationY;
-  wall.receiveShadow = true;
-  scene.add(wall);
-  addStaticBoxCollider(
-    new THREE.Vector3(width, height, depth),
-    new THREE.Vector3(x, height / 2 - 0.05, z),
-    new THREE.Euler(0, rotationY, 0),
-  );
 }
 
 function makeCheckpointPoints(curve: THREE.CatmullRomCurve3, checkpointCount: number): THREE.Vector3[] {
@@ -896,112 +775,25 @@ function makeCheckpointPoints(curve: THREE.CatmullRomCurve3, checkpointCount: nu
   return points;
 }
 
-function makeTrackVisual(points: readonly THREE.Vector3[]): void {
-  const road = new THREE.Mesh(buildRoadSurfaceGeometry(points, roadWidth), matTrack);
-  road.receiveShadow = true;
-  scene.add(road);
-  addLaneDashes(points);
-  addStartLine(points);
-
-  for (const side of [-1, 1] as const) {
-    const curbCurve = buildClosedCurbCurve(buildCurbPathPoints(points, side, roadWidth));
-    const curbRail = new THREE.Mesh(
-      new THREE.TubeGeometry(
-        curbCurve,
-        points.length * 4,
-        TRACK_RAIL_CONFIG.tubeRadius,
-        8,
-        true,
-      ),
-      side < 0 ? matToyRed : matToyYellow,
-    );
-    curbRail.name = side < 0 ? "left-continuous-curb-rail" : "right-continuous-curb-rail";
-    curbRail.castShadow = true;
-    curbRail.receiveShadow = true;
-    scene.add(curbRail);
-  }
-
-  addTrackRailColliders(points);
-}
-
-function addTrackRailColliders(points: readonly THREE.Vector3[]): void {
-  for (const spec of buildRailColliderSpecs(points, roadWidth)) {
-    addStaticBoxCollider(
-      spec.size,
-      spec.position,
-      new THREE.Euler(0, spec.rotationY, 0),
-    );
-  }
-}
-
-function addLaneDashes(points: readonly THREE.Vector3[]): void {
-  const dashEverySamples = 8;
-
-  for (let i = 0; i < points.length; i += dashEverySamples) {
-    const a = points[i];
-    const b = points[(i + 1) % points.length];
-    const tangent = new THREE.Vector3().subVectors(b, a).normalize();
-    const dash = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.035, 4.8), matTrackStripe);
-    dash.position.copy(a);
-    dash.position.y = 0.09;
-    dash.rotation.y = Math.atan2(tangent.x, tangent.z);
-    dash.receiveShadow = true;
-    scene.add(dash);
-  }
-}
-
-function addStartLine(points: readonly THREE.Vector3[]): void {
-  scene.add(createFinishLineGroup(points[0], points[1], roadWidth));
-}
-
-function makeTrackPickups(curve: THREE.CatmullRomCurve3, lapLength: number): void {
-  for (let distance = 170; distance < lapLength; distance += 190) {
-    const progress = distance / lapLength;
-    const base = curve.getPointAt(progress);
-    const tangent = curve.getTangentAt(progress).normalize();
-    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x);
-
-    for (const offset of [-3.6, 0, 3.6]) {
-      const itemBox = new THREE.Mesh(
-        new THREE.BoxGeometry(1, 1, 1),
-        new THREE.MeshStandardMaterial({
-          color: 0x5dfdff,
-          emissive: 0x1e8cff,
-          emissiveIntensity: 0.95,
-          roughness: 0.35,
-        }),
-      );
-      itemBox.position.copy(base).addScaledVector(normal, offset);
-      itemBox.position.y = 1.25;
-      itemBox.rotation.y = Math.PI * 0.25;
-      itemBox.castShadow = true;
-      scene.add(itemBox);
-      mysteryBoxes.push({ mesh: itemBox, cooldown: 0 });
+function makeTrackPickups() {
+  const prize = paintPickup(true),
+    coin = paintPickup(false);
+  for (const t of [0.125, 0.385, 0.626, 0.869]) {
+    for (const lane of [-6, 0, 6]) {
+      const item = prize(t, lane);
+      scene.add(item);
+      mysteryBoxes.push({ mesh: item, cooldown: 0 });
     }
   }
-
-  for (let distance = 285; distance < lapLength; distance += 320) {
-    const progress = distance / lapLength;
-    const base = curve.getPointAt(progress);
-    const tangent = curve.getTangentAt(progress).normalize();
-    const pad = new THREE.Mesh(
-      new THREE.BoxGeometry(roadWidth * 0.52, 0.08, 4.4),
-      new THREE.MeshStandardMaterial({
-        color: 0xffb22e,
-        emissive: 0xff5a1e,
-        emissiveIntensity: 0.75,
-        roughness: 0.45,
-      }),
-    );
-    pad.position.copy(base);
-    pad.position.y = 0.16;
-    pad.rotation.y = Math.atan2(tangent.x, tangent.z);
-    pad.receiveShadow = true;
-    scene.add(pad);
-    boostPads.push({ position: base.clone(), cooldown: 0 });
+  for (const { placement } of coinStates) {
+    const mesh = coin(placement.progress, placement.lateralOffset);
+    scene.add(mesh);
+    coinMeshes.push({ mesh });
   }
+  padDistances(lapLengthMeters).forEach((d, i) =>
+    boostPads.push({ position: lanePose(d, padLanes[i]).position, cooldown: 0 }),
+  );
 }
-
 function handleMysteryBoxes(deltaSeconds: number): void {
   for (const box of mysteryBoxes) {
     if (box.cooldown > 0) {
@@ -1016,12 +808,11 @@ function handleMysteryBoxes(deltaSeconds: number): void {
       continue;
     }
 
-    box.mesh.rotation.y += deltaSeconds * 2.4;
-
-    if (horizontalDistance(kart.position, box.mesh.position) < 2.35) {
+    if (pickupDistance(kart.position, box.mesh.position) < 2.35) {
       box.mesh.visible = false;
       box.cooldown = mysteryBoxRespawnSeconds;
       grantMysteryBoxPowerup();
+      fx.burst(box.mesh.position, 0x31efff, 17);
       sfxAudio.play("mysteryBox");
       score += 150;
     }
@@ -1040,88 +831,22 @@ function grantMysteryBoxPowerup(): void {
   refreshPowerupHud();
 }
 
-/**
- * Crumb Coin pickups — spinning gold discs placed along the track centerline.
- * Up to MAX_COINS_PER_RACE coins, alternating sides. Each is a purely visual
- * Three.js group (no physics body); collection is a distance check in
- * handleCoins(). Coins use the track-stripe yellow (#f4d150) so they read as
- * part of the track palette.
- */
-function makeCoinPickups(curve: THREE.CatmullRomCurve3): void {
-  const coinGeo = new THREE.CylinderGeometry(0.48, 0.48, 0.1, 20);
-  const coinMat = new THREE.MeshStandardMaterial({
-    color: 0xf4d150,
-    emissive: 0xf4d150,
-    emissiveIntensity: 0.35,
-    metalness: 0.75,
-    roughness: 0.28,
-  });
-  // Inner ring detail (darker gold).
-  const ringGeo = new THREE.RingGeometry(0.22, 0.32, 20);
-  const ringMat = new THREE.MeshStandardMaterial({
-    color: 0xc9a23a,
-    metalness: 0.8,
-    roughness: 0.3,
-  });
-
-  for (const state of coinStates) {
-    const { progress, lateralOffset } = state.placement;
-    const base = curve.getPointAt(progress);
-    const tangent = curve.getTangentAt(progress).normalize();
-    const normal = new THREE.Vector3(-tangent.z, 0, tangent.x);
-    const pos = base.clone().addScaledVector(normal, lateralOffset);
-
-    const group = new THREE.Group();
-    // Disc: cylinder axis along Y by default → rotate X 90° so flat faces
-    // point forward/back (coin stands upright like a gold doubloon).
-    const disc = new THREE.Mesh(coinGeo, coinMat);
-    disc.rotation.x = Math.PI / 2;
-    disc.castShadow = true;
-    group.add(disc);
-
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.set(0, 0, 0.06);
-    ring.castShadow = true;
-    group.add(ring);
-    const ring2 = new THREE.Mesh(ringGeo, ringMat);
-    ring2.position.set(0, 0, -0.06);
-    group.add(ring2);
-
-    group.position.copy(pos);
-    group.position.y = 0.95;
-    scene.add(group);
-    coinMeshes.push({ mesh: group, disc });
-  }
-}
-
-/** Check kart proximity to each uncollected coin; collect on contact. */
 function handleCoins(): void {
   for (let i = 0; i < coinStates.length; i += 1) {
     const state = coinStates[i];
     if (state.collected) continue;
     const coinMesh = coinMeshes[i];
-    if (horizontalDistance(kart.position, coinMesh.mesh.position) < 2.0) {
+    if (pickupDistance(kart.position, coinMesh.mesh.position) < (magnet ? 7 : 1.85)) {
       state.collected = true;
       coinMesh.mesh.visible = false;
       coinsCollectedThisRace += 1;
+      fx.burst(coinMesh.mesh.position, 0xffec2e, 12);
       // Award Crumb Coins to the persistent wallet + a score bonus.
       addCoins(10);
       score += 200;
       updateCoinHud();
       sfxAudio.play("coin");
     }
-  }
-}
-
-/** Spin the visible coin discs each frame. */
-function updateCoins(deltaSeconds: number): void {
-  const spinSpeed = 2.4;
-  for (let i = 0; i < coinStates.length; i += 1) {
-    if (coinStates[i].collected) continue;
-    coinMeshes[i].mesh.rotation.y += spinSpeed * deltaSeconds;
-    // Gentle vertical bob.
-    const bob = Math.sin(performance.now() * 0.003 + i * 0.7) * 0.08;
-    coinMeshes[i].mesh.position.y = 0.95 + bob;
   }
 }
 
@@ -1135,101 +860,34 @@ function makeCheckpoints(points: readonly THREE.Vector3[]): Checkpoint[] {
   });
 }
 
-function makeKart(): THREE.Group {
-  const group = new THREE.Group();
-  const chassis = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.35, 2.1), matKartRed);
-  chassis.position.y = 0.26;
-  chassis.castShadow = true;
-  group.add(chassis);
-
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.18, 0.85), matKartWhite);
-  hood.position.set(0, 0.54, -0.5);
-  hood.castShadow = true;
-  group.add(hood);
-
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.55, 0.65), matKartBlack);
-  seat.position.set(0, 0.63, 0.48);
-  seat.castShadow = true;
-  group.add(seat);
-
-  const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.16, 0.18), matKartBlack);
-  bumper.position.set(0, 0.25, -1.18);
-  bumper.castShadow = true;
-  group.add(bumper);
-
-  for (const x of [-0.82, 0.82]) {
-    for (const z of [-0.78, 0.82]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 20), matKartBlack);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.18, z);
-      wheel.castShadow = true;
-      group.add(wheel);
-    }
-  }
-
-  const driver = makeAntDriver();
-  driver.position.set(0, 0.93, 0.12);
-  group.add(driver);
-  return group;
-}
-
-function makeAntDriver(): THREE.Group {
-  const group = new THREE.Group();
-  const body = makeAntPart(0.28, new THREE.Vector3(0, 0, 0.08), new THREE.Vector3(1.1, 0.7, 1));
-  const head = makeAntPart(0.2, new THREE.Vector3(0, 0.12, -0.28), new THREE.Vector3(1, 0.85, 1));
-  group.add(body, head);
-  addAntLeg(group, -0.28, -0.12, 0.65);
-  addAntLeg(group, 0.28, -0.12, -0.65);
-  addAntLeg(group, -0.3, 0.2, 1.2);
-  addAntLeg(group, 0.3, 0.2, -1.2);
-  return group;
-}
-
-function makeAntPart(
-  radius: number,
-  position: THREE.Vector3,
-  scale: THREE.Vector3,
-): THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial> {
-  const part = new THREE.Mesh(new THREE.SphereGeometry(radius, 16, 12), matAnt);
-  part.position.copy(position);
-  part.scale.copy(scale);
-  part.castShadow = true;
-  return part;
-}
-
-function addAntLeg(group: THREE.Group, x: number, z: number, rotationY: number): void {
-  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, 0.55), matAnt);
-  leg.position.set(x, -0.12, z);
-  leg.rotation.y = rotationY;
-  leg.castShadow = true;
-  group.add(leg);
-}
-
-function handleKeyDown(event: KeyboardEvent): void {
+function handleKeyDown(event: KeyboardEvent) {
+  if (event.repeat && ["Escape", "Space", "KeyQ", "KeyR", "Enter"].includes(event.code)) return;
   if (event.code === "Escape") {
     event.preventDefault();
-    togglePause();
+    if (screenManager.current === "trackSelect" || screenManager.current === "store") {
+      resetRaceForNextRace();
+      screenManager.goto("menu");
+    } else togglePause();
     return;
   }
-
-  if (screenManager.current !== "race") {
+  if (
+    screenManager.current === "menu" &&
+    event.code === "Enter" &&
+    !(event.target instanceof HTMLButtonElement)
+  ) {
+    startScreen.querySelector<HTMLButtonElement>("[data-action=start]")!.click();
     return;
   }
-
+  if (screenManager.current !== "race") return;
+  event.preventDefault();
+  if (event.code === "KeyR") {
+    resetRaceForNextRace();
+    return;
+  }
   setKey(event.code, true);
-
-  if (isDrivingKey(event.code) && !engineAudio.isRunning()) {
-    void startEngineAudio();
-  }
-
-  // Wave 4: powerup controls only during the race phase.
-  if (screenManager.current === "race") {
-    if (event.code === "Space") {
-      activateSelectedPowerup();
-    } else if (event.code === "KeyQ") {
-      cycleSelectedPowerup();
-    }
-  }
+  if (isDrivingKey(event.code) && !drive.isRunning()) void startEngineAudio();
+  if (event.code === "Space") activateSelectedPowerup();
+  if (event.code === "KeyQ") cycleSelectedPowerup();
 }
 
 function togglePause(): void {
@@ -1250,7 +908,9 @@ function activateSelectedPowerup(): void {
   if (selectedPowerupId === null) {
     return;
   }
-  const now = performance.now();
+  if (countdown > 0) return;
+
+  const now = simTime * 1000;
   const activatedPowerupId = selectedPowerupId;
   const ctx = makePowerupContext();
   const result = powerupRunner.activate(activatedPowerupId, now, ctx);
@@ -1266,8 +926,8 @@ function activateSelectedPowerup(): void {
       unlockAchievement("formic-defender");
     }
   }
-  // Instant offense effects return a spawn request the host may render.
-  // Wave 4: no projectile rendering yet — consume + toast only.
+  if (result.spawnRequest) fire(activatedPowerupId);
+  if ((getPowerupStock()[activatedPowerupId] ?? 0) <= 0) selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
 }
 
@@ -1336,7 +996,10 @@ function updatePowerups(now: number, deltaSeconds: number): void {
   shieldBubble.visible = shieldActive;
 
   // Refresh HUD active-effect chips.
-  powerupHud.setActiveEffects(powerupRunner.getActive(), now);
+  const active = powerupRunner.getActive();
+  magnet = active.some((e) => e.id === "powerup-pheromone-magnet");
+  if (Math.floor(now / 100) !== Math.floor((now - deltaSeconds * 1000) / 100))
+    powerupHud.setActiveEffects(active, now);
 }
 
 function unlockAchievement(id: string): void {
@@ -1352,18 +1015,24 @@ function checkInventoryAchievements(): void {
 }
 
 function isDrivingKey(code: string): boolean {
-  return code === "KeyW"
-    || code === "ArrowUp"
-    || code === "KeyS"
-    || code === "ArrowDown"
-    || code === "KeyA"
-    || code === "ArrowLeft"
-    || code === "KeyD"
-    || code === "ArrowRight";
+  return (
+    code === "KeyW" ||
+    code === "ArrowUp" ||
+    code === "KeyS" ||
+    code === "ArrowDown" ||
+    code === "KeyA" ||
+    code === "ArrowLeft" ||
+    code === "KeyD" ||
+    code === "ArrowRight"
+  );
 }
 
 function setKey(code: string, pressed: boolean): void {
   switch (code) {
+    case "ShiftLeft":
+    case "ShiftRight":
+      shift = pressed;
+      break;
     case "KeyW":
     case "ArrowUp":
       input.forward = pressed;
@@ -1401,6 +1070,18 @@ function getPlayerBodyPosition(): THREE.Vector3 {
 function updateKart(deltaSeconds: number): void {
   const currentSection = getCurrentTrackSection();
   boostTimer = Math.max(0, boostTimer - deltaSeconds);
+  const bonus = drift.tick(deltaSeconds, shift, kartDriveState.steer, raceState.speed);
+  if (bonus) {
+    boostTimer = Math.max(boostTimer, bonus);
+    score += 180;
+    chargeCue = 0.65;
+    sfxAudio.play("turbo");
+    fx.burst(kart.position, 0x33faff, 20);
+  }
+  if (drift.charge > 0.09 && skidSound <= 0) {
+    sfxAudio.play("rubber");
+    skidSound = 1.4;
+  }
   kartDriveState = stepArcadeKart(
     {
       ...kartDriveState,
@@ -1419,125 +1100,94 @@ function updateKart(deltaSeconds: number): void {
   raceState.speed = kartDriveState.speed;
   playerHeading = kartDriveState.heading;
 
-  const speedRatio = THREE.MathUtils.clamp(Math.abs(raceState.speed) / vehicleConfig.boostSpeed, 0, 1);
-
-  applyArcadeBodyVelocity(playerBody, playerHeading, raceState.speed, deltaSeconds);
-  playerBody.position.x = THREE.MathUtils.clamp(playerBody.position.x, -roomHalfWidth + 10, roomHalfWidth - 10);
-  playerBody.position.z = THREE.MathUtils.clamp(playerBody.position.z, -roomHalfDepth + 10, roomHalfDepth - 10);
-  kart.rotation.z = THREE.MathUtils.lerp(
-    kart.rotation.z,
-    kartDriveState.steer * 0.17 * speedRatio + kartDriveState.drift * 0.08,
-    1 - Math.exp(-10 * deltaSeconds),
-  );
+  // The line assist will get a novice home. Carrying speed through a banking
+  // transition requires actively steering into it or using a boost.
+  if (!boostTimer && currentSection.kind === "hairpin" && !input.left && !input.right) {
+    raceState.speed = Math.min(raceState.speed, Math.max(19, raceState.speed - 23 * deltaSeconds));
+  }
   constrainKartToRoad(deltaSeconds);
+  driftVisual = THREE.MathUtils.damp(driftVisual, shift ? kartDriveState.drift * 0.32 : 0, 9, deltaSeconds);
+  applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
+  playerBody.position.y = kart.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
+  playerBody.aabbNeedsUpdate = true;
 }
 
 function syncKartFromPhysics(deltaSeconds: number): void {
-  playerBody.position.x = THREE.MathUtils.clamp(playerBody.position.x, -roomHalfWidth + 10, roomHalfWidth - 10);
-  playerBody.position.y = DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
-  playerBody.position.z = THREE.MathUtils.clamp(playerBody.position.z, -roomHalfDepth + 10, roomHalfDepth - 10);
   playerBody.velocity.y = 0;
-  playerBody.angularVelocity.x = 0;
-  playerBody.angularVelocity.z = 0;
-
-  kart.position.set(playerBody.position.x, DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY, playerBody.position.z);
-  kart.rotation.y = playerHeading;
+  const p = getPlayerBodyPosition();
+  let n = getNearestTrackSample(p);
+  const service = chooseDeck(player.distance, n, shortcut);
+  if (service !== shortcut) {
+    shortcut = service;
+    n = locate(p, n.progress * lapLengthMeters, shortcut);
+  }
+  const edge = shortcut ? 3.09 : roadWidth * 0.5 - 1.08;
+  if (Math.abs(n.lateral) > edge) {
+    const sign = Math.sign(n.lateral);
+    const out = sign * (playerBody.velocity.x * n.normal.x + playerBody.velocity.z * n.normal.z);
+    if (out > 2.4) bump(shortcut ? 0.44 : 0.68, sign * 0.8);
+    p.addScaledVector(n.normal, sign * edge - n.lateral);
+    playerBody.position.x = p.x;
+    playerBody.position.z = p.z;
+    if (out > 0) {
+      playerBody.velocity.x -= n.normal.x * sign * out * 1.3;
+      playerBody.velocity.z -= n.normal.z * sign * out * 1.3;
+    }
+    n = locate(p, n.progress * lapLengthMeters, shortcut);
+  }
+  player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
+  kart.position.set(p.x, n.height + 0.012, p.z);
+  kart.rotation.set(n.pitch, playerHeading + driftVisual, n.tilt + kartDriveState.steer * 0.031, "YXZ");
+  playerBody.position.y = kart.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
+  playerBody.aabbNeedsUpdate = true;
 
   const forward = getKartForwardVector();
   const actualForwardSpeed = playerBody.velocity.x * forward.x + playerBody.velocity.z * forward.z;
   const actualHorizontalSpeed = Math.hypot(playerBody.velocity.x, playerBody.velocity.z);
-  const targetSpeed = Math.sign(raceState.speed || actualForwardSpeed || 1)
-    * Math.max(actualHorizontalSpeed, Math.abs(raceState.speed) * 0.45);
+  const targetSpeed =
+    Math.sign(raceState.speed || actualForwardSpeed || 1) *
+    Math.max(actualHorizontalSpeed, Math.abs(raceState.speed) * 0.45);
 
   if (Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
-    raceState.speed = THREE.MathUtils.lerp(
-      raceState.speed,
-      targetSpeed,
-      1 - Math.exp(-7 * deltaSeconds),
-    );
+    raceState.speed = THREE.MathUtils.lerp(raceState.speed, targetSpeed, 1 - Math.exp(-7 * deltaSeconds));
   }
 }
 
 function handleBoostPads(): void {
   for (const pad of boostPads) {
-    if (pad.cooldown <= 0 && horizontalDistance(kart.position, pad.position) < 4.8) {
+    if (pad.cooldown <= 0 && pickupDistance(kart.position, pad.position) < 3.16) {
       boostTimer = 1.15;
+      sfxAudio.play("turbo");
+      fx.burst(kart.position, 0x21f6ef, 20);
       pad.cooldown = 2.4;
       score += 150;
     }
   }
 }
 
-function constrainKartToRoad(deltaSeconds: number): void {
-  const bodyPosition = getPlayerBodyPosition();
-  const nearest = getNearestTrackSample(bodyPosition);
-  const section = getTrackSectionForSample(nearest.index);
-  const offset = bodyPosition.sub(nearest.point);
-  const lateral = offset.dot(nearest.normal);
-  const edge = roadWidth * 0.48;
-  const targetHeading = Math.atan2(-nearest.tangent.x, -nearest.tangent.z);
-  const isSteering = input.left || input.right;
-
-  if (Math.abs(lateral) > 0.15) {
-    const correctionRate = isSteering ? 0.03 * section.assistStrength : 0.32 * section.assistStrength;
-    const correction = lateral * (1 - Math.exp(-correctionRate * deltaSeconds));
-    playerBody.velocity.x += -nearest.normal.x * correction * 3.8;
-    playerBody.velocity.z += -nearest.normal.z * correction * 3.8;
+function constrainKartToRoad(dt: number) {
+  const { lateral, tangent } = getNearestTrackSample(getPlayerBodyPosition());
+  const steering = input.left || input.right;
+  const edge = Math.abs(lateral);
+  const heading = Math.atan2(-tangent.x, -tangent.z);
+  const target = heading + THREE.MathUtils.clamp(lateral * (shortcut ? 0.21 : 0.063), -0.62, 0.62);
+  const force = edge > (shortcut ? 2.54 : 9.72) ? 10 : shortcut ? 4.1 : steering ? 1.26 : 2.52;
+  if (raceState.speed >= 0) playerHeading = lerpAngle(playerHeading, target, 1 - Math.exp(-force * dt));
+  if (raceState.speed > 15 && !boostTimer) {
+    const scrub = THREE.MathUtils.clamp((edge - (shortcut ? 2.4 : 5.5)) * 0.39, 0, 1);
+    const slip = Math.min(1, Math.abs(Math.sin(heading - playerHeading)) * 3);
+    raceState.speed = Math.max(15, raceState.speed - dt * (scrub * 21 + (steering ? 1 : 18) * slip));
   }
-
-  const correctedLateral = getPlayerBodyPosition().sub(nearest.point).dot(nearest.normal);
-
-  if (Math.abs(correctedLateral) > edge) {
-    const inwardImpulse = (Math.abs(correctedLateral) - edge) * Math.sign(correctedLateral);
-    playerBody.velocity.x += -nearest.normal.x * inwardImpulse * 8.5;
-    playerBody.velocity.z += -nearest.normal.z * inwardImpulse * 8.5;
-    raceState.speed *= 0.94;
-    playerHeading = lerpAngle(playerHeading, targetHeading, 1 - Math.exp(-2.1 * deltaSeconds));
-  } else if (!isSteering) {
-    playerHeading = lerpAngle(playerHeading, targetHeading, 1 - Math.exp(-0.62 * section.assistStrength * deltaSeconds));
-  }
-
-  playerBody.quaternion.setFromEuler(0, playerHeading, 0, "XYZ");
 }
-
-function getCurrentTrackSection(): TrackLayoutSection {
-  return getTrackSectionForSample(getNearestTrackSample(kart.position).index);
+function getCurrentTrackSection() {
+  const t = player.distance / lapLengthMeters;
+  if (shortcut) return { kind: "express", speedLimit: 24 };
+  if (Math.abs(tiltAt(t)) > 0.25) return { kind: "hairpin", speedLimit: 24 };
+  if (Math.abs(pitchAt(t)) > 0.08) return { kind: "ramp", speedLimit: 27 };
+  return { kind: "straight", speedLimit: 28 };
 }
-
-function getTrackSectionForSample(sampleIndex: number): TrackLayoutSection {
-  const sectionIndex = Math.floor((sampleIndex / trackSamples.length) * trackLayout.sections.length);
-  return trackLayout.sections[THREE.MathUtils.euclideanModulo(sectionIndex, trackLayout.sections.length)];
-}
-
-function getNearestTrackSample(position: THREE.Vector3): {
-  point: THREE.Vector3;
-  tangent: THREE.Vector3;
-  normal: THREE.Vector3;
-  index: number;
-} {
-  let nearestIndex = 0;
-  let nearestDistance = Infinity;
-
-  for (let i = 0; i < trackSamples.length; i += 1) {
-    const distance = horizontalDistance(position, trackSamples[i]);
-
-    if (distance < nearestDistance) {
-      nearestDistance = distance;
-      nearestIndex = i;
-    }
-  }
-
-  const previous = trackSamples[THREE.MathUtils.euclideanModulo(nearestIndex - 1, trackSamples.length)];
-  const next = trackSamples[(nearestIndex + 1) % trackSamples.length];
-  const tangent = new THREE.Vector3().subVectors(next, previous).normalize();
-  const normal = new THREE.Vector3(-tangent.z, 0, tangent.x);
-
-  return {
-    point: trackSamples[nearestIndex],
-    tangent,
-    normal,
-    index: nearestIndex,
-  };
+function getNearestTrackSample(position: THREE.Vector3) {
+  return locate(position, player.distance, shortcut);
 }
 
 function lerpAngle(current: number, target: number, alpha: number): number {
@@ -1547,9 +1197,8 @@ function lerpAngle(current: number, target: number, alpha: number): number {
 
 function updateCheckpoints(): void {
   const target = checkpoints[raceState.nextCheckpointIndex];
-  const distanceToTarget = horizontalDistance(kart.position, target.position);
-
-  if (!raceFinished && distanceToTarget < roadWidth * 0.7) {
+  const gate = (raceState.lap + (target.index || checkpoints.length) / checkpoints.length) * lapLengthMeters;
+  if (!raceFinished && player.distance >= gate) {
     target.passed = true;
     score += 500;
     const passedIndex = raceState.nextCheckpointIndex;
@@ -1557,10 +1206,13 @@ function updateCheckpoints(): void {
 
     if (passedIndex === 0) {
       raceState.lap += 1;
+      bestLap = Math.min(bestLap, simTime - lastLapAt);
+      lastLapAt = simTime;
+      lapCue = 1.25;
       score += 2000;
 
       if (raceState.lap >= totalRaceLaps) {
-        raceFinished = true;
+        player.finish = simTime;
         raceState.speed = Math.min(raceState.speed, vehicleConfig.maxSpeed);
         finishRace();
       }
@@ -1572,66 +1224,89 @@ function updateCheckpoints(): void {
   }
 }
 
-function horizontalDistance(a: THREE.Vector3, b: THREE.Vector3): number {
-  return Math.hypot(a.x - b.x, a.z - b.z);
+function pickupDistance(a: THREE.Vector3, b: THREE.Vector3) {
+  return shortcut ? Infinity : a.distanceTo(b);
 }
 
+function rivalSpeed(i: number) {
+  return 25.15 + course.pace - i * 0.62;
+}
 function makeAiRacers(): AiRacer[] {
-  const racers: AiRacer[] = [];
-  const colors = [0x30c64f, 0xf5d64a, 0xf05c5c, 0x8b5cff, 0x35d0ff, 0xff9d2e, 0xf472d0];
-
-  for (let index = 0; index < 7; index += 1) {
-    const group = makeAiKart(new THREE.MeshStandardMaterial({
-      color: colors[index],
-      roughness: 0.6,
-      metalness: 0.05,
-    }));
-    const row = Math.floor(index / 2) + 1;
-    const lane = index % 2 === 0 ? -2.6 : 2.6;
-    const progress = THREE.MathUtils.euclideanModulo(0.035 + row * 0.018, 1);
-    const pose = getAiRacerPose(progress, lane);
+  return [0x32d774, 0xffc522, 0x297cff, 0xad4aff, 0x00e5ff, 0xff7821, 0xff54a1].map((color, i) => {
+    const group = createRacer(kit, color);
+    const distance = startOffset(i);
+    const laneOffset = gridLane(i);
+    const pose = lanePose(distance, laneOffset);
     group.position.copy(pose.position);
+    group.rotation.order = "YXZ";
     group.rotation.y = pose.heading;
     const body = createAiKartBody(pose.position, pose.heading, kartPhysicsMaterial);
-    const baseSpeed = 22 + index * 0.55;
+    resetBodyPose(body, pose.position, pose.heading);
     physicsWorld.addBody(body);
-    racers.push({
-      group,
-      body,
-      progress,
-      baseSpeed,
-      speed: baseSpeed,
-      laneOffset: lane,
-    });
     scene.add(group);
-  }
-
-  return racers;
+    const baseSpeed = rivalSpeed(i);
+    return { body, group, laneOffset, distance, finish: null, baseSpeed, speed: baseSpeed, stun: 0 };
+  });
 }
 
-function makeAiKart(bodyMaterial: THREE.MeshStandardMaterial): THREE.Group {
-  const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.34, 2.05), bodyMaterial);
-  body.position.y = 0.26;
-  body.castShadow = true;
-  group.add(body);
-
-  const seat = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.46, 0.58), matKartBlack);
-  seat.position.set(0, 0.62, 0.36);
-  seat.castShadow = true;
-  group.add(seat);
-
-  for (const x of [-0.78, 0.78]) {
-    for (const z of [-0.74, 0.78]) {
-      const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.2, 16), matKartBlack);
-      wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.18, z);
-      wheel.castShadow = true;
-      group.add(wheel);
+function updateAiRacers(dt: number) {
+  aiRacers.forEach((r, i) => {
+    if (r.finish !== null) {
+      r.body.velocity.setZero();
+      return;
     }
-  }
+    r.stun = Math.max(0, r.stun - dt);
+    const pace = 1 + Math.min(2, Math.floor(Math.max(0, r.distance) / lapLengthMeters)) * 0.035;
+    const band = THREE.MathUtils.clamp((player.distance - r.distance) / 950, -0.046, 0.064);
+    const speed = r.speed * (pace + band) * Math.min(1, simTime * 0.59) * (r.stun > 0 ? 0.25 : 1);
+    r.distance += dt * speed;
+    if (r.distance >= lapLengthMeters * totalRaceLaps) {
+      r.finish = simTime;
+      r.body.collisionFilterMask = 0;
+    }
+    r.laneOffset = THREE.MathUtils.lerp(
+      gridLane(i),
+      gridLane(i) * 0.77 + 1.42 * Math.sin(r.distance * 0.035 + i * 2),
+      Math.min(1, simTime * 0.4),
+    );
+    positionRival(r, dt);
+  });
+}
 
-  return group;
+function positionRival(r: AiRacer, dt: number) {
+  const pose = lanePose(r.distance, r.laneOffset);
+  const t = r.distance / lapLengthMeters;
+  r.group.position.copy(pose.position);
+  r.group.rotation.set(
+    pitchAt(t, r.laneOffset),
+    pose.heading + Math.sin(r.stun * 8) * Math.min(r.stun, 1),
+    tiltAt(t),
+    "YXZ",
+  );
+  const b = r.body;
+  b.position.y = pose.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
+  b.aabbNeedsUpdate = true;
+  if (dt > 0) {
+    b.velocity.set((pose.position.x - b.position.x) / dt, 0, (pose.position.z - b.position.z) / dt);
+    b.quaternion.setFromEuler(0, pose.heading, 0);
+  } else {
+    resetBodyPose(b, pose.position, pose.heading);
+    b.collisionFilterMask = -1;
+  }
+}
+
+function resetRivals() {
+  aiRacers.forEach((r, i) => {
+    Object.assign(r, {
+      distance: startOffset(i),
+      finish: null,
+      stun: 0,
+      baseSpeed: rivalSpeed(i),
+      speed: rivalSpeed(i),
+      laneOffset: gridLane(i),
+    });
+    positionRival(r, 0);
+  });
 }
 
 function getAiRacerPose(progress: number, laneOffset: number): { position: THREE.Vector3; heading: number } {
@@ -1647,75 +1322,90 @@ function getAiRacerPose(progress: number, laneOffset: number): { position: THREE
   };
 }
 
-function updateAiRacers(deltaSeconds: number): void {
-  for (const racer of aiRacers) {
-    const playerDistanceAlongLap = estimatePlayerProgress() * lapLengthMeters;
-    const racerDistanceAlongLap = racer.progress * lapLengthMeters;
-    const behindPlayer = playerDistanceAlongLap - racerDistanceAlongLap;
-    const rubberBand = THREE.MathUtils.clamp(1 + behindPlayer / 700, 0.94, 1.12);
-    racer.progress = THREE.MathUtils.euclideanModulo(
-      racer.progress + (racer.speed * rubberBand * deltaSeconds) / lapLengthMeters,
-      1,
-    );
-
-    const previousX = racer.body.position.x;
-    const previousZ = racer.body.position.z;
-    const pose = getAiRacerPose(racer.progress, racer.laneOffset);
-    racer.group.position.copy(pose.position);
-    racer.group.rotation.y = pose.heading;
-    racer.body.position.set(pose.position.x, DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY, pose.position.z);
-    racer.body.velocity.set(
-      (pose.position.x - previousX) / Math.max(deltaSeconds, 1 / 120),
-      0,
-      (pose.position.z - previousZ) / Math.max(deltaSeconds, 1 / 120),
-    );
-    racer.body.angularVelocity.set(0, 0, 0);
-    racer.body.quaternion.setFromEuler(0, pose.heading, 0, "XYZ");
-  }
-}
-
-function estimatePlayerProgress(): number {
-  return getNearestTrackSample(kart.position).index / trackSamples.length;
-}
-
 function updateBoostPads(deltaSeconds: number): void {
   for (const pad of boostPads) {
     pad.cooldown = Math.max(0, pad.cooldown - deltaSeconds);
   }
 }
 
-function updateCamera(deltaSeconds = 1 / 60): void {
+function updateCamera(dt: number) {
+  const menu =
+    screenManager.current === "menu" ||
+    screenManager.current === "store" ||
+    screenManager.current === "trackSelect";
+  const phase = menu ? "menu" : "race";
+  const snap = cameraPhase !== phase;
+  cameraPhase = phase;
   const forward = getKartForwardVector();
-  const speedRatio = getSpeedGaugeState(raceState.speed).ratio;
-  const isNarrowView = window.innerWidth < 700;
-  const distance = THREE.MathUtils.lerp(isNarrowView ? 7.4 : 5.8, isNarrowView ? 10.5 : 8.6, speedRatio);
-  const height = THREE.MathUtils.lerp(isNarrowView ? 3.4 : 2.35, isNarrowView ? 5.1 : 3.8, speedRatio);
-  const damping = 1 - Math.exp(-8.5 * deltaSeconds);
-  const desiredPosition = kart.position
-    .clone()
-    .addScaledVector(forward, -distance)
-    .add(new THREE.Vector3(0, height, 0));
-
-  camera.position.lerp(desiredPosition, damping);
-  camera.lookAt(kart.position.clone().addScaledVector(forward, THREE.MathUtils.lerp(8, 16, speedRatio)).add(new THREE.Vector3(0, 1.25, 0)));
+  const right = new THREE.Vector3(-forward.z, 0, forward.x);
+  const desired = kart.position.clone();
+  const aim = kart.position.clone();
+  const tall = camera.aspect < 0.91;
+  const speed = Math.min(1, Math.abs(raceState.speed) / 38);
+  const boost = boostTimer > 0 && !reduced;
+  const t = player.distance / lapLengthMeters;
+  if (menu) {
+    const sway = reduced ? 0 : Math.sin(lastTime * 0.00056);
+    camera.fov = tall ? 49 : 41;
+    const d = tall ? Math.max(5, 3.55 / camera.aspect) : Math.max(4.34, 5.93 / camera.aspect);
+    desired.addScaledVector(forward, d * 0.823 + sway * 0.17).addScaledVector(right, -d * 0.58 + sway * 0.23);
+    desired.y += 1.01 + sway * 0.05;
+    aim.y += tall ? 0.89 : 0.85;
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      tall ? 0 : -innerWidth * 0.208,
+      tall ? innerHeight * 0.008 : 0,
+      innerWidth,
+      innerHeight,
+    );
+  } else {
+    if (camera.view?.enabled) camera.clearViewOffset();
+    const damp = snap ? 1 : 1 - Math.exp(-9 * dt);
+    camera.fov = THREE.MathUtils.lerp(camera.fov, (tall ? 75 : 61) + speed * 7 + (boost ? 7 : 0), damp);
+    const dist = tall ? 8.7 : 7.1 - speed * 1.1;
+    desired.addScaledVector(forward, -dist);
+    desired.y += 3.38 + speed * 0.21 + Math.max(0, 1 - simTime * 0.64) * 0.85;
+    const u = (THREE.MathUtils.euclideanModulo(t, 1) - cutIn) / (cutOut - cutIn);
+    const lane = getNearestTrackSample(kart.position).lateral;
+    const grade = (d: number) =>
+      shortcut ? shortcutPoint(u + d / cutLength).y : heightAt(t + d / lapLengthMeters, lane);
+    desired.y = Math.max(desired.y, grade(-dist) + 2.28);
+    aim.addScaledVector(forward, 7 + speed * 4);
+    aim.y += 0.92 + 0.58 * (grade(15) - grade(0));
+    if (!reduced && gameSettings.cameraShake) {
+      const amp = impact * 0.14 + (boost ? 0.027 : 0);
+      desired.addScaledVector(right, amp * Math.sin(lastTime * 0.105));
+      desired.y += amp * Math.cos(lastTime * 0.136);
+    }
+  }
+  camera.position.lerp(desired, snap || menu ? 1 : 1 - Math.exp(-17 * dt));
+  camera.lookAt(aim);
+  if (!menu && !reduced)
+    camera.rotateZ(-0.022 * kartDriveState.steer * speed + (shortcut ? 0 : 0.24 * tiltAt(t)));
+  camera.updateProjectionMatrix();
+  const lightTarget = kart.position.clone().addScaledVector(forward, menu ? 0 : 10);
+  sunLight.target.position.copy(lightTarget);
+  sunLight.position.copy(lightTarget).add(new THREE.Vector3(-32, 54, -28));
 }
-
-function updateHud(): void {
-  const minutes = Math.floor(raceTimeSeconds / 60).toString().padStart(1, "0");
-  const seconds = Math.floor(raceTimeSeconds % 60).toString().padStart(2, "0");
-  const visibleLap = raceFinished ? totalRaceLaps : Math.min(raceState.lap + 1, totalRaceLaps);
-  const statusText = raceFinished ? "FINISH 1ST" : `LAP ${visibleLap}/${totalRaceLaps}`;
-  hud.innerHTML = `
-    <div class="hud-row top">
-      <span>SCORE ${score.toString().padStart(7, "0")}</span>
-      <span>HIGH SCORE 0000000</span>
-    </div>
-    <div class="hud-row timer">TIME ${minutes}:${seconds}</div>
-    <div class="hud-row">
-      <span>${statusText}</span>
-      <span>CP ${raceState.nextCheckpointIndex}/${checkpoints.length - 1}</span>
-    </div>
-  `;
+function updateHud() {
+  const rank = place(player, aiRacers);
+  const html =
+    "<b>" +
+    formatPlacement(rank) +
+    "</b><div><strong>LAP " +
+    Math.min(totalRaceLaps, raceState.lap + 1) +
+    " / " +
+    totalRaceLaps +
+    "</strong><span>" +
+    formatRaceTime(Math.ceil(raceTimeSeconds)) +
+    " &nbsp; · &nbsp; " +
+    Math.floor(score) +
+    " PTS</span></div>";
+  if (html !== lastHUD) {
+    hud.innerHTML = html;
+    lastHUD = html;
+  }
 }
 
 function updateMiniMap(): void {
@@ -1740,6 +1430,13 @@ function updateMiniMap(): void {
 
   ctx.closePath();
   ctx.stroke();
+  ctx.strokeStyle = "#3fefff";
+  ctx.beginPath();
+  for (const v of serviceSamples) {
+    const p = mapToMini(v);
+    ctx.lineTo(p.x, p.y);
+  }
+  ctx.stroke();
 
   for (const checkpoint of checkpoints) {
     const mapped = mapToMini(checkpoint.position);
@@ -1749,6 +1446,13 @@ function updateMiniMap(): void {
     ctx.fill();
   }
 
+  for (const ai of aiRacers) {
+    const p = mapToMini(ai.group.position);
+    ctx.fillStyle = "#ff4c96";
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const kartPoint = mapToMini(kart.position);
   ctx.fillStyle = "#4effff";
   ctx.beginPath();
@@ -1782,15 +1486,8 @@ function createMiniMap(): HTMLCanvasElement {
 function createSpeedGauge(): HTMLDivElement {
   const element = document.createElement("div");
   element.className = "speed-gauge";
-  element.innerHTML = '<div class="needle"></div><span class="speed-value">0</span><span class="speed-unit">MPH</span>';
-  document.body.appendChild(element);
-  return element;
-}
-
-function createControlsHint(): HTMLDivElement {
-  const element = document.createElement("div");
-  element.className = "controls-hint";
-  element.textContent = "WASD / arrows drive - boost pads hit 42 m/s";
+  element.innerHTML =
+    '<div class="needle"></div><span class="speed-value">0</span><span class="speed-unit">MPH</span>';
   document.body.appendChild(element);
   return element;
 }
@@ -1799,8 +1496,7 @@ function createCoinHud(): HTMLDivElement {
   const element = document.createElement("div");
   element.className = "coin-hud";
   element.innerHTML =
-    '<span class="coin-hud__icon">◆</span>' +
-    `<span class="coin-hud__count">0/${MAX_COINS_PER_RACE}</span>`;
+    '<span class="coin-hud__icon">◆</span>' + `<span class="coin-hud__count">0/${MAX_COINS_PER_RACE}</span>`;
   document.body.appendChild(element);
   return element;
 }
@@ -1810,15 +1506,6 @@ function updateCoinHud(): void {
   if (countEl) {
     countEl.textContent = `${coinsCollectedThisRace}/${MAX_COINS_PER_RACE}`;
   }
-}
-
-function createAudioButton(): HTMLButtonElement {
-  const button = document.createElement("button");
-  button.className = "audio-button";
-  button.type = "button";
-  button.textContent = "Enable engine audio";
-  document.body.appendChild(button);
-  return button;
 }
 
 let sharedAudioContext: AudioContext | undefined;
@@ -1881,7 +1568,7 @@ function createGameSfx(): GameSfx {
 
   return {
     start,
-    play: (kind) => {
+    play: (kind, pan = 0) => {
       void start().then(() => {
         if (!context || !master || muted) {
           return;
@@ -1896,7 +1583,9 @@ function createGameSfx(): GameSfx {
         const gain = context.createGain();
         gain.gain.value = SFX_GAIN[kind];
         source.buffer = buffer;
-        source.connect(gain).connect(master);
+        const stereo = context.createStereoPanner();
+        stereo.pan.value = THREE.MathUtils.clamp(pan, -1, 1);
+        source.connect(gain).connect(stereo).connect(master);
         source.start();
       });
     },
@@ -1910,70 +1599,32 @@ function createGameSfx(): GameSfx {
   };
 }
 
-function createEngineAudio(): EngineAudio {
-  let context: AudioContext | undefined;
-  let oscillator: OscillatorNode | undefined;
-  let gain: GainNode | undefined;
-  let running = false;
-  let muted = false;
-
-  return {
-    start: async () => {
-      if (!context) {
-        context = getSharedAudioContext();
-        oscillator = context.createOscillator();
-        gain = context.createGain();
-        oscillator.type = "sawtooth";
-        oscillator.frequency.value = 70;
-        gain.gain.value = 0.0001;
-        oscillator.connect(gain).connect(context.destination);
-        oscillator.start();
-      }
-
-      await context.resume();
-      running = true;
-    },
-    update: (speedRatio) => {
-      if (!context || !oscillator || !gain || !running) {
-        return;
-      }
-
-      const now = context.currentTime;
-      oscillator.frequency.linearRampToValueAtTime(70 + speedRatio * 220, now + 0.05);
-      // When muted (engineAudio setting off), keep the gain silent. The
-      // oscillator keeps running so un-muting is instantaneous.
-      const targetGain = muted ? 0.0001 : 0.02 + speedRatio * 0.08;
-      gain.gain.linearRampToValueAtTime(targetGain, now + 0.05);
-    },
-    isRunning: () => running,
-    setMuted: (value: boolean) => {
-      muted = value;
-    },
-  };
+async function startEngineAudio() {
+  await Promise.all([drive.start(), sfxAudio.start()]);
 }
-
-async function startEngineAudio(): Promise<void> {
-  try {
-    await engineAudio.start();
-    void sfxAudio.start();
-    audioButton.textContent = "Engine audio on";
-    audioButton.classList.add("active");
-  } catch {
-    audioButton.textContent = "Tap to enable audio";
-  }
-}
+document.addEventListener(
+  "click",
+  (e) => {
+    if ((e.target as HTMLElement)?.closest("button")) sfxAudio.play("tap");
+    if (!drive.isRunning()) void startEngineAudio();
+  },
+  true,
+);
+addEventListener("blur", () => {
+  if (screenManager.current === "race") togglePause();
+});
 
 function mapToMini(point: THREE.Vector3): { x: number; y: number } {
   return {
-    x: THREE.MathUtils.mapLinear(point.x, -roomHalfWidth, roomHalfWidth, 16, minimap.width - 16),
-    y: THREE.MathUtils.mapLinear(point.z, -roomHalfDepth, roomHalfDepth, 16, minimap.height - 16),
+    x: THREE.MathUtils.mapLinear(point.x, -251, 199, 16, minimap.width - 16),
+    y: THREE.MathUtils.mapLinear(point.z, -192, 129, 16, minimap.height - 16),
   };
 }
 
 function resize(): void {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, renderer.shadowMap.enabled ? 1.5 : 1));
   renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
@@ -1985,13 +1636,29 @@ function resize(): void {
  */
 function resetRaceForNextRace(): void {
   raceFinished = false;
-  raceTimeSeconds = 240;
+  shortcut = false;
+  raceTimeSeconds = raceLimit;
+  player.distance = gridDistance;
+  player.finish = null;
+  simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
+  accumulator = 0;
+  countdown = 2.45;
+  bestLap = Infinity;
+  shift = magnet = false;
+  drift.tick(0, false, 0, 0);
+  cameraPhase = "";
+  resetRivals();
+  fx.clear();
+  for (const item of shots) item.mesh.removeFromParent();
+  shots.length = 0;
+  powerupHud.setActiveEffects([], 0);
+  selectedPowerupId = pickDefaultSelectedPowerup();
+  refreshPowerupHud();
   score = 0;
   raceState.speed = 0;
   raceState.lap = 0;
   raceState.nextCheckpointIndex = 1;
   boostTimer = 0;
-  // Wave 4: clear all active powerup effects (does NOT touch inventory).
   powerupRunner.clear();
   shieldActive = false;
   shieldBubble.visible = false;
@@ -2015,63 +1682,65 @@ function resetRaceForNextRace(): void {
   for (const coinMesh of coinMeshes) {
     coinMesh.mesh.visible = true;
   }
-  const pose = getStartGridPose(checkpointPoints);
+  const pose = startPose;
   kart.position.copy(pose.position);
   playerHeading = pose.heading;
   kart.rotation.y = playerHeading;
   kart.rotation.z = 0;
+  kart.rotation.x = 0;
   resetBodyPose(playerBody, pose.position, playerHeading);
   kartDriveState = createArcadeKartState({ heading: playerHeading });
 }
 
-/**
- * Build a placeholder standings bracket for the between-races screen. The
- * player is listed first (finishing placement from the just-completed race);
- * the rest are ant-named AI rivals with staged times. A full AI-placement
- * system arrives in a later wave.
- */
 function buildStandings(): StandingRow[] {
-  const names = [
-    "Worker-7",
-    "Scout-3",
-    "Forager-1",
-    "Soldier-9",
-    "Drone-4",
-    "Nurse-2",
-    "Replete-6",
-    "Major-5",
-  ];
-  return names.map((name, index) => ({
-    name: index === 0 ? "You" : name,
-    placement: index + 1,
-    time: 120 + index * 9,
+  const list = [...aiRacers.map((ai, i) => ({ ...ai, name: rivals[i] })), { ...player, name: "You" }].sort(
+    order,
+  );
+  return list.map((r, i) => ({
+    name: r.name,
+    placement: i + 1,
+    time: r.finish ?? -1,
+    gap:
+      r.finish === null && player.finish !== null
+        ? Math.ceil(totalRaceLaps * lapLengthMeters - r.distance)
+        : undefined,
   }));
 }
 
-/** Transition to the results screen, awarding Crumb Coins for the run. */
-function finishRace(): void {
-  const elapsed = Math.max(0, 240 - raceTimeSeconds);
+function finishRace() {
+  if (raceFinished) return;
+  raceFinished = true;
   const data: ResultsData = {
-    time: elapsed,
+    time: Math.min(raceLimit, simTime),
     score,
-    // The player always finishes 1st in the current single-player finish flow
-    // (the HUD reads "FINISH 1ST"). A real placement system arrives later.
-    placement: 1,
-    laps: totalRaceLaps,
+    placement: place(player, aiRacers),
+    laps: raceState.lap,
+    retired: player.finish === null,
   };
-  const earned = computeCoinsEarned(data);
-  addCoins(earned);
-  unlockAchievement("first-crumb");
-  if (data.placement === 1) {
-    unlockAchievement("mandible");
+  try {
+    const completed = Number(localStorage.getItem("antcarts:races") || 0) + 1;
+    localStorage.setItem("antcarts:races", String(completed));
+    if (completed >= 3) unlockAchievement("pheromone-trail");
+  } catch {
+    /* In a storage-restricted browser the race still finishes. */
+  }
+  if (!data.retired) {
+    recordFor(circuitKey, { place: data.placement, time: data.time });
+    addCoins(computeCoinsEarned(data));
+    unlockAchievement("first-crumb");
+    if (data.placement === 1) unlockAchievement("mandible");
   }
   checkInventoryAchievements();
   resultsScreen.setResults(data);
+  resultsScreen.querySelector(".ac-results__title")!.textContent = data.retired
+    ? "TIME OUT"
+    : data.placement === 1
+      ? "VICTORY"
+      : data.placement <= 3
+        ? "PODIUM"
+        : "FINISH";
+  resultsScreen.querySelector(".ac-results__eyebrow")!.textContent =
+    course.name + (isFinite(bestLap) ? "  /  BEST LAP " + bestLap.toFixed(2) + " S" : "");
+  resultsScreen.querySelector("[data-action=continue]")!.textContent = "Standings";
   screenManager.goto("results");
 }
-
-updateCamera();
-updateHud();
-updateMiniMap();
-updateSpeedGauge();
-controlsHint.hidden = true;

@@ -1,7 +1,7 @@
 // Track Select overlay for AntCarts — Wave 5.
 //
 // Ant + house themed using the race-track palette (CSS vars from style.css).
-// Shows a "CHOOSE TRACK" header and a grid of track-variant cards. Each card
+// Shows a "RACE CLASS" header and a grid of track-variant cards. Each card
 // shows the variant name, a tiny inline-SVG pheromone-trail preview silhouette
 // of the track shape (derived from a `kind` hint), and a "Race" button.
 // Selecting a card calls `onSelect(variantId)`.
@@ -19,12 +19,7 @@ export interface TrackVariantInfo {
   kind: TrackPreviewKind;
 }
 
-export type TrackPreviewKind =
-  | "loop"
-  | "dogleg"
-  | "kidney"
-  | "switchback"
-  | "wide-S";
+export type TrackPreviewKind = "loop" | "dogleg" | "kidney" | "switchback" | "wide-S";
 
 export interface TrackSelectScreenOptions {
   onSelect: (variantId: string) => void;
@@ -42,8 +37,7 @@ const PREVIEW_PATHS: Record<TrackPreviewKind, string> = {
   // closed loop, roughly oval
   loop: "M30 18 Q12 18 12 32 Q12 46 30 46 Q48 46 48 32 Q48 18 30 18 Z",
   // dogleg: bent loop
-  dogleg:
-    "M22 14 Q10 14 10 26 Q10 36 20 38 Q22 46 34 46 Q48 46 48 34 Q48 22 36 20 Q34 14 22 14 Z",
+  dogleg: "M22 14 Q10 14 10 26 Q10 36 20 38 Q22 46 34 46 Q48 46 48 34 Q48 22 36 20 Q34 14 22 14 Z",
   // kidney: indented bean
   kidney:
     "M28 14 Q12 14 12 30 Q12 44 26 46 Q34 46 36 38 Q38 46 46 44 Q50 38 48 30 Q48 14 32 14 Q30 14 28 14 Z",
@@ -51,8 +45,7 @@ const PREVIEW_PATHS: Record<TrackPreviewKind, string> = {
   switchback:
     "M16 16 Q14 28 24 30 Q14 34 18 46 Q22 50 30 46 Q40 40 36 30 Q48 26 44 16 Q38 10 30 16 Q22 20 16 16 Z",
   // wide-S: sweeping S-curve loop
-  "wide-S":
-    "M12 18 Q26 12 30 24 Q34 36 48 30 Q52 44 40 46 Q26 50 22 38 Q18 26 12 32 Q8 26 12 18 Z",
+  "wide-S": "M12 18 Q26 12 30 24 Q34 36 48 30 Q52 44 40 46 Q26 50 22 38 Q18 26 12 32 Q8 26 12 18 Z",
 };
 
 function previewSvg(kind: TrackPreviewKind): string {
@@ -84,10 +77,7 @@ function makeEl<T extends HTMLElement = HTMLDivElement>(
   return node;
 }
 
-function makeCard(
-  variant: TrackVariantInfo,
-  onSelect: (variantId: string) => void,
-): HTMLDivElement {
+function makeCard(variant: TrackVariantInfo, onSelect: (variantId: string) => void): HTMLDivElement {
   const card = makeEl<HTMLDivElement>("div", "ac-track-card");
   card.dataset.variantId = variant.id;
   card.style.setProperty("--ac-track-accent", "var(--hud-cyan)");
@@ -132,8 +122,8 @@ export function createTrackSelectScreen(options: TrackSelectScreenOptions): Trac
 
   // --- header ---
   const header = makeEl<HTMLDivElement>("div", "ac-track-select__header");
-  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-track-select__eyebrow", "ANTHILL CIRCUIT");
-  const title = makeEl<HTMLHeadingElement>("h1", "ac-track-select__title", "CHOOSE TRACK");
+  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-track-select__eyebrow", "MIDNIGHT TOKYO");
+  const title = makeEl<HTMLHeadingElement>("h1", "ac-track-select__title", "RACE CLASS");
   header.appendChild(eyebrow);
   header.appendChild(title);
 

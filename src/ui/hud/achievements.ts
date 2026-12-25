@@ -50,39 +50,39 @@ function getStorage(): StorageLike | undefined {
 export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "first-crumb",
-    title: "First Crumb",
+    title: "First Finish",
     desc: "Finish your first race.",
-    icon: "🍞",
+    icon: "✓",
   },
   {
     id: "sugar-rush",
-    title: "Sugar Rush",
-    desc: "Use a Sugar Cube Boost.",
-    icon: "🧊",
+    title: "Redline",
+    desc: "Use Nitro.",
+    icon: "»",
   },
   {
     id: "mandible",
     title: "Mandible",
     desc: "Win 1st place.",
-    icon: "🏆",
+    icon: "01",
   },
   {
     id: "hoarder",
-    title: "Hoarder",
+    title: "Collector",
     desc: "Own 5 store items.",
-    icon: "📦",
+    icon: "▤",
   },
   {
     id: "formic-defender",
     title: "Formic Defender",
     desc: "Activate a Leaf Shield.",
-    icon: "🍃",
+    icon: "⬡",
   },
   {
     id: "pheromone-trail",
-    title: "Pheromone Trail",
+    title: "Night Shift",
     desc: "Race 3 times.",
-    icon: "🧲",
+    icon: "III",
   },
 ];
 

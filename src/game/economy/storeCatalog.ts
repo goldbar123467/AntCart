@@ -1,13 +1,3 @@
-// Store catalog for AntCarts — pure data module.
-//
-// Defines the inventory sold by the SUGAR STORE: cosmetics (visual-only kart
-// livery colors / antennae / wheel caps — NO physics) and powerup stock
-// (buyable pickups the player stocks and uses in races — runtime EFFECTS are
-// Wave 4; Wave 3 only sells and stocks them).
-//
-// Ant + house themed names. Accents are drawn from the race track palette
-// (see PLAN_UI_PASS.md). Pure TypeScript, no DOM/Three.js — easily testable.
-
 export type StoreItemKind = "cosmetic" | "powerup";
 
 export interface StoreItem {
@@ -21,7 +11,7 @@ export interface StoreItem {
   price: number;
   /** Short flavor / effect description. */
   desc: string;
-  /** Emoji glyph or short SVG path data — rendered on the store card. */
+  /** Glyph on the store card. */
   icon: string;
   /** Hex accent from the track palette (used for card trim + icon tint). */
   accent: string;
@@ -35,148 +25,148 @@ export const STORE_CATALOG: StoreItem[] = [
   // --- Cosmetics (visual only) ---
   {
     id: "livery-honeydew",
-    name: "Honeydew Livery",
+    name: "Acid Mint",
     kind: "cosmetic",
     price: 120,
-    desc: "Sweet green shine. Pure sugar-coated carapace.",
-    icon: "🟢",
+    desc: "Mint fairings and side pods.",
+    icon: "//",
     accent: "#e9ff80",
   },
   {
     id: "wheels-sugar",
-    name: "Sugar-Wheel Caps",
+    name: "Salt Rims",
     kind: "cosmetic",
     price: 90,
-    desc: "Crystalline hubcaps that glint in the kitchen light.",
-    icon: "⭕",
+    desc: "Ice-white rims against black slicks.",
+    icon: "◎",
     accent: "#f8f4e9",
   },
   {
     id: "wrap-crimson-mandible",
-    name: "Crimson Mandible Wrap",
+    name: "Crimson Wrap",
     kind: "cosmetic",
     price: 180,
-    desc: "Mandible-red paint job. Intimidates rival foragers.",
-    icon: "🔴",
+    desc: "Deep red panels and black racing stripes.",
+    icon: "///",
     accent: "#c73128",
   },
   {
     id: "antenna-golden-tip",
-    name: "Golden Antenna Tip",
+    name: "Gold Piercing",
     kind: "cosmetic",
     price: 150,
-    desc: "A polished yellow tip. Pheromones travel faster, allegedly.",
-    icon: "💫",
+    desc: "Gold tips on both antennae.",
+    icon: "×",
     accent: "#f4d150",
   },
   {
     id: "carapace-sky-blue",
-    name: "Sky-Blue Carapace",
+    name: "Cobalt Shell",
     kind: "cosmetic",
     price: 160,
-    desc: "Track-asphalt blue shell. Camouflage on the centerline.",
-    icon: "🔵",
+    desc: "Electric blue chitin.",
+    icon: "⬡",
     accent: "#2d6bbf",
   },
   {
     id: "stripe-pink-aphid",
-    name: "Pink Aphid Stripe",
+    name: "Hot Pink",
     kind: "cosmetic",
     price: 110,
-    desc: "A farmed-aphid pink racing stripe down the thorax.",
-    icon: "🌸",
+    desc: "Magenta pinstripes across the body.",
+    icon: "|||",
     accent: "#ff73bb",
   },
   {
     id: "glow-lime-pheromone",
-    name: "Lime Pheromone Glow",
+    name: "Lime Ground Kit",
     kind: "cosmetic",
     price: 200,
-    desc: "Lime underglow. Signals the colony you mean business.",
-    icon: "✨",
+    desc: "Acid lime underglow.",
+    icon: "≋",
     accent: "#e9ff80",
   },
   {
     id: "eyes-cyan-compound",
-    name: "Cyan Compound Eyes",
+    name: "Ice Visor",
     kind: "cosmetic",
     price: 140,
-    desc: "Cyan-tinted compound eyes. 360° of kitchen vision.",
-    icon: "👁️",
+    desc: "Bright cyan eyes behind smoked glass.",
+    icon: "◈",
     accent: "#5dfdff",
   },
 
-  // --- Powerups (stock items; effects in Wave 4) ---
+  // --- Powerups (consumables) ---
   {
     id: "powerup-aphid-launcher",
-    name: "Aphid Launcher x1",
+    name: "Lock On",
     kind: "powerup",
     price: 60,
-    desc: "Launch a homing aphid at the racer ahead. (Stock item — effects soon.)",
-    icon: "🐜",
+    desc: "Track the nearest rival ahead.",
+    icon: "⊕",
     accent: "#ff73bb",
   },
   {
     id: "powerup-pencil-dart",
-    name: "Pencil Dart x1",
+    name: "Rail Dart",
     kind: "powerup",
     price: 45,
-    desc: "Fire a sharpened pencil dart straight forward.",
-    icon: "✏️",
+    desc: "Fire straight down your lane.",
+    icon: "➤",
     accent: "#f4d150",
   },
   {
     id: "powerup-marble-drop",
-    name: "Marble Drop x1",
+    name: "Ball Bearing",
     kind: "powerup",
     price: 40,
-    desc: "Drop a rolling marble trap behind your kart.",
-    icon: "🔵",
+    desc: "Roll a steel bearing behind you.",
+    icon: "●",
     accent: "#2d6bbf",
   },
   {
     id: "powerup-thumbtack-mine",
-    name: "Thumbtack Mine x1",
+    name: "Road Spike",
     kind: "powerup",
     price: 50,
-    desc: "Plant a thumbtack mine on the track. Point up.",
-    icon: "📌",
+    desc: "Leave a spike in your lane.",
+    icon: "▲",
     accent: "#c73128",
   },
   {
     id: "powerup-formic-acid-spray",
-    name: "Formic Acid Spray x1",
+    name: "Formic Spray",
     kind: "powerup",
     price: 55,
-    desc: "Short-range cone that slows anyone tailgating you.",
-    icon: "🟢",
+    desc: "Slow the field for two seconds.",
+    icon: "≋",
     accent: "#e9ff80",
   },
   {
     id: "powerup-leaf-shield",
-    name: "Leaf Shield x1",
+    name: "Leaf Shield",
     kind: "powerup",
     price: 70,
-    desc: "A leafcutter shield that absorbs three hits.",
-    icon: "🍃",
+    desc: "Block hazard damage for five seconds.",
+    icon: "⬡",
     accent: "#5dfdff",
   },
   {
     id: "powerup-sugar-cube-boost",
-    name: "Sugar Cube Boost x1",
+    name: "Nitro",
     kind: "powerup",
     price: 65,
-    desc: "A pure-sugar turbo rush. Uses the existing boost pathway.",
-    icon: "🧊",
+    desc: "Push the kart past its limiter for 2.5 seconds.",
+    icon: "»",
     accent: "#ffbd3f",
   },
   {
     id: "powerup-pheromone-magnet",
-    name: "Pheromone Magnet x1",
+    name: "Magnet",
     kind: "powerup",
     price: 75,
-    desc: "Pull toward the next racer or pickup ahead.",
-    icon: "🧲",
+    desc: "Pull in credits within 7 m for four seconds.",
+    icon: "∩",
     accent: "#5dfdff",
   },
 ];

@@ -86,7 +86,7 @@ function findByClassName(root: FakeEl, cls: string): FakeEl[] {
 }
 
 describe("createBetweenRacesScreen", () => {
-  it("renders 8 placeholder standings rows by default", () => {
+  it("renders 8 grid standings rows by default", () => {
     const restore = installFakeDocument();
     const screen = createBetweenRacesScreen({
       onContinue: () => {},
@@ -97,8 +97,8 @@ describe("createBetweenRacesScreen", () => {
     expect(rows).toHaveLength(8);
 
     const names = findByClassName(screen as unknown as FakeEl, "ac-between__row-name");
-    expect(names[0].textContent).toBe("Worker-7");
-    expect(names[1].textContent).toBe("Scout-3");
+    expect(names[0].textContent).toBe("Mica");
+    expect(names[1].textContent).toBe("Jet");
 
     const places = findByClassName(screen as unknown as FakeEl, "ac-between__row-place");
     expect(places[0].textContent).toBe("1st");
@@ -106,7 +106,7 @@ describe("createBetweenRacesScreen", () => {
     restore();
   });
 
-  it("setStandings updates the provided rows and leaves placeholders for the rest", () => {
+  it("setStandings updates the provided rows and leaves the roster for the rest", () => {
     const restore = installFakeDocument();
     const screen = createBetweenRacesScreen({
       onContinue: () => {},
@@ -115,14 +115,14 @@ describe("createBetweenRacesScreen", () => {
 
     screen.setStandings([
       { name: "You", placement: 1, time: 60 },
-      { name: "Worker-7", placement: 2, time: 72 },
+      { name: "Mica", placement: 2, time: 72 },
     ]);
 
     const names = findByClassName(screen as unknown as FakeEl, "ac-between__row-name");
     expect(names[0].textContent).toBe("You");
-    expect(names[1].textContent).toBe("Worker-7");
-    // Untouched rows keep their placeholder names.
-    expect(names[2].textContent).toBe("Forager-1");
+    expect(names[1].textContent).toBe("Mica");
+    // Untouched rows keep their grid names.
+    expect(names[2].textContent).toBe("Rin");
 
     const places = findByClassName(screen as unknown as FakeEl, "ac-between__row-place");
     expect(places[0].textContent).toBe("1st");

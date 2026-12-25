@@ -14,12 +14,14 @@ export default defineConfig({
     port: 4174,
   },
   build: {
+    target:"esnext",
     outDir: "dist",
     emptyOutDir: true,
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if(id.includes("three/examples/"))return "addons";
           if (id.includes("node_modules/three")) {
             return "three";
           }

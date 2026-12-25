@@ -1,7 +1,7 @@
 // Store / shop overlay for AntCarts — Wave 3.
 //
 // Ant + house themed using the race-track palette (CSS vars from style.css).
-// Shows the SUGAR STORE: a Crumb Coin balance badge, a sectioned grid of
+// Shows the GARAGE: a Crumb Coin balance badge, a sectioned grid of
 // catalog items (Cosmetics + Powerups), and a Back button. Owned cosmetics show
 // "Owned"/"Equip" instead of Buy; the equipped cosmetic shows "Equipped".
 // Insufficient funds disable Buy and paint the price red.
@@ -10,19 +10,9 @@
 // re-render the grid from wallet + inventory state, and so the module is
 // unit-testable with a tiny document stub (no jsdom). No Three.js.
 
-import {
-  STORE_CATALOG,
-  getCosmetics,
-  getPowerups,
-  type StoreItem,
-} from "../../game/economy/storeCatalog";
+import { STORE_CATALOG, getCosmetics, getPowerups, type StoreItem } from "../../game/economy/storeCatalog";
 import { getWallet } from "../../game/economy/currency";
-import {
-  loadInventory,
-  buyItem,
-  equipCosmetic,
-  type Inventory,
-} from "../../game/economy/inventory";
+import { loadInventory, buyItem, equipCosmetic, type Inventory } from "../../game/economy/inventory";
 
 export interface StoreScreenOptions {
   /** Called when the player taps Back — caller decides the destination phase. */
@@ -56,8 +46,8 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
 
   // --- header ---
   const header = makeEl<HTMLDivElement>("div", "ac-store__header");
-  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-store__eyebrow", "ANTHILL CIRCUIT");
-  const title = makeEl<HTMLHeadingElement>("h1", "ac-store__title", "SUGAR STORE");
+  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-store__eyebrow", "MIDNIGHT TOKYO");
+  const title = makeEl<HTMLHeadingElement>("h1", "ac-store__title", "GARAGE");
 
   // coin balance badge
   const coinBadge = makeEl<HTMLDivElement>("div", "ac-coin-badge");
@@ -107,22 +97,14 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     if (item.kind === "powerup") {
       const have = inv.powerupStock[item.id] ?? 0;
       if (have > 0) {
-        const stock = makeEl<HTMLSpanElement>(
-          "span",
-          "ac-store-card__stock",
-          `In stock: ${have}`,
-        );
+        const stock = makeEl<HTMLSpanElement>("span", "ac-store-card__stock", `In stock: ${have}`);
         body.appendChild(stock);
       }
     }
 
     // action area: price + button
     const action = makeEl<HTMLDivElement>("div", "ac-store-card__action");
-    const priceEl = makeEl<HTMLSpanElement>(
-      "span",
-      "ac-store-card__price",
-      `${item.price}`,
-    );
+    const priceEl = makeEl<HTMLSpanElement>("span", "ac-store-card__price", `${item.price}`);
     const priceCoin = makeEl<HTMLSpanElement>("span", "ac-coin", "◆");
     action.appendChild(priceCoin);
     action.appendChild(priceEl);
@@ -153,11 +135,7 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
           refresh();
         });
         action.appendChild(equipBtn);
-        const ownedTag = makeEl<HTMLSpanElement>(
-          "span",
-          "ac-store-card__owned-tag",
-          "Owned",
-        );
+        const ownedTag = makeEl<HTMLSpanElement>("span", "ac-store-card__owned-tag", "Owned");
         action.appendChild(ownedTag);
       } else {
         const buyBtn = makeEl<HTMLButtonElement>(
@@ -207,7 +185,12 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     return cardEl;
   }
 
-  function renderSection(titleText: string, items: StoreItem[], inv: Inventory, coins: number): HTMLDivElement {
+  function renderSection(
+    titleText: string,
+    items: StoreItem[],
+    inv: Inventory,
+    coins: number,
+  ): HTMLDivElement {
     const section = makeEl<HTMLDivElement>("div", "ac-store__section");
     const heading = makeEl<HTMLHeadingElement>("h2", "ac-store__section-title", titleText);
     const grid = makeEl<HTMLDivElement>("div", "ac-store-grid");

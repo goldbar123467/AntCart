@@ -153,7 +153,7 @@ describe("createPowerupHud — slot", () => {
     const name = findByClassName(hud.element as unknown as FakeEl, "ac-powerup-slot__name");
     expect(glyph).toHaveLength(1);
     expect(name).toHaveLength(1);
-    expect(glyph[0].textContent).toBe("🍃");
+    expect(glyph[0].textContent).toBe("⬡");
     expect(name[0].textContent).toBe("Leaf Shield");
     restore();
   });
