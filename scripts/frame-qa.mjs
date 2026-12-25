@@ -27,6 +27,7 @@ try {
   await page.click("[data-action=start]");
   await page.keyboard.down("w");
   await page.waitForFunction(() => window.antcartsDebug().simTime > 0.1);
+  const track=await page.evaluate(()=>window.antcartsDebug().trackId);
   const report = await page.evaluate(
     () =>
       new Promise((resolve) => {
@@ -79,7 +80,7 @@ try {
   );
   console.log({ ...report, stalls: report.stalls.slice(0, 5) }, errors);
   await writeFile(
-    "test-results/frames-" + (uncapped ? "uncapped" : "vsync") + ".json",
+    "test-results/frames-"+track+"-" + (uncapped ? "uncapped" : "vsync") + ".json",
     JSON.stringify({ browser: browser.version(), args, viewport, report, errors }, null, 2),
   );
   assert.deepEqual(errors, []);

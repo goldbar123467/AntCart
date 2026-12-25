@@ -1,7 +1,7 @@
 // Store / shop overlay for AntCarts — Wave 3.
 //
 // Ant + house themed using the race-track palette (CSS vars from style.css).
-// Shows the GARAGE: a Crumb Coin balance badge, a sectioned grid of
+// Shows the PIT SHOP: a Crumb Coin balance badge, a sectioned grid of
 // catalog items (Cosmetics + Powerups), and a Back button. Owned cosmetics show
 // "Owned"/"Equip" instead of Buy; the equipped cosmetic shows "Equipped".
 // Insufficient funds disable Buy and paint the price red.
@@ -46,8 +46,8 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
 
   // --- header ---
   const header = makeEl<HTMLDivElement>("div", "ac-store__header");
-  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-store__eyebrow", "MIDNIGHT TOKYO");
-  const title = makeEl<HTMLHeadingElement>("h1", "ac-store__title", "GARAGE");
+  const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-store__eyebrow", "TAB 13   /   NIGHT SHIFT");
+  const title = makeEl<HTMLHeadingElement>("h1", "ac-store__title", "TICK’S PARTS");
 
   // coin balance badge
   const coinBadge = makeEl<HTMLDivElement>("div", "ac-coin-badge");
@@ -212,8 +212,8 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     while (gridWrap.firstChild) {
       gridWrap.removeChild(gridWrap.firstChild);
     }
-    gridWrap.appendChild(renderSection("Cosmetics", getCosmetics(), inv, coins));
-    gridWrap.appendChild(renderSection("Powerups", getPowerups(), inv, coins));
+    gridWrap.appendChild(renderSection("Paint & salvage", getCosmetics(), inv, coins));
+    gridWrap.appendChild(renderSection("One-shot contraband", getPowerups(), inv, coins));
   }
 
   const screen = overlay as StoreScreen;

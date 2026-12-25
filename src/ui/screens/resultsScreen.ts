@@ -153,7 +153,7 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   const retryButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Retry");
   retryButton.type = "button";
   retryButton.dataset.action = "retry";
-  const storeButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Garage");
+  const storeButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Pit shop");
   storeButton.type = "button";
   storeButton.dataset.action = "store";
   buttons.appendChild(nextButton);

@@ -1,3 +1,4 @@
+import {buildRoute} from "./alleyRoutes";
 import * as T from "three";
 import { installLandmark } from "./alleySalvage";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
@@ -157,7 +158,7 @@ export async function createWorld(
 ) {
   if (trackId !== "tokyo") {
     const [animate, landmark] = await Promise.all([
-      (await import("./alleyRoutes")).buildRoute(scene, points, ventPlumes),
+      buildRoute(scene, points, ventPlumes),
       installLandmark(scene),
     ]);
     return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {

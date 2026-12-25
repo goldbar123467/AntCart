@@ -1,15 +1,10 @@
 import * as THREE from "three";
 import * as CANNON from "cannon-es";
 
-import {
-  DEFAULT_ARCADE_KART_CONFIG,
-  createArcadeKartState,
-  stepArcadeKart,
-  type ArcadeKartState,
-} from "./game/arcadeKart";
+import { createArcadeKartState, stepArcadeKart, type ArcadeKartState } from "./game/arcadeKart";
 import { createRaceState } from "./game/raceState";
 import { getSpeedGaugeState } from "./game/speedGauge";
-import { applyAiPowerupSpeedMultiplier } from "./game/aiPowerupSpeed";
+import { grid, tune, loadBuild, circuits } from "./game/simulation/roster";
 
 import { createFinishLineGroup } from "./game/finishLine";
 
@@ -35,16 +30,25 @@ import {
   type CoinState,
   MAX_COINS_PER_RACE,
 } from "./game/coinPickups";
-import { addPowerup, getPowerupStock, loadInventory } from "./game/economy/inventory";
 import {
-  createPowerupRunner,
-  type PowerupContext,
-  type PowerupRuntimeDelta,
-} from "./game/powerups/powerupRunner";
-import { POWERUP_IDS, type PowerupId } from "./game/powerups/powerupCatalog";
-import { createPowerupHud, type PowerupHud } from "./ui/hud/powerupHud";
+  addPowerup,
+  getPowerupStock,
+  loadInventory,
+  upgradeArmory,
+  consumePowerup,
+} from "./game/economy/inventory";
+import {
+  items,
+  Battle,
+  spinAngle,
+  respawnSeconds,
+  type Event as CombatEvent,
+} from "./game/simulation/battle";
+import { battleHud } from "./ui/hud/battleHud";
+import { createItem } from "./render/armory";
+import { createBattleFx } from "./render/battleFx";
 import { createPauseScreen, type PauseScreen } from "./ui/screens/pauseScreen";
-import { createTrackSelectScreen } from "./ui/screens/trackSelectScreen";
+import { createGarage } from "./ui/screens/garage";
 import { createAchievementToaster, tryUnlockAndToast, type AchievementToaster } from "./ui/hud/achievements";
 import { loadSettings, updateSettings, type GameSettings } from "./game/settings";
 import "./style.css";
@@ -57,10 +61,16 @@ interface Checkpoint {
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { createRacer, animateRacer, equipRacer } from "./render/karts";
+import { loadKit, createRacer, animateRacer, equipRacer } from "./render/karts";
 import { createWorld } from "./render/world";
 import {
   bank as tiltAt,
+  trackId,
+  itemRows,
+  trainAt,
+  jumpAt,
+  laneTilt,
+  tunnel,
   hazards,
   padDistances,
   padLanes,
@@ -88,25 +98,26 @@ import {
   place,
   order,
   Drift,
-  stepShot,
   recordFor,
   gridDistance,
   startOffset,
   unwrap,
   type Competitor,
-  type Shot,
 } from "./game/simulation/grandPrix";
 import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
+import { comicPanels } from "./render/comicPanels";
 import "./overdrive.css";
 
 const query = new URLSearchParams(location.search);
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
 let shortcut = false;
+const build = loadBuild(query),
+  entries = grid(build);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drift = new Drift();
 const player: Competitor = { distance: gridDistance, finish: null };
-const shots: { serviceLap: number | null; state: Shot; mesh: THREE.Object3D }[] = [];
+
 let shift = false,
   impact = 0,
   skidSound = 0,
@@ -119,10 +130,23 @@ let driftVisual = 0,
   lapCue = 0;
 let bestLap = Infinity;
 const drive = driveAudio();
-const kit = (await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/karts/roadster.glb"))
-  .scene;
+upgradeArmory();
+const kit = await loadKit();
 
-type SfxKind = "coin" | "mysteryBox" | "powerup" | "tap" | "rubber" | "thud" | "turbo";
+type SfxKind =
+  | "arc"
+  | "spill"
+  | "pulse"
+  | "shell"
+  | "flux"
+  | "railrush"
+  | "coin"
+  | "mysteryBox"
+  | "powerup"
+  | "tap"
+  | "rubber"
+  | "thud"
+  | "turbo";
 
 interface GameSfx {
   start: () => Promise<void>;
@@ -134,6 +158,8 @@ interface AiRacer extends Competitor {
   group: THREE.Group;
   body: CANNON.Body;
   stun: number;
+  offset: number;
+  nitro: number;
   baseSpeed: number;
   speed: number;
   laneOffset: number;
@@ -147,6 +173,9 @@ interface BoostPad {
 interface MysteryBox {
   mesh: THREE.Object3D;
   cooldown: number;
+  core?: THREE.Object3D;
+  height: number;
+  angle: number;
 }
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -186,6 +215,12 @@ physicsWorld.addContactMaterial(
 const fixedPhysicsStep = 1 / 60;
 
 const SFX_SOURCES: Record<SfxKind, string> = {
+  arc: "/assets/arc.mp3",
+  spill: "/assets/spill.mp3",
+  pulse: "/assets/pulse.mp3",
+  shell: "/assets/shell.mp3",
+  flux: "/assets/flux.mp3",
+  railrush: "/assets/railrush.mp3",
   tap: "/assets/tap.mp3",
   rubber: "/assets/rubber.mp3",
   turbo: "/assets/turbo.mp3",
@@ -195,6 +230,12 @@ const SFX_SOURCES: Record<SfxKind, string> = {
   powerup: "/audio/powerup.ogg",
 };
 const SFX_GAIN: Record<SfxKind, number> = {
+  arc: 0.46,
+  spill: 0.4,
+  pulse: 0.69,
+  shell: 0.44,
+  flux: 0.41,
+  railrush: 0.46,
   tap: 0.31,
   rubber: 0.23,
   turbo: 0.35,
@@ -205,10 +246,11 @@ const SFX_GAIN: Record<SfxKind, number> = {
 };
 const boostPads: BoostPad[] = [];
 const mysteryBoxes: MysteryBox[] = [];
-const mysteryBoxRespawnSeconds = 9;
 
 interface CoinMesh {
   mesh: THREE.Object3D;
+  base: THREE.Vector3;
+  pull: number;
 }
 const coinStates: CoinState[] = createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
@@ -224,7 +266,7 @@ sunLight.shadow.bias = -0.00028;
 sunLight.shadow.normalBias = 0.025;
 scene.add(sunLight, sunLight.target);
 
-const trackTemplateId = course.track;
+const trackTemplateId = trackId;
 const seed = course.seed;
 const lapLengthMeters = routeLength();
 const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
@@ -234,7 +276,8 @@ const input: InputState = {
   left: false,
   right: false,
 };
-const vehicleConfig = DEFAULT_ARCADE_KART_CONFIG;
+const vehicleConfig = tune(build);
+const aiConfigs = entries.map(tune);
 const raceState = createRaceState();
 
 let circuitKey = [course.id, trackTemplateId, seed].join("-");
@@ -250,7 +293,7 @@ const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).
 const fx = createFx(scene);
 const [tickWorld, road] = await Promise.all([
   createWorld(scene, centerline(), roadWidth, seed, false),
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/assets/maps/tokyo.glb"),
+  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/assets/maps/${trackId}.glb`),
 ]);
 await installRoad(scene, road.scene);
 const points = trackSamples;
@@ -258,7 +301,7 @@ scene.add(createFinishLineGroup(points[0], points[1], roadWidth));
 const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = makeAiRacers();
 makeTrackPickups();
-const kart = createRacer(kit);
+const kart = createRacer(kit, undefined, build.driver, build.kart);
 equipRacer(kart, loadInventory().equippedCosmetic);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
@@ -267,6 +310,8 @@ kart.rotation.y = playerHeading;
 scene.add(kart);
 
 const playerBody = createKartChassisBody(startPose.position, playerHeading, kartPhysicsMaterial);
+playerBody.mass = vehicleConfig.mass;
+playerBody.updateMassProperties();
 physicsWorld.addBody(playerBody);
 let kartDriveState: ArcadeKartState = createArcadeKartState({
   heading: playerHeading,
@@ -280,48 +325,30 @@ const speedGauge = createSpeedGauge();
 const coinHud = createCoinHud();
 
 const sfxAudio = createGameSfx();
+const panels = comicPanels(scene, reduced);
+let finalKick = false;
 
-// The runner is the single source of truth for active effects and per-frame
-// multipliers. The HUD shows the player's selected powerup slot + active-effect
-// timers. Both are only shown during the "race" phase. The runner NEVER touches
-// kart physics — it communicates via PowerupContext + PowerupRuntimeDelta.
-const powerupRunner = createPowerupRunner();
-const powerupHud = createPowerupHud();
-document.body.appendChild(powerupHud.element);
-// Purely-visual shield bubble (NO Cannon-es body, NO effect on kart motion).
-const shieldBubble = new THREE.Mesh(
-  new THREE.SphereGeometry(1.6, 20, 14),
-  new THREE.MeshBasicMaterial({
-    color: 0x5dfdff,
-    transparent: true,
-    opacity: 0.22,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  }),
+const cars = [kart, ...aiRacers.map((r) => r.group)];
+const battle = new Battle(
+  [vehicleConfig.mass, ...aiConfigs.map((c) => c.mass)],
+  lapLengthMeters,
+  combatEvent,
+  { start: cutIn * lapLengthMeters, end: cutOut * lapLengthMeters, length: cutLength },
 );
-shieldBubble.visible = false;
-shieldBubble.name = "player-shield-bubble";
-kart.add(shieldBubble);
-let shieldActive = false,
-  magnet = false;
-// The currently selected powerup id (null when nothing stocked). Q cycles, SPACE uses.
-let selectedPowerupId: PowerupId | null = pickDefaultSelectedPowerup();
-
-function pickDefaultSelectedPowerup(): PowerupId | null {
+const pilot = battle.riders[0];
+const battleFrame = createBattleFx(scene, kit, cars, lanePose);
+const powerupHud = battleHud();
+let selectedPowerupId = pickDefaultSelectedPowerup();
+let trainSound = 0,
+  trainHits = 0,
+  boxesTaken = 0;
+function pickDefaultSelectedPowerup() {
   const stock = getPowerupStock();
-  for (const id of POWERUP_IDS) {
-    if ((stock[id] ?? 0) > 0) {
-      return id;
-    }
-  }
-  return null;
+  return items.findIndex((item) => stock[item.id] > 0);
 }
-
-function refreshPowerupHud(): void {
+function refreshPowerupHud() {
   const id = selectedPowerupId;
-  powerupHud.setSelected(id);
-  const stock = getPowerupStock();
-  powerupHud.setCount(id ? (stock[id] ?? 0) : 0);
+  powerupHud.select(id, id < 0 ? 0 : (getPowerupStock()[items[id].id] ?? 0));
 }
 refreshPowerupHud();
 
@@ -394,59 +421,41 @@ const raceUI = installControls({
   },
 });
 resize();
-const courseRoutes = courses.map((c, i) => ({
-  ...c,
-  kind: (["loop", "kidney", "dogleg"] as const)[i],
-}));
-function setCourseCards() {
-  trackSelectScreen.setVariants(
-    courseRoutes.map((c) => {
-      const record = recordFor([c.id, c.track, c.seed].join("-"));
-      return {
-        id: c.id,
-        kind: c.kind,
-        name: c.name + (record ? "  /  " + formatPlacement(record.place) : ""),
-      };
-    }),
-  );
-  for (const route of courseRoutes) {
-    const card = trackSelectScreen.querySelector<HTMLElement>(
-      '.ac-track-card[data-variant-id="' + route.id + '"]',
-    )!;
-    const path = trackSamples;
-    const d = "M" + path.map((p) => p.x.toFixed(1) + " " + p.z.toFixed(1)).join(" L") + " Z";
-    const split = "M" + serviceSamples.map((p) => p.x.toFixed(1) + " " + p.z.toFixed(1)).join(" L");
-    const accent = ["#c1ff0e", "#15efff", "#ff3165"][courseRoutes.indexOf(route)];
-    card.querySelector(".ac-track-preview")!.innerHTML =
-      '<svg viewBox="-260 -210 470 360" width="100%" height="100%"><path d="' +
-      d +
-      '" stroke="' +
-      accent +
-      '" fill="none" stroke-width="14" stroke-linejoin="round"/><path d="' +
-      split +
-      '" stroke="#fff" fill="none" stroke-width="6"/></svg>';
-    const record = recordFor([route.id, route.track, route.seed].join("-"));
-    card.querySelector(".ac-track-card__kind")!.textContent =
-      "1.28 KM  /  3 LAPS" + (record ? "  /  " + formatRaceTime(record.time) : "");
-  }
-}
-const trackSelectScreen = createTrackSelectScreen({
-  onSelect: (id) => {
-    course = courses.find((c) => c.id === id)!;
+const circuit = circuits.find((c) => c.id === trackId)!;
+const garage = createGarage(
+  kit,
+  { ...build, track: trackId, mode: course.id },
+  (choice) => {
+    const url = new URL(location.href);
+    url.search = new URLSearchParams({
+      track: choice.track,
+      course: choice.mode,
+      driver: String(choice.driver),
+      kart: String(choice.kart),
+      start: "1",
+    }).toString();
+    if (choice.track !== trackId || choice.kart !== build.kart || choice.driver !== build.driver) {
+      location.assign(url);
+      return;
+    }
+    course = courses.find((c) => c.id === choice.mode)!;
     circuitKey = [course.id, trackTemplateId, seed].join("-");
-    history.replaceState(null, "", "?course=" + course.id);
+    history.replaceState(null, "", url);
     resetRaceForNextRace();
     screenManager.goto("race");
   },
-  onBack: () => screenManager.goto("menu"),
-});
-document.body.appendChild(trackSelectScreen);
-screenManager.register("trackSelect", trackSelectScreen);
+  () => screenManager.goto("menu"),
+  () => {
+    void startEngineAudio().then(() => sfxAudio.play("powerup"));
+  },
+);
+document.body.appendChild(garage.el);
+screenManager.register("trackSelect", garage.el);
 
 const startScreen = createStartScreen({
-  name: "Midnight Tokyo",
+  name: circuit.name,
   onCourse: () => {
-    setCourseCards();
+    garage.update();
     screenManager.goto("trackSelect");
   },
   onStart: () => {
@@ -487,7 +496,7 @@ screenManager.register("results", resultsScreen);
 const betweenRacesScreen = createBetweenRacesScreen({
   onContinue: () => {
     resetRaceForNextRace();
-    setCourseCards();
+    garage.update();
     screenManager.goto("trackSelect");
   },
 
@@ -499,6 +508,8 @@ const betweenRacesScreen = createBetweenRacesScreen({
 });
 document.body.appendChild(betweenRacesScreen);
 screenManager.register("betweenRaces", betweenRacesScreen);
+betweenRacesScreen.querySelector(".ac-between__eyebrow")!.textContent = circuit.name;
+pauseScreen.querySelector(".ac-pause__eyebrow")!.textContent = circuit.name;
 
 const storeScreen = createStoreScreen({
   onBack: () => {
@@ -543,13 +554,10 @@ screenManager.setOnChange((phase, previous) => {
     shift = false;
     powerupHud.hide();
     coinHud.hidden = true;
-    // Clear visual shield when leaving the race (effects stop ticking anyway).
-    shieldBubble.visible = false;
-    shieldActive = false;
   }
 });
 
-screenManager.goto(shouldAutoStartRace() ? "race" : "menu");
+screenManager.goto(shouldAutoStartRace() ? "race" : query.has("garage") ? "trackSelect" : "menu");
 
 window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", (event) => setKey(event.code, false));
@@ -562,6 +570,11 @@ let lastHUD = "",
 renderer.setAnimationLoop((time) => {
   const dt = Math.max(0, Math.min(0.09, (time - lastTime) / 1000));
   lastTime = time;
+  if (screenManager.current === "trackSelect") {
+    garage.render(renderer, dt);
+    document.querySelector("#loading")?.remove();
+    return;
+  }
   const racing = screenManager.current === "race";
   const paused = screenManager.current === "paused";
   if (racing && freeze > 0) freeze -= dt;
@@ -574,11 +587,9 @@ renderer.setAnimationLoop((time) => {
     }
   }
   if (!paused) {
-    tickWorld?.(dt, kart.position);
-    const display =
-      screenManager.current === "menu" ||
-      screenManager.current === "store" ||
-      screenManager.current === "trackSelect";
+    tickWorld?.(dt, kart.position, simTime, raceState.lap + 1);
+    battleFrame(battle, simTime);
+    const display = screenManager.current === "menu" || screenManager.current === "store";
     animateRacer(
       kart,
       dt,
@@ -598,10 +609,11 @@ renderer.setAnimationLoop((time) => {
         ai.finish === null &&
         ai.group.position.distanceToSquared(kart.position) < 125 * 125;
       if (ai.group.visible)
-        animateRacer(ai.group, dt, racing && countdown <= 0 ? ai.speed : 0, 0, 0, ai.stun, false);
+        animateRacer(ai.group, dt, racing && countdown <= 0 ? ai.speed : 0, 0, ai.nitro, ai.stun, false);
     }
     fx.frame(dt, kart, boostTimer, drift.charge, display, reduced);
   }
+  panels.frame(kartDriveState.steer, raceState.speed, boostTimer, impact, dt);
   if (racing || firstFrame) {
     updateHud();
     updateMiniMap();
@@ -623,7 +635,7 @@ function stepRace(dt: number) {
   skidSound = Math.max(0, skidSound - dt);
   lapCue = Math.max(0, lapCue - dt);
   chargeCue = Math.max(0, chargeCue - dt);
-  updatePowerups(simTime * 1000, dt);
+  updatePowerups(dt);
   updateKart(dt);
   updateAiRacers(dt);
   physicsWorld.step(dt);
@@ -633,16 +645,20 @@ function stepRace(dt: number) {
   handleMysteryBoxes(dt);
   handleCoins();
 
-  updateShots(dt);
-  if (!shieldActive && impact <= 0 && danger.some((p) => pickupDistance(p, kart.position) < 1.38)) {
-    bump(0.53);
+  if (impact <= 0 && pilot.grace <= 0 && danger.some((p) => pickupDistance(p, kart.position) < 1.38)) {
+    if (pilot.shield > 0) battle.hit(0, -1, 7);
+    else bump(0.53);
   }
   updateCheckpoints();
   if (!raceFinished && raceTimeSeconds <= 0) finishRace();
 }
 
 function bump(factor: number, pan = 0) {
-  if (impact > 0 || shieldActive || Math.abs(raceState.speed) < 7) return;
+  if (impact > 0 || pilot.grace > 0 || Math.abs(raceState.speed) < 7) return;
+  if (pilot.shield > 0) {
+    battle.hit(0, -1, 7);
+    return;
+  }
   impact = 1;
   freeze = 0.044;
   raceState.speed *= factor;
@@ -650,65 +666,74 @@ function bump(factor: number, pan = 0) {
   fx.burst(kart.position, 0xff662a, 19);
   sfxAudio.play("thud", pan);
 }
-function fire(id: string) {
-  const kind = id.includes("aphid")
-    ? "aphid"
-    : id.includes("dart")
-      ? "dart"
-      : id.includes("marble")
-        ? "marble"
-        : "mine";
-  const lane = getNearestTrackSample(kart.position).lateral;
-  const trap = kind === "mine" || kind === "marble";
-  const lap = Math.floor(player.distance / lapLengthMeters);
-  const s = shortcut
-    ? (cutLength * (player.distance / lapLengthMeters - lap - cutIn)) / (cutOut - cutIn)
-    : player.distance;
-  shots.push({
-    serviceLap: shortcut ? lap : null,
-    state: { kind, lane, distance: s + (trap ? -1.7 : 1.7), life: trap ? 22 : 6 },
-    mesh: fx.shot(kind),
-  });
-}
-function updateShots(dt: number) {
-  for (let i = shots.length - 1; i >= 0; i--) {
-    const { state, mesh } = shots[i];
-    const serviceLap = shots[i].serviceLap;
-    if (serviceLap !== null) {
-      stepShot(state, dt, cutLength, []);
-      const u = state.distance / cutLength;
-      if (u >= 0 && u < 1 && state.life > 0) {
-        const f = shortcutPoint(u + 0.003)
-          .sub(shortcutPoint(u - 0.003))
-          .setY(0)
-          .normalize();
-        mesh.position.copy(shortcutPoint(u)).addScaledVector(new THREE.Vector3(-f.z, 0, f.x), state.lane);
-        mesh.position.y += 0.55;
-        mesh.rotation.y = Math.atan2(-f.x, -f.z);
-        continue;
-      }
-      if (state.life > 0) {
-        state.distance = (serviceLap + (u < 0 ? cutIn : cutOut)) * lapLengthMeters;
-        state.lane -= 7.6;
-        shots[i].serviceLap = null;
-      }
+function combatEvent(e: CombatEvent) {
+  const p = cars[e.who].position;
+  const audible = p.distanceToSquared(kart.position) < 35 ** 2;
+  if (e.type === "fire") {
+    if (audible) sfxAudio.play(items[e.kind].sfx, e.at.lane / 14);
+    if (!e.who && e.kind === 0) {
+      raceState.speed = vehicleConfig.boostSpeed;
+      boostTimer = 2.5;
+      panels.punch("FUSE!!", kart.position, 0xffa217);
     }
-    const hit = state.life <= 0 ? -1 : stepShot(state, dt, lapLengthMeters, aiRacers);
-    const pose = lanePose(state.distance, state.lane);
-    mesh.position.copy(pose.position);
-    mesh.position.y += state.kind === "mine" ? 0.14 : state.kind === "marble" ? 0.32 : 0.85;
-    mesh.rotation.y = pose.heading;
-    if (hit >= 0 || state.life <= 0) {
-      if (hit >= 0) {
-        aiRacers[hit].stun = state.kind === "mine" ? 2.4 : 1.6;
-        score += 350;
-        fx.burst(mesh.position, 0xffdc36, 24);
-        sfxAudio.play("thud", state.lane / (roadWidth * 0.5));
-      }
-      mesh.removeFromParent();
-      shots.splice(i, 1);
-    }
+    return;
   }
+  if (e.type === "hit") {
+    if (e.who === 0) {
+      impact = 1;
+      freeze = 0.045;
+      boostTimer = 0;
+      raceState.speed *= 0.21;
+      drift.charge = 0;
+    } else if (e.by === 0) score += 350;
+    if (e.who === 0 || e.by === 0) panels.punch(e.kind === 6 ? "KLANG!!" : "CRUSH!!", p, 0xff3056);
+  }
+  if (audible) {
+    fx.burst(
+      e.type === "break" ? lanePose(e.at.distance, e.at.lane).position : p,
+      e.type === "hit" ? 0xff6740 : 0x2dfbff,
+      25,
+    );
+    sfxAudio.play(e.type === "hit" ? "thud" : "shell", e.at.lane / 14);
+  }
+}
+
+function updatePowerups(dt: number) {
+  const train = trainAt(simTime, raceState.lap + 1);
+  trainSound -= dt;
+  battle.riders.forEach((r, i) => {
+    const ai = aiRacers[i - 1];
+    r.distance = i ? ai.distance : player.distance;
+    r.lane = i ? ai.laneOffset : getNearestTrackSample(kart.position).lateral;
+    r.service = !i && shortcut;
+    r.finished = i ? ai.finish !== null : raceFinished;
+    const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
+    if (
+      train &&
+      !r.service &&
+      Math.abs(r.lane - train.lane) < 3.5 &&
+      d >= train.head - 1 &&
+      d < train.tail + 1 &&
+      battle.hit(i, -1, 6, r.lane < train.lane ? -1 : 1)
+    ) {
+      trainHits++;
+    }
+  });
+  const pos = THREE.MathUtils.euclideanModulo(player.distance, lapLengthMeters);
+  const warn = !!(
+    train &&
+    !shortcut &&
+    pos > tunnel[0] * lapLengthMeters - 80 &&
+    train.head - pos < 145 &&
+    train.tail > pos
+  );
+  if (warn && trainSound <= 0) {
+    sfxAudio.play("railrush");
+    trainSound = 4;
+  }
+  battle.tick(dt);
+  if (pilot.nitro > 0) boostTimer = Math.max(boostTimer, pilot.nitro);
+  powerupHud.frame(pilot, warn, raceState.lap >= 2);
 }
 
 (
@@ -728,6 +753,18 @@ function updateShots(dt: number) {
     };
   }
 ).antcartsDebug = () => ({
+  trackId,
+  build,
+  entries,
+  finalKick,
+  boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
+  train: trainAt(simTime, raceState.lap + 1),
+  trainHits,
+  boxesTaken,
+  air: jumpAt(player.distance / lapLengthMeters),
+  item: selectedPowerupId,
+  combat: battle.riders.map((r) => ({ ...r })),
+  projectiles: battle.shots.map((s) => s.kind),
   phase: screenManager.current,
   simTime,
   drift: drift.charge,
@@ -776,19 +813,26 @@ function makeCheckpointPoints(curve: THREE.CatmullRomCurve3, checkpointCount: nu
 }
 
 function makeTrackPickups() {
-  const prize = paintPickup(true),
-    coin = paintPickup(false);
-  for (const t of [0.125, 0.385, 0.626, 0.869]) {
-    for (const lane of [-6, 0, 6]) {
-      const item = prize(t, lane);
-      scene.add(item);
-      mysteryBoxes.push({ mesh: item, cooldown: 0 });
+  const coin = paintPickup(false);
+  for (const t of itemRows)
+    for (const lane of [-9, -6, -3, 0, 3, 6, 9]) {
+      const mesh = createItem(kit, -1);
+      mesh.position.copy(lanePose(t * lapLengthMeters, lane).position);
+      mesh.position.y += 1.06;
+      mesh.scale.setScalar(1.3);
+      scene.add(mesh);
+      mysteryBoxes.push({
+        mesh,
+        cooldown: 0,
+        height: mesh.position.y,
+        angle: lane * 0.3,
+        core: mesh.getObjectByName("Core"),
+      });
     }
-  }
   for (const { placement } of coinStates) {
     const mesh = coin(placement.progress, placement.lateralOffset);
     scene.add(mesh);
-    coinMeshes.push({ mesh });
+    coinMeshes.push({ mesh, base: mesh.position.clone(), pull: 0 });
   }
   padDistances(lapLengthMeters).forEach((d, i) =>
     boostPads.push({ position: lanePose(d, padLanes[i]).position, cooldown: 0 }),
@@ -796,49 +840,73 @@ function makeTrackPickups() {
 }
 function handleMysteryBoxes(deltaSeconds: number): void {
   for (const box of mysteryBoxes) {
-    if (box.cooldown > 0) {
-      box.cooldown = Math.max(0, box.cooldown - deltaSeconds);
-
-      if (box.cooldown === 0) {
-        box.mesh.visible = true;
+    box.cooldown = Math.max(0, box.cooldown - deltaSeconds);
+    if (box.cooldown < 1e-7) box.cooldown = 0;
+    const m = box.mesh,
+      p = m.position;
+    const close = p.distanceToSquared(kart.position) < 145 ** 2;
+    m.visible = box.cooldown === 0 && close;
+    if (box.cooldown > 0) continue;
+    if (close) {
+      m.rotation.y = simTime * 1.86 + box.angle;
+      p.y = box.height + 0.115 * Math.sin(simTime * 4 + box.angle);
+      if (box.core) box.core.rotation.y = -simTime * 3.2;
+    }
+    for (let i = 0; i < cars.length; i++) {
+      const r = battle.riders[i];
+      if (
+        r.service ||
+        r.finished ||
+        r.held >= 0 ||
+        r.spin > 0 ||
+        p.distanceToSquared(cars[i].position) > 2.02 ** 2
+      )
+        continue;
+      box.cooldown = respawnSeconds;
+      m.visible = false;
+      r.collected++;
+      boxesTaken++;
+      const kind = Math.floor(Math.random() * items.length);
+      if (!i) grantMysteryBoxPowerup(kind);
+      else {
+        r.held = kind;
+        r.delay = 0.76 + Math.random() * 1.9;
       }
-    }
-
-    if (!box.mesh.visible) {
-      continue;
-    }
-
-    if (pickupDistance(kart.position, box.mesh.position) < 2.35) {
-      box.mesh.visible = false;
-      box.cooldown = mysteryBoxRespawnSeconds;
-      grantMysteryBoxPowerup();
-      fx.burst(box.mesh.position, 0x31efff, 17);
-      sfxAudio.play("mysteryBox");
-      score += 150;
+      if (close) {
+        fx.burst(p, 0x36ebff, 15);
+        fx.burst(p, 0xff3377, 7);
+      }
+      break;
     }
   }
 }
 
-function grantMysteryBoxPowerup(): void {
-  const powerupId = POWERUP_IDS[Math.floor(Math.random() * POWERUP_IDS.length)];
-  addPowerup(powerupId, 1);
-  const selectedStock = selectedPowerupId ? (getPowerupStock()[selectedPowerupId] ?? 0) : 0;
-
-  if (selectedPowerupId === null || selectedStock <= 0) {
-    selectedPowerupId = powerupId;
-  }
-
+function grantMysteryBoxPowerup(kind: number) {
+  selectedPowerupId = kind;
+  addPowerup(items[kind].id, 1);
+  sfxAudio.play("mysteryBox");
+  score += 150;
   refreshPowerupHud();
 }
-
 function handleCoins(): void {
   for (let i = 0; i < coinStates.length; i += 1) {
     const state = coinStates[i];
-    if (state.collected) continue;
     const coinMesh = coinMeshes[i];
-    if (pickupDistance(kart.position, coinMesh.mesh.position) < (magnet ? 7 : 1.85)) {
+    if (coinMesh.pull > 0) {
+      coinMesh.pull = Math.max(0, coinMesh.pull - fixedPhysicsStep);
+      const f = 1 - coinMesh.pull / 0.22;
+      coinMesh.mesh.position.lerpVectors(coinMesh.base, kart.position, f);
+      coinMesh.mesh.position.y += Math.sin(Math.PI * f) * 1.8 + f * 0.75;
+      if (!coinMesh.pull) {
+        coinMesh.mesh.visible = false;
+        fx.burst(coinMesh.mesh.position, 0xe8bbff, 10);
+      }
+    }
+    if (state.collected) continue;
+    if (pickupDistance(kart.position, coinMesh.mesh.position) < (pilot.phase > 0 ? 9 : 1.85)) {
       state.collected = true;
-      coinMesh.mesh.visible = false;
+      if (pilot.phase > 0) coinMesh.pull = 0.22;
+      else coinMesh.mesh.visible = false;
       coinsCollectedThisRace += 1;
       fx.burst(coinMesh.mesh.position, 0xffec2e, 12);
       // Award Crumb Coins to the persistent wallet + a score bonus.
@@ -903,105 +971,28 @@ function togglePause(): void {
   }
 }
 
-/** Activate the currently selected powerup via the runtime runner. */
-function activateSelectedPowerup(): void {
-  if (selectedPowerupId === null) {
-    return;
+function activateSelectedPowerup() {
+  const kind = selectedPowerupId;
+  if (kind < 0 || countdown > 0 || screenManager.current !== "race" || pilot.spin > 0 || raceFinished) return;
+  if (consumePowerup(items[kind].id)) {
+    battle.fire(0, kind);
+    if (kind === 0) unlockAchievement("sugar-rush");
+    if (kind === 4) unlockAchievement("formic-defender");
   }
-  if (countdown > 0) return;
-
-  const now = simTime * 1000;
-  const activatedPowerupId = selectedPowerupId;
-  const ctx = makePowerupContext();
-  const result = powerupRunner.activate(activatedPowerupId, now, ctx);
-  if (!result.ok) {
-    // Out of stock — drop selection and re-pick the next available item.
-    selectedPowerupId = pickDefaultSelectedPowerup();
-  } else {
-    sfxAudio.play("powerup");
-
-    if (activatedPowerupId === "powerup-sugar-cube-boost") {
-      unlockAchievement("sugar-rush");
-    } else if (activatedPowerupId === "powerup-leaf-shield") {
-      unlockAchievement("formic-defender");
+  if (!getPowerupStock()[items[kind].id]) selectedPowerupId = pickDefaultSelectedPowerup();
+  refreshPowerupHud();
+}
+function cycleSelectedPowerup() {
+  const stock = getPowerupStock();
+  for (let i = 1; i <= items.length; i++) {
+    const k = (selectedPowerupId + i) % items.length;
+    if (stock[items[k].id]) {
+      selectedPowerupId = k;
+      break;
     }
   }
-  if (result.spawnRequest) fire(activatedPowerupId);
-  if ((getPowerupStock()[activatedPowerupId] ?? 0) <= 0) selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
 }
-
-/** Cycle the selected powerup to the next stocked item (Q). */
-function cycleSelectedPowerup(): void {
-  const stock = getPowerupStock();
-  const haveStock = POWERUP_IDS.filter((id) => (stock[id] ?? 0) > 0);
-  if (haveStock.length === 0) {
-    selectedPowerupId = null;
-    refreshPowerupHud();
-    return;
-  }
-  if (selectedPowerupId === null) {
-    selectedPowerupId = haveStock[0];
-  } else {
-    const idx = haveStock.indexOf(selectedPowerupId);
-    selectedPowerupId = haveStock[(idx + 1) % haveStock.length];
-  }
-  refreshPowerupHud();
-}
-
-/** Build the PowerupContext from current race state (no kart physics access). */
-function makePowerupContext(): PowerupContext {
-  return {
-    playerSpeed: raceState.speed,
-    playerMaxSpeed: vehicleConfig.boostSpeed,
-    aiRacers,
-    score,
-    // Hook the runner to the EXISTING boost pathway: when a boost effect is
-    // active, nudge boostTimer so stepArcadeKart clamps to boostSpeed. This
-    // does NOT add a physics body or modify arcadeKart.ts.
-    applyPlayerBoost: (multiplier: number) => {
-      if (multiplier > 1) {
-        boostTimer = Math.max(boostTimer, 0.1);
-      }
-    },
-  };
-}
-
-/**
- * Wave 4 per-frame powerup tick. Reads runner deltas and applies them to
- * EXISTING race state (boost pathway, AI speeds, score, shield flag). The
- * shield bubble is a purely visual Three.js mesh — NO Cannon-es body.
- */
-function updatePowerups(now: number, deltaSeconds: number): void {
-  const ctx = makePowerupContext();
-  const delta: PowerupRuntimeDelta = powerupRunner.update(now, ctx);
-
-  // Player boost: re-nudge boostTimer each frame while a boost effect is active
-  // so the existing boost clamp in stepArcadeKart keeps the kart at boostSpeed.
-  if (delta.playerSpeedMultiplier > 1) {
-    boostTimer = Math.max(boostTimer, 0.12);
-  }
-
-  // AI slow/freeze: derive current speed from immutable base speed each frame
-  // so timed effects cannot compound and leave racers permanently stopped.
-  applyAiPowerupSpeedMultiplier(aiRacers, delta.aiSpeedMultiplier);
-
-  // Score bonus (magnet accrual).
-  if (delta.scoreBonus > 0) {
-    score += delta.scoreBonus * deltaSeconds;
-  }
-
-  // Shield flag + visual bubble.
-  shieldActive = delta.shieldActive;
-  shieldBubble.visible = shieldActive;
-
-  // Refresh HUD active-effect chips.
-  const active = powerupRunner.getActive();
-  magnet = active.some((e) => e.id === "powerup-pheromone-magnet");
-  if (Math.floor(now / 100) !== Math.floor((now - deltaSeconds * 1000) / 100))
-    powerupHud.setActiveEffects(active, now);
-}
-
 function unlockAchievement(id: string): void {
   tryUnlockAndToast(achievementToaster, id);
 }
@@ -1072,6 +1063,7 @@ function updateKart(deltaSeconds: number): void {
   boostTimer = Math.max(0, boostTimer - deltaSeconds);
   const bonus = drift.tick(deltaSeconds, shift, kartDriveState.steer, raceState.speed);
   if (bonus) {
+    if (bonus > 1) panels.punch("SKRR!!", kart.position, 0xccff00);
     boostTimer = Math.max(boostTimer, bonus);
     score += 180;
     chargeCue = 0.65;
@@ -1090,24 +1082,27 @@ function updateKart(deltaSeconds: number): void {
     },
     {
       controls: input,
-      speedLimit: currentSection.speedLimit,
+      speedLimit: pilot.phase > 0 ? vehicleConfig.maxSpeed : currentSection.speedLimit,
       boostTimer,
       finished: raceFinished,
       deltaSeconds,
     },
     vehicleConfig,
   );
-  raceState.speed = kartDriveState.speed;
+  raceState.speed = pilot.spin > 0 ? Math.min(6, kartDriveState.speed) : kartDriveState.speed;
   playerHeading = kartDriveState.heading;
 
   // The line assist will get a novice home. Carrying speed through a banking
   // transition requires actively steering into it or using a boost.
-  if (!boostTimer && currentSection.kind === "hairpin" && !input.left && !input.right) {
+  if (pilot.phase <= 0 && !boostTimer && currentSection.kind === "hairpin" && !input.left && !input.right) {
     raceState.speed = Math.min(raceState.speed, Math.max(19, raceState.speed - 23 * deltaSeconds));
   }
   constrainKartToRoad(deltaSeconds);
   driftVisual = THREE.MathUtils.damp(driftVisual, shift ? kartDriveState.drift * 0.32 : 0, 9, deltaSeconds);
   applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
+  const kick = getNearestTrackSample(kart.position).normal;
+  playerBody.velocity.x += kick.x * pilot.push;
+  playerBody.velocity.z += kick.z * pilot.push;
   playerBody.position.y = kart.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
   playerBody.aabbNeedsUpdate = true;
 }
@@ -1116,7 +1111,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   playerBody.velocity.y = 0;
   const p = getPlayerBodyPosition();
   let n = getNearestTrackSample(p);
-  const service = chooseDeck(player.distance, n, shortcut);
+  const service = chooseDeck(player.distance, n, shortcut, raceState.speed < 0);
   if (service !== shortcut) {
     shortcut = service;
     n = locate(p, n.progress * lapLengthMeters, shortcut);
@@ -1137,7 +1132,12 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   }
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
   kart.position.set(p.x, n.height + 0.012, p.z);
-  kart.rotation.set(n.pitch, playerHeading + driftVisual, n.tilt + kartDriveState.steer * 0.031, "YXZ");
+  kart.rotation.set(
+    n.pitch,
+    playerHeading + driftVisual + spinAngle(pilot.spin),
+    n.tilt + kartDriveState.steer * 0.031,
+    "YXZ",
+  );
   playerBody.position.y = kart.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
   playerBody.aabbNeedsUpdate = true;
 
@@ -1154,9 +1154,23 @@ function syncKartFromPhysics(deltaSeconds: number): void {
 }
 
 function handleBoostPads(): void {
+  if (shortcut || pilot.spin > 0) return;
+  const d = player.distance - 2 * lapLengthMeters;
+  if (
+    !finalKick &&
+    raceState.lap === 2 &&
+    ((trackId === "tokyo" && d > 155 && d < 174 && Math.abs(pilot.lane + 5) < 2.6) ||
+      (trackId === "roof" && d > 75 && d < 90 && Math.abs(pilot.lane) < 3))
+  ) {
+    finalKick = true;
+    boostTimer = 2.8;
+    raceState.speed = vehicleConfig.boostSpeed;
+    panels.punch(trackId === "roof" ? "SPLASH!!" : "SIDE B!!", kart.position, 0x00eaff);
+    sfxAudio.play("turbo");
+  }
   for (const pad of boostPads) {
-    if (pad.cooldown <= 0 && pickupDistance(kart.position, pad.position) < 3.16) {
-      boostTimer = 1.15;
+    if (pad.cooldown <= 0 && pickupDistance(kart.position, pad.position) < (pilot.phase > 0 ? 9 : 3.16)) {
+      boostTimer = Math.max(boostTimer, 1.15);
       sfxAudio.play("turbo");
       fx.burst(kart.position, 0x21f6ef, 20);
       pad.cooldown = 2.4;
@@ -1173,7 +1187,7 @@ function constrainKartToRoad(dt: number) {
   const target = heading + THREE.MathUtils.clamp(lateral * (shortcut ? 0.21 : 0.063), -0.62, 0.62);
   const force = edge > (shortcut ? 2.54 : 9.72) ? 10 : shortcut ? 4.1 : steering ? 1.26 : 2.52;
   if (raceState.speed >= 0) playerHeading = lerpAngle(playerHeading, target, 1 - Math.exp(-force * dt));
-  if (raceState.speed > 15 && !boostTimer) {
+  if (raceState.speed > 15 && !boostTimer && pilot.phase <= 0) {
     const scrub = THREE.MathUtils.clamp((edge - (shortcut ? 2.4 : 5.5)) * 0.39, 0, 1);
     const slip = Math.min(1, Math.abs(Math.sin(heading - playerHeading)) * 3);
     raceState.speed = Math.max(15, raceState.speed - dt * (scrub * 21 + (steering ? 1 : 18) * slip));
@@ -1181,10 +1195,10 @@ function constrainKartToRoad(dt: number) {
 }
 function getCurrentTrackSection() {
   const t = player.distance / lapLengthMeters;
-  if (shortcut) return { kind: "express", speedLimit: 24 };
+  if (shortcut) return { kind: "express", speedLimit: pilot.phase > 0 ? vehicleConfig.maxSpeed : 24 };
   if (Math.abs(tiltAt(t)) > 0.25) return { kind: "hairpin", speedLimit: 24 };
   if (Math.abs(pitchAt(t)) > 0.08) return { kind: "ramp", speedLimit: 27 };
-  return { kind: "straight", speedLimit: 28 };
+  return { kind: "straight", speedLimit: vehicleConfig.maxSpeed };
 }
 function getNearestTrackSample(position: THREE.Vector3) {
   return locate(position, player.distance, shortcut);
@@ -1229,11 +1243,11 @@ function pickupDistance(a: THREE.Vector3, b: THREE.Vector3) {
 }
 
 function rivalSpeed(i: number) {
-  return 25.15 + course.pace - i * 0.62;
+  return 25.15 + course.pace - i * 0.62 + (aiConfigs[i].maxSpeed - 28) * 0.44;
 }
 function makeAiRacers(): AiRacer[] {
   return [0x32d774, 0xffc522, 0x297cff, 0xad4aff, 0x00e5ff, 0xff7821, 0xff54a1].map((color, i) => {
-    const group = createRacer(kit, color);
+    const group = createRacer(kit, color, entries[i].driver, entries[i].kart);
     const distance = startOffset(i);
     const laneOffset = gridLane(i);
     const pose = lanePose(distance, laneOffset);
@@ -1245,7 +1259,18 @@ function makeAiRacers(): AiRacer[] {
     physicsWorld.addBody(body);
     scene.add(group);
     const baseSpeed = rivalSpeed(i);
-    return { body, group, laneOffset, distance, finish: null, baseSpeed, speed: baseSpeed, stun: 0 };
+    return {
+      body,
+      group,
+      laneOffset,
+      distance,
+      finish: null,
+      baseSpeed,
+      speed: baseSpeed,
+      stun: 0,
+      offset: 0,
+      nitro: 0,
+    };
   });
 }
 
@@ -1257,10 +1282,20 @@ function updateAiRacers(dt: number) {
       r.body.velocity.setZero();
       return;
     }
-    r.stun = Math.max(0, r.stun - dt);
+    const state = battle.riders[i + 1],
+      spec = aiConfigs[i];
+    r.stun = state.spin;
+    r.nitro = state.nitro;
+    r.offset = THREE.MathUtils.clamp((r.offset + state.push * dt) * Math.exp(-dt * 1.32), -4.5, 4.5);
     const pace = 1 + Math.min(2, Math.floor(Math.max(0, r.distance) / lapLengthMeters)) * 0.035;
     const band = THREE.MathUtils.clamp((player.distance - r.distance) / 950, -0.046, 0.064);
-    const speed = r.speed * (pace + band) * Math.min(1, simTime * 0.59) * (r.stun > 0 ? 0.25 : 1);
+    const speed = (r.speed =
+      r.stun > 0
+        ? 4
+        : r.nitro > 0
+          ? spec.boostSpeed
+          : (r.baseSpeed * (pace + band) + (state.phase > 0 ? 2 : 0)) *
+            Math.min(1, (simTime * spec.acceleration) / 23));
     r.distance += dt * speed;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
@@ -1271,6 +1306,7 @@ function updateAiRacers(dt: number) {
       gridLane(i) * 0.77 + 1.42 * Math.sin(r.distance * 0.035 + i * 2),
       Math.min(1, simTime * 0.4),
     );
+    r.laneOffset += r.offset;
     // Kinematic rivals cannot be stopped by contact. Give a parked driver
     // a wide berth before lapping them, avoiding an indefinite push.
     if (passStoppedDriver) {
@@ -1299,8 +1335,8 @@ function positionRival(r: AiRacer, dt: number) {
   r.group.position.copy(pose.position);
   r.group.rotation.set(
     pitchAt(t, r.laneOffset),
-    pose.heading + Math.sin(r.stun * 8) * Math.min(r.stun, 1),
-    tiltAt(t),
+    pose.heading + spinAngle(r.stun),
+    laneTilt(t, r.laneOffset),
     "YXZ",
   );
   const b = r.body;
@@ -1321,6 +1357,8 @@ function resetRivals() {
       distance: startOffset(i),
       finish: null,
       stun: 0,
+      offset: 0,
+      nitro: 0,
       baseSpeed: rivalSpeed(i),
       speed: rivalSpeed(i),
       laneOffset: gridLane(i),
@@ -1382,7 +1420,11 @@ function updateCamera(dt: number) {
   } else {
     if (camera.view?.enabled) camera.clearViewOffset();
     const damp = snap ? 1 : 1 - Math.exp(-9 * dt);
-    camera.fov = THREE.MathUtils.lerp(camera.fov, (tall ? 75 : 61) + speed * 7 + (boost ? 7 : 0), damp);
+    camera.fov = THREE.MathUtils.lerp(
+      camera.fov,
+      (tall ? 75 : 61) + speed * 7 + (boost ? (pilot.nitro > 2.15 ? 16 : 7) : 0),
+      damp,
+    );
     const dist = tall ? 8.7 : 7.1 - speed * 1.1;
     desired.addScaledVector(forward, -dist);
     desired.y += 3.38 + speed * 0.21 + Math.max(0, 1 - simTime * 0.64) * 0.85;
@@ -1633,11 +1675,13 @@ document.addEventListener(
 addEventListener("blur", () => {
   if (screenManager.current === "race") togglePause();
 });
-
-function mapToMini(point: THREE.Vector3): { x: number; y: number } {
+const miniBounds = new THREE.Box3().setFromPoints([...trackSamples, ...serviceSamples]);
+function mapToMini(point: THREE.Vector3) {
+  const { min, max } = miniBounds;
+  const scale = Math.min((minimap.width - 32) / (max.x - min.x), (minimap.height - 32) / (max.z - min.z));
   return {
-    x: THREE.MathUtils.mapLinear(point.x, -251, 199, 16, minimap.width - 16),
-    y: THREE.MathUtils.mapLinear(point.z, -192, 129, 16, minimap.height - 16),
+    x: (point.x - (max.x + min.x) / 2) * scale + minimap.width / 2,
+    y: (point.z - (max.z + min.z) / 2) * scale + minimap.height / 2,
   };
 }
 
@@ -1664,14 +1708,15 @@ function resetRaceForNextRace(): void {
   accumulator = 0;
   countdown = 2.45;
   bestLap = Infinity;
-  shift = magnet = false;
+  shift = false;
   drift.tick(0, false, 0, 0);
   cameraPhase = "";
   resetRivals();
   fx.clear();
-  for (const item of shots) item.mesh.removeFromParent();
-  shots.length = 0;
-  powerupHud.setActiveEffects([], 0);
+  battle.reset();
+  panels.clear();
+  trainSound = trainHits = boxesTaken = 0;
+  finalKick = false;
   selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
   score = 0;
@@ -1679,9 +1724,7 @@ function resetRaceForNextRace(): void {
   raceState.lap = 0;
   raceState.nextCheckpointIndex = 1;
   boostTimer = 0;
-  powerupRunner.clear();
-  shieldActive = false;
-  shieldBubble.visible = false;
+
   input.forward = false;
   input.backward = false;
   input.left = false;
@@ -1700,6 +1743,8 @@ function resetRaceForNextRace(): void {
   coinsCollectedThisRace = 0;
   updateCoinHud();
   for (const coinMesh of coinMeshes) {
+    coinMesh.mesh.position.copy(coinMesh.base);
+    coinMesh.pull = 0;
     coinMesh.mesh.visible = true;
   }
   const pose = startPose;

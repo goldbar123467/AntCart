@@ -1,3 +1,4 @@
+import { items } from "../simulation/battle";
 export type StoreItemKind = "cosmetic" | "powerup";
 
 export interface StoreItem {
@@ -96,79 +97,15 @@ export const STORE_CATALOG: StoreItem[] = [
     accent: "#5dfdff",
   },
 
-  // --- Powerups (consumables) ---
-  {
-    id: "powerup-aphid-launcher",
-    name: "Lock On",
-    kind: "powerup",
-    price: 60,
-    desc: "Track the nearest rival ahead.",
-    icon: "⊕",
-    accent: "#ff73bb",
-  },
-  {
-    id: "powerup-pencil-dart",
-    name: "Rail Dart",
-    kind: "powerup",
-    price: 45,
-    desc: "Fire straight down your lane.",
-    icon: "➤",
-    accent: "#f4d150",
-  },
-  {
-    id: "powerup-marble-drop",
-    name: "Ball Bearing",
-    kind: "powerup",
-    price: 40,
-    desc: "Roll a steel bearing behind you.",
-    icon: "●",
-    accent: "#2d6bbf",
-  },
-  {
-    id: "powerup-thumbtack-mine",
-    name: "Road Spike",
-    kind: "powerup",
-    price: 50,
-    desc: "Leave a spike in your lane.",
-    icon: "▲",
-    accent: "#c73128",
-  },
-  {
-    id: "powerup-formic-acid-spray",
-    name: "Formic Spray",
-    kind: "powerup",
-    price: 55,
-    desc: "Slow the field for two seconds.",
-    icon: "≋",
-    accent: "#e9ff80",
-  },
-  {
-    id: "powerup-leaf-shield",
-    name: "Leaf Shield",
-    kind: "powerup",
-    price: 70,
-    desc: "Block hazard damage for five seconds.",
-    icon: "⬡",
-    accent: "#5dfdff",
-  },
-  {
-    id: "powerup-sugar-cube-boost",
-    name: "Nitro",
-    kind: "powerup",
-    price: 65,
-    desc: "Push the kart past its limiter for 2.5 seconds.",
-    icon: "»",
-    accent: "#ffbd3f",
-  },
-  {
-    id: "powerup-pheromone-magnet",
-    name: "Magnet",
-    kind: "powerup",
-    price: 75,
-    desc: "Pull in credits within 7 m for four seconds.",
-    icon: "∩",
-    accent: "#5dfdff",
-  },
+  ...items.map((item, i) => ({
+    id: item.id,
+    name: item.name,
+    kind: "powerup" as const,
+    price: [65, 60, 40, 55, 70, 75][i],
+    desc: item.hint,
+    icon: ["»", "⊕", "●", "≋", "⬡", "∩"][i],
+    accent: item.color,
+  })),
 ];
 
 /** Look up a catalog item by id. Returns `undefined` when not found. */

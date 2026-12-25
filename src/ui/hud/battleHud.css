@@ -1,0 +1,177 @@
+.combat {
+  position: fixed;
+  left: 50%;
+  bottom: 10.2vh;
+  transform: translateX(-50%) skew(-8deg);
+  z-index: 8;
+  color: white;
+  pointer-events: none;
+  text-transform: uppercase;
+  font: var(--face);
+  font-size: clamp(15px, 2.75vh, 32px);
+}
+.combat [hidden],
+.combat[hidden],
+body.no-hud .combat {
+  display: none;
+}
+.item-badge {
+  display: flex;
+  align-items: center;
+  background: #0f081ff5;
+  white-space: nowrap;
+  border-bottom: 0.16em solid var(--hue);
+  gap: 0.54em;
+  padding: 0.27em 0.65em 0.32em 0.32em;
+  box-shadow: 5px 4px #0e001788;
+}
+.item-badge svg {
+  width: 1.98em;
+  height: 1.98em;
+  color: var(--hue);
+  transform: skew(8deg);
+}
+.item-badge b {
+  color: var(--hue);
+}
+.item-badge small {
+  font: bold 0.45em "Barlow";
+  color: #d4d2ed;
+  letter-spacing: 0.07em;
+  display: block;
+  margin-top: 0.35em;
+}
+.buffs {
+  display: flex;
+  justify-content: center;
+  gap: 0.23em;
+  margin-top: 0.25em;
+  font-size: 0.72em;
+  white-space: nowrap;
+}
+.buffs span,
+.rail-warn {
+  background: #100921;
+  padding: 0.28em 0.5em;
+}
+.rail-warn {
+  position: fixed;
+  bottom: 64vh;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #fa2044;
+  white-space: nowrap;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .combat {
+    bottom: auto;
+    top: 14vh;
+    font-size: 16px;
+  }
+  .item-badge small {
+    display: none;
+  }
+  .rail-warn {
+    bottom: auto;
+    top: 15vh;
+  }
+}
+body[data-phase="race"] :is(.speed-gauge, .arcade-hud, .coin-hud, .combat) {
+  rotate: var(--roll, 0deg);
+  scale: 1 var(--squash, 1);
+}
+body[data-phase="race"] .manga-page {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.manga-page.stamp {
+  background:
+    radial-gradient(#160423 2px, transparent 2.3px) 0 0/7px 7px,
+    var(--print);
+  clip-path: polygon(
+    0 0,
+    38% 0,
+    16% 14%,
+    64% 0,
+    100% 0,
+    100% 21%,
+    73% 30%,
+    100% 24%,
+    100% 100%,
+    63% 100%,
+    95% 76%,
+    52% 100%,
+    0 100%,
+    0 74%,
+    27% 65%,
+    0 69%
+  );
+  opacity: 0.64;
+}
+.manga-page.streak:after {
+  content: "";
+  display: block;
+  position: absolute;
+  inset: 0;
+  background: repeating-conic-gradient(
+    from 10deg at 50% 43%,
+    #fff8 0 0.2deg,
+    transparent 0.25deg 4deg,
+    #ff7c2966 4.1deg 4.45deg,
+    transparent 4.6deg 7deg
+  );
+  mask-image: radial-gradient(ellipse, transparent 46%, #000 83%);
+  animation: jet 0.14s steps(2) infinite;
+}
+@keyframes jet {
+  to {
+    transform: scale(1.14) rotate(1deg);
+  }
+}
+body[data-phase="race"] .ac-toast {
+  right: 94px;
+  border-radius: 0;
+  border: 0;
+  border-left: 5px solid var(--ice);
+  padding: 9px 12px;
+  background: var(--ink);
+  min-width: 0;
+  width: auto;
+}
+body[data-phase="race"] .ac-toast__icon {
+  background: none;
+  color: var(--acid);
+  width: 24px;
+}
+body:not([data-phase="race"]) .manga-page {
+  display: none;
+}
+@media (min-width: 761px) and (pointer: fine) {
+  .combat {
+    left: auto;
+    right: 2.7vw;
+    bottom: 18vh;
+    transform: skew(-8deg);
+  }
+  .buffs {
+    justify-content: flex-end;
+  }
+  .rail-warn {
+    position: absolute;
+    right: 35vw;
+    left: auto;
+    bottom: 56vh;
+    transform: none;
+  }
+}
+@media (max-width: 760px) {
+  body[data-phase="race"] .ac-toast {
+    top: 25%;
+    left: auto;
+    right: 2vw;
+    scale: 0.78;
+    transform-origin: right;
+  }
+}

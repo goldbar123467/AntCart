@@ -1,9 +1,9 @@
 import { Vector3, MathUtils } from "three";
 import {
   curve,
-  bank,
+  laneTilt,
   divisions,
-  elevation,
+  laneHeight,
   routeLength,
   shortcutPoint,
   cutIn,
@@ -13,7 +13,7 @@ import {
 
 export const trackSamples = curve.getSpacedPoints(divisions).slice(0, -1);
 export const serviceSamples = Array.from({ length: 97 }, (_, i) => shortcutPoint(i / 96));
-export const heightAt = (t: number, lane = 0) => 0.055 + elevation(t) + lane * Math.tan(bank(t));
+export const heightAt = (t: number, lane = 0) => 0.055 + laneHeight(t, lane);
 export const pitchAt = (t: number, lane = 0) =>
   Math.atan2(heightAt(t + 0.002, lane) - heightAt(t - 0.002, lane), 0.004 * routeLength());
 const mod = MathUtils.euclideanModulo;
@@ -59,12 +59,21 @@ export function locate(position: Vector3, distance: number, service: boolean) {
     lateral,
     pitch,
     raw,
-    tilt: service ? 0 : bank(progress),
+    tilt: service ? 0 : laneTilt(progress, lateral),
     height: service ? shortcutPoint(u).y + 0.087 : heightAt(progress, lateral),
   };
 }
-export function chooseDeck(previous: number, projection: ReturnType<typeof locate>, service: boolean) {
-  if (service) return projection.raw > 0 && projection.raw < 1;
+export function chooseDeck(
+  previous: number,
+  projection: ReturnType<typeof locate>,
+  service: boolean,
+  reversing = false,
+) {
+  // The exit of the main deck and the mouth of the cut have different
+  // tangents. A forward kart crossing off-center can project slightly behind
+  // the first service sample. Hold its choice across that overlap.
+  if (service)
+    return projection.raw < 1 && (projection.raw > 0 || (!reversing && projection.raw * cutLength >= -3.1));
   const before = mod(previous / routeLength(), 1);
   return (
     projection.lateral < -4.65 &&

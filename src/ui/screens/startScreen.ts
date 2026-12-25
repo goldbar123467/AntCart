@@ -12,9 +12,9 @@ export function createStartScreen(opts: StartScreenOptions) {
   el.innerHTML = `<div class="launch">
     <div class="wordmark"><img src="/assets/logo.png" alt="AntCarts"><span>NIGHT RUN</span></div>
     <nav aria-label="Main menu">
-      <button class="go" data-action="start">Start race <i>››</i></button>
-      <button data-action="circuit">Race class <i>›</i></button>
-      <button data-action="store">Garage <i>›</i></button>
+      <button class="go" data-action="start">Quick race <i>››</i></button>
+      <button data-action="circuit">Tab 13 · Garage <i>›</i></button>
+      <button data-action="store">Pit shop <i>›</i></button>
       <button data-action="options">Settings <i>›</i></button>
     </nav>
   </div>

@@ -57,7 +57,7 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   {
     id: "sugar-rush",
     title: "Redline",
-    desc: "Use Nitro.",
+    desc: "Light Fuse No. 13.",
     icon: "»",
   },
   {
@@ -74,8 +74,8 @@ export const ACHIEVEMENTS: readonly Achievement[] = [
   },
   {
     id: "formic-defender",
-    title: "Formic Defender",
-    desc: "Activate a Leaf Shield.",
+    title: "Bubble Trouble",
+    desc: "Deploy Snap Aegis.",
     icon: "⬡",
   },
   {

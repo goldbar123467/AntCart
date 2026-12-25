@@ -171,8 +171,8 @@ describe("createStoreScreen", () => {
     const screen = createStoreScreen({ onBack: () => {} });
     const titles = findByClassName(screen as unknown as FakeEl, "ac-store__section-title");
     expect(titles).toHaveLength(2);
-    expect(titles[0].textContent).toBe("Cosmetics");
-    expect(titles[1].textContent).toBe("Powerups");
+    expect(titles[0].textContent).toBe("Paint & salvage");
+    expect(titles[1].textContent).toBe("One-shot contraband");
     restore();
   });
 

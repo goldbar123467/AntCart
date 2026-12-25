@@ -28,6 +28,7 @@ const mime = {
   ".glb": "model/gltf-binary",
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
+  ".webp": "image/webp",
   ".png": "image/png",
   ".txt": "text/plain",
 };

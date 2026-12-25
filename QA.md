@@ -1,3 +1,42 @@
+# Tab 13 verification
+
+25 December 2026. Windows, Node 22.23.2, Chromium 148.0.7778.96 and ANGLE D3D11 on an NVIDIA RTX 5070. This release adds the courses from `ded7a80` and modular foundry from `8ad174a` to the existing Tokyo game.
+
+## Release checks
+
+- `npm run check` passed 172 tests in 38 files, TypeScript and the production Vite build. New tests cover all 20 tune profiles, complete grids, paid inventory conversion, combat, recovery, branch isolation and off-center fork entry.
+- `npm run dev` and `npm run qa:visual` passed with the 1365 × 768 desktop and 390 × 844 touch-emulated layouts. Inspected the moving HUD and menu captures in `test-results/visual-qa-2026-12-25T10-05-52-172Z-*.jpg`. A physical phone was not tested.
+- Unpacked the playable ZIP, started its included Node launcher and ran `scripts/overdrive-qa.mjs` against that copy. All 20 preview combinations drew, both hidden shop responses fired, and choosing Rebel with Tape Deck 90 launched Rooftop from Tab 13. All six items activated in gameplay. The test seeds shop stock and randomness for repeatability. On-track pickups and AI use run through the live game.
+- Three complete three-lap runs finished with zero page errors, console errors, warnings or failed HTTP requests in the capture harness. The test uses normal keyboard events with five fixed steps per render. It is a functionality check. It does not measure rendering speed or player skill.
+- `ONLY=fork` confirmed entry and rejoin on all three routes using left steering. During testing, a driver at the inside edge could briefly project behind the start of the angled branch. The corrected transition preserves forward progress through the overlapping road mouths and still allows reversing out. Tokyo also passed both `tokyo-qa.mjs` routes. A steered Tokyo finish and a stationary timeout passed the standings, restart and grid checks.
+- Blender assets include the four drivers, five chassis, Tick, the question prism, six power-ups and three colony landmarks. The final roster GLB is 2,088,588 bytes. Its validation reported no warnings or errors. The reopened Foundry contains 66 variable-weight inverted hull modifiers. The can shell, lift, animated ink panels, weather, HUD and gameplay effects are composed at runtime.
+
+| Circuit | Width | Peak centerline bank | Test finish | Player pickups | Rival item uses |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Midnight Tokyo | 24 m | 22° | 174.48 s | 6 | 70 |
+| Neon Rooftop | 26 m | 23° | 155.63 s | 11 | 97 |
+| Metro Driftway | 28 m | 19° | 181.08 s | 9 | 96 |
+
+The rooftop glass ramp capture reached 3.90 m of scripted jump height. Vertical motion follows the course profile, including the two jumps. Vehicles use a fixed 60 Hz steering simulation and road projection with Cannon chassis contacts. Rivals follow lane targets. The train follows the same timed position and branch as its hit test. The Metro run logged 22 train hits across the field. Balance against human players remains untested.
+
+## Rendering
+
+Three separate 30 s runs of `scripts/frame-qa.mjs` in the production preview used real animation timestamps at 1600 × 900 with GPU acceleration, VSync off and frame limiting disabled. The measurements cover the opening 598–648 m, taken before the final fork overlap correction and pause label update. The simulation still advances in 1/60 s steps. FPS here describes browser callbacks with rendering enabled, independent of monitor refresh.
+
+| Track | Mean FPS | p95 frame | p99 frame | Worst | Frames above 16.81 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Tokyo | 557.0 | 2.5 ms | 3.0 ms | 18.8 ms | 2 / 16,709 |
+| Rooftop | 517.6 | 2.7 ms | 3.3 ms | 19.9 ms | 1 / 15,529 |
+| Metro | 601.8 | 2.4 ms | 2.9 ms | 18.8 ms | 1 / 18,054 |
+
+All three reports had empty error lists. Four intervals exceeded 16.81 ms. A sustained 60 FPS floor across every frame, device and course section is unverified. See `test-results/frames-*-uncapped.json`, `test-results/overdrive/{run,fork}.json` and the corresponding screenshots.
+
+## Review notes
+
+The first built route chunk depended on the still-loading entry module. Production testing caught the resulting startup wait and the world now imports its route builder statically. The garage was reframed to keep Tick clear of the kart and the stat bars clear of the lift. The item slot moved clear of the rear tires, and the award banner leaves space for Pause.
+
+Rendering references included the [Three.js renderer](https://threejs.org/docs/pages/WebGLRenderer.html), [object transforms](https://threejs.org/docs/pages/Object3D.html) and [level of detail](https://threejs.org/docs/pages/LOD.html). The [Cannon-es repository](https://github.com/pmndrs/cannon-es) and [body implementation](https://github.com/pmndrs/cannon-es/blob/master/src/objects/Body.ts) informed the mass update and kinematic contact review. [MDN stereo panning](https://developer.mozilla.org/en-US/docs/Web/API/StereoPannerNode/pan) informed positional cue handling. Original item and train cues were generated with Sound and compressed locally. Earlier production notes follow.
+
 # Night Run verification
 
 24 December 2026, local time. Windows, Node 22.23.2, Blender 5.3.1, Chromium 148.0.7778.96, NVIDIA RTX 5070 with ANGLE D3D11. Final game revision `9265ae3` on `overdrive`. The original [AntCart repository](https://github.com/goldbar123467/AntCart) was cloned at `8704fd0`. The [Astra workflow repository](https://github.com/51bodila/101-percent-of-astra-6.3) at `9a169a7` informed the specification, motion review and verification workflow.

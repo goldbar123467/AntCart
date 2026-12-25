@@ -1,6 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   loadInventory,
+  upgradeArmory,
   saveInventory,
   ownCosmetic,
   equipCosmetic,
@@ -223,4 +224,13 @@ describe("wallet + inventory isolation", () => {
   it("wallet key and inventory key differ", () => {
     expect(INVENTORY_STORAGE_KEY).not.toBe(WALLET_STORAGE_KEY);
   });
+});
+
+it("converts paid dart and tack stock once, preserving existing counts", () => {
+  addPowerup("powerup-pencil-dart", 3);
+  addPowerup("powerup-aphid-launcher", 1);
+  addPowerup("powerup-thumbtack-mine", 2);
+  upgradeArmory();
+  upgradeArmory();
+  expect(getPowerupStock()).toEqual({ "powerup-aphid-launcher": 4, "powerup-marble-drop": 2 });
 });

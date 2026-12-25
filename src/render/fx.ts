@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import type { Shot } from "../game/simulation/grandPrix";
 
 export function createFx(scene: THREE.Scene) {
   const count = 190;
@@ -27,15 +26,6 @@ export function createFx(scene: THREE.Scene) {
       a.v.set((Math.random() - 0.5) * 10, 2 + Math.random() * 6, (Math.random() - 0.5) * 10);
     }
   }
-  const geometry = {
-    aphid: new THREE.OctahedronGeometry(0.35),
-    dart: new THREE.ConeGeometry(0.18, 1.75, 5).rotateX(-Math.PI / 2),
-    mine: new THREE.ConeGeometry(0.47, 0.72, 6),
-    marble: new THREE.IcosahedronGeometry(0.35, 1),
-  };
-  const tones = [0xf036a2, 0xffdb05, 0x00f5fa, 0xb7fc18].map(
-    (color) => new THREE.MeshBasicMaterial({ color, toneMapped: false }),
-  );
   const contact = new THREE.Mesh(
     new THREE.CircleGeometry(1, 18),
     new THREE.MeshBasicMaterial({
@@ -53,11 +43,6 @@ export function createFx(scene: THREE.Scene) {
   let rate = 0;
   return {
     burst,
-    shot(kind: Shot["kind"]) {
-      const item = new THREE.Mesh(geometry[kind], tones[Object.keys(geometry).indexOf(kind)]);
-      scene.add(item);
-      return item;
-    },
     clear() {
       for (const a of sparks) a.t = 0;
       mesh.count = 0;

@@ -1,3 +1,4 @@
+import { items } from "../src/game/simulation/battle";
 import { describe, expect, it } from "vitest";
 import {
   STORE_CATALOG,
@@ -60,12 +61,10 @@ describe("store catalog", () => {
     expect(cosmetics.length + powerups.length).toBe(STORE_CATALOG.length);
   });
 
-  it("accents use the track palette hex values", () => {
-    // Sanity: at least the canonical track-palette accents appear.
-    const accents = new Set(STORE_CATALOG.map((item) => item.accent));
-    const palette = ["#e9ff80", "#c73128", "#f4d150", "#2d6bbf", "#ff73bb", "#5dfdff", "#ffbd3f"];
-    for (const hex of palette) {
-      expect(accents.has(hex)).toBe(true);
-    }
+  it("stocks exactly the six on-track items in HUD order, using their ink colors", () => {
+    expect(getPowerups()).toHaveLength(6);
+    expect(getPowerups().map(({ id, accent, name }) => [id, accent, name])).toEqual(
+      items.map(({ id, color, name }) => [id, color, name]),
+    );
   });
 });

@@ -100,10 +100,10 @@ export function createBetweenRacesScreen(options: BetweenRacesScreenOptions): Be
 
   // --- buttons ---
   const buttons = makeEl<HTMLDivElement>("div", "ac-between__buttons");
-  const continueButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--primary", "Race class");
+  const continueButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--primary", "Tab 13");
   continueButton.type = "button";
   continueButton.dataset.action = "continue";
-  const storeButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Garage");
+  const storeButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Pit shop");
   storeButton.type = "button";
   storeButton.dataset.action = "store";
   buttons.appendChild(continueButton);

@@ -118,3 +118,10 @@ describe("Midnight Tokyo", () => {
     expect(previous).toBeCloseTo(cutOut * length, 2);
   });
 });
+it("holds the fork through the angled mouth while letting a reversing driver back out", () => {
+  const projection = locate(shortcutPoint(0), cutIn * routeLength(), true);
+  const shoulder = { ...projection, raw: -0.55 / cutLength };
+  expect(chooseDeck(cutIn * routeLength(), shoulder, true)).toBe(true);
+  expect(chooseDeck(cutIn * routeLength(), shoulder, true, true)).toBe(false);
+  expect(chooseDeck(cutIn * routeLength(), { ...shoulder, raw: 1 }, true)).toBe(false);
+});

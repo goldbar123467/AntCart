@@ -71,7 +71,7 @@ async function run(mode) {
         send("KeyD", correct && turn < 0);
         send("ShiftLeft", correct);
         if (s.drift > 0.46) drifts++;
-        if (document.querySelector(".ac-powerup-slot:not(.is-empty)") && s.simTime - use > 2.2) {
+        if (document.querySelector(".item-badge:not([hidden])") && s.simTime - use > 2.2) {
           send("Space", true);
           send("Space", false);
           use = s.simTime;
@@ -108,7 +108,7 @@ async function run(mode) {
   await page.screenshot({ path: "test-results/" + mode + "-standings.png" });
   assert.equal(await fits(), true, "Standings clipping");
   await page.click(".ac-between [data-action=continue]");
-  await page.click(".ac-track-card button >> nth=0");
+  await page.click(".hangar [data-launch]");
   await page.waitForSelector("body[data-phase=race]");
   await page.keyboard.press("r");
   const grid = await page.evaluate(() => window.antcartsDebug());

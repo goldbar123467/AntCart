@@ -8,10 +8,7 @@
 //
 // Powerup EFFECTS are Wave 4 — Wave 3 only sells and stocks powerups.
 
-import {
-  spendCoins,
-  getWallet,
-} from "./currency";
+import { spendCoins, getWallet } from "./currency";
 import { getStoreItem } from "./storeCatalog";
 
 const INVENTORY_KEY = "antcarts:inventory";
@@ -62,13 +59,14 @@ export function loadInventory(): Inventory {
     const ownedCosmetics = Array.isArray(parsed.ownedCosmetics)
       ? parsed.ownedCosmetics.filter((id): id is string => typeof id === "string")
       : [];
-    const equippedCosmetic =
-      typeof parsed.equippedCosmetic === "string" ? parsed.equippedCosmetic : null;
+    const equippedCosmetic = typeof parsed.equippedCosmetic === "string" ? parsed.equippedCosmetic : null;
     const powerupStock =
       parsed.powerupStock && typeof parsed.powerupStock === "object" && !Array.isArray(parsed.powerupStock)
         ? Object.fromEntries(
             Object.entries(parsed.powerupStock)
-              .filter(([k, v]) => typeof k === "string" && typeof v === "number" && Number.isFinite(v) && v > 0)
+              .filter(
+                ([k, v]) => typeof k === "string" && typeof v === "number" && Number.isFinite(v) && v > 0,
+              )
               .map(([k, v]) => [k, Math.max(0, Math.floor(v as number))]),
           )
         : {};
@@ -205,3 +203,21 @@ export function getCoins(): number {
 
 /** localStorage key used by the inventory (exported for tests/inspection). */
 export const INVENTORY_STORAGE_KEY = INVENTORY_KEY;
+
+export function upgradeArmory() {
+  const inv = loadInventory(),
+    { powerupStock } = inv;
+  if (!powerupStock["powerup-pencil-dart"] && !powerupStock["powerup-thumbtack-mine"]) return;
+  // Preserve paid inventory when loading the two retired weapons.
+  for (const [old, id] of [
+    ["powerup-pencil-dart", "powerup-aphid-launcher"],
+    ["powerup-thumbtack-mine", "powerup-marble-drop"],
+  ]) {
+    if (powerupStock[old]) {
+      powerupStock[id] = (powerupStock[id] ?? 0) + powerupStock[old];
+      delete powerupStock[old];
+    }
+  }
+
+  saveInventory(inv);
+}

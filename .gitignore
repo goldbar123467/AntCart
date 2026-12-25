@@ -8,3 +8,5 @@ playwright-report/
 .env.*
 !.env.example
 *:Zone.Identifier
+__pycache__/
+*.pyc
