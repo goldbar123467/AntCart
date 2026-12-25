@@ -37,7 +37,7 @@ export function createBattleFx(
       m.position.copy(p.position);
       m.rotation.set(pitchAt(t, s.lane), p.heading, laneTilt(t, s.lane), "YXZ");
     }
-    m.position.y += height;
+    m.position.y += height + (s.lift ?? 0);
   }
   function spawn(kind: number) {
     const o = createItem(kit, kind);

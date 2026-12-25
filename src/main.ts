@@ -1,4 +1,17 @@
 import * as THREE from "three";
+import {
+  readSurfaces,
+  newTraversal,
+  chooseSurface,
+  moveOnSurface,
+  upperHeight,
+  landingBounds,
+  ease,
+  type Traversal,
+} from "./game/simulation/surfaces";
+import { animateFlightRig } from "./render/flightRig";
+import { installImmersion } from "./render/immersion";
+import { surfaceHud } from "./ui/hud/surfaceHud";
 import * as CANNON from "cannon-es";
 
 import { createArcadeKartState, stepArcadeKart, type ArcadeKartState } from "./game/arcadeKart";
@@ -111,7 +124,10 @@ import "./overdrive.css";
 
 const query = new URLSearchParams(location.search);
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
-let shortcut = false;
+let shortcut = false,
+  pullUp = false;
+const heldKeys = new Set<string>();
+const traversal = newTraversal();
 const build = loadBuild(query),
   entries = grid(build);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -134,6 +150,9 @@ upgradeArmory();
 const kit = await loadKit();
 
 type SfxKind =
+  | "winglock"
+  | "submerge"
+  | "updraft"
   | "arc"
   | "spill"
   | "pulse"
@@ -155,6 +174,7 @@ interface GameSfx {
 }
 
 interface AiRacer extends Competitor {
+  surface: Traversal;
   group: THREE.Group;
   body: CANNON.Body;
   stun: number;
@@ -215,6 +235,9 @@ physicsWorld.addContactMaterial(
 const fixedPhysicsStep = 1 / 60;
 
 const SFX_SOURCES: Record<SfxKind, string> = {
+  winglock: "/assets/winglock.mp3",
+  submerge: "/assets/submerge.mp3",
+  updraft: "/assets/updraft.mp3",
   arc: "/assets/arc.mp3",
   spill: "/assets/spill.mp3",
   pulse: "/assets/pulse.mp3",
@@ -230,6 +253,9 @@ const SFX_SOURCES: Record<SfxKind, string> = {
   powerup: "/audio/powerup.ogg",
 };
 const SFX_GAIN: Record<SfxKind, number> = {
+  winglock: 0.52,
+  submerge: 0.59,
+  updraft: 0.46,
   arc: 0.46,
   spill: 0.4,
   pulse: 0.69,
@@ -291,11 +317,15 @@ function lanePose(distance: number, lane = 0) {
 const startPose = lanePose(gridDistance);
 const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position);
 const fx = createFx(scene);
-const [tickWorld, road] = await Promise.all([
+const [tickWorld, road, plan] = await Promise.all([
   createWorld(scene, centerline(), roadWidth, seed, false),
   new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/assets/maps/${trackId}.glb`),
+  fetch(`/assets/maps/${trackId}/track_data.json`).then(async (res) =>
+    readSurfaces(await res.json(), trackId, lapLengthMeters, roadWidth),
+  ),
 ]);
 await installRoad(scene, road.scene);
+const tintWater = installImmersion(scene, road.scene, plan, reduced);
 const points = trackSamples;
 scene.add(createFinishLineGroup(points[0], points[1], roadWidth));
 const checkpoints = makeCheckpoints(checkpointPoints);
@@ -421,6 +451,7 @@ const raceUI = installControls({
   },
 });
 resize();
+const paintDial = surfaceHud(plan);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -557,6 +588,15 @@ screenManager.setOnChange((phase, previous) => {
   }
 });
 
+// Deployed parts normally sit outside the scene graph. Link their shader variants
+// while the loading cover is still up, before the first opponent reaches a ramp.
+const gridBodies = [kart, ...aiRacers.map((r) => r.group)];
+const deployed = { ...traversal.motion, wing: 1, prop: 1 };
+for (const body of gridBodies) animateFlightRig(body, deployed, 0, 31);
+await renderer.compileAsync(scene, camera);
+for (const body of gridBodies) animateFlightRig(body, traversal.motion, 0, 0);
+lastTime = performance.now();
+
 screenManager.goto(shouldAutoStartRace() ? "race" : query.has("garage") ? "trackSelect" : "menu");
 
 window.addEventListener("keydown", handleKeyDown);
@@ -599,6 +639,9 @@ renderer.setAnimationLoop((time) => {
       impact,
       raceFinished && player.finish !== null && place(player, aiRacers) === 1,
     );
+    animateFlightRig(kart, traversal.motion, dt, raceState.speed);
+    tintWater(traversal, dt, simTime);
+    paintDial(traversal);
     updateCamera(dt);
     for (const ai of aiRacers) {
       const dx = camera.position.x - ai.group.position.x,
@@ -608,10 +651,21 @@ renderer.setAnimationLoop((time) => {
         !display &&
         ai.finish === null &&
         ai.group.position.distanceToSquared(kart.position) < 125 * 125;
+      if (ai.group.visible) animateFlightRig(ai.group, ai.surface.motion, dt, ai.speed);
       if (ai.group.visible)
         animateRacer(ai.group, dt, racing && countdown <= 0 ? ai.speed : 0, 0, ai.nitro, ai.stun, false);
     }
-    fx.frame(dt, kart, boostTimer, drift.charge, display, reduced);
+    fx.frame(
+      dt,
+      kart,
+      boostTimer,
+      drift.charge,
+      display,
+      reduced,
+      traversal.mode === "road" &&
+        traversal.motion.lift < 0.08 &&
+        jumpAt(traversal.d / lapLengthMeters) < 0.05,
+    );
   }
   panels.frame(kartDriveState.steer, raceState.speed, boostTimer, impact, dt);
   if (racing || firstFrame) {
@@ -620,7 +674,7 @@ renderer.setAnimationLoop((time) => {
     updateSpeedGauge();
     raceUI.frame(countdown, drift.charge, boostTimer, simTime, lapCue, raceState.lap, chargeCue);
   }
-  drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, false);
+  drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, traversal.mode);
   renderer.render(scene, camera);
   if (firstFrame) {
     document.querySelector("#loading")?.remove();
@@ -645,7 +699,12 @@ function stepRace(dt: number) {
   handleMysteryBoxes(dt);
   handleCoins();
 
-  if (impact <= 0 && pilot.grace <= 0 && danger.some((p) => pickupDistance(p, kart.position) < 1.38)) {
+  if (
+    traversal.mode !== "air" &&
+    impact <= 0 &&
+    pilot.grace <= 0 &&
+    danger.some((p) => pickupDistance(p, kart.position) < 1.38)
+  ) {
     if (pilot.shield > 0) battle.hit(0, -1, 7);
     else bump(0.53);
   }
@@ -706,6 +765,10 @@ function updatePowerups(dt: number) {
     r.distance = i ? ai.distance : player.distance;
     r.lane = i ? ai.laneOffset : getNearestTrackSample(kart.position).lateral;
     r.service = !i && shortcut;
+    const ride = i ? ai.surface : traversal;
+    r.airborne = ride.mode === "air";
+    r.deck = upperHeight(ride, plan, ride.d);
+    r.lift = ride.motion.lift + r.deck;
     r.finished = i ? ai.finish !== null : raceFinished;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
     if (
@@ -754,6 +817,24 @@ function updatePowerups(dt: number) {
   }
 ).antcartsDebug = () => ({
   trackId,
+  surfaces: plan,
+  surface: traversal.mode,
+  routeMeters: traversal.d,
+  flight: { ...traversal.motion },
+  onHighLine: traversal.upper,
+  upperCount: traversal.upperCount,
+  rings: traversal.rings,
+  depth: traversal.depth,
+  flights: traversal.flights,
+  dips: traversal.dips,
+  exits: traversal.exits,
+  landings: traversal.landings,
+  lastLanding: traversal.landed,
+  clean: traversal.clean,
+  camClearance,
+  deckClearance: traversal.clearance,
+  camera: camera.position.toArray(),
+  botSurfaces: aiRacers.map((r) => r.surface.mode),
   build,
   entries,
   finalKick,
@@ -830,6 +911,15 @@ function makeTrackPickups() {
       });
     }
   for (const { placement } of coinStates) {
+    const d = placement.progress * lapLengthMeters;
+    // Move airborne floor stencils to the approach and landing runouts.
+    if (d > plan.flight.start - 4 && d < plan.flight.end + 6) {
+      placement.progress =
+        (d < plan.flight.start + (plan.flight.end - plan.flight.start) / 2
+          ? plan.flight.ramp - 12
+          : plan.flight.end + 17) / lapLengthMeters;
+      placement.lateralOffset = -3.3;
+    }
     const mesh = coin(placement.progress, placement.lateralOffset);
     scene.add(mesh);
     coinMeshes.push({ mesh, base: mesh.position.clone(), pull: 0 });
@@ -929,7 +1019,7 @@ function makeCheckpoints(points: readonly THREE.Vector3[]): Checkpoint[] {
 }
 
 function handleKeyDown(event: KeyboardEvent) {
-  if (event.repeat && ["Escape", "Space", "KeyQ", "KeyR", "Enter"].includes(event.code)) return;
+  if (event.repeat && ["Escape", "Space", "KeyQ", "KeyR", "KeyE", "Enter"].includes(event.code)) return;
   if (event.code === "Escape") {
     event.preventDefault();
     if (screenManager.current === "trackSelect" || screenManager.current === "store") {
@@ -974,6 +1064,7 @@ function togglePause(): void {
 function activateSelectedPowerup() {
   const kind = selectedPowerupId;
   if (kind < 0 || countdown > 0 || screenManager.current !== "race" || pilot.spin > 0 || raceFinished) return;
+  if (kind === 2 && pilot.airborne) return;
   if (consumePowerup(items[kind].id)) {
     battle.fire(0, kind);
     if (kind === 0) unlockAchievement("sugar-rush");
@@ -1018,36 +1109,24 @@ function isDrivingKey(code: string): boolean {
   );
 }
 
-function setKey(code: string, pressed: boolean): void {
-  switch (code) {
-    case "ShiftLeft":
-    case "ShiftRight":
-      shift = pressed;
-      break;
-    case "KeyW":
-    case "ArrowUp":
-      input.forward = pressed;
-      break;
-    case "KeyS":
-    case "ArrowDown":
-      input.backward = pressed;
-      break;
-    case "KeyA":
-    case "ArrowLeft":
-      input.left = pressed;
-      break;
-    case "KeyD":
-    case "ArrowRight":
-      input.right = pressed;
-      break;
-  }
-}
+// W and Up are interchangeable on pavement. While airborne Up also controls
+// pitch, so releasing it must not cancel a separately held accelerator.
 
-function clearDrivingInput(): void {
-  input.forward = false;
-  input.backward = false;
-  input.left = false;
-  input.right = false;
+function setKey(code: string, pressed: boolean) {
+  if (pressed) heldKeys.add(code);
+  else heldKeys.delete(code);
+  const either = (a: string, b: string) => heldKeys.has(a) || heldKeys.has(b);
+  pullUp = heldKeys.has("ArrowUp");
+  input.forward = either("KeyW", "ArrowUp");
+  input.backward = either("KeyS", "ArrowDown");
+  input.left = either("KeyA", "ArrowLeft");
+  input.right = either("KeyD", "ArrowRight");
+  shift = either("ShiftLeft", "ShiftRight");
+  if (code === "KeyE" && pressed && traversal.mode !== "air" && countdown <= 0) traversal.hopQueued = true;
+}
+function clearDrivingInput() {
+  heldKeys.clear();
+  input.forward = input.backward = input.left = input.right = shift = pullUp = traversal.hopQueued = false;
 }
 
 function getKartForwardVector(): THREE.Vector3 {
@@ -1061,7 +1140,17 @@ function getPlayerBodyPosition(): THREE.Vector3 {
 function updateKart(deltaSeconds: number): void {
   const currentSection = getCurrentTrackSection();
   boostTimer = Math.max(0, boostTimer - deltaSeconds);
-  const bonus = drift.tick(deltaSeconds, shift, kartDriveState.steer, raceState.speed);
+  const m = traversal.motion,
+    flying = m.mode === "air";
+  const bonus = drift.tick(deltaSeconds, !flying && shift, kartDriveState.steer, raceState.speed);
+  const boostedConfig = {
+    ...vehicleConfig,
+    maxSpeed: vehicleConfig.maxSpeed + m.speedCapDelta,
+    turnRate: vehicleConfig.turnRate * m.turnScale,
+    steeringResponse: vehicleConfig.steeringResponse * m.gripScale,
+    driftReleaseSpeed: vehicleConfig.driftReleaseSpeed * m.gripScale,
+    driftTurnBonus: vehicleConfig.driftTurnBonus * m.driftScale,
+  };
   if (bonus) {
     if (bonus > 1) panels.punch("SKRR!!", kart.position, 0xccff00);
     boostTimer = Math.max(boostTimer, bonus);
@@ -1070,7 +1159,7 @@ function updateKart(deltaSeconds: number): void {
     sfxAudio.play("turbo");
     fx.burst(kart.position, 0x33faff, 20);
   }
-  if (drift.charge > 0.09 && skidSound <= 0) {
+  if (m.mode === "road" && drift.charge > 0.09 && skidSound <= 0) {
     sfxAudio.play("rubber");
     skidSound = 1.4;
   }
@@ -1081,24 +1170,54 @@ function updateKart(deltaSeconds: number): void {
       heading: playerHeading,
     },
     {
-      controls: input,
-      speedLimit: pilot.phase > 0 ? vehicleConfig.maxSpeed : currentSection.speedLimit,
+      controls: flying ? { ...input, backward: false, forward: true } : input,
+      speedLimit: flying || pilot.phase > 0 ? boostedConfig.maxSpeed : currentSection.speedLimit,
       boostTimer,
       finished: raceFinished,
       deltaSeconds,
     },
-    vehicleConfig,
+    boostedConfig,
   );
-  raceState.speed = pilot.spin > 0 ? Math.min(6, kartDriveState.speed) : kartDriveState.speed;
+  // Maintain forward airspeed on a hit. A stalled glider cannot reverse into
+  // the lip. Dive and flare affect trim without applying ground brakes.
+  raceState.speed = flying
+    ? Math.max(
+        21,
+        Math.min(
+          vehicleConfig.boostSpeed,
+          raceState.speed +
+            (pilot.spin > 0
+              ? -5
+              : boostTimer > 0
+                ? 9
+                : (vehicleConfig.maxSpeed + m.speedCapDelta - raceState.speed) * 0.38) *
+              deltaSeconds,
+        ),
+      )
+    : pilot.spin > 0
+      ? Math.min(6, kartDriveState.speed)
+      : kartDriveState.speed;
   playerHeading = kartDriveState.heading;
 
   // The line assist will get a novice home. Carrying speed through a banking
   // transition requires actively steering into it or using a boost.
-  if (pilot.phase <= 0 && !boostTimer && currentSection.kind === "hairpin" && !input.left && !input.right) {
+  if (
+    !flying &&
+    pilot.phase <= 0 &&
+    !boostTimer &&
+    currentSection.kind === "hairpin" &&
+    !input.left &&
+    !input.right
+  ) {
     raceState.speed = Math.min(raceState.speed, Math.max(19, raceState.speed - 23 * deltaSeconds));
   }
   constrainKartToRoad(deltaSeconds);
-  driftVisual = THREE.MathUtils.damp(driftVisual, shift ? kartDriveState.drift * 0.32 : 0, 9, deltaSeconds);
+  driftVisual = THREE.MathUtils.damp(
+    driftVisual,
+    shift ? kartDriveState.drift * 0.32 * m.driftScale : 0,
+    9 * m.gripScale,
+    deltaSeconds,
+  );
   applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
   const kick = getNearestTrackSample(kart.position).normal;
   playerBody.velocity.x += kick.x * pilot.push;
@@ -1116,12 +1235,16 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     shortcut = service;
     n = locate(p, n.progress * lapLengthMeters, shortcut);
   }
+  const d = n.progress * lapLengthMeters;
+  chooseSurface(traversal, plan, d, n.lateral, shortcut, raceState.speed >= 0);
+  const air = traversal.mode === "air";
   const edge = shortcut ? 3.09 : roadWidth * 0.5 - 1.08;
-  if (Math.abs(n.lateral) > edge) {
-    const sign = Math.sign(n.lateral);
+  const bounds = landingBounds(traversal, plan, edge);
+  if (n.lateral < bounds.min || n.lateral > bounds.max) {
+    const sign = n.lateral < bounds.min ? -1 : 1;
     const out = sign * (playerBody.velocity.x * n.normal.x + playerBody.velocity.z * n.normal.z);
-    if (out > 2.4) bump(shortcut ? 0.44 : 0.68, sign * 0.8);
-    p.addScaledVector(n.normal, sign * edge - n.lateral);
+    if (!air && out > 2.4 && Math.abs(n.lateral) > edge) bump(shortcut ? 0.44 : 0.68, sign * 0.8);
+    p.addScaledVector(n.normal, (sign < 0 ? bounds.min : bounds.max) - n.lateral);
     playerBody.position.x = p.x;
     playerBody.position.z = p.z;
     if (out > 0) {
@@ -1131,13 +1254,46 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     n = locate(p, n.progress * lapLengthMeters, shortcut);
   }
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
-  kart.position.set(p.x, n.height + 0.012, p.z);
+  const m = traversal.motion;
+  if (traversal.launch) raceState.speed = Math.max(31, raceState.speed);
+  moveOnSurface(
+    traversal,
+    plan,
+    deltaSeconds,
+    n.height + 0.012,
+    raceState.speed,
+    kartDriveState.steer,
+    Number(input.backward) - Number(pullUp || shift),
+    shift,
+  );
+  kart.position.set(p.x, m.height, p.z);
+  const climb = Math.atan2(upperHeight(traversal, plan, d + 1) - upperHeight(traversal, plan, d - 1), 2);
   kart.rotation.set(
-    n.pitch,
+    n.pitch * (air ? 0.53 : 1) + climb * 0.7 + m.pitch,
     playerHeading + driftVisual + spinAngle(pilot.spin),
-    n.tilt + kartDriveState.steer * 0.031,
+    n.tilt + kartDriveState.steer * 0.031 + m.bank,
     "YXZ",
   );
+  if (traversal.launch) sfxAudio.play("winglock");
+  if (traversal.splash) sfxAudio.play("submerge");
+  if (traversal.tookRing) {
+    sfxAudio.play("updraft");
+    score += 125;
+    fx.burst(kart.position, 0x95ffff, 12);
+  }
+  if (traversal.exit || m.landed) {
+    boostTimer = Math.max(boostTimer, traversal.boost);
+    if (m.landed) sfxAudio.play("winglock");
+    if (traversal.exit || m.boost > 0) {
+      sfxAudio.play("turbo");
+      score += traversal.upper ? 400 : 180;
+      fx.burst(kart.position, traversal.exit ? 0x62eaff : 0xdaff43, 26);
+    } else {
+      sfxAudio.play("thud");
+      impact = Math.max(0.4, impact);
+    }
+  }
+  raceState.speed += m.speedDelta;
   playerBody.position.y = kart.position.y + DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
   playerBody.aabbNeedsUpdate = true;
 
@@ -1148,13 +1304,13 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     Math.sign(raceState.speed || actualForwardSpeed || 1) *
     Math.max(actualHorizontalSpeed, Math.abs(raceState.speed) * 0.45);
 
-  if (Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
+  if (!air && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
     raceState.speed = THREE.MathUtils.lerp(raceState.speed, targetSpeed, 1 - Math.exp(-7 * deltaSeconds));
   }
 }
 
 function handleBoostPads(): void {
-  if (shortcut || pilot.spin > 0) return;
+  if (shortcut || pilot.spin > 0 || traversal.mode === "air") return;
   const d = player.distance - 2 * lapLengthMeters;
   if (
     !finalKick &&
@@ -1184,10 +1340,24 @@ function constrainKartToRoad(dt: number) {
   const steering = input.left || input.right;
   const edge = Math.abs(lateral);
   const heading = Math.atan2(-tangent.x, -tangent.z);
-  const target = heading + THREE.MathUtils.clamp(lateral * (shortcut ? 0.21 : 0.063), -0.62, 0.62);
-  const force = edge > (shortcut ? 2.54 : 9.72) ? 10 : shortcut ? 4.1 : steering ? 1.26 : 2.52;
+  const flying = traversal.mode === "air";
+  const offset = traversal.upper ? plan.highLanding.lane : 0;
+  const target = heading + THREE.MathUtils.clamp((lateral - offset) * (shortcut ? 0.21 : 0.063), -0.62, 0.62);
+  const force = flying
+    ? edge > roadWidth * 0.41
+      ? 8
+      : 4.8
+    : traversal.upper
+      ? 5
+      : edge > (shortcut ? 2.54 : 9.72)
+        ? 10
+        : shortcut
+          ? 4.1
+          : steering
+            ? 1.26
+            : 2.52;
   if (raceState.speed >= 0) playerHeading = lerpAngle(playerHeading, target, 1 - Math.exp(-force * dt));
-  if (raceState.speed > 15 && !boostTimer && pilot.phase <= 0) {
+  if (!flying && !traversal.upper && raceState.speed > 15 && !boostTimer && pilot.phase <= 0) {
     const scrub = THREE.MathUtils.clamp((edge - (shortcut ? 2.4 : 5.5)) * 0.39, 0, 1);
     const slip = Math.min(1, Math.abs(Math.sin(heading - playerHeading)) * 3);
     raceState.speed = Math.max(15, raceState.speed - dt * (scrub * 21 + (steering ? 1 : 18) * slip));
@@ -1195,6 +1365,7 @@ function constrainKartToRoad(dt: number) {
 }
 function getCurrentTrackSection() {
   const t = player.distance / lapLengthMeters;
+  if (traversal.mode !== "road") return { kind: traversal.mode, speedLimit: vehicleConfig.maxSpeed };
   if (shortcut) return { kind: "express", speedLimit: pilot.phase > 0 ? vehicleConfig.maxSpeed : 24 };
   if (Math.abs(tiltAt(t)) > 0.25) return { kind: "hairpin", speedLimit: 24 };
   if (Math.abs(pitchAt(t)) > 0.08) return { kind: "ramp", speedLimit: 27 };
@@ -1260,6 +1431,7 @@ function makeAiRacers(): AiRacer[] {
     scene.add(group);
     const baseSpeed = rivalSpeed(i);
     return {
+      surface: newTraversal(),
       body,
       group,
       laneOffset,
@@ -1289,13 +1461,19 @@ function updateAiRacers(dt: number) {
     r.offset = THREE.MathUtils.clamp((r.offset + state.push * dt) * Math.exp(-dt * 1.32), -4.5, 4.5);
     const pace = 1 + Math.min(2, Math.floor(Math.max(0, r.distance) / lapLengthMeters)) * 0.035;
     const band = THREE.MathUtils.clamp((player.distance - r.distance) / 950, -0.046, 0.064);
+    const s = r.surface;
     const speed = (r.speed =
-      r.stun > 0
-        ? 4
-        : r.nitro > 0
-          ? spec.boostSpeed
-          : (r.baseSpeed * (pace + band) + (state.phase > 0 ? 2 : 0)) *
-            Math.min(1, (simTime * spec.acceleration) / 23));
+      s.mode === "air"
+        ? Math.max(
+            21,
+            (r.nitro > 0 ? spec.boostSpeed : 29 + (i % 4)) + s.motion.speedCapDelta - (r.stun > 0 ? 8 : 0),
+          )
+        : r.stun > 0
+          ? 4
+          : r.nitro > 0 || s.boost > 0
+            ? spec.boostSpeed
+            : (r.baseSpeed * (pace + band) + (state.phase > 0 ? 2 : 0)) *
+              Math.min(1, (simTime * spec.acceleration) / 23));
     r.distance += dt * speed;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
@@ -1325,18 +1503,44 @@ function updateAiRacers(dt: number) {
         );
       }
     }
+    const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
+    if (d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
+      const mix =
+        ease(plan.flight.ramp, plan.rings[1].distance, d) *
+        (1 - ease(plan.highLanding.end - 12, plan.highLanding.end, d));
+      r.laneOffset = THREE.MathUtils.lerp(r.laneOffset, plan.highLanding.lane + ((i % 3) - 1) * 1.55, mix);
+    }
+    chooseSurface(s, plan, d, r.laneOffset, false, true);
+    const bounds = landingBounds(s, plan, roadWidth * 0.5 - 1.08);
+    r.laneOffset = THREE.MathUtils.clamp(r.laneOffset, bounds.min, bounds.max);
     positionRival(r, dt);
   });
 }
 
 function positionRival(r: AiRacer, dt: number) {
   const pose = lanePose(r.distance, r.laneOffset);
-  const t = r.distance / lapLengthMeters;
+  const t = THREE.MathUtils.euclideanModulo(r.distance / lapLengthMeters, 1);
+  const s = r.surface,
+    m = s.motion;
+  if (dt > 0) {
+    moveOnSurface(
+      s,
+      plan,
+      dt,
+      pose.position.y + 0.012,
+      r.speed,
+      0.39 * Math.sin(r.distance * 0.047 + r.laneOffset),
+      s.progress < 0.67 && r.laneOffset > 3 ? -0.45 : 0,
+      false,
+    );
+    pose.position.y = m.height;
+  }
+  const slope = Math.atan2(upperHeight(s, plan, s.d + 1) - upperHeight(s, plan, s.d - 1), 2);
   r.group.position.copy(pose.position);
   r.group.rotation.set(
-    pitchAt(t, r.laneOffset),
+    pitchAt(t, r.laneOffset) * (s.mode === "air" ? 0.53 : 1) + slope * 0.7 + m.pitch,
     pose.heading + spinAngle(r.stun),
-    laneTilt(t, r.laneOffset),
+    laneTilt(t, r.laneOffset) + m.bank,
     "YXZ",
   );
   const b = r.body;
@@ -1354,6 +1558,7 @@ function positionRival(r: AiRacer, dt: number) {
 function resetRivals() {
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
+      surface: newTraversal(),
       distance: startOffset(i),
       finish: null,
       stun: 0,
@@ -1386,6 +1591,7 @@ function updateBoostPads(deltaSeconds: number): void {
   }
 }
 
+let camClearance = 0;
 function updateCamera(dt: number) {
   const menu =
     screenManager.current === "menu" ||
@@ -1401,6 +1607,8 @@ function updateCamera(dt: number) {
   const tall = camera.aspect < 0.91;
   const speed = Math.min(1, Math.abs(raceState.speed) / 38);
   const boost = boostTimer > 0 && !reduced;
+  const gliding = traversal.motion.wing,
+    diving = traversal.motion.prop;
   const t = player.distance / lapLengthMeters;
   if (menu) {
     const sway = reduced ? 0 : Math.sin(lastTime * 0.00056);
@@ -1422,19 +1630,30 @@ function updateCamera(dt: number) {
     const damp = snap ? 1 : 1 - Math.exp(-9 * dt);
     camera.fov = THREE.MathUtils.lerp(
       camera.fov,
-      (tall ? 75 : 61) + speed * 7 + (boost ? (pilot.nitro > 2.15 ? 16 : 7) : 0),
+      (tall ? 75 : 61) +
+        speed * 7 +
+        gliding * (tall ? 7 : -6) -
+        diving * 3 +
+        (boost ? (pilot.nitro > 2.15 ? 16 : 7) : 0),
       damp,
     );
-    const dist = tall ? 8.7 : 7.1 - speed * 1.1;
+    const dist = (tall ? 8.7 : 7.1 - speed * 1.1) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
     desired.addScaledVector(forward, -dist);
-    desired.y += 3.38 + speed * 0.21 + Math.max(0, 1 - simTime * 0.64) * 0.85;
+    desired.y +=
+      3.38 + speed * 0.21 + gliding * 1.12 - diving * 0.56 + Math.max(0, 1 - simTime * 0.64) * 0.85;
     const u = (THREE.MathUtils.euclideanModulo(t, 1) - cutIn) / (cutOut - cutIn);
     const lane = getNearestTrackSample(kart.position).lateral;
     const grade = (d: number) =>
       shortcut ? shortcutPoint(u + d / cutLength).y : heightAt(t + d / lapLengthMeters, lane);
     desired.y = Math.max(desired.y, grade(-dist) + 2.28);
     aim.addScaledVector(forward, 7 + speed * 4);
-    aim.y += 0.92 + 0.58 * (grade(15) - grade(0));
+    const offset = upperHeight(traversal, plan, traversal.d + 15) - upperHeight(traversal, plan, traversal.d);
+    const rise = grade(15) - grade(0) + offset;
+    aim.y +=
+      0.92 +
+      0.54 * rise -
+      gliding * ((trackId === "metro" ? 4.2 : 2.58) + 0.19 * traversal.motion.lift) -
+      diving * 0.35;
     if (!reduced && gameSettings.cameraShake) {
       const amp = impact * 0.14 + (boost ? 0.027 : 0);
       desired.addScaledVector(right, amp * Math.sin(lastTime * 0.105));
@@ -1442,9 +1661,27 @@ function updateCamera(dt: number) {
     }
   }
   camera.position.lerp(desired, snap || menu ? 1 : 1 - Math.exp(-17 * dt));
+  if (!menu) {
+    // Keep the boom inside the walls even when the pilot is facing across
+    // the lane, and lift it off the actual deck behind the kart on descents.
+    const behind = locate(camera.position, player.distance, shortcut);
+    const limit = shortcut ? 3.14 : roadWidth * 0.5 - 1.28;
+    const bounds = landingBounds(traversal, plan, limit);
+    const lateral = THREE.MathUtils.clamp(behind.lateral, bounds.min, bounds.max);
+    camera.position.addScaledVector(behind.normal, lateral - behind.lateral);
+    const ground =
+      (shortcut ? behind.height : heightAt(behind.progress, lateral)) +
+      upperHeight(traversal, plan, behind.progress * lapLengthMeters);
+    camera.position.y = Math.max(camera.position.y, ground + 1.68);
+    camClearance = camera.position.y - ground;
+  }
   camera.lookAt(aim);
   if (!menu && !reduced)
-    camera.rotateZ(-0.022 * kartDriveState.steer * speed + (shortcut ? 0 : 0.24 * tiltAt(t)));
+    camera.rotateZ(
+      -0.022 * kartDriveState.steer * speed +
+        traversal.motion.bank * 0.21 +
+        (shortcut ? 0 : 0.24 * tiltAt(t)),
+    );
   camera.updateProjectionMatrix();
   const lightTarget = kart.position.clone().addScaledVector(forward, menu ? 0 : 10);
   sunLight.target.position.copy(lightTarget);
@@ -1701,6 +1938,8 @@ function resize(): void {
 function resetRaceForNextRace(): void {
   raceFinished = false;
   shortcut = false;
+  clearDrivingInput();
+  Object.assign(traversal, newTraversal());
   raceTimeSeconds = raceLimit;
   player.distance = gridDistance;
   player.finish = null;

@@ -10,22 +10,30 @@ The separate Windows release ZIP includes the compiled game. Extract it, run `Pl
 
 | Input | Action |
 | --- | --- |
-| W / Up | Accelerate |
-| A, D / Left, Right | Steer |
-| S / Down | Brake and reverse |
+| W / Up | Accelerate. Use W for level flight. |
+| A, D / Left, Right | Steer or bank the glider |
+| S / Down | Brake, reverse or dive in flight |
+| Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
+| E | Hop on road or underwater |
 | Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
 | Esc / R | Pause / restart |
-| Touch | Use the on-screen steering, gas, brake, drift and item buttons |
+| Touch | Use the on-screen steering, gas, brake, drift and item buttons. Lift and Dive appear at takeoff. Hop appears underwater. |
 
 Road markings are functional. Cyan question marks give items. Yellow C marks pay credits. Lime chevrons give speed. The pink and cyan lights on the barriers trace the racing surface. Avoid striped bollards. Finish before the clock expires to collect a result bonus. A standings entry in metres shows the remaining gap when you crossed the line. Shop purchases and class-specific circuit records are stored in this browser at this origin.
 
+## Above and below
+
+The wings unfold automatically in a quarter second. Fly through the first steam ring just left of center. Bank right, pull up briefly, then let go of pitch and steering while keeping W held. The right-hand landing sits 5.2 m higher. A level touchdown gives 0.62 s of turbo on the regular deck or 1.65 s on the upper deck. A hard landing costs 14% of your speed.
+
+In water the propeller takes over. Start a drift earlier, use a longer hop to clear trouble, then aim for the exit ramp. It kicks you through the waterline automatically. The depth dial measures the distance from the kart to the surface.
+
 ## The night shift
 
-- **Midnight Tokyo** runs 1,279 m on a 24 m road. Enter the elevated express shortcut on the left near 660 m. On the last lap FM 88.8 flips the tape. Run over the pink strip left of center for an extra kick.
-- **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Launch over two roof gaps and take the left beam for the high line. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
-- **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
+- **Midnight Tokyo** runs 1,279 m on a 24 m road. Climb the fire escape to a market awning, glide over the night stalls and dive through the flooded vending-machine culvert near the finish. Enter the elevated express shortcut on the left near 660 m. On the last lap FM 88.8 flips the tape. Run over the pink strip left of center for an extra kick.
+- **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Dive into the glass tank and boost up the submerged ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
+- **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive through the flooded platforms, then launch through the broken vent over a passing train. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
 
 Vex is balanced, Bruiser trades speed for weight, Phantom leads on top speed and Rebel turns hardest. Drag the lift to inspect the rig. Bigger weight bars mean stronger contact, with no direct speed bonus. Choose Razor GT for balance, Tape Deck 90 for drift, Flint Trike for speed, Clip Rail for acceleration or Staple Jaw for contact.
 
@@ -35,7 +43,7 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 | --- | --- |
 | Fuse No. 13 | A split birthday candle drives the kart past its limiter for 2.5 s. |
 | Watchdog Volt | A charged watch battery homes in on the nearest rival ahead. |
-| Ink Blot | Drop a leaking cartridge behind you. It lasts 16 s or one hit. |
+| Ink Blot | Drop a leaking cartridge behind you once grounded. It lasts 16 s or one hit. |
 | Bass Rupture | A broken speaker sends an 18 m EMP through nearby rivals and incoming orbs. |
 | Snap Aegis | The repaired capsule absorbs one hit or rams a rival. It times out after 9 s. |
 | Flux Staple | Pull in coins and trigger boost pads from 9 m away. Hold speed through shortcuts for 8 s. |
@@ -48,6 +56,8 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 - Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=roof&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof` and `metro`. Driver and kart indices start at zero.
 - The editable Foundry and Maps files accompany the release. Blender holds the meshes, printed textures and variable ink hulls. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
 
+- `src/game/simulation/surfaces.ts` reads each circuit's `public/assets/maps/<track>/track_data.json`. The route picks the deck, `flight.ts` integrates pitch, bank, suspension and lift, `flightRig.ts` drives the shared hinges, and `immersion.ts` projects the caustics. The Blender flight file contains five snap-out propellers and 20 wing panels.
+
 ## Regenerate assets
 
 From the repo root with Blender 5.3 on PATH, run the preview steps in dedicated factory sessions. Review the front, rear and prop renders before exporting. All glTF paths below are local.
@@ -58,6 +68,9 @@ node --experimental-strip-types scripts/map-export.mjs roof
 node --experimental-strip-types scripts/map-export.mjs metro
 blender --background --factory-startup --python scripts/foundry.py -- build --blend build/Foundry.blend
 blender --background --factory-startup --python scripts/map-kit.py -- build
+blender --factory-startup -b -P scripts/wings.py -- build/flight --blend build/Flight-Foundry.blend
+blender --factory-startup -b -P scripts/wings.py -- build/flight --export
+npx gltf-transform meshopt build/flight/wings.glb public/assets/karts/wings.glb --level high
 blender --background --factory-startup --python scripts/foundry.py -- build --export
 blender --background --factory-startup --python scripts/map-kit.py -- build --export
 blender --background --factory-startup --python scripts/road.py -- build tokyo roof metro
@@ -76,6 +89,17 @@ Run `npm run check`, install Chromium once with `npx playwright install chromium
 
 ```powershell
 npm run qa:visual
+node scripts/surface-qa.mjs
+$env:HIGH='1'
+node scripts/surface-qa.mjs
+Remove-Item Env:HIGH
+$env:MOBILE='1'
+node scripts/surface-qa.mjs
+Remove-Item Env:MOBILE
+# Run on an idle machine. Use the production preview URL for timings.
+$env:ANTCARTS_URL='http://127.0.0.1:4175/'
+node scripts/surface-frames.mjs
+Remove-Item Env:ANTCARTS_URL
 node scripts/overdrive-qa.mjs
 $env:ONLY='fork'
 node scripts/overdrive-qa.mjs
@@ -90,6 +114,6 @@ $env:UNCAPPED='1'
 node scripts/frame-qa.mjs
 ```
 
-Screenshots and raw reports are in `test-results/`. Only the frame test measures real time. The Overdrive, track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
+Screenshots and raw reports are in `test-results/`. The two frame tests measure real time. The Overdrive, surface screenshot, track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
 
 Read [Production direction](PRODUCTION_BIBLE.md) and [verification notes](QA.md) for design decisions and evidence.

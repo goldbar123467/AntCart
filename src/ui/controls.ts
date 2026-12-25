@@ -15,7 +15,7 @@ export function installControls(o: Options) {
     <span class="count-in"></span><div class="charge"><i></i><b></b></div>
     <div class="touch"><div><button data-key="KeyA" aria-label="Left">◀</button><button data-key="KeyD" aria-label="Right">▶</button>
       <button data-key="ShiftLeft">DRIFT</button></div>
-      <div><button data-key="KeyS">BRAKE</button><button data-key="KeyW">GAS</button></div>
+      <div><button data-key="KeyE">HOP</button><button data-key="KeyS">BRAKE</button><button data-key="KeyW">GAS</button></div>
     </div><div class="touch-items"><button>SWAP</button><button>USE</button></div>`;
   document.body.append(layer);
   layer.querySelector(".pit")!.addEventListener("click", o.pause);
@@ -65,7 +65,7 @@ export function installControls(o: Options) {
   const help = document.createElement("div");
   help.className = "keys";
   help.innerHTML =
-    "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Hold through a turn, release when green for turbo.<br><b>SPACE</b> Use · <b>Q</b> Cycle · <b>R</b> Restart · <b>ESC</b> Pause";
+    "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Hold through a turn, release when green for turbo.<br><b>↑ / ↓</b> Lift or dive in flight · <b>E</b> Hop<br><b>SPACE</b> Use · <b>Q</b> Cycle · <b>R</b> Restart · <b>ESC</b> Pause";
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;

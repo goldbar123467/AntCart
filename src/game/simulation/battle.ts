@@ -44,12 +44,15 @@ export const items = [
   },
 ] as const;
 export const respawnSeconds = 4;
-export type Location = { distance: number; lane: number; service: boolean };
+export type Location = { distance: number; lane: number; lift?: number; service: boolean };
 export function fighter(mass: number) {
   return {
     mass,
     distance: 0,
     lane: 0,
+    lift: 0,
+    deck: 0,
+    airborne: false,
     service: false,
     finished: false,
     shield: 0,
@@ -98,7 +101,10 @@ export class Battle {
     );
   }
   near(a: Location, b: Location, r: number) {
-    return a.service === b.service && (a.lane - b.lane) ** 2 + this.gap(a, b) ** 2 <= r * r;
+    return (
+      a.service === b.service &&
+      ((a.lift ?? 0) - (b.lift ?? 0)) ** 2 + (a.lane - b.lane) ** 2 + this.gap(a, b) ** 2 <= r * r
+    );
   }
   hit(i: number, by: number, kind: number, sign = 1) {
     const r = this.riders[i];
@@ -118,7 +124,7 @@ export class Battle {
   }
   fire(who: number, kind: number) {
     const r = this.riders[who];
-    if (r.spin > 0 || r.finished || !items[kind]) return false;
+    if (r.spin > 0 || r.finished || (kind === 2 && r.airborne) || !items[kind]) return false;
     r.fired++;
     this.event({ type: "fire", who, by: who, kind, at: r });
     if (kind === 0) r.nitro = 2.5;
@@ -142,6 +148,7 @@ export class Battle {
         life: kind === 2 ? 16 : kind === 3 ? 0.48 : 6,
         distance: r.distance + offset,
         lane: r.lane,
+        lift: kind === 2 ? r.deck : r.lift,
         service: r.service,
       });
     }
@@ -203,6 +210,7 @@ export class Battle {
         if (target && !target.finished && target.service === s.service) {
           const gap = this.gap(target, s);
           if (gap >= 0 && gap < 110) {
+            s.lift = (s.lift ?? 0) + (target.lift - (s.lift ?? 0)) * Math.min(1, dt * 10);
             s.lane += (target.lane - s.lane) * Math.min(1, dt * (gap < 10 ? 17 : 6));
             travel = Math.min(travel, gap + 0.18);
           }

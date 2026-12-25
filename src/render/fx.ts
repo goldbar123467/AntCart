@@ -47,10 +47,19 @@ export function createFx(scene: THREE.Scene) {
       for (const a of sparks) a.t = 0;
       mesh.count = 0;
     },
-    frame(dt: number, kart: THREE.Group, boost: number, charge: number, display: boolean, reduced: boolean) {
+    frame(
+      dt: number,
+      kart: THREE.Group,
+      boost: number,
+      charge: number,
+      display: boolean,
+      reduced: boolean,
+      grounded = true,
+    ) {
       if (!contact.parent) kart.add(contact);
+      contact.visible = grounded;
       rate -= dt;
-      if (!display && rate <= 0 && (boost > 0 || charge > 0.05)) {
+      if (grounded && !display && rate <= 0 && (boost > 0 || charge > 0.05)) {
         rate = reduced ? 0.085 : 0.021;
         for (const s of [-1, 1]) {
           const p = kart.localToWorld(

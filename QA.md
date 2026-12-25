@@ -1,3 +1,45 @@
+# AntCarts / Flight and water verification
+
+25 December 2026. Windows, Chromium 148.0.7778.96, ANGLE D3D11, RTX 5070. This update combines the five-kart rig in `c18ef37` and three circuits in `d9f3a2c` with the live simulation, visuals and audio.
+
+## What to try
+
+Hold **W** into the ramp. Take the first steam ring just left of center. Steer **D** and briefly add **Shift** or **↑**. Release both before touchdown, keeping W held. The right deck pays 1.65 s of turbo on a clean landing. Neutral pitch on the main line earns 0.62 s. Use **S** or **↓** to dive. Underwater, hold **Shift** through a turn, then release and tap **E** for a higher hop. Touch controls adapt at each transition.
+
+| Circuit | Road width | Takeoff to landing | Water entry to exit | Key sightline |
+| --- | ---: | ---: | ---: | --- |
+| Tokyo | 24 m | 380 to 500 m | 1,027 to 1,195 m | Market stalls below the awning |
+| Rooftop | 26 m | 133 to 248 m | 856 to 1,039 m | Offset rings and refracted skyline |
+| Metro | 28 m | 1,111 to 1,237 m | 266 to 467 m | Crossing trains below the vent |
+
+Distances are rounded horizontal spline metres. Each `public/assets/maps/<track>/track_data.json` supplies one `GLIDER_RAMP`, two `UPDRAFT_RING` entries and one `WATER_VOLUME`, including transforms and world bounds. Along-route and lateral tests isolate crossings at different elevations. The game runs a 60 Hz fixed simulation. The authored crossing arc keeps slow racers in the course, with speed, attitude and updrafts controlling lift above it. A raised landing adds 5.2 m. Tokyo preserves the existing centerline, so the 21 m climb follows a banked half-turn into the awning ramp. Metro's cross-track trains are scenery. Its tunnel train remains a collision hazard.
+
+## Checks and limits
+
+- `npm run check` passed all 199 tests in 40 files, TypeScript and a production Vite build. The new tests cover propeller and wing deployment, jump height, trim at three update rates, hard landings, trigger alignment, branch isolation, upper-deck clearance and weapon separation.
+- The rig was reopened in Blender 5.3. It has 20 articulated panels, five propellers and six packed images. The Meshopt GLB loaded in Chromium. The rig pass covered every driver and chassis combination, including partial deployment. The wings unfold and retract in 15 ticks. The prop extends in six. The three new Sound effects are wing lock, thermal and water entry.
+- `npm run dev` and `npm run qa:visual` passed. Inspected the desktop and mobile turning views in `test-results/visual-qa-2026-12-25T10-26-55-850Z-*.jpg`. On mobile the touch layout leaves the kart and flight corridor clear. The six-button water row fits at 390 px. Tests used touch emulation on a desktop GPU.
+- Unpacked the release and ran its Node launcher. `scripts/surface-qa.mjs` drove each course from the grid through lap one. The production preview also passed all three with the high-deck steering sequence and all three via touch input. All nine runs had one launch, one clean touchdown, one submersion and one exit. No console warnings, errors, failed HTTP requests or page exceptions were reported. In those nine runs the camera stayed at least 1.80 m above the reference deck. In the separate real-time benchmark the minimum was 1.68 m. Kart clearance never went below zero. No fall-through or camera occlusion was visible in the reviewed shots. These checks cannot rule out every possible approach to a wall or prop.
+- `scripts/overdrive-qa.mjs` completed the garage, item and final-lap regression. All three races finished. Opponents fired 69 items in Tokyo, 86 on Rooftop and 99 in Metro. This harness seeds stock and randomness. Both scripted race checks accelerate the animation clock. Frame timing was tested separately.
+
+## Real-time frame timing
+
+`scripts/surface-frames.mjs` held W through a full lap on each production circuit with seven rivals, using natural animation timestamps at 1600 × 900. No time acceleration or screenshot capture was active. Frame rate limiting and vertical sync were disabled in headless Chromium. FPS measures animation callbacks. A display may present fewer frames. The minimum is the lowest count in a sliding one-second window. The last column counts individual intervals over 16.67 ms.
+
+| Circuit | Road FPS | Air FPS | Water FPS | Lap average | Min 1 s | p99 ms | Worst ms | Over budget |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tokyo | 601.6 | 606.1 | 608.8 | 602.9 | 334 | 3.1 | 18.9 | 1 / 34477 |
+| Rooftop | 605.2 | 656.6 | 738.7 | 629.2 | 370 | 3.1 | 17.7 | 1 / 33081 |
+| Metro | 709.5 | 763.5 | 664.4 | 708.5 | 457 | 2.5 | 13.7 | 0 / 46337 |
+
+The first pass measured 36.2 ms and 36.4 ms road frames in Tokyo and Rooftop. With shader compilation moved into loading, those peaks measured 18.9 ms and 17.7 ms. These are separate runs with live opponent behavior, so the measurements cannot isolate a single cause. Every one-second window cleared 60 callbacks. Across all three laps, 2 of 113,895 intervals exceeded the individual frame budget. Both overruns occurred on road. The longest flight interval was 11.1 ms and the longest underwater interval was 12.8 ms. The strict uninterrupted 60 FPS target was missed.
+
+## Engineering references
+
+The implementation uses [Three.js shader hooks and uniforms](https://threejs.org/docs/pages/ShaderMaterial.html), [mesh instancing](https://threejs.org/docs/pages/InstancedMesh.html) and [renderer compilation](https://threejs.org/docs/pages/WebGLRenderer.html), checked against the [r176 renderer source](https://github.com/mrdoob/three.js/blob/r176/src/renderers/WebGLRenderer.js). The motor bus ramps its low-pass filter to 485 Hz and raises the low shelf 8 dB during immersion using [BiquadFilterNode](https://developer.mozilla.org/en-US/docs/Web/API/BiquadFilterNode) and [AudioParam.setTargetAtTime](https://developer.mozilla.org/en-US/docs/Web/API/AudioParam/setTargetAtTime). The glider uses the speed-squared dependence in the [NASA lift equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/lift-equation/) as an arcade control term. Coefficients were tuned for the route.
+
+---
+
 # Tab 13 verification
 
 25 December 2026. Windows, Node 22.23.2, Chromium 148.0.7778.96 and ANGLE D3D11 on an NVIDIA RTX 5070. This release adds the courses from `ded7a80` and modular foundry from `8ad174a` to the existing Tokyo game.

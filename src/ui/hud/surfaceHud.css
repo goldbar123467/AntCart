@@ -1,0 +1,95 @@
+.flight-dial {
+  --hue: var(--acid);
+  position: fixed;
+  top: 2.3vh;
+  left: 50%;
+  z-index: 6;
+  transform: translateX(-50%) skew(-9deg);
+  pointer-events: none;
+  font: var(--face);
+  text-transform: uppercase;
+  font-size: clamp(17px, 3.1vh, 32px);
+  padding: 0.18em 0.74em 0.28em 0.46em;
+  background: #0a071cf2;
+  color: white;
+  min-width: 7.3em;
+  border-left: 0.16em solid var(--hue);
+  box-shadow: 0.17em 0.15em #0c052574;
+}
+.flight-dial div {
+  display: flex;
+  gap: 0.37em;
+  align-items: center;
+}
+.flight-dial b {
+  font: inherit;
+}
+.flight-dial svg {
+  width: 1.55em;
+  height: 1em;
+  color: var(--hue);
+}
+.flight-dial span {
+  color: var(--hue);
+  margin-left: auto;
+  white-space: nowrap;
+}
+.flight-dial small {
+  display: block;
+  text-align: center;
+  font:
+    700 0.43em "Barlow",
+    sans-serif;
+  color: #e1eaff;
+  letter-spacing: 0.115em;
+  white-space: pre;
+}
+.flight-dial small:not(:empty) {
+  padding: 0.32em 0 0.12em;
+}
+.flight-dial i {
+  position: absolute;
+  height: 0.11em;
+  inset: auto 0 0;
+  background: var(--hue);
+  transform-origin: left;
+}
+body[data-surface="hydro"] .flight-dial {
+  --hue: var(--ice);
+}
+body[data-surface="landed"] .flight-dial {
+  --hue: #ffb835;
+}
+body:not([data-phase="race"]) .flight-dial,
+body.no-hud .flight-dial,
+.flight-dial[hidden] {
+  display: none;
+}
+.touch [data-key="KeyE"],
+.touch [data-key="KeyC"] {
+  display: none;
+}
+body[data-surface="hydro"] .touch [data-key="KeyE"] {
+  display: block;
+  color: var(--ice);
+}
+@media (max-width: 780px) {
+  .flight-dial {
+    top: calc(10px + 7vh);
+    font-size: 16px;
+    left: 55%;
+  }
+  body:not([data-surface="road"]) .combat {
+    top: calc(65px + 7vh);
+  }
+}
+@media (max-height: 510px) {
+  .flight-dial {
+    top: 9px;
+    left: 50%;
+    font-size: 15px;
+  }
+  .flight-dial small {
+    font-size: 0.53em;
+  }
+}

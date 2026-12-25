@@ -1,0 +1,93 @@
+import { readFileSync } from "node:fs";
+import { describe, it, expect } from "vitest";
+import { Battle } from "../src/game/simulation/battle";
+import {
+  readSurfaces,
+  newTraversal,
+  chooseSurface,
+  moveOnSurface,
+  landingBounds,
+  upperHeight,
+} from "../src/game/simulation/surfaces";
+
+describe.each(["tokyo", "roof", "metro"])("%s surface data", (name) => {
+  const data = JSON.parse(readFileSync("public/assets/maps/" + name + "/track_data.json", "utf8"));
+  const plan = readSurfaces(data, name, data.length, data.width);
+  const { flight: f, water: w, highLanding: h } = plan;
+  it("publishes finite engine-space transforms, bounds and matching intervals", () => {
+    expect(data.width).toBeGreaterThanOrEqual(22);
+    expect(data.width).toBeLessThanOrEqual(28);
+    for (const t of [...data.GLIDER_RAMP, ...data.UPDRAFT_RING, ...data.WATER_VOLUME]) {
+      const { position, rotation, size } = t.transform;
+      for (const v of [position, rotation, size, t.bounds.min, t.bounds.max]) {
+        expect(v).toHaveLength(3);
+        expect(v.every(Number.isFinite)).toBe(true);
+      }
+      for (let i = 0; i < 3; i++) {
+        expect(size[i]).toBeGreaterThan(0);
+        expect(position[i]).toBeGreaterThanOrEqual(t.bounds.min[i]);
+        expect(position[i]).toBeLessThanOrEqual(t.bounds.max[i]);
+      }
+    }
+    expect(() => readSurfaces(data, name, data.length + 1, data.width)).toThrow();
+  });
+  it("has one launch, clean touchdown, splash, exit impulse and emergence per lap", () => {
+    const s = newTraversal();
+    let boosts = 0;
+    for (let d = 0; d < data.length; d += 0.5) {
+      chooseSurface(s, plan, d, 0, false, true);
+      moveOnSurface(s, plan, 1 / 60, 0, 30, 0, 0, false);
+      if (s.clearance < 0 || !Number.isFinite(s.clearance)) throw Error("Invalid deck clearance at " + d);
+      if (s.exit) {
+        boosts++;
+        expect(s.motion.jumping).toBe(true);
+      }
+      if (s.motion.landed) expect(s.boost).toBeCloseTo(0.62);
+    }
+    expect([s.flights, s.clean, s.landings, s.dips, s.exits, boosts]).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(s.mode).toBe("road");
+  });
+  it("rejects triggers on another branch, and low approaches clear the overhang", () => {
+    const s = newTraversal();
+    for (const d of [f.start, w.start]) {
+      chooseSurface(s, plan, d, 0, true, true);
+      expect(s.mode).toBe("road");
+    }
+    for (let d = f.start; d < f.end; d += 0.5) {
+      chooseSurface(s, plan, d, h.lane, false, true);
+      moveOnSurface(s, plan, 1 / 60, 0, 21, 0, 1, false);
+    }
+    expect(s.upper).toBe(false);
+    expect(landingBounds(s, plan, 11).max).toBeLessThan(h.lane - h.halfWidth);
+  });
+  it.each([true, false])("reserves the right-hand roof, merging back smoothly. Clean landing %s", (clean) => {
+    const s = newTraversal();
+    for (let d = f.start; d < f.end; d += 0.5) {
+      chooseSurface(s, plan, d, h.lane, false, true);
+      moveOnSurface(s, plan, 1 / 60, 0, 34, 0, clean && d > f.end - 22 ? 0 : -1, false);
+    }
+    expect(s.upperCount).toBe(1);
+    expect(upperHeight(s, plan, f.end)).toBeCloseTo(5.2);
+    expect(upperHeight(s, plan, h.end - 0.01)).toBeCloseTo(0);
+    expect(landingBounds(s, plan, 11).min).toBeGreaterThan(h.lane - h.halfWidth);
+    chooseSurface(s, plan, f.end, h.lane, false, true);
+    moveOnSurface(s, plan, 1 / 60, 0, 34, 0, 0, false);
+    expect(s.boost).toBeCloseTo(clean ? 1.65 : 0);
+  });
+});
+it("separates racers and slicks on different decks and preserves airborne inventory", () => {
+  const b = new Battle([100, 100], 1200, () => {});
+  const [a, r] = b.riders;
+  a.airborne = true;
+  expect(b.fire(0, 2)).toBe(false);
+  a.airborne = false;
+  a.deck = a.lift = 5.2;
+  r.distance = -2;
+  b.fire(0, 2);
+  b.tick(0.01);
+  expect(r.spin).toBe(0);
+  expect(r.push).toBe(0);
+  r.lift = 5.2;
+  b.tick(0.01);
+  expect(r.spin).toBeGreaterThan(0);
+});
