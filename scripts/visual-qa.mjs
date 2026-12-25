@@ -292,7 +292,7 @@ try {
   scenarios.push(
     await runScenario(browser, {
       name: "mobile",
-      viewport: { width: 390, height: 844 },
+      viewport: { width: 844, height: 390 },
       deviceScaleFactor: 2,
       isMobile: true,
       hasTouch: true,

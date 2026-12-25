@@ -199,7 +199,7 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
     const limit = scene.fog instanceof T.Fog ? scene.fog.far : Infinity;
-    const swap = renderer.shadowMap.enabled ? 82 * 82 : 64 * 64;
+    const swap = renderer.shadowMap.enabled ? 82 * 82 : 42 * 42;
     for (let i = 0; i < batches.length; i++) {
       const { bounds, poses, near, low } = batches[i];
       for (let j = 0; j < poses.length; j++) {

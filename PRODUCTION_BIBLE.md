@@ -32,3 +32,11 @@ Use a 60 Hz fixed simulation step. One world unit is a metre. Roads measure 24, 
 ## Release gate
 
 Inspect both Blender camera angles and preserve wheel, steering and upper-body pivots. Validate the GLBs and check the actual game from the grid, bank, crossover and both sides of the split. Confirm a parked kart cannot be pushed through checkpoints. Capture timeout, full finishes, retry, mobile and desktop layouts. Measure real frame intervals separately from simulations that advance multiple ticks per frame. Keep the game a static Vite build.
+
+## Pocket edition
+
+Give both thumbs room outside the racing line. Lime is the primary drift control, cyan fires an item and lilac marks the smaller actions. Keep all actions at least 20 CSS pixels from the screen edges. On a short landscape screen, split the lift controls into rider and chassis pages. Keep the active model visible while switching.
+
+Keep the black outlines, violet shadow shapes and hard cyan edge on every preset. Use the baked, reversed ink faces in the same batch as the moving parts they outline. Reduce resolution on the 3D scene and its half-size glow target independently of the HUD. Change distant detail and shadows before changing the near driver. Keep the center of the frame clear for the flight rings and train.
+
+Use F3 or Live stats while checking a route. Count all passes together, including the sun shadow and final composite. Inspect the actual composed frame after a rotation or graphics change. The WebGL buffer can contain valid color even if the browser only presents the HTML layer.

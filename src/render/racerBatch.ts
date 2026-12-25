@@ -38,7 +38,9 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
   const count = sources.reduce((total, part) => total + part.mesh.geometry.attributes.position.count, 0);
   const elements = sources.reduce((total, part) => total + indexCount(part.mesh), 0);
   const geometry = new T.BufferGeometry();
-  const position = new T.BufferAttribute(new Float32Array(count * 3), 3);
+  // Local joint positions fit in a few metres. Binary16 vertex storage keeps
+  // sub-millimetre precision near the torso and leaves world matrices highp.
+  const position = new T.Float16BufferAttribute(count * 3, 3);
   const normal = new T.BufferAttribute(new Int8Array(count * 3), 3, true);
   const uv = new T.BufferAttribute(new Uint16Array(count * 2), 2, true);
   // Keep near-black ink distinct on static items. Racers carry their dark

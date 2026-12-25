@@ -1,0 +1,424 @@
+/* The HUD is laid out in CSS pixels, independent of render resolution. */
+:root {
+  --tl: max(22px, calc(env(safe-area-inset-left, 0px) + 12px));
+  --tr: max(22px, calc(env(safe-area-inset-right, 0px) + 12px));
+  --tt: max(22px, calc(env(safe-area-inset-top, 0px) + 8px));
+  --tb: max(22px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+}
+html,
+body {
+  overscroll-behavior-y: contain;
+}
+#app canvas,
+.overlay,
+.arcade-hud,
+.pad,
+.pad *,
+body[data-phase="race"] {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
+}
+.pad,
+.rotate-notice {
+  display: none;
+}
+.live-meters {
+  position: fixed;
+  z-index: 35;
+  top: calc(var(--tt) + 60px);
+  left: var(--tl);
+  background: #0b0a1de8;
+  color: #caff12;
+  border-left: 3px solid #52f6ff;
+  font:
+    700 12px/1.25 Consolas,
+    monospace;
+  padding: 6px 9px;
+  white-space: pre;
+  pointer-events: none;
+}
+body .overlay .pit {
+  right: calc(var(--tr) + 4px);
+  top: var(--tt);
+  width: 50px;
+  height: 50px;
+  touch-action: none;
+}
+.ac-screen .tier-choice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 5px 6px;
+  border-bottom: 1px solid #53456c;
+  gap: 1rem;
+  color: var(--ice);
+  font: var(--face);
+  font-size: 21px;
+  text-transform: uppercase;
+}
+.tier-choice select {
+  background: #25213f;
+  color: white;
+  font: inherit;
+  font-size: 18px;
+  text-transform: uppercase;
+  border: 1px solid #716485;
+  border-radius: 4px;
+  padding: 3px 8px;
+  min-width: 155px;
+  min-height: 40px;
+}
+body .ac-pause .ac-options-panel__toggles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 20px;
+  row-gap: 2px;
+}
+.ac-pause .ac-options-toggle__label {
+  cursor: pointer;
+  flex-wrap: nowrap;
+  font-size: 16px;
+}
+.ac-pause .ac-options-toggle__switch {
+  flex-shrink: 0;
+}
+@media (pointer: coarse) {
+  .overlay .pad {
+    display: block;
+    --button: clamp(78px, 23vh, 114px);
+    --base: clamp(54px, 14vh, 72px);
+  }
+  .pad .stick-zone {
+    position: fixed;
+    inset: var(--tt) 50% var(--tb) var(--tl);
+    pointer-events: auto;
+  }
+  .pad-origin,
+  .ghost-pad {
+    pointer-events: none;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    width: calc(2 * var(--travel));
+    height: calc(2 * var(--travel));
+    border: 2px solid #9cfaffaa;
+    box-shadow: inset 0 0 0 5px #0c0b1e69;
+    background: #0c0c2a66;
+  }
+  .pad-origin[hidden] {
+    display: none;
+  }
+  .pad-origin {
+    position: absolute;
+    transform: translate(-50%, -50%);
+  }
+  .pad .ghost-pad {
+    --travel: clamp(45px, 13vh, 62px);
+    position: absolute;
+    bottom: 4px;
+    left: 4vw;
+    opacity: 0.83;
+  }
+  .pad .ghost-pad b {
+    position: absolute;
+    left: 8%;
+    color: #dbf9ff;
+    font-size: 10px;
+  }
+  .pad .ghost-pad b:last-of-type {
+    left: auto;
+    right: 8%;
+  }
+  .stick-zone.pressed .ghost-pad {
+    opacity: 0;
+  }
+  .pad-origin i,
+  .ghost-pad i {
+    width: 45%;
+    height: 45%;
+    border-radius: 50%;
+    background: #0c0922d4;
+    border: 3px solid #eee8ffcc;
+    box-shadow: 0 0 0 2px #170832;
+  }
+  .pad-origin i {
+    background: #61fff1bd;
+    border-color: white;
+    will-change: transform;
+  }
+  .overlay .pad button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: auto;
+    min-height: 50px;
+    min-width: 50px;
+    position: fixed;
+    bottom: var(--tb);
+    right: var(--tr);
+    border-radius: 50%;
+    width: var(--base);
+    height: var(--base);
+    font-size: clamp(15px, 4vh, 19px);
+    line-height: 1;
+    font-weight: 900;
+    background: #0b0729e3;
+    border: 2px solid #dcdfffba;
+    box-shadow:
+      inset 0 0 0 3px #16132b,
+      0 3px #060319a8;
+    transition: transform 0.065s ease-out;
+  }
+  .pad button span {
+    font:
+      700 10px/1 Barlow,
+      sans-serif;
+    letter-spacing: 0.12em;
+  }
+  .overlay .pad [data-pad="drift"] {
+    background: #caff1b;
+    color: #130e29;
+    font-size: clamp(20px, 5.6vh, 27px);
+    border: 2px solid #fff;
+    width: var(--button);
+    height: var(--button);
+    bottom: calc(var(--tb) + 7px);
+    right: calc(var(--tr) + var(--base) + 12px);
+  }
+  .overlay .pad [data-pad="item"] {
+    bottom: calc(var(--tb) + var(--button) + 12px);
+    right: var(--tr);
+    width: calc(var(--base) + 10px);
+    height: calc(var(--base) + 10px);
+    border: 2px solid #7df5ff;
+    background: #1c143aee;
+    color: var(--ice);
+    font-size: 19px;
+  }
+  .overlay .pad [data-pad="cycle"] {
+    width: 50px;
+    height: 50px;
+    font-size: 14px;
+    bottom: calc(var(--tb) + var(--button) + 24px);
+    right: calc(var(--tr) + var(--base) + 20px);
+  }
+  .overlay .pad [data-pad="gas"] {
+    display: none;
+    right: calc(var(--tr) + var(--base) + var(--button) + 24px);
+    background: #caff1b;
+    color: #140926;
+  }
+  .overlay.manual .pad [data-pad="gas"] {
+    display: flex;
+  }
+  .pad .split,
+  .arrows .stick-zone {
+    display: none;
+  }
+  .arrows .split {
+    display: flex;
+    position: fixed;
+    gap: 10px;
+    left: var(--tl);
+    bottom: var(--tb);
+    pointer-events: auto;
+  }
+  .overlay .split button {
+    position: static;
+    width: clamp(60px, 10vw, 92px);
+    height: clamp(70px, 20vh, 105px);
+    border-radius: 17px;
+  }
+  .overlay .pad button.pressed,
+  .overlay .pit:active {
+    transform: scale(0.91);
+    background: white;
+    border-color: white;
+    color: #140928;
+    box-shadow: 0 0 17px #65ffff;
+  }
+  .ac-screen button,
+  .hangar button,
+  .ac-pause .ac-options-toggle__label,
+  .tier-choice select {
+    min-height: 48px;
+    min-width: 48px;
+    touch-action: manipulation;
+  }
+  body .ac-pause .ac-pause__card {
+    max-height: calc(100dvh - var(--tb) - var(--tt));
+    width: min(680px, calc(100vw - var(--tl) - var(--tr)));
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  body .ac-pause .ac-pause__buttons {
+    position: sticky;
+    bottom: -1px;
+    background: #100c26;
+    z-index: 2;
+    padding: 5px 0;
+  }
+  body .ac-pause .ac-options-panel {
+    padding: 6px;
+  }
+  body .mini-map {
+    top: calc(var(--tt) + 64px);
+    bottom: auto;
+    left: var(--tl);
+    width: clamp(68px, 16vh, 120px);
+    height: clamp(68px, 16vh, 120px);
+  }
+  body .speed-gauge {
+    right: calc(var(--tr) + 68px);
+    top: var(--tt);
+    bottom: auto;
+    width: 86px;
+  }
+  /* A long achievement message used to hide the speedometer for four seconds.
+     Only show the earned title in the space below it while driving. */
+  body[data-phase="race"] .ac-toast {
+    top: calc(var(--tt) + 72px);
+    right: var(--tr);
+    scale: 1;
+    padding: 4px 8px;
+    max-width: min(28vw, 200px);
+    gap: 3px;
+    font-size: 14px;
+    align-items: center;
+  }
+  body[data-phase="race"] .ac-toast__icon {
+    width: 18px;
+    height: 19px;
+    font-size: 16px;
+  }
+  body[data-phase="race"] .ac-toast__desc,
+  body[data-phase="race"] .ac-toast__eyebrow {
+    display: none;
+  }
+  body[data-phase="race"] .ac-toast__body {
+    min-width: 0;
+  }
+  body[data-phase="race"] .ac-toast__title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  body .overlay .charge {
+    bottom: var(--tb);
+    width: 22vw;
+  }
+  .live-meters {
+    top: calc(var(--tt) + 69px);
+    left: calc(var(--tl) + clamp(68px, 16vh, 120px) + 6px);
+    font-size: 10px;
+  }
+  body .flight-dial {
+    top: var(--tt);
+    left: 50%;
+    font-size: clamp(14px, 4vh, 19px);
+  }
+  body .combat {
+    top: calc(var(--tt) + 57px) !important;
+  }
+}
+@media (pointer: coarse) and (max-height: 520px) {
+  body .ac-pause .ac-pause__card {
+    display: grid;
+    grid-template-columns: 1fr 148px;
+    column-gap: 14px;
+    padding: 10px 12px;
+    align-items: start;
+  }
+  .ac-pause .ac-pause__eyebrow,
+  .ac-pause .keys,
+  .ac-pause .ac-pause__title {
+    display: none;
+  }
+  .ac-pause .ac-options-panel {
+    grid-column: 1;
+    min-width: 0;
+  }
+  body .ac-pause .ac-pause__buttons {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+  body .ac-pause .ac-pause__buttons .ac-btn {
+    padding: 4px;
+    font-size: 18px;
+    width: 100%;
+    margin: 0;
+    min-width: 0;
+  }
+  .ac-pause .ac-options-toggle__label {
+    font-size: 14px;
+  }
+  body .ac-pause .ac-options-panel__toggles {
+    column-gap: 12px;
+  }
+  body .ac-pause .ac-options-toggle {
+    padding: 0;
+  }
+  body .mini-map {
+    top: calc(var(--tt) + 76px);
+    left: var(--tl);
+  }
+}
+@media (pointer: coarse) and (min-height: 501px) and (min-width: 676px) {
+  body[data-phase="race"] .ac-toast {
+    top: calc(var(--tt) + 108px);
+  }
+  body .mini-map,
+  body .live-meters {
+    top: calc(var(--tt) + 110px);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  body[data-phase="race"] .overlay {
+    z-index: 80;
+  }
+  .overlay .rotate-notice {
+    display: flex;
+    position: fixed;
+    inset: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+    pointer-events: auto;
+    background: repeating-linear-gradient(-42deg, #13112af8 0 9px, #15142efa 9px 18px);
+    color: #eae6ff;
+  }
+  .rotate-notice b {
+    font: var(--face);
+    font-size: clamp(25px, 8vw, 38px);
+    color: var(--acid);
+  }
+  .rotate-notice small {
+    font:
+      700 15px Barlow,
+      sans-serif;
+    text-align: center;
+    padding: 0 34px;
+  }
+  .rotate-notice svg {
+    color: var(--ice);
+  }
+  .live-meters {
+    display: none;
+  }
+  .ac-pause .ac-options-panel__toggles {
+    grid-template-columns: 1fr !important;
+  }
+}

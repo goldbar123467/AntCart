@@ -30,6 +30,8 @@ const mime = {
   ".mp3": "audio/mpeg",
   ".webp": "image/webp",
   ".png": "image/png",
+  ".wasm": "application/wasm",
+  ".ktx2": "image/ktx2",
   ".txt": "text/plain",
 };
 const server = createServer((req, res) => {

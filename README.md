@@ -1,4 +1,4 @@
-# AntCarts | Tab 13
+# AntCarts | Pocket edition
 
 After the last train, Tick flips over a soda can and opens his four-arm welding shop. Pick a driver and a salvaged kart at **Tab 13**, choose a circuit and class, then take on seven rivals. Quick Race uses the current setup. A race lasts three laps, with 215 seconds on the clock.
 
@@ -14,12 +14,21 @@ The separate Windows release ZIP includes the compiled game. Extract it, run `Pl
 | A, D / Left, Right | Steer or bank the glider |
 | S / Down | Brake, reverse or dive in flight |
 | Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
-| E | Hop on road or underwater |
+| E | Hop on road or underwater. Perform a trick at launch. |
 | Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
 | Esc / R | Pause / restart |
-| Touch | Use the on-screen steering, gas, brake, drift and item buttons. Lift and Dive appear at takeoff. Hop appears underwater. |
+| Touch | Turn the device sideways. Place your left thumb anywhere in the steering zone and drag from that point. Gas is automatic. |
+| Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
+| Touch flight | Move your left thumb vertically to pitch. Tap Trick on the ramp or in the first half of a glide. |
+| F3 | Toggle frame statistics on desktop. |
+
+## Controls and graphics
+
+Pause or open Settings for Graphics, Live stats, Auto-accelerate, Split arrows and Haptics. The stick has a 13.5% deadzone and 65 to 80 CSS pixels of travel. With arrows, drag vertically on a direction to adjust glider pitch. Turning a touch display upright during a race suspends the race clock. Rotate back to continue. Unsupported vibration or audio is skipped.
+
+Auto chooses from High, Medium and Low. High draws real-time shadows. Medium and Low stamp contact shadows under the grid. Low limits density to 1, Medium to 1.25 on touch or 1.5 on desktop, and High to 1.5 on touch or 2 on desktop. A two-second window under 45 FPS lowers resolution one step down to 75%. Eight seconds above 57 FPS raises it a step. The HTML instruments remain at display resolution.
 
 Road markings are functional. Cyan question marks give items. Yellow C marks pay credits. Lime chevrons give speed. The pink and cyan lights on the barriers trace the racing surface. Avoid striped bollards. Finish before the clock expires to collect a result bonus. A standings entry in metres shows the remaining gap when you crossed the line. Shop purchases and class-specific circuit records are stored in this browser at this origin.
 
@@ -78,14 +87,18 @@ blender --background --factory-startup --python scripts/map-landmarks.py -- buil
 npx gltf-transform meshopt build/salvage.glb public/assets/props/salvage.glb --level high
 npx gltf-transform meshopt build/roof.glb public/assets/maps/roof.glb --level high
 npx gltf-transform meshopt build/metro.glb public/assets/maps/metro.glb --level high
-npx gltf-transform meshopt build/foundry.glb public/assets/karts/foundry.glb --level high
+node -e "require('fs').mkdirSync('build/packed',{recursive:true})"
+npx gltf-transform meshopt build/foundry.glb build/packed/foundry.glb --level high
+node scripts/pack-racers.mjs build/packed basisu build/atlas
 npx gltf-transform meshopt build/alley.glb public/assets/props/alley.glb --level high
 npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level high
 ```
 
+The final packing step uses Basis Universal 1.16.3 and the Sharp dependency of the glTF tooling. It expects a fresh Meshopt export with six 512 px PNGs, and moves their artwork to two external KTX2 atlases for the runtime racer shader. The standalone legacy roadster can also be packed by placing its original Meshopt export next to the foundry. Dynamic signs and event surfaces are painted in the browser. Basis transcoder files come from the installed Three.js package. The server should serve `.wasm` as `application/wasm` and `.ktx2` as `image/ktx2`.
+
 ## Quality checks
 
-Run `npm run check`, install Chromium once with `npx playwright install chromium`, and start the dev server. In a second terminal run the following. Use `ANTCARTS_URL` to override the local address. The browser scripts use Chromium with D3D11 on Windows.
+Run `npm run check`, install the browsers once with `npx playwright install chromium webkit`, and start the dev server. In a second terminal run the following. Use `ANTCARTS_URL` to override the local address. The browser scripts use Chromium with D3D11 on Windows.
 
 ```powershell
 npm run qa:visual
@@ -99,6 +112,9 @@ Remove-Item Env:MOBILE
 # Run on an idle machine. Use the production preview URL for timings.
 $env:ANTCARTS_URL='http://127.0.0.1:4175/'
 node scripts/surface-frames.mjs
+node scripts/device-qa.mjs after
+node scripts/touch-qa.mjs
+node scripts/route-memory.mjs
 Remove-Item Env:ANTCARTS_URL
 node scripts/overdrive-qa.mjs
 $env:ONLY='fork'
@@ -114,6 +130,6 @@ $env:UNCAPPED='1'
 node scripts/frame-qa.mjs
 ```
 
-Screenshots and raw reports are in `test-results/`. The two frame tests measure real time. The Overdrive, surface screenshot, track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
+Screenshots and raw reports are in `test-results/`. The frame and device tests measure real time. Set CHANNEL to chrome to repeat the Chromium tests with an installed Chrome. The device harness measures browser animation callbacks, JS heap, backing storage and independent WebGL draws with desktop hardware. The Overdrive, surface screenshot, track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
 
 Read [Production direction](PRODUCTION_BIBLE.md) and [verification notes](QA.md) for design decisions and evidence.

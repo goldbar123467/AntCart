@@ -1,11 +1,28 @@
+import { installPad } from "./touch";
+import type { graphics, Preset } from "../render/quality";
+import "./touch.css";
 interface Options {
-  key: (code: string, down: boolean) => void;
   pause: () => void;
   use: () => void;
   cycle: () => void;
-  quality: (value: boolean) => void;
+  hop: () => void;
+  graphics: ReturnType<typeof graphics>;
   music: (value: boolean) => void;
   hint: () => void;
+}
+function read(key: string, fallback: string) {
+  try {
+    return localStorage.getItem("antcarts:" + key) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+function write(key: string, value: string) {
+  try {
+    localStorage.setItem("antcarts:" + key, value);
+  } catch {
+    /* private browsing */
+  }
 }
 export function installControls(o: Options) {
   const layer = document.createElement("div");
@@ -13,63 +30,114 @@ export function installControls(o: Options) {
   layer.innerHTML = `
     <button class="pit" aria-label="Pause">Ⅱ</button>
     <span class="count-in"></span><div class="charge"><i></i><b></b></div>
-    <div class="touch"><div><button data-key="KeyA" aria-label="Left">◀</button><button data-key="KeyD" aria-label="Right">▶</button>
-      <button data-key="ShiftLeft">DRIFT</button></div>
-      <div><button data-key="KeyE">HOP</button><button data-key="KeyS">BRAKE</button><button data-key="KeyW">GAS</button></div>
-    </div><div class="touch-items"><button>SWAP</button><button>USE</button></div>`;
+    <div class="pad">
+     <div data-pad="stick" class="stick-zone" aria-label="Steering and glider pitch"><div class="ghost-pad"><b>◀</b><i></i><b>▶</b></div></div>
+     <div hidden class="pad-origin"><i></i></div>
+     <div class="split"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button></div>
+     <button data-pad="item"><strong>ITEM</strong><span>FIRE</span></button>
+     <button data-pad="cycle" aria-label="Next item">SWAP</button>
+     <button data-pad="drift"><strong>DRIFT</strong><span>HOP</span></button>
+     <button data-pad="gas">GAS</button>
+     <button data-pad="brake"><strong>BRAKE</strong><span>REV</span></button>
+    </div>
+    <div class="rotate-notice"><svg width="80" height="70" viewBox="0 0 80 70" fill="none" stroke="currentColor" stroke-width="4"><rect x="8" y="22" width="62" height="35" rx="6"/><path d="M17 35v9M55 16Q48 4 31 7l-5 3M33 1l-8 9 11 4"/></svg><b>ROTATE TO LANDSCAPE</b><small>Your race will resume when you turn your device.</small></div>`;
   document.body.append(layer);
-  layer.querySelector(".pit")!.addEventListener("click", o.pause);
-  layer
-    .querySelectorAll(".touch-items button")
-    .forEach((btn, i) => btn.addEventListener("click", i ? o.use : o.cycle));
-  layer.querySelectorAll<HTMLButtonElement>("[data-key]").forEach((btn) => {
-    btn.addEventListener("pointerdown", (e) => {
-      e.preventDefault();
-      btn.setPointerCapture(e.pointerId);
-      o.key(btn.dataset.key!, true);
-      o.hint();
-    });
-    btn.addEventListener("lostpointercapture", () => o.key(btn.dataset.key!, false));
-    btn.oncontextmenu = (e) => e.preventDefault();
+  const pit = layer.querySelector<HTMLButtonElement>(".pit")!;
+  pit.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    o.pause();
   });
+  pit.addEventListener("click", (e) => {
+    if (e.detail === 0) o.pause();
+  });
+  const { pad, clear } = installPad(
+    layer,
+    (kind) => {
+      if (kind === "drift") o.hop();
+      if (kind === "item") o.use();
+      if (kind === "cycle") o.cycle();
+    },
+    o.hint,
+  );
+  const coarse = matchMedia("(pointer:coarse)");
+  const portrait = matchMedia("(pointer:coarse) and (orientation:portrait)");
   const panel = document.querySelector(".ac-options-panel__toggles")!;
-  for (const [key, label, set] of [
-    ["music", "Music", o.music],
-    ["quality", "Dynamic shadows", o.quality],
-  ] as const) {
+  let auto = true,
+    haptic = true;
+  const { graphics: g } = o;
+  function toggle(key: string, label: string, initial: boolean, set: (v: boolean) => void) {
     const row = panel.firstElementChild!.cloneNode(true) as HTMLElement;
-    const input = row.querySelector("input")!;
-    const text = row.querySelector("label")!;
+    const input = row.querySelector("input")!,
+      text = row.querySelector("label")!;
     text.firstChild!.nodeValue = label;
     text.htmlFor = input.id = "opt-" + key;
     input.dataset.setting = key;
-    let on = true;
-    try {
-      on = localStorage.getItem("antcarts:" + key) !== "off";
-    } catch {
-      /* private storage */
-    }
-    input.checked = on;
+    input.checked = read(key, initial ? "on" : "off") === "on";
     input.addEventListener("change", () => {
+      write(key, input.checked ? "on" : "off");
       set(input.checked);
-      try {
-        localStorage.setItem("antcarts:" + key, input.checked ? "on" : "off");
-      } catch {
-        /* session only */
-      }
     });
     panel.append(row);
-    set(on);
+    set(input.checked);
+    return input;
   }
   panel.querySelector("label")!.firstChild!.nodeValue = "Sound effects";
+  toggle("music", "Music", true, o.music);
+  toggle("auto", "Auto-accelerate", true, (v) => {
+    auto = v;
+    layer.classList.toggle("manual", !v);
+  });
+  toggle("arrows", "Split arrows", false, (v) => {
+    clear();
+    layer.classList.toggle("arrows", v);
+  });
+  toggle("haptics", "Haptics", true, (v) => (haptic = v));
+  const debug = toggle("meters", "Live stats", false, g.show);
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "F3" && !e.repeat) {
+      e.preventDefault();
+      debug.click();
+    }
+  });
+  const quality = document.createElement("label");
+  quality.className = "tier-choice";
+  quality.innerHTML =
+    '<span>Graphics</span><select aria-label="Graphics"><option value="auto">Auto · ' +
+    g.auto +
+    '</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select>';
+  const select = quality.querySelector("select")!;
+  select.value = read("graphics", "auto");
+  if (!select.value) select.value = "auto";
+  select.onchange = () => {
+    write("graphics", select.value);
+    g.change(select.value as Preset);
+  };
+  panel.parentElement!.prepend(quality);
+  g.change(select.value as Preset);
   const help = document.createElement("div");
   help.className = "keys";
-  help.innerHTML =
-    "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Hold through a turn, release when green for turbo.<br><b>↑ / ↓</b> Lift or dive in flight · <b>E</b> Hop<br><b>SPACE</b> Use · <b>Q</b> Cycle · <b>R</b> Restart · <b>ESC</b> Pause";
+  help.innerHTML = coarse.matches
+    ? "<b>LEFT THUMB</b> Steer · Slide up or down in flight to change pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
+    : "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Drift · <b>↑ / ↓</b> Pitch · <b>E</b> Hop / Trick<br><b>SPACE</b> Fire · <b>Q</b> Swap · <b>R</b> Restart · <b>ESC</b> Pause · <b>F3</b> Stats";
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;
+  function pulse(ms: number) {
+    if (
+      haptic &&
+      coarse.matches &&
+      document.visibilityState === "visible" &&
+      typeof navigator.vibrate === "function"
+    )
+      navigator.vibrate(ms);
+  }
   return {
+    pad,
+    clear,
+    pulse,
+    auto: () => coarse.matches && auto,
+    portrait: () => portrait.matches,
     frame(
       count: number,
       charge: number,

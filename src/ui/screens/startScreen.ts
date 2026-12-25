@@ -10,7 +10,7 @@ export function createStartScreen(opts: StartScreenOptions) {
   const el = document.createElement("div");
   el.className = "ac-screen ac-start";
   el.innerHTML = `<div class="launch">
-    <div class="wordmark"><img src="/assets/logo.png" alt="AntCarts"><span>NIGHT RUN</span></div>
+    <div class="wordmark"><img src="/assets/logo.webp" alt="AntCarts"><span>NIGHT RUN</span></div>
     <nav aria-label="Main menu">
       <button class="go" data-action="start">Quick race <i>››</i></button>
       <button data-action="circuit">Tab 13 · Garage <i>›</i></button>

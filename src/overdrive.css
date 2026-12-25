@@ -382,28 +382,6 @@ body:not([data-phase="race"]) :is(.arcade-hud, .mini-map, .speed-gauge, .overlay
 .needle {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .overlay.boosting::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: repeating-conic-gradient(
-      from 25deg at 50% 44%,
-      transparent 0 3deg,
-      #b2feff8a 3.1deg 3.3deg,
-      transparent 3.4deg 8deg,
-      #b7ffffa1 8deg 8.6deg,
-      transparent 8.7deg 13.1deg
-    );
-    mask-image: radial-gradient(ellipse, transparent 55%, black);
-    animation: warp 0.23s steps(3) infinite;
-  }
-  @keyframes warp {
-    to {
-      transform: scale(1.14);
-    }
-  }
-}
 /* Pit lane */
 .ac-screen:not(.ac-start) > [class$="__backdrop"] {
   background: #0c0426a6;
@@ -701,99 +679,7 @@ body[data-from="menu"] .ac-pause [data-action="quit"] {
     padding: 10px 12px;
   }
 }
-@media (pointer: coarse) {
-  .touch,
-  .touch-items {
-    visibility: visible;
-    display: flex;
-    position: absolute;
-    gap: 7px;
-  }
-  .touch {
-    bottom: calc(14px + env(safe-area-inset-bottom));
-    left: 3%;
-    right: 3%;
-    justify-content: space-between;
-  }
-  body:not([data-phase="race"]) :is(.touch, .touch-items) {
-    visibility: hidden;
-  }
-  .touch div {
-    display: flex;
-    gap: 5px;
-  }
-  .touch button,
-  .touch-items button {
-    touch-action: none;
-    font-size: 16px;
-    min-width: clamp(47px, 14vw, 78px);
-    height: clamp(51px, 9vh, 78px);
-    background: #100923db;
-    border: 1px solid #aca3d0;
-    border-radius: 9px;
-  }
-  .touch button[data-key="KeyW"] {
-    background: var(--acid);
-    color: var(--ink);
-  }
-  .touch button:active,
-  .touch-items button:active {
-    background: var(--ice);
-    color: var(--ink);
-  }
-  .touch-items {
-    right: 12px;
-    bottom: calc(13vh + 18px);
-  }
-  .touch-items button {
-    height: 41px;
-    min-width: 46px;
-    font-size: 14px;
-  }
-  .mini-map {
-    bottom: calc(12vh + 18px);
-    width: 97px;
-    height: 96px;
-  }
-  .speed-gauge {
-    bottom: calc(13vh + 75px);
-    width: 84px;
-  }
-  .speed-value {
-    font-size: 40px;
-  }
-  .speed-unit {
-    font-size: 14px;
-  }
-  .charge {
-    bottom: 18vh;
-    width: 26vw;
-  }
-  .charge b {
-    font-size: 15px;
-  }
-  .controls {
-    display: none;
-  }
-}
-@media (pointer: coarse) and (max-height: 500px) {
-  .speed-gauge {
-    top: 63px;
-    right: 10px;
-    bottom: auto;
-  }
-  .mini-map {
-    bottom: 71px;
-    width: 76px;
-    height: 76px;
-  }
-  .touch-items {
-    bottom: 79px;
-  }
-  .charge {
-    bottom: 5%;
-  }
-}
+@media (pointer: coarse){ .controls { display:none } }
 @media (prefers-reduced-motion: reduce) {
   * {
     animation: none !important;

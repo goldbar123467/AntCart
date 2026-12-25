@@ -65,14 +65,6 @@ body.no-hud .flight-dial,
 .flight-dial[hidden] {
   display: none;
 }
-.touch [data-key="KeyE"],
-.touch [data-key="KeyC"] {
-  display: none;
-}
-body[data-surface="hydro"] .touch [data-key="KeyE"] {
-  display: block;
-  color: var(--ice);
-}
 @media (max-width: 780px) {
   .flight-dial {
     top: calc(10px + 7vh);

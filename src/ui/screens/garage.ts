@@ -1,8 +1,9 @@
+import { releaseGraph } from "../../render/dispose";
 import * as THREE from "three";
 import { drivers, chassis, circuits, tune, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
 import { loadInventory } from "../../game/economy/inventory";
-import { createRacer, animateRacer, equipRacer } from "../../render/karts";
+import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../render/karts";
 import "./garage.css";
 
 export type Setup = Build & { track: string; mode: string };
@@ -71,8 +72,9 @@ export function createGarage(
       )
       .join("");
   el.innerHTML = `
- <div class="g-left">
+ <div class="g-left" data-page="driver">
    <header><button data-exit aria-label="Back to title">‹</button><h1>Tab 13</h1><span class="g-mark">CHOP<br>SHOP</span></header>
+   <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver</button><button data-pagepick="kart" aria-pressed="false">02 / Chassis</button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
    <h2>02 &nbsp; / &nbsp; Chassis</h2>${options("kart", chassis)}
  </div>
@@ -89,13 +91,17 @@ export function createGarage(
   const sun = new THREE.DirectionalLight(0xffeedb, 2.2);
   sun.position.set(4, 7, -5);
   const stand = new THREE.Group();
-  stand.add(podium());
+  function setupStand() {
+    stand.add(podium());
+  }
   stage.add(stand, sun, new THREE.HemisphereLight(0xfff2fa, 0x954dda, 0.9));
   let model: THREE.Group | undefined,
     angle = -0.79,
     drag = 0,
     hold = 0;
-  const cache = new Map<number, THREE.Group>();
+  let currentId = -1;
+  const left = el.querySelector<HTMLElement>(".g-left")!;
+  const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
   function update() {
     for (const key of ["driver", "kart", "track", "mode"] as const)
       el.querySelectorAll<HTMLElement>("[data-" + key + "]").forEach((b) => {
@@ -112,21 +118,25 @@ export function createGarage(
       (b, i) => (b.style.width = (100 * values[i]).toFixed(1) + "%"),
     );
     const id = setup.driver * chassis.length + setup.kart;
-    const next = cache.get(id) ?? createRacer(kit, undefined, setup.driver, setup.kart);
-    if (next !== model) {
-      model?.removeFromParent();
-      model = next;
-      cache.set(id, next);
-      stand.add(next);
+    if (id !== currentId || !model) {
+      if (model) disposeRacer(model);
+      currentId = id;
+      model = createRacer(kit, undefined, setup.driver, setup.kart);
+      stand.add(model);
       angle = -0.79;
       hold = 1;
     }
-    equipRacer(next, loadInventory().equippedCosmetic);
+    equipRacer(model, loadInventory().equippedCosmetic);
   }
   el.addEventListener("click", (ev) => {
     const button = (ev.target as Element).closest("button");
     if (!button) return;
     const d = button.dataset;
+    if (d.pagepick) {
+      left.dataset.page = d.pagepick;
+      pageBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pagepick === d.pagepick)));
+      return;
+    }
     if ("exit" in d) return back();
     if ("launch" in d) return start({ ...setup });
     if (d.driver) setup.driver = +d.driver;
@@ -157,6 +167,7 @@ export function createGarage(
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   function render(renderer: THREE.WebGLRenderer, dt: number) {
     if (!hub) {
+      setupStand();
       stage.background = new THREE.Color(0x170c27);
       hub = tab13(stage, kit, stand, reward);
     }
@@ -177,5 +188,16 @@ export function createGarage(
     lens.setViewOffset(w, h, (w - box.width) / 2 - box.x, (h - box.height) / 2 - box.y, w, h);
     renderer.render(stage, lens);
   }
-  return { el, update, render };
+  function release() {
+    if (model) disposeRacer(model);
+    releaseGraph(stage, kit.userData.racerAtlas);
+    stand.clear();
+    for (const n of stage.children.slice())
+      if (n !== stand && !(n instanceof THREE.Light)) n.removeFromParent();
+    model = undefined;
+    currentId = -1;
+    hub = undefined;
+    stand.position.set(0, 0, 0);
+  }
+  return { el, update, render, release };
 }

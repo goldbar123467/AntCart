@@ -62,7 +62,7 @@ export function comicPanels(scene: T.Scene, reduced: boolean) {
     b.setProperty("--roll", kick.toFixed(1) + "deg");
     b.setProperty("--squash", (1 - impact * 0.22 + Math.min(0.08, boost * 0.08)).toFixed(2));
     page.classList.toggle("stamp", ticks > 0);
-    page.classList.toggle("streak", boost > 1.18);
+
     if (ticks > 0) ticks--;
     sprite.visible = life > 0;
     if (life > 0) {

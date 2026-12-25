@@ -6,10 +6,11 @@ import { createMechanic, animateMechanic } from "./karts";
 // leaving the metal, pull tab and folded lips as physical pieces.
 function print() {
   const canvas = document.createElement("canvas");
-  canvas.width = 1536;
-  canvas.height = 512;
+  const mobile=matchMedia("(pointer:coarse)").matches
+  canvas.width=mobile?1023:1536
+  canvas.height=mobile?341:512
   const c = canvas.getContext("2d")!;
-  c.scale(0.5, 0.5);
+  c.scale(canvas.width/3072,canvas.height/1024);
   c.fillStyle = "#ff4863";
   c.fillRect(0, 0, 3072, 1024);
   c.fillStyle = "#b00d40";

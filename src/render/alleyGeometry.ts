@@ -11,6 +11,7 @@ export function pose(x: number, y: number, z: number, yaw = 0) {
 
 /** Collapse the Blender primitives per prop. The zero normal denotes a self-lit surface. */
 export class Batch {
+  constructor(private readonly distant = false) {}
   private positions: number[] = [];
   private normals: number[] = [];
   private colors: number[] = [];
@@ -34,6 +35,9 @@ export class Batch {
       this.indices.push(offset + (g.index ? g.index.getX(i) : i));
   }
   box(color: number, x: number, y: number, z: number, w: number, h: number, d: number, lit = false) {
+    // A distant apartment keeps its bays, panes, stairs and projecting signs.
+    // Drop thin pipes, slats and railing pickets under half a metre wide.
+    if (this.distant && Number(w < 0.52) + Number(h < 0.52) + Number(d < 0.52) >= 2) return;
     this.append(cube, new T.Matrix4().makeScale(w, h, d).setPosition(x, y, z), new T.Color(color), lit);
   }
   // A single outward-facing quad instead of a twelve-triangle box for a light pane.
@@ -108,8 +112,8 @@ export function ink() {
 }
 
 /** A 20 m wide, 14 m deep tenement with the storefront along local +Z. */
-export function tenement(style: number) {
-  const block = new Batch();
+export function tenement(style: number, distant = false) {
+  const block = new Batch(distant);
   const rand = mulberry32(style * 417 + 9),
     stories = 2 + ((style * 7) % 5),
     h = 14 + stories * 5;
@@ -219,6 +223,7 @@ export function highRise(style: number) {
 /** Preserve the silhouette and major value shapes beyond the distance
  * where the narrow bottle labels and crate wires resolve in chase view. */
 export function streetLod(name: string) {
+  if (/^shop[0-5]$/.test(name)) return tenement(Number(name.slice(-1)), true).geometry;
   const b = new Batch();
   if (name === "MilkCrate") {
     b.box(0x172435, 0, 1.48, 0, 3.96, 2.75, 3.96);

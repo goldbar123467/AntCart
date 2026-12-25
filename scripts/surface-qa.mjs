@@ -90,7 +90,13 @@ async function go(distance, label) {
 }
 async function drive(track, driver, kart) {
   await open();
-  if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+  if (mobile) {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.addInitScript(() => {
+      localStorage.setItem("antcarts:arrows", "on");
+      localStorage.setItem("antcarts:auto", "off");
+    });
+  }
   const name = track + (high ? "-High" : mobile ? "-Mobile" : "");
   await page.goto(root + "?track=" + track + "&driver=" + driver + "&kart=" + kart + "&start=1");
   await ready();
@@ -101,10 +107,10 @@ async function drive(track, driver, kart) {
   const touches = new Map();
   async function driveKey(key, down) {
     if (!session) return down ? page.keyboard.down(key) : page.keyboard.up(key);
-    const code = { a: "KeyA", d: "KeyD", w: "KeyW", Shift: "ShiftLeft", e: "KeyE" }[key];
+    const code = { a: "left", d: "right", w: "gas", Shift: "drift", e: "drift" }[key];
     if (down) {
-      const rect = await page.locator('.touch [data-key="' + code + '"]').boundingBox();
-      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= 390, "Reachable touch " + code);
+      const rect = await page.locator('.pad [data-pad="' + code + '"]').boundingBox();
+      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= 844, "Reachable touch " + code);
       touches.set(code, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id: touches.size + 1 });
     } else {
       touches.delete(code);
@@ -133,11 +139,13 @@ async function drive(track, driver, kart) {
       aisWet: 0,
       aisGliding: 0,
       samples: 0,
+      maxCalls: 0,
     });
     function sample() {
       const s = window.antcartsDebug();
       if (!window.freeze && s.simTime > 0) {
         metrics.samples++;
+        metrics.maxCalls = Math.max(metrics.maxCalls, s.calls);
         metrics.wing = Math.max(s.flight.wing, metrics.wing);
         metrics.prop = Math.max(s.flight.prop, metrics.prop);
         metrics.aisGliding = Math.max(s.botSurfaces.filter((m) => m === "air").length, metrics.aisGliding);
@@ -219,6 +227,7 @@ async function drive(track, driver, kart) {
   report.runs.push({ track, driver, kart, metrics, clean: s.clean, high: s.upperCount, lap: s.lap });
   console.log(track, JSON.stringify(report.runs.at(-1)));
   assert.equal(s.lap, 1);
+  assert.ok(metrics.maxCalls > 0 && metrics.maxCalls < 100, "Over draw budget " + metrics.maxCalls);
   assert.ok(s.flights === 1 && s.landings === 1 && s.dips === 1 && s.exits === 1);
   assert.ok(metrics.minimumDeck >= -1e-6 && metrics.minCamera > 1.6 && metrics.maxDepth > 8);
   assert.ok(metrics.prop === 1 && metrics.wing === 1 && metrics.aisGliding > 0 && metrics.aisWet > 0);

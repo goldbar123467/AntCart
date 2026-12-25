@@ -6,6 +6,7 @@ import {
   laneHeight,
   routeLength,
   shortcutPoint,
+  shortcutHeight,
   cutIn,
   cutOut,
   cutLength,
@@ -21,7 +22,20 @@ const clamp = MathUtils.clamp;
 
 // Follow the local chain of road segments, even when another deck intersects
 // in XZ. Store progress in main-route units so either fork scores the same gates.
-export function locate(position: Vector3, distance: number, service: boolean) {
+export function projection() {
+  return {
+    tangent: new Vector3(),
+    normal: new Vector3(),
+    lateral: 0,
+    pitch: 0,
+    raw: 0,
+    tilt: 0,
+    height: 0,
+    progress: 0,
+  };
+}
+const delta = new Vector3();
+export function locate(position: Vector3, distance: number, service: boolean, out = projection()) {
   const t = mod(distance / routeLength(), 1);
   const points = service ? serviceSamples : trackSamples;
   const n = service ? points.length - 1 : points.length;
@@ -37,31 +51,28 @@ export function locate(position: Vector3, distance: number, service: boolean) {
       closest = index(i);
     }
   }
-  const tangent = points[index(closest + 1)]
-    .clone()
+  const tangent = out.tangent
+    .copy(points[index(closest + 1)])
     .sub(points[index(closest - 1)])
     .setY(0)
     .normalize();
-  const normal = new Vector3(-tangent.z, 0, tangent.x);
+  const normal = out.normal.set(-tangent.z, 0, tangent.x);
   const anchor = points[closest];
-  const delta = position.clone().sub(anchor);
+  delta.copy(position).sub(anchor);
   const lateral = normal.dot(delta);
   const raw = closest / n + tangent.dot(delta) / (service ? cutLength : routeLength());
   const u = clamp(raw, 0, 1);
   const progress = service ? cutIn + u * (cutOut - cutIn) : mod(raw, 1);
   const pitch = service
-    ? Math.atan2(shortcutPoint(u + 0.006).y - shortcutPoint(u - 0.006).y, 0.012 * cutLength)
+    ? Math.atan2(shortcutHeight(u + 0.006) - shortcutHeight(u - 0.006), 0.012 * cutLength)
     : pitchAt(progress, lateral);
-  return {
-    progress,
-    tangent,
-    normal,
-    lateral,
-    pitch,
-    raw,
-    tilt: service ? 0 : laneTilt(progress, lateral),
-    height: service ? shortcutPoint(u).y + 0.087 : heightAt(progress, lateral),
-  };
+  out.progress = progress;
+  out.lateral = lateral;
+  out.pitch = pitch;
+  out.raw = raw;
+  out.tilt = service ? 0 : laneTilt(progress, lateral);
+  out.height = service ? shortcutHeight(u) + 0.087 : heightAt(progress, lateral);
+  return out;
 }
 export function chooseDeck(
   previous: number,

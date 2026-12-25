@@ -19,8 +19,8 @@ export function surfaceHud(plan: SurfacePlan) {
     value = el.querySelector("span")!,
     hint = el.querySelector("small")!,
     bar = el.querySelector("i")!;
-  const drift = document.querySelector<HTMLElement>('.touch [data-key="ShiftLeft"]')!;
-  const brake = document.querySelector<HTMLElement>('.touch [data-key="KeyS"]')!;
+  const drift = document.querySelector<HTMLElement>("[data-pad=drift] strong")!;
+  const hop = document.querySelector<HTMLElement>("[data-pad=drift] span")!;
   const coarse = matchMedia("(pointer:coarse)").matches;
   let kind = "";
   return (s: Traversal) => {
@@ -34,8 +34,8 @@ export function surfaceHud(plan: SurfacePlan) {
       el.hidden = next === "road";
       document.body.dataset.surface = kind;
       icon.innerHTML = water ? fan : landed ? flag : wing;
-      drift.textContent = next === "glider" ? "LIFT" : "DRIFT";
-      brake.textContent = next === "glider" ? "DIVE" : "BRAKE";
+      drift.textContent = next === "glider" ? "TRICK" : "DRIFT";
+      hop.textContent = next === "glider" ? "TAP" : "HOP";
     }
     if (el.hidden) return;
     const status = water
@@ -66,7 +66,7 @@ export function surfaceHud(plan: SurfacePlan) {
         ? ""
         : s.decision
           ? "LEVEL OUT"
-          : (coarse ? "LIFT    /    DIVE" : "↑ LIFT    ↓ DIVE") + "    " + s.rings + "/" + plan.rings.length;
+          : (coarse ? "↕ PITCH   ↔ BANK" : "↑ LIFT    ↓ DIVE") + "    " + s.rings + "/" + plan.rings.length;
     if (caption.textContent !== status) caption.textContent = status;
     if (value.textContent !== metric) value.textContent = metric;
     if (hint.textContent !== note) hint.textContent = note;

@@ -74,7 +74,8 @@ interface Checkpoint {
 
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { loadKit, createRacer, animateRacer, equipRacer } from "./render/karts";
+import { releaseGraph, capPrintedTextures } from "./render/dispose";
+import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer } from "./render/karts";
 import { createWorld } from "./render/world";
 import {
   bank as tiltAt,
@@ -94,10 +95,19 @@ import {
   cutIn,
   cutOut,
   cutLength,
-  shortcutPoint,
+  shortcutHeight,
 } from "./render/course";
+import { installSectors } from "./render/sectors";
 import { installRoad, paintPickup } from "./render/underpass";
-import { locate, chooseDeck, heightAt, pitchAt, trackSamples, serviceSamples } from "./game/simulation/deck";
+import {
+  projection,
+  locate,
+  chooseDeck,
+  heightAt,
+  pitchAt,
+  trackSamples,
+  serviceSamples,
+} from "./game/simulation/deck";
 import { gridLane } from "./game/simulation/grandPrix";
 import { createFx } from "./render/fx";
 import { driveAudio } from "./game/sound";
@@ -121,6 +131,9 @@ import "@fontsource/barlow/latin-700.css";
 import "@fontsource/barlow-condensed/latin-900-italic.css";
 import { comicPanels } from "./render/comicPanels";
 import "./overdrive.css";
+import "./ui/touch.css";
+import { graphics, renderRatio } from "./render/quality";
+import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
 
 const query = new URLSearchParams(location.search);
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
@@ -147,7 +160,6 @@ let driftVisual = 0,
 let bestLap = Infinity;
 const drive = driveAudio();
 upgradeArmory();
-const kit = await loadKit();
 
 type SfxKind =
   | "winglock"
@@ -206,13 +218,15 @@ if (!app) {
 
 const scene = new THREE.Scene();
 
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, renderer.shadowMap.enabled ? 1.5 : 1));
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+renderer.info.autoReset = false;
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
+const touchDevice = matchMedia("(pointer: coarse)").matches;
+const kitReady = loadKit(renderer, touchDevice);
 
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1000);
 
@@ -282,10 +296,11 @@ const coinStates: CoinState[] = createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
+scene.add(new THREE.HemisphereLight(0xb7ccff, 0x612a89, 0.55));
 const sunLight = new THREE.DirectionalLight(0xffdeae, 2.25);
 sunLight.position.set(-32, 54, -28);
 sunLight.castShadow = true;
-sunLight.shadow.mapSize.set(1536, 1536);
+sunLight.shadow.mapSize.setScalar(touchDevice ? 1024 : 1536);
 Object.assign(sunLight.shadow.camera, { left: -23, right: 23, top: 23, bottom: -23, near: 2, far: 134 });
 sunLight.shadow.camera.updateProjectionMatrix();
 sunLight.shadow.bias = -0.00028;
@@ -308,14 +323,26 @@ const raceState = createRaceState();
 
 let circuitKey = [course.id, trackTemplateId, seed].join("-");
 
-function lanePose(distance: number, lane = 0) {
+const kartProjection = projection(),
+  cameraProjection = projection();
+const vec = () => new THREE.Vector3();
+const aiPose = { position: vec(), heading: 0 },
+  tangentScratch = vec(),
+  direction = vec(),
+  bodyPoint = vec(),
+  cameraRight = vec(),
+  cameraDesired = vec(),
+  cameraAim = vec(),
+  sunOffset = new THREE.Vector3(-32, 54, -28),
+  trainState = { head: 0, tail: 0, lane: 0 };
+function lanePose(distance: number, lane = 0, out = aiPose) {
   const t = THREE.MathUtils.euclideanModulo(distance / lapLengthMeters, 1);
-  const pose = getAiRacerPose(t, lane);
+  const pose = getAiRacerPose(t, lane, out);
   pose.position.y = heightAt(t, lane);
   return pose;
 }
-const startPose = lanePose(gridDistance);
-const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position);
+const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
+const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position.clone());
 const fx = createFx(scene);
 const [tickWorld, road, plan] = await Promise.all([
   createWorld(scene, centerline(), roadWidth, seed, false),
@@ -325,12 +352,16 @@ const [tickWorld, road, plan] = await Promise.all([
   ),
 ]);
 await installRoad(scene, road.scene);
-const tintWater = installImmersion(scene, road.scene, plan, reduced);
+installSectors(scene);
+const lensEffects = installImmersion(scene, plan, reduced);
+const kit = await kitReady;
 const points = trackSamples;
-scene.add(createFinishLineGroup(points[0], points[1], roadWidth));
+scene.add(finishGrid(createFinishLineGroup(points[0], points[1], roadWidth)));
 const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = makeAiRacers();
 makeTrackPickups();
+const boxBatch = instancePickups(scene, mysteryBoxes);
+const coinBatch = instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 equipRacer(kart, loadInventory().equippedCosmetic);
 kart.position.copy(startPose.position);
@@ -434,23 +465,45 @@ const pauseScreen: PauseScreen = createPauseScreen({
 document.body.appendChild(pauseScreen);
 screenManager.register("paused", pauseScreen);
 
+const shadowPass = groundShadows(scene, cars, [traversal, ...aiRacers.map((a) => a.surface)]);
+const graphicsManager = graphics(renderer.getContext(), touchDevice, (tier, scale) => {
+  renderer.shadowMap.enabled = tier === "high";
+  if (!renderer.shadowMap.enabled && sunLight.shadow.map) {
+    sunLight.shadow.map.dispose();
+    sunLight.shadow.map = null;
+  }
+  resize(tier, scale);
+});
+let trickArmed = false,
+  trickDone = false,
+  trickAt = -1,
+  trickTotal = 0;
+function hop() {
+  if (screenManager.current !== "race" || countdown > 0 || pilot.spin > 0) return;
+  if (traversal.mode === "air") {
+    if (!trickDone && traversal.progress < 0.48) {
+      trickAt = simTime;
+      trickDone = true;
+      panels.punch("FLIP!!", kart.position, 0x26ffec);
+      sfxAudio.play("updraft");
+    }
+  } else if (traversal.approach) trickArmed = true;
+  else traversal.hopQueued = true;
+}
 const raceUI = installControls({
-  key: setKey,
+  graphics: graphicsManager,
+  hop,
   pause: togglePause,
   use: activateSelectedPowerup,
   cycle: cycleSelectedPowerup,
-  quality: (high) => {
-    renderer.shadowMap.enabled = high;
-    resize();
-  },
+
   music: (value) => {
     drive.music(value);
   },
   hint: () => {
-    void startEngineAudio();
+    if (!drive.isRunning()) void startEngineAudio();
   },
 });
-resize();
 const paintDial = surfaceHud(plan);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
@@ -552,6 +605,16 @@ document.body.appendChild(storeScreen);
 screenManager.register("store", storeScreen);
 
 screenManager.setOnChange((phase, previous) => {
+  if (previous === "trackSelect" && phase !== "trackSelect") {
+    garage.release();
+    renderer.renderLists.dispose();
+  }
+  if (phase === "trackSelect" && previous !== "trackSelect") {
+    // Keep race state and the shared atlas, release track GPU storage until reused.
+    lensEffects.dispose();
+    releaseGraph(scene, kit.userData.racerAtlas);
+    renderer.renderLists.dispose();
+  }
   document.body.dataset.phase = phase;
   document.body.dataset.from = phaseBeforePause;
   if (phase === "menu") {
@@ -590,6 +653,7 @@ screenManager.setOnChange((phase, previous) => {
 
 // Deployed parts normally sit outside the scene graph. Link their shader variants
 // while the loading cover is still up, before the first opponent reaches a ramp.
+const printLimit = capPrintedTextures(scene, touchDevice ? 1024 : 2048);
 const gridBodies = [kart, ...aiRacers.map((r) => r.group)];
 const deployed = { ...traversal.motion, wing: 1, prop: 1 };
 for (const body of gridBodies) animateFlightRig(body, deployed, 0, 31);
@@ -599,9 +663,33 @@ lastTime = performance.now();
 
 screenManager.goto(shouldAutoStartRace() ? "race" : query.has("garage") ? "trackSelect" : "menu");
 
+addEventListener(
+  "pagehide",
+  () => {
+    renderer.setAnimationLoop(null);
+    drive.dispose();
+    void sharedAudioContext?.close();
+    garage.release();
+    lensEffects.dispose();
+    for (const racer of cars) disposeRacer(racer);
+    releaseGraph(scene);
+    releaseGraph(kit);
+    kit.userData.racerAtlas.dispose();
+    renderer.dispose();
+    renderer.forceContextLoss();
+  },
+  { once: true },
+);
+addEventListener("pageshow", (event) => {
+  if (event.persisted) location.reload();
+});
 window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", (event) => setKey(event.code, false));
-window.addEventListener("resize", resize);
+window.addEventListener("resize", () => {
+  // A portrait touch screen is covered by the orientation prompt.
+  // Avoid reallocating the WebGL backing store while play is suspended.
+  if (!touchDevice || innerWidth >= innerHeight) resize();
+});
 
 let accumulator = 0,
   firstFrame = true;
@@ -610,8 +698,15 @@ let lastHUD = "",
 renderer.setAnimationLoop((time) => {
   const dt = Math.max(0, Math.min(0.09, (time - lastTime) / 1000));
   lastTime = time;
+  if (document.hidden) return;
+  if (screenManager.current === "race" && raceUI.portrait()) {
+    document.querySelector("#loading")?.remove();
+    return;
+  }
+  renderer.info.reset();
   if (screenManager.current === "trackSelect") {
     garage.render(renderer, dt);
+    graphicsManager.frame(dt, true, renderer.info.render.calls, renderer.info.render.triangles);
     document.querySelector("#loading")?.remove();
     return;
   }
@@ -640,7 +735,7 @@ renderer.setAnimationLoop((time) => {
       raceFinished && player.finish !== null && place(player, aiRacers) === 1,
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
-    tintWater(traversal, dt, simTime);
+    lensEffects.update(traversal, dt, simTime, boostTimer);
     paintDial(traversal);
     updateCamera(dt);
     for (const ai of aiRacers) {
@@ -675,7 +770,16 @@ renderer.setAnimationLoop((time) => {
     raceUI.frame(countdown, drift.charge, boostTimer, simTime, lapCue, raceState.lap, chargeCue);
   }
   drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, traversal.mode);
-  renderer.render(scene, camera);
+  boxBatch(kart.position);
+  coinBatch(kart.position);
+  shadowPass(renderer.shadowMap.enabled);
+  lensEffects.render(renderer, camera);
+  graphicsManager.frame(
+    dt,
+    racing && countdown <= 0,
+    renderer.info.render.calls,
+    renderer.info.render.triangles,
+  );
   if (firstFrame) {
     document.querySelector("#loading")?.remove();
     firstFrame = false;
@@ -738,6 +842,7 @@ function combatEvent(e: CombatEvent) {
     return;
   }
   if (e.type === "hit") {
+    if (!e.who || !e.by) raceUI.pulse(22);
     if (e.who === 0) {
       impact = 1;
       freeze = 0.045;
@@ -758,7 +863,7 @@ function combatEvent(e: CombatEvent) {
 }
 
 function updatePowerups(dt: number) {
-  const train = trainAt(simTime, raceState.lap + 1);
+  const train = trainAt(simTime, raceState.lap + 1, trainState);
   trainSound -= dt;
   battle.riders.forEach((r, i) => {
     const ai = aiRacers[i - 1];
@@ -852,6 +957,23 @@ function updatePowerups(dt: number) {
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
+  quality: {
+    tier: graphicsManager.tier(),
+    scale: graphicsManager.scaler.scale,
+    dpr: renderer.getPixelRatio(),
+    shadows: renderer.shadowMap.enabled,
+  },
+  resources: { printLimit, ...renderer.info.memory, programs: renderer.info.programs?.length },
+  pad: {
+    touches: raceUI.pad.contacts.size,
+    axis: raceUI.pad.steer,
+    pitch: raceUI.pad.pitch,
+    auto: raceUI.auto(),
+    braking: raceUI.pad.brake,
+    drifting: raceUI.pad.drift,
+    portrait: raceUI.portrait(),
+    tricks: trickTotal,
+  },
   calls: renderer.info.render.calls,
   triangles: renderer.info.render.triangles,
   lateral: getNearestTrackSample(kart.position).lateral,
@@ -901,7 +1023,6 @@ function makeTrackPickups() {
       mesh.position.copy(lanePose(t * lapLengthMeters, lane).position);
       mesh.position.y += 1.06;
       mesh.scale.setScalar(1.3);
-      scene.add(mesh);
       mysteryBoxes.push({
         mesh,
         cooldown: 0,
@@ -921,11 +1042,10 @@ function makeTrackPickups() {
       placement.lateralOffset = -3.3;
     }
     const mesh = coin(placement.progress, placement.lateralOffset);
-    scene.add(mesh);
     coinMeshes.push({ mesh, base: mesh.position.clone(), pull: 0 });
   }
   padDistances(lapLengthMeters).forEach((d, i) =>
-    boostPads.push({ position: lanePose(d, padLanes[i]).position, cooldown: 0 }),
+    boostPads.push({ position: lanePose(d, padLanes[i]).position.clone(), cooldown: 0 }),
   );
 }
 function handleMysteryBoxes(deltaSeconds: number): void {
@@ -1113,36 +1233,50 @@ function isDrivingKey(code: string): boolean {
 // pitch, so releasing it must not cancel a separately held accelerator.
 
 function setKey(code: string, pressed: boolean) {
+  if (code === "KeyE" && pressed) hop();
   if (pressed) heldKeys.add(code);
   else heldKeys.delete(code);
-  const either = (a: string, b: string) => heldKeys.has(a) || heldKeys.has(b);
+  syncInput();
+}
+function either(a: string, b: string) {
+  return heldKeys.has(a) || heldKeys.has(b);
+}
+function syncInput() {
+  const pad = raceUI.pad;
   pullUp = heldKeys.has("ArrowUp");
-  input.forward = either("KeyW", "ArrowUp");
-  input.backward = either("KeyS", "ArrowDown");
-  input.left = either("KeyA", "ArrowLeft");
-  input.right = either("KeyD", "ArrowRight");
-  shift = either("ShiftLeft", "ShiftRight");
-  if (code === "KeyE" && pressed && traversal.mode !== "air" && countdown <= 0) traversal.hopQueued = true;
+  input.backward = either("KeyS", "ArrowDown") || pad.brake;
+  input.forward = !input.backward && (either("KeyW", "ArrowUp") || pad.gas || raceUI.auto());
+  const digital = Number(either("KeyA", "ArrowLeft")) - Number(either("KeyD", "ArrowRight"));
+  input.steerAxis = digital || pad.steer;
+  input.left = input.steerAxis > 0;
+  input.right = input.steerAxis < 0;
+  shift = either("ShiftLeft", "ShiftRight") || (traversal.mode !== "air" && pad.drift);
 }
 function clearDrivingInput() {
   heldKeys.clear();
+  raceUI.clear();
+  input.steerAxis = 0;
   input.forward = input.backward = input.left = input.right = shift = pullUp = traversal.hopQueued = false;
 }
 
 function getKartForwardVector(): THREE.Vector3 {
-  return new THREE.Vector3(-Math.sin(playerHeading), 0, -Math.cos(playerHeading));
+  return direction.set(-Math.sin(playerHeading), 0, -Math.cos(playerHeading));
 }
 
 function getPlayerBodyPosition(): THREE.Vector3 {
-  return new THREE.Vector3(playerBody.position.x, playerBody.position.y, playerBody.position.z);
+  return bodyPoint.set(playerBody.position.x, playerBody.position.y, playerBody.position.z);
 }
 
 function updateKart(deltaSeconds: number): void {
+  syncInput();
   const currentSection = getCurrentTrackSection();
   boostTimer = Math.max(0, boostTimer - deltaSeconds);
   const m = traversal.motion,
     flying = m.mode === "air";
+  const previousCharge = drift.charge;
   const bonus = drift.tick(deltaSeconds, !flying && shift, kartDriveState.steer, raceState.speed);
+  if (previousCharge < 0.46 && drift.charge >= 0.46) raceUI.pulse(9);
+  if (previousCharge < 1 && drift.charge >= 1) raceUI.pulse(16);
   const boostedConfig = {
     ...vehicleConfig,
     maxSpeed: vehicleConfig.maxSpeed + m.speedCapDelta,
@@ -1233,7 +1367,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   const service = chooseDeck(player.distance, n, shortcut, raceState.speed < 0);
   if (service !== shortcut) {
     shortcut = service;
-    n = locate(p, n.progress * lapLengthMeters, shortcut);
+    n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
   }
   const d = n.progress * lapLengthMeters;
   chooseSurface(traversal, plan, d, n.lateral, shortcut, raceState.speed >= 0);
@@ -1251,7 +1385,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
       playerBody.velocity.x -= n.normal.x * sign * out * 1.3;
       playerBody.velocity.z -= n.normal.z * sign * out * 1.3;
     }
-    n = locate(p, n.progress * lapLengthMeters, shortcut);
+    n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
   }
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
   const m = traversal.motion;
@@ -1263,7 +1397,11 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     n.height + 0.012,
     raceState.speed,
     kartDriveState.steer,
-    Number(input.backward) - Number(pullUp || shift),
+    THREE.MathUtils.clamp(
+      Number(input.backward) - Number(pullUp || either("ShiftLeft", "ShiftRight")) + raceUI.pad.pitch,
+      -1,
+      1,
+    ),
     shift,
   );
   kart.position.set(p.x, m.height, p.z);
@@ -1274,7 +1412,24 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     n.tilt + kartDriveState.steer * 0.031 + m.bank,
     "YXZ",
   );
-  if (traversal.launch) sfxAudio.play("winglock");
+  if (traversal.launch) {
+    sfxAudio.play("winglock");
+    trickDone = false;
+    if (trickArmed) hop();
+    trickArmed = false;
+  }
+  if (!traversal.approach) trickArmed = false;
+  if (trickDone && traversal.mode === "air" && !reduced) {
+    const t = THREE.MathUtils.smoothstep(simTime - trickAt, 0, 0.6);
+    kart.rotation.z += 2 * Math.PI * t;
+  }
+  if (m.landed && trickDone && m.landing === "clean") {
+    trickTotal++;
+    raceUI.pulse(24);
+    score += 275;
+    boostTimer = Math.max(boostTimer, 1.25);
+    panels.punch("STUCK!!", kart.position, 0xcaff1b);
+  }
   if (traversal.splash) sfxAudio.play("submerge");
   if (traversal.tookRing) {
     sfxAudio.play("updraft");
@@ -1372,7 +1527,7 @@ function getCurrentTrackSection() {
   return { kind: "straight", speedLimit: vehicleConfig.maxSpeed };
 }
 function getNearestTrackSample(position: THREE.Vector3) {
-  return locate(position, player.distance, shortcut);
+  return locate(position, player.distance, shortcut, kartProjection);
 }
 
 function lerpAngle(current: number, target: number, alpha: number): number {
@@ -1558,7 +1713,7 @@ function positionRival(r: AiRacer, dt: number) {
 function resetRivals() {
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
-      surface: newTraversal(),
+      surface: Object.assign(r.surface, newTraversal()),
       distance: startOffset(i),
       finish: null,
       stun: 0,
@@ -1572,17 +1727,13 @@ function resetRivals() {
   });
 }
 
-function getAiRacerPose(progress: number, laneOffset: number): { position: THREE.Vector3; heading: number } {
-  const point = trackCurve.getPointAt(progress);
-  const tangent = trackCurve.getTangentAt(progress).normalize();
-  const normal = new THREE.Vector3(-tangent.z, 0, tangent.x);
-  const position = point.clone().addScaledVector(normal, laneOffset);
-  position.y = DEFAULT_ARCADE_PHYSICS_TUNING.chassisCenterY;
-
-  return {
-    position,
-    heading: Math.atan2(-tangent.x, -tangent.z),
-  };
+function getAiRacerPose(progress: number, laneOffset: number, pose: typeof aiPose) {
+  const pos = trackCurve.getPointAt(progress, pose.position);
+  const tan = trackCurve.getTangentAt(progress, tangentScratch).normalize();
+  pos.x -= tan.z * laneOffset;
+  pos.z += tan.x * laneOffset;
+  pose.heading = Math.atan2(-tan.x, -tan.z);
+  return pose;
 }
 
 function updateBoostPads(deltaSeconds: number): void {
@@ -1601,9 +1752,9 @@ function updateCamera(dt: number) {
   const snap = cameraPhase !== phase;
   cameraPhase = phase;
   const forward = getKartForwardVector();
-  const right = new THREE.Vector3(-forward.z, 0, forward.x);
-  const desired = kart.position.clone();
-  const aim = kart.position.clone();
+  const right = cameraRight.set(-forward.z, 0, forward.x);
+  const desired = cameraDesired.copy(kart.position);
+  const aim = cameraAim.copy(kart.position);
   const tall = camera.aspect < 0.91;
   const speed = Math.min(1, Math.abs(raceState.speed) / 38);
   const boost = boostTimer > 0 && !reduced;
@@ -1644,7 +1795,7 @@ function updateCamera(dt: number) {
     const u = (THREE.MathUtils.euclideanModulo(t, 1) - cutIn) / (cutOut - cutIn);
     const lane = getNearestTrackSample(kart.position).lateral;
     const grade = (d: number) =>
-      shortcut ? shortcutPoint(u + d / cutLength).y : heightAt(t + d / lapLengthMeters, lane);
+      shortcut ? shortcutHeight(u + d / cutLength) : heightAt(t + d / lapLengthMeters, lane);
     desired.y = Math.max(desired.y, grade(-dist) + 2.28);
     aim.addScaledVector(forward, 7 + speed * 4);
     const offset = upperHeight(traversal, plan, traversal.d + 15) - upperHeight(traversal, plan, traversal.d);
@@ -1664,7 +1815,7 @@ function updateCamera(dt: number) {
   if (!menu) {
     // Keep the boom inside the walls even when the pilot is facing across
     // the lane, and lift it off the actual deck behind the kart on descents.
-    const behind = locate(camera.position, player.distance, shortcut);
+    const behind = locate(camera.position, player.distance, shortcut, cameraProjection);
     const limit = shortcut ? 3.14 : roadWidth * 0.5 - 1.28;
     const bounds = landingBounds(traversal, plan, limit);
     const lateral = THREE.MathUtils.clamp(behind.lateral, bounds.min, bounds.max);
@@ -1683,9 +1834,8 @@ function updateCamera(dt: number) {
         (shortcut ? 0 : 0.24 * tiltAt(t)),
     );
   camera.updateProjectionMatrix();
-  const lightTarget = kart.position.clone().addScaledVector(forward, menu ? 0 : 10);
-  sunLight.target.position.copy(lightTarget);
-  sunLight.position.copy(lightTarget).add(new THREE.Vector3(-32, 54, -28));
+  sunLight.target.position.copy(kart.position).addScaledVector(forward, menu ? 0 : 10);
+  sunLight.position.copy(sunLight.target.position).add(sunOffset);
 }
 function updateHud() {
   const rank = place(player, aiRacers);
@@ -1716,27 +1866,9 @@ function updateMiniMap(): void {
   ctx.clearRect(0, 0, minimap.width, minimap.height);
   ctx.strokeStyle = "rgba(255,255,255,0.82)";
   ctx.lineWidth = 2;
-  ctx.beginPath();
-
-  for (let i = 0; i < trackSamples.length; i += 1) {
-    const mapped = mapToMini(trackSamples[i]);
-    if (i === 0) {
-      ctx.moveTo(mapped.x, mapped.y);
-    } else {
-      ctx.lineTo(mapped.x, mapped.y);
-    }
-  }
-
-  ctx.closePath();
-  ctx.stroke();
+  ctx.stroke(mainPath);
   ctx.strokeStyle = "#3fefff";
-  ctx.beginPath();
-  for (const v of serviceSamples) {
-    const p = mapToMini(v);
-    ctx.lineTo(p.x, p.y);
-  }
-  ctx.stroke();
-
+  ctx.stroke(servicePath);
   for (const checkpoint of checkpoints) {
     const mapped = mapToMini(checkpoint.position);
     ctx.fillStyle = checkpoint.index === raceState.nextCheckpointIndex ? "#ffdf43" : "#ff72be";
@@ -1853,6 +1985,7 @@ function createGameSfx(): GameSfx {
   }
 
   async function start(): Promise<void> {
+    if (typeof AudioContext === "undefined") return;
     const audioContext = ensureContext();
 
     if (!loading) {
@@ -1899,6 +2032,7 @@ function createGameSfx(): GameSfx {
 }
 
 async function startEngineAudio() {
+  if (typeof AudioContext === "undefined") return;
   await Promise.all([drive.start(), sfxAudio.start()]);
 }
 document.addEventListener(
@@ -1916,17 +2050,39 @@ const miniBounds = new THREE.Box3().setFromPoints([...trackSamples, ...serviceSa
 function mapToMini(point: THREE.Vector3) {
   const { min, max } = miniBounds;
   const scale = Math.min((minimap.width - 32) / (max.x - min.x), (minimap.height - 32) / (max.z - min.z));
-  return {
-    x: (point.x - (max.x + min.x) / 2) * scale + minimap.width / 2,
-    y: (point.z - (max.z + min.z) / 2) * scale + minimap.height / 2,
-  };
+  miniPoint.x = (point.x - (max.x + min.x) / 2) * scale + minimap.width / 2;
+  miniPoint.y = (point.z - (max.z + min.z) / 2) * scale + minimap.height / 2;
+  return miniPoint;
 }
+const miniPoint = { x: 0, y: 0 };
+function traceMini(samples: THREE.Vector3[], closed: boolean) {
+  const path = new Path2D();
+  for (let i = 0; i < samples.length; i++) {
+    const pt = mapToMini(samples[i]);
+    if (i === 0) path.moveTo(pt.x, pt.y);
+    else path.lineTo(pt.x, pt.y);
+  }
+  if (closed) path.closePath();
+  return path;
+}
+const mainPath = traceMini(trackSamples, true),
+  servicePath = traceMini(serviceSamples, false);
 
-function resize(): void {
+function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.scale): void {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(devicePixelRatio, renderer.shadowMap.enabled ? 1.5 : 1));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  // Keep the presentation surface stable. Only the 3D and bloom buffers
+  // shrink under pressure. WebKit can lose its composited canvas after a resize.
+  const dpr = renderRatio(devicePixelRatio, touchDevice, tier, 1);
+  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+  const surface = renderer.domElement;
+  if (surface.width !== Math.floor(innerWidth * dpr) || surface.height !== Math.floor(innerHeight * dpr))
+    renderer.setSize(innerWidth, innerHeight);
+  lensEffects.resize(
+    Math.max(1, Math.floor(surface.width * scale)),
+    Math.max(1, Math.floor(surface.height * scale)),
+    tier,
+  );
 }
 
 /**
@@ -1936,6 +2092,9 @@ function resize(): void {
  * mesh — it only resets gameplay state + transform.
  */
 function resetRaceForNextRace(): void {
+  trickArmed = trickDone = false;
+  trickAt = -1;
+  trickTotal = 0;
   raceFinished = false;
   shortcut = false;
   clearDrivingInput();

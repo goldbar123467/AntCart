@@ -32,7 +32,9 @@ export function driveAudio() {
     );
   }
   return {
+    dispose(){void ctx?.close();stems.length=0;},
     async start() {
+      if(typeof AudioContext==="undefined")return;
       ctx ??= new AudioContext();
       await ctx.resume();
       loading ??= init(ctx);

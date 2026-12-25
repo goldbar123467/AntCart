@@ -89,7 +89,7 @@ export function stepArcadeKart(
 
   speed = clamp(speed, config.reverseSpeed, speedCap);
 
-  const steerInput = (step.controls.left ? 1 : 0) + (step.controls.right ? -1 : 0);
+  const steerInput = step.controls.steerAxis ?? ((step.controls.left ? 1 : 0) + (step.controls.right ? -1 : 0));
   const steer = lerp(state.steer, steerInput, 1 - Math.exp(-config.steeringResponse * dt));
   const speedRatio = clamp(Math.abs(speed) / speedCap, 0, 1);
   const speedTurnFactor = lerp(config.lowSpeedTurnFactor, 1, clamp(Math.abs(speed) / 10, 0, 1));

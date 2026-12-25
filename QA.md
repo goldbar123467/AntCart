@@ -1,3 +1,53 @@
+# AntCarts | Pocket edition verification
+
+25 December 2026. Baseline `dc537a0`. The release adds simultaneous steering, drifting and item use, glider pitch and launch tricks, automatic gas on touch, split arrows, vibration where supported, tiered rendering and a live performance meter. Use **Pause → Graphics** for quality. **Live stats** or **F3** shows FPS, frame time, draw calls, triangles, current tier and internal scale.
+
+## Timed comparison
+
+These runs used Windows with an NVIDIA RTX 5070. Chromium 148 used D3D11 and DevTools CPU throttling. The mobile profiles change viewport, touch capability and screen density. Throttling the host CPU does not emulate a phone GPU, a Chromebook integrated GPU, mobile thermals or a specific SoC. The WebKit row uses Playwright WebKit 26.4 on Windows. Actual Safari and physical devices remain untested. The timing runs preceded the final CSS adjustments to achievement and map placement.
+
+| Profile | CPU slowdown | Tier | Mean draws before → after | Peak draws before → after | FPS before → after | New P95 frame time |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| Android 800 × 360, DPR 2.5 | 4× | Medium | 584.3 → 45.9 | 870 → 50 | 59.5 → 60.0 | 16.8 ms |
+| iPhone 844 × 390, DPR 3 | 2× | Medium | 585.4 → 45.9 | 870 → 50 | 60.0 → 60.0 | 16.8 ms |
+| Tablet 1024 × 768, DPR 2 | 2× | Medium | 571.8 → 45.6 | 836 → 50 | 60.0 → 60.0 | 16.8 ms |
+| Chromebook 1366 × 768 | 4× | High | 573.5 → 56.7 | 866 → 61 | 54.9 → 59.6 | 16.7 ms |
+| Desktop 1600 × 900 | 1× | High | 581.6 → 56.7 | 867 → 61 | 60.0 → 55.6 | 16.8 ms |
+| WebKit 844 × 390, DPR 3 | 1× | Low | 598.4 → 45.9 | 870 → 50 | 22.0 → 26.0 | 44.0 ms |
+
+A 283 ms interval pulled down the desktop mean. An isolated repeat averaged 60.0 FPS and peaked at 61 draws, with a worst frame of 16.8 ms. The cause of the first stall is unknown. Installed Chrome 159 averaged 57.1 FPS on both phone profiles, with 50 peak calls and 17.6 ms P95. The new browser runs logged zero page or console errors. The old WebKit build reported two errors involving unavailable audio. WebKit remains below 30 FPS even with internal scale at 81.25% by the last measured frame. A shorter fog distance saved about 1 FPS in a separate trial and compromised sightlines, so it was left out.
+
+The Android profile reached the ready state in 3.75 seconds versus 3.16 seconds in the baseline. The desktop measurement was 1.47 seconds versus 1.56 seconds. These are single localhost observations including decode, assembly and compilation. Network download performance and sustained thermal behavior are unknown.
+
+## Memory and lifetime
+
+After explicit collection through CDP, Android JavaScript heap in use fell from **26.1 to 22.5 MiB**. Backing storage rose from **16.4 to 21.0 MiB**. The sum rose from 42.55 to 43.50 MiB. Desktop heap plus backing storage went from 42.52 to 44.80 MiB. Merging geometry trades additional typed buffers for fewer submissions. Neither metric measures GPU VRAM or total process memory.
+
+The route test runs three cycles from the garage to Tokyo, back to the garage, on to Rooftop, back, then into Rooftop again without a navigation and back again. Track changes use a fresh document. The extra visit tests same-document resource disposal. All six returns showed 13 geometries, 3 textures, 9 programs, one document and 89 listeners. After track changes the collected JS heap was 24.15, 24.01 and 24.04 MiB. After in-document reentry it was 24.38, 24.28 and 24.25 MiB. Backing storage stayed around 19.75 MiB. No sustained growth appeared in this sample. This test cannot prove freedom from all leaks or garbage collection pauses.
+
+## Driving and visual checks
+
+- The project check passed 213 tests across 43 files, TypeScript and the Vite production build. The dev server visual test passed on desktop and mobile, including turns and pause screens.
+- Chromium received three simultaneous contacts via the DevTools touch API. The Low preset reported 0.915 steering input, active drift, one fired item and 49 calls at capture. Releasing and cancelling cleared steering, pitch, brake and drift. Scroll stayed at zero and viewport scale remained 1.
+- Checked 48 px minimum action targets and 20 px edge clearance at 800 × 360. Verified split buttons, manual quality, live meters, orientation suspension and resumption, pitch, a trick landing and a submerged drift. A new check keeps the achievement title below the speedometer during a boost. Actual vibration and system-level swipe arbitration need physical devices.
+- Accelerated lap tests crossed the ramp, landing, submerged stretch and exit on each circuit with clean landings and no page or console errors. The extracted release recorded **63 / 57 / 48** peak calls on Tokyo / Rooftop / Metro at High. The touch run recorded **60 / 45 / 45** at Medium. The draw budget held in all samples. The scripts cover specific routes and loadouts.
+- Low and Medium screenshots retain the ink outlines, sharp cyan rim, clear track edges and colored shadow blocks. Darkness at distance and the softer Low image are visible costs. The half-resolution glow target feeds a single final pass for water, caustics, speedlines and bloom. Low and Medium use an instanced contact shadow pass, which still costs a draw.
+- All eight GLBs use Meshopt. KTX2 livery atlases are 960 × 640 on touch devices and 1536 × 1024 on desktop. The historic Roadster uses embedded KTX2 images. Generated road and sign textures remain canvas atlases capped to 1024 or 2048. The UI logo is WebP. The Basis worker is disposed after loading. The racing meshes retain the reversed hull faces inside the rigid batch.
+
+## How to repeat the measurements
+
+Use the production preview. Run `node scripts/device-qa.mjs pocket` with `ANTCARTS_URL` set to the preview root including the final slash. To repeat with installed Chrome, set `CHANNEL=chrome` and `DEVICES=android,iphone`, then use `node scripts/device-qa.mjs chrome`. Use the same script against the pre-change build with label `before`. Run each browser alone. The other regression tests can accelerate the animation clock and are unsuitable for frame-rate comparisons.
+
+The harness seeds the race, holds W and samples consecutive browser animation callbacks during the first 7.5 simulated seconds of Tokyo after countdown. It counts WebGL draw commands independently. The old renderer reset its counters between passes. The new on-screen meter resets once per frame so its count includes shadows and both post passes. The benchmark takes a separate screenshot and tests central image variation. This caught a blank composited WebKit canvas that a WebGL pixel read missed.
+
+Use `node scripts/touch-qa.mjs` for the instrumented touch sequence, `node scripts/route-memory.mjs` for route changes and `node scripts/surface-qa.mjs` for a race on each course. Repeat the last test with `MOBILE=1`. Screenshots and JSON appear in `test-results`.
+
+## Implementation references
+
+MDN documents [multitouch state](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Multi-touch_interaction), [pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture) and [vibration availability](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/vibrate). The renderer uses the Three.js [frame counters](https://threejs.org/docs/pages/WebGLRenderer.html), [resource cleanup guidance](https://threejs.org/manual/en/how-to-dispose-of-objects.html) and [KTX2 transcoder](https://threejs.org/docs/pages/KTX2Loader.html). The [loader source](https://github.com/mrdoob/three.js/blob/r176/examples/jsm/loaders/KTX2Loader.js) informed worker lifetime. See [Playwright emulation](https://playwright.dev/docs/emulation) for the scope of browser profiles.
+
+---
+
 # AntCarts / Flight and water verification
 
 25 December 2026. Windows, Chromium 148.0.7778.96, ANGLE D3D11, RTX 5070. This update combines the five-kart rig in `c18ef37` and three circuits in `d9f3a2c` with the live simulation, visuals and audio.

@@ -407,3 +407,131 @@
     display: none;
   }
 }
+.garage-tabs {
+  display: none;
+}
+@media (pointer: coarse) {
+  .hangar .g-left {
+    padding-top: var(--tt);
+    padding-left: calc(var(--tl) + 5px);
+  }
+  .hangar .g-class {
+    right: calc(var(--tr) + 6px);
+    top: var(--tt);
+    font-size: max(5px, var(--g));
+  }
+  .hangar .g-class button {
+    font-size: max(14px, 2.65em);
+  }
+  .hangar footer {
+    padding: 0 calc(var(--tr) + 6px) var(--tb) calc(var(--tl) + 6px);
+  }
+  .hangar .g-spin {
+    right: var(--tr);
+    top: calc(var(--tt) + 52px);
+    touch-action: none;
+  }
+  .hangar .g-tracks button {
+    font-size: clamp(14px, 3.5vh, 22px);
+  }
+  .hangar .g-tracks small {
+    font-size: 10px;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 820px) {
+  .hangar .g-left {
+    bottom: calc(var(--tb) + 56px);
+    right: auto;
+    width: 36%;
+    padding-right: 3vw;
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .hangar .g-left header,
+  .garage-tabs {
+    grid-column: span 2;
+  }
+  .hangar .g-left h1 {
+    font-size: clamp(25px, 6vh, 45px);
+  }
+  .hangar .g-left header button {
+    font-size: 32px;
+  }
+  .garage-tabs {
+    display: flex;
+    gap: 4px;
+  }
+  .hangar .garage-tabs button {
+    background: #242035;
+    font-size: clamp(14px, 2.1vw, 20px);
+    flex: 1;
+    color: #d6cce1;
+  }
+  .hangar .garage-tabs [aria-pressed="true"] {
+    color: #40f6ff;
+    box-shadow: inset 0 -3px #40f6ff;
+  }
+  .hangar .g-left[data-page="driver"] [data-kart],
+  .hangar .g-left[data-page="kart"] [data-driver],
+  .hangar .g-left h2,
+  .hangar footer h2,
+  .hangar .g-left em,
+  .hangar .g-class span {
+    display: none;
+  }
+  .hangar .g-left > button {
+    font-size: clamp(14px, 2.05vw, 20px);
+    padding: 0 5px;
+    gap: 5px;
+    transform: skew(-4deg);
+    margin-bottom: 0;
+  }
+  .hangar .g-class {
+    gap: 4px;
+  }
+  .hangar .g-spin {
+    left: 37%;
+    bottom: calc(97px + var(--tb));
+  }
+  .hangar .g-stats {
+    left: 37%;
+    right: var(--tr);
+    bottom: calc(56px + var(--tb));
+  }
+  .hangar .g-stats div {
+    font-size: clamp(11px, 1.65vw, 16px);
+  }
+  .hangar .g-tracks button {
+    height: clamp(49px, 11.2vh, 76px);
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) and (min-height: 510px) {
+  .hangar .g-spin {
+    bottom: calc(var(--tb) + 150px);
+  }
+  .hangar .g-stats {
+    bottom: calc(var(--tb) + 102px);
+  }
+  .hangar .g-left {
+    bottom: calc(var(--tb) + 85px);
+  }
+}
+@media (pointer: coarse) and (orientation: portrait) {
+  .hangar .g-left {
+    padding-top: 6px;
+    overflow-y: auto;
+    bottom: calc(18vh + var(--tb));
+    padding-right: var(--tr);
+  }
+  .hangar .g-class {
+    left: auto;
+  }
+  .hangar .g-spin {
+    top: calc(var(--tt) + 48px);
+  }
+}
