@@ -26,25 +26,16 @@ export function createFx(scene: THREE.Scene) {
       a.v.set((Math.random() - 0.5) * 10, 2 + Math.random() * 6, (Math.random() - 0.5) * 10);
     }
   }
-  const contact = new THREE.Mesh(
-    new THREE.CircleGeometry(1, 18),
-    new THREE.MeshBasicMaterial({
-      color: 0x080320,
-      transparent: true,
-      opacity: 0.65,
-      depthWrite: false,
-      polygonOffset: true,
-      polygonOffsetFactor: -1,
-    }),
-  );
-  contact.rotation.x = -Math.PI / 2;
-  contact.scale.set(1.01, 1.39, 1);
-  contact.position.y = 0.02;
+  mesh.visible = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  const origin = new THREE.Vector3();
+  const sides = [-1, 1];
   let rate = 0;
   return {
     burst,
     clear() {
       for (const a of sparks) a.t = 0;
+      mesh.visible = false;
       mesh.count = 0;
     },
     frame(
@@ -56,14 +47,12 @@ export function createFx(scene: THREE.Scene) {
       reduced: boolean,
       grounded = true,
     ) {
-      if (!contact.parent) kart.add(contact);
-      contact.visible = grounded;
       rate -= dt;
       if (grounded && !display && rate <= 0 && (boost > 0 || charge > 0.05)) {
         rate = reduced ? 0.085 : 0.021;
-        for (const s of [-1, 1]) {
+        for (const s of sides) {
           const p = kart.localToWorld(
-            new THREE.Vector3(s * (boost > 0 ? 0.36 : 0.8), boost > 0 ? 0.37 : 0.12, 1),
+            origin.set(s * (boost > 0 ? 0.36 : 0.8), boost > 0 ? 0.37 : 0.12, 1),
           );
           burst(p, boost > 0 ? 0x2ef5ff : charge > 0.46 ? 0xd8ff18 : 0xff7842, boost > 0 ? 4 : 2);
         }
@@ -81,6 +70,7 @@ export function createFx(scene: THREE.Scene) {
         mesh.setMatrixAt(i, node.matrix);
         mesh.setColorAt(i++, a.tint);
       }
+      mesh.visible = i > 0;
       mesh.count = i;
       if (i) {
         mesh.instanceMatrix.needsUpdate = true;

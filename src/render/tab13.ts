@@ -1,13 +1,15 @@
 import * as T from "three";
+import { mergeItem } from "./racerBatch";
 import { createMechanic, animateMechanic } from "./karts";
 
 // The shop is fitted inside a split drink can. Paint the label upside-down,
 // leaving the metal, pull tab and folded lips as physical pieces.
 function print() {
   const canvas = document.createElement("canvas");
-  canvas.width = 3072;
-  canvas.height = 1024;
+  canvas.width = 1536;
+  canvas.height = 512;
   const c = canvas.getContext("2d")!;
+  c.scale(0.5, 0.5);
   c.fillStyle = "#ff4863";
   c.fillRect(0, 0, 3072, 1024);
   c.fillStyle = "#b00d40";
@@ -55,7 +57,7 @@ function print() {
     c.fillText("0 1337 35   04 13 7", 31, 344);
     c.restore();
   }
-  c.resetTransform();
+  c.setTransform(0.5, 0, 0, 0.5, 0, 0);
   for (const y of [40, 900]) {
     c.fillStyle = "#930c36";
     c.fillRect(0, y, 3072, 25);
@@ -77,6 +79,12 @@ function ring(parent: T.Object3D, r: number, w: number, h: number, y: number, co
   top.rotation.x = -Math.PI / 2;
   top.position.y = y + h * 0.5;
   parent.add(top);
+}
+function hardware(group: T.Group) {
+  const geo = mergeItem(group);
+  geo.deleteAttribute("normal");
+  geo.deleteAttribute("styleMask");
+  return new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide }));
 }
 function tab() {
   const s = new T.Shape();
@@ -132,6 +140,7 @@ export function tab13(stage: T.Scene, kit: T.Group, stand: T.Group, reward: () =
   const shell = new T.Mesh(wall, new T.MeshBasicMaterial({ map: print(), side: T.BackSide }));
   shell.position.y = 1.98;
   stage.add(shell);
+  const can = new T.Group(), platform = new T.Group();
   for (const [y, h, color] of [
     [-0.31, 0.35, 0x1d122c],
     [-0.07, 0.13, 0x87516c],
@@ -141,15 +150,16 @@ export function tab13(stage: T.Scene, kit: T.Group, stand: T.Group, reward: () =
     [3.45, 0.18, 0x3e1c39],
     [3.39, 0.03, 0xffb293],
   ]) {
-    ring(stage, 4.24, 0.06, h, y, color);
+    ring(can, 4.24, 0.06, h, y, color);
   }
   const floor = new T.Mesh(new T.CircleGeometry(7, 96), basic(0x25142e));
   floor.rotation.x = -Math.PI * 0.5;
   floor.position.y = -0.31;
-  stage.add(floor);
-  for (const radius of [2.68, 2.8, 3.92]) ring(stage, radius, 0.045, 0.05, -0.286, 0x7d4763);
-  ring(stand, 2.19, 0.14, 0.26, -0.15, 0x0c0719);
-  ring(stand, 2.18, 0.09, 0.05, -0.065, 0xfc335c);
+  can.add(floor);
+  for (const radius of [2.68, 2.8, 3.92]) ring(can, radius, 0.045, 0.05, -0.286, 0x7d4763);
+  stage.add(hardware(can));
+  ring(platform, 2.19, 0.14, 0.26, -0.15, 0x0c0719);
+  ring(platform, 2.18, 0.09, 0.05, -0.065, 0xfc335c);
   const pin = tab();
   pin.position.set(1.49, 0.014, 0.24);
   pin.rotation.z = -1.18;
@@ -157,18 +167,20 @@ export function tab13(stage: T.Scene, kit: T.Group, stand: T.Group, reward: () =
   stand.add(pin);
   const rivet = new T.Mesh(new T.CylinderGeometry(0.114, 0.114, 0.15, 20), basic(0x895676));
   rivet.position.set(1.48, 0.052, 0.24);
-  stand.add(rivet);
+  platform.add(rivet);
+  stand.add(hardware(platform));
   const mech = createMechanic(kit);
   mech.position.set(-2.24, -0.27, 0.28);
   mech.rotation.y = -0.56;
   stage.add(mech);
   const tip = mech.getObjectByName("TorchTip")!;
-  const sparks = new T.Group();
+  const sparks = new T.InstancedMesh(new T.ConeGeometry(0.027, 0.32, 3), basic(0xffffff), 18);
+  sparks.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  sparks.frustumCulled = false;
   stage.add(sparks);
-  for (let j = 0; j < 18; j++) {
-    const m = new T.Mesh(new T.ConeGeometry(0.027, 0.32, 3), basic(j % 2 === 0 ? 0xffdd2f : 0xffffff));
-    m.rotation.z = j * 2.4;
-    sparks.add(m);
+  const spark = new T.Object3D();
+  for (let i = 0; i < sparks.count; i++) {
+    sparks.setColorAt(i, new T.Color(i % 2 === 0 ? 0xffdd2f : 0xffffff));
   }
   const walker = legs();
   stand.add(walker);
@@ -207,15 +219,25 @@ export function tab13(stage: T.Scene, kit: T.Group, stand: T.Group, reward: () =
     mech.position.y = -0.27 + a * 2.75 + (flip > 0 ? 0.12 * Math.sin(flip * 20) : 0);
     tip.getWorldPosition(sparks.position);
     sparks.visible = flip > 0 || Math.sin(time * 3.1) > 0.55;
-    sparks.children.forEach((m, i) => {
-      const d = (time * 2.9 + i * 0.16) % 1;
-      m.position.set(-Math.sin(i * 2.4) * d * 0.61, Math.cos(i * 2.4) * d * 0.56 - d * d * 0.55, 0);
-      m.scale.setScalar((1 - d) * (flip > 0 ? 1.9 : 1));
-    });
+    if (sparks.visible) {
+      for (let i = 0; i < sparks.count; i++) {
+        const d = (time * 2.9 + i * 0.16) % 1;
+        spark.rotation.z = i * 2.4;
+        spark.position.set(-Math.sin(i * 2.4) * d * 0.61, Math.cos(i * 2.4) * d * 0.56 - d * d * 0.55, 0);
+        spark.scale.setScalar((1 - d) * (flip > 0 ? 1.9 : 1));
+        spark.updateMatrix();
+        sparks.setMatrixAt(i, spark.matrix);
+      }
+      sparks.instanceMatrix.needsUpdate = true;
+    }
     walker.visible = walk > 0;
     const height = Math.min(1, walk * 4, (7 - walk) * 5);
     stand.position.y = height * (0.42 + 0.07 * Math.sin(10 * time));
-    walker.children.forEach((leg, i) => (leg.rotation.z = 0.09 * Math.sin(time * 10 + i * 3.14)));
+    if (walker.visible) {
+      for (let i = 0; i < walker.children.length; i++) {
+        walker.children[i].rotation.z = 0.09 * Math.sin(time * 10 + i * 3.14);
+      }
+    }
     return walk > 0
       ? "I kept the legs. Just in case."
       : flip > 0.34

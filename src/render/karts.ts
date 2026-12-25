@@ -1,10 +1,10 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { toonify } from "./toon";
-import { attachFlightRig } from "./flightRig";
-
-type Paint = THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
+import { inkPaint } from "./toon";
+import { attachFlightRig, disposeFlightRig } from "./flightRig";
+import { loadAtlas } from "./atlas";
+import { batchRacer, mergeItem } from "./racerBatch";
 
 interface RacerRig {
   wheels: THREE.Object3D[];
@@ -12,8 +12,7 @@ interface RacerRig {
   steering: THREE.Object3D;
   torso: THREE.Object3D;
   head: THREE.Object3D;
-  paints: Map<string, Paint>;
-  original: Map<Paint, { color: THREE.Color; map: THREE.Texture | null }>;
+  batch: ReturnType<typeof batchRacer>;
   glow: THREE.Mesh;
   time: number;
   spin: number;
@@ -27,7 +26,6 @@ interface RacerRig {
 
 // Animation belongs to the renderer. None of these values affects physics.
 const rigs = new WeakMap<THREE.Group, RacerRig>();
-const recolors = new WeakMap<THREE.Texture, Map<number, THREE.Texture>>();
 const steeringAxis = new THREE.Vector3(0, Math.cos(1.02), Math.sin(1.02));
 
 function node(root: THREE.Object3D, name: string): THREE.Object3D {
@@ -36,48 +34,18 @@ function node(root: THREE.Object3D, name: string): THREE.Object3D {
   return part;
 }
 
-// Keep the printed vents, ink and pinstripes intact while changing the paint.
-function repaint(map: THREE.Texture, color: number): THREE.Texture {
-  let variants = recolors.get(map);
-  if (!variants) {
-    variants = new Map();
-    recolors.set(map, variants);
-  }
-  const old = variants.get(color);
-  if (old) return old;
-  const surface = document.createElement("canvas");
-  surface.width = map.image.width;
-  surface.height = map.image.height;
-  const ctx = surface.getContext("2d")!;
-  ctx.drawImage(map.image, 0, 0);
-  const pixels = ctx.getImageData(0, 0, surface.width, surface.height);
-  const data = pixels.data;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i + 1] < 160 || data[i] < 90 || data[i + 2] > 112) continue;
-    const shade = data[i + 1] / 255;
-    data[i] = (color >> 16) * shade;
-    data[i + 1] = ((color >> 8) & 255) * shade;
-    data[i + 2] = (color & 255) * shade;
-  }
-  ctx.putImageData(pixels, 0, 0);
-  const result = new THREE.CanvasTexture(surface);
-  result.flipY = map.flipY;
-  result.anisotropy = map.anisotropy;
-  result.colorSpace = map.colorSpace;
-  variants.set(color, result);
-  return result;
+function tintPaint(rig: RacerRig, key: string, hex: number, replace = false) {
+  const ink = rig.batch.inks.get(key);
+  if (!ink) return;
+  const c = new THREE.Color(hex);
+  ink.set(c.r, c.g, c.b, replace ? 1 : 0);
 }
 
 function paintBody(rig: RacerRig, color: number): void {
-  for (const [name, paint] of rig.paints) {
-    if (/^(Candy|Fairing|PackLivery|Rim|Tip)(\.|$)/.test(name)) paint.color.setHex(color);
+  for (const name of rig.batch.inks.keys()) {
+    if (/^(Candy|Fairing|PackLivery|Rim|Tip)(\.|$)/.test(name)) tintPaint(rig, name, color);
   }
-  for (const name of ["Wing", "Vents", "Iris", "Axle"]) {
-    const paint = rig.paints.get(name);
-    if (!paint) continue;
-    const source = rig.original.get(paint)?.map;
-    if (source) paint.map = repaint(source, color);
-  }
+  for (const name of ["Wing", "Vents", "Iris", "Axle"]) tintPaint(rig, name, color, true);
 }
 
 function buildGlow(): THREE.Mesh {
@@ -97,13 +65,16 @@ function buildGlow(): THREE.Mesh {
 const frames = ["Roadster", "Coupe", "Trike", "Rail", "Muscle"] as const;
 const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 
-export async function loadKit(): Promise<THREE.Group> {
+export async function loadKit(renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [bundle, wings] = await Promise.all([
+  const [bundle, wings, atlas] = await Promise.all([
     loader.loadAsync("/assets/karts/foundry.glb"),
     loader.loadAsync("/assets/karts/wings.glb"),
+    loadAtlas(renderer, mobile),
   ]);
   bundle.scene.add(wings.scene);
+  bundle.scene.userData.racerAtlas = atlas;
+  bundle.scene.userData.mobile = mobile;
   return bundle.scene;
 }
 
@@ -130,30 +101,8 @@ export function createRacer(
   const torso = node(kit, pilot).clone();
   car.add(torso);
   if (chassis !== "Roadster") car.add(node(kit, "Steering").clone());
-  if (color === undefined) {
-    group.add(car);
-  } else {
-    // Both LOD parts already include the seat offset and the authored livery.
-    const distant = new THREE.Group();
-    distant.add(node(kit, chassis + "Far").clone(), node(kit, pilot + "Far").clone());
-    const lod = new THREE.LOD();
-    lod.addLevel(car, 0);
-    lod.addLevel(distant, 14, 0.1);
-    group.add(lod);
-  }
-  toonify(group);
-  const paints = new Map<string, Paint>();
-  const original = new Map<Paint, {color: THREE.Color; map: THREE.Texture | null}>();
-  group.traverse((part) => {
-    if (!(part instanceof THREE.Mesh)) return;
-    const paint = part.material as Paint;
-    const ink = paint.name === "Outline";
-    part.castShadow = !ink;
-    part.receiveShadow = !ink;
-    if (paint.map) paint.map.anisotropy = 4;
-    paints.set(paint.name, paint);
-    original.set(paint, { color: paint.color.clone(), map: paint.map });
-  });
+  const distant = color === undefined ? undefined : new THREE.Group();
+  distant?.add(node(kit, chassis + "Far").clone(), node(kit, pilot + "Far").clone());
 
   const head = node(torso, pilot === "Torso" ? "Pilot" : pilot + "Head");
   const tail = torso.getObjectByName(pilot === "Torso" ? "Streamer" : pilot + "Tail");
@@ -161,18 +110,25 @@ export function createRacer(
     pivotFor(node(head, (pilot === "Torso" ? "Feeler" : pilot) + side)));
   const prefix = chassis === "Roadster" ? "" : chassis;
   const axles = chassis === "Trike" ? ["FrontL", "FrontR", "Rear"] : ["FrontL", "FrontR", "RearL", "RearR"];
+  const wheels = axles.map((name) => pivotFor(node(car, prefix + name)));
+  const steering = pivotFor(node(car, "Steering"));
+  const scarf = tail ? pivotFor(tail) : undefined;
+  const parts = attachFlightRig(group, kit, frames.indexOf(chassis));
+  const actor = [...wheels, steering, torso, head, ...feelers];
+  if (scarf) actor.push(scarf);
+  const key = chassis + "-" + pilot + (distant ? "-AI" : "");
+  const batch = batchRacer(kit, group, car, distant, actor, parts, key);
+  parts.pose = batch.pose;
   const rig: RacerRig = {
-    wheels: axles.map((name) => pivotFor(node(car, prefix + name))),
-    feelers, head, steering: pivotFor(node(car, "Steering")), torso,
-    scarf: tail ? pivotFor(tail) : undefined,
+    wheels, steering, torso, head, scarf, feelers, batch,
     frontRadius: [0.332, 0.281, 0.302, 0.344, 0.303][kartIndex] ?? 0.332,
     rearRadius: [0.385, 0.352, 0.469, 0.388, 0.365][kartIndex] ?? 0.385,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
-    paints, original, glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
+    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
   };
   rigs.set(group, rig);
-  attachFlightRig(group, kit, frames.indexOf(chassis));
   poseWheels(rig, 0);
+  batch.pose();
   if (color !== undefined) {
     paintBody(rig, color);
     rig.time = color % 5;
@@ -180,20 +136,30 @@ export function createRacer(
   return group;
 }
 
+/** Release all owned draw data. The kit atlas and flight materials outlive the preview. */
+export function disposeRacer(group: THREE.Group): void {
+  const rig = rigs.get(group);
+  if (!rig) return;
+  group.removeFromParent();
+  rig.batch.dispose();
+  rig.glow.geometry.dispose();
+  (rig.glow.material as THREE.Material).dispose();
+  disposeFlightRig(group);
+  group.clear();
+  rigs.delete(group);
+}
+
 export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
   const rig = rigs.get(group);
   if (!rig) return;
-  for (const [paint, { color, map }] of rig.original) {
-    paint.color.copy(color);
-    paint.map = map;
-  }
+  rig.batch.reset();
   if (cosmetic === "glow-lime-pheromone") {
     if (!rig.glow.parent) group.add(rig.glow);
     rig.glow.visible = true;
   } else {
     rig.glow.removeFromParent();
   }
-  const tint = (key: string, hex: number) => rig.paints.get(key)?.color.setHex(hex);
+  const tint = (key: string, hex: number) => tintPaint(rig, key, hex);
   switch (cosmetic) {
     case "livery-honeydew": paintBody(rig, 0x2df58e); break;
     case "wrap-crimson-mandible":
@@ -213,11 +179,9 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
       break;
     case "wheels-sugar": tint("Rim", 0xfffaee); break;
     case "eyes-cyan-compound": {
-      tint("Iris", 0x6afaff);
+      tintPaint(rig, "Iris", 0x6afaff, true);
       tint("Iris.Fire", 0x6afaff);
       tint("Iris.Soldier", 0x6afaff);
-      const paint = rig.paints.get("Iris");
-      if (paint?.map) paint.map = repaint(paint.map, 0x6afaff);
       break;
     }
   }
@@ -260,6 +224,7 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
     rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction,
       0, Math.sin(t * 5 + i * 2.5) * 0.082 - corner * 0.18);
   }
+  rig.batch.pose();
 }
 
 interface MechanicRig {
@@ -277,12 +242,17 @@ const mechanics = new WeakMap<THREE.Group, MechanicRig>();
 export function createMechanic(kit: THREE.Group): THREE.Group {
   const mechanic = new THREE.Group();
   mechanic.name = "Tick";
-  mechanic.add(node(kit, "Mechanic").clone());
-  toonify(mechanic);
-  mechanic.traverse((part) => {
-    if (!(part instanceof THREE.Mesh)) return;
-    part.castShadow = part.receiveShadow = part.material.name !== "Outline";
-  });
+  const paint = inkPaint(0xffffff, true, undefined, true);
+  paint.vertexColors = true;
+  // Keep one raycastable mesh per moving arm and head. Quantized offsets
+  // are baked before pivotFor restores the original Blender socket.
+  for (const source of node(kit, "Mechanic").children) {
+    const part = new THREE.Mesh(mergeItem(source.clone()), paint);
+    part.castShadow = part.receiveShadow = true;
+    part.name = source.name;
+    part.userData.socket = source.userData.socket;
+    mechanic.add(part);
+  }
   const rig = {
     head: pivotFor(node(mechanic, "TickHead")),
     torch: pivotFor(node(mechanic, "WeldHand")),

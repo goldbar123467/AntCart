@@ -102,6 +102,9 @@ function bubbleGeometry() {
 
 const bubble = bubbleGeometry();
 interface FlightRig {
+  wing: boolean;
+  prop: boolean;
+  pose?: () => void;
   wings: ReturnType<typeof halfWing>[];
   fan: THREE.Group;
   spray: THREE.InstancedMesh;
@@ -113,8 +116,9 @@ interface FlightRig {
 }
 const rigs = new WeakMap<THREE.Group, FlightRig>();
 
-export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex: number): void {
-  if (rigs.has(racer)) return;
+export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex: number): FlightRig {
+  const cached = rigs.get(racer);
+  if (cached) return cached;
   const wings = [halfWing(kit, kartIndex, -1), halfWing(kit, kartIndex, 1)];
   const fan = hinge(component(kit, "Hydro"));
   const spray = new THREE.InstancedMesh(bubble, effectsPaint, 18);
@@ -124,12 +128,17 @@ export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex:
   const stream = wind();
   const flight = new THREE.Group();
   flight.name = "Glider";
-  flight.add(wings[0].inner, wings[1].inner, stream.mesh);
+  flight.add(stream.mesh);
   const dive = new THREE.Group();
   dive.name = "Impeller";
-  dive.add(fan, spray);
-  // Keep stowed attachments outside the scene and outside the chassis bounds.
-  rigs.set(racer, { wings, fan, spray, wind: stream, flight, dive, matrix: new THREE.Matrix4(), time: 0 });
+  dive.add(spray);
+  // Panel and fan pivots feed the shared vertex palette, only trails need a separate draw.
+  const rig: FlightRig = {
+    wings, fan, spray, wind: stream, flight, dive, matrix: new THREE.Matrix4(),
+    time: 0, wing: false, prop: false,
+  };
+  rigs.set(racer, rig);
+  return rig;
 }
 
 function wingPose(rig: FlightRig, state: FlightState, speed: number): void {
@@ -188,6 +197,9 @@ export function animateFlightRig(racer: THREE.Group, state: FlightState, dt: num
   const rig = rigs.get(racer);
   if (!rig) return;
   rig.time += dt;
+  if (!(state.wing || state.prop || rig.wing || rig.prop)) return;
+  rig.wing = state.wing > 0;
+  rig.prop = state.prop > 0;
   if (state.wing > 0) {
     if (!rig.flight.parent) racer.add(rig.flight);
     wingPose(rig, state, speed);
@@ -200,4 +212,14 @@ export function animateFlightRig(racer: THREE.Group, state: FlightState, dt: num
   } else {
     rig.dive.removeFromParent();
   }
+  rig.pose?.();
+}
+
+/** Release per-racer GPU buffers, keeping the shared bubble mesh and material. */
+export function disposeFlightRig(racer: THREE.Group) {
+  const rig = rigs.get(racer);
+  if (!rig) return;
+  rig.wind.mesh.geometry.dispose();
+  rig.spray.dispose();
+  rigs.delete(racer);
 }
