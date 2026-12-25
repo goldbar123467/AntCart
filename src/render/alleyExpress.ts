@@ -1,9 +1,9 @@
 import * as T from "three";
 import { Batch, pose } from "./alleyGeometry";
+import { paintBranch } from "./alleyApproach";
 import type { Signs } from "./alleySigns";
 import {
   curve,
-  cutIn,
   cutLength,
   flight,
   highLanding,
@@ -123,15 +123,7 @@ export function buildExpress(batch: Batch, signs: Signs) {
     signs.add(card, m, 0, level, 0.34, 9.94, 2.42);
     bar(m, cyan, 0, level - 1.35, 0.33, 10.24, 0.11, 0.21);
   }
-  // The two narrow traces appear in the left lane before the commit point.
-  // Continue along the cut, switching to asymmetric merge arrows on exit.
-  const split = cutIn * length;
-  for (let d = split - 48; d < split; d += 2) {
-    for (const lane of [-10.43, -4.76]) {
-      const m = mainFrame(d, lane, true);
-      solid(m, cyan, 0, 0.149, 0, 0.142, 1, 1.48, true, roadMark);
-    }
-  }
+  paintBranch(batch, signs, card);
   for (let d = 1; d < cutLength - 2; d += 3.6) {
     const m = expressFrame(d / cutLength, true);
     for (const s of sides) solid(m, cyan, s * 3.37, 0.137, 0, 0.176, 1, 2.5, true, roadMark);

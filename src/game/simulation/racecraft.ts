@@ -1,3 +1,4 @@
+import { Express, branchState, type Fork } from "./express";
 import type { Fighter } from "./battle";
 import { gridLane } from "./grandPrix";
 import { tune, type Build } from "./roster";
@@ -99,7 +100,7 @@ const styles = [
 
 function command(i: number) {
   return {
-    lane: gridLane(i), steer: 0, cruise: 0, limit: Infinity, sling: 0,
+    ...branchState(), lane: gridLane(i), steer: 0, cruise: 0, limit: Infinity, sling: 0,
     tactic: "grid", target: gridLane(i), lateralSpeed: 0, decision: 0,
   };
 }
@@ -113,11 +114,13 @@ export class Racecraft {
   private readonly wakes: Wake[];
   private readonly profiles;
   private readonly edge: number;
+  private readonly express?: Express;
 
   constructor(
     entries: readonly Build[], private readonly length: number, width: number,
-    line: readonly Point[], private readonly hazards: readonly Hazard[],
+    line: readonly Point[], private readonly hazards: readonly Hazard[], fork?: Fork,
   ) {
+    if (fork) this.express = new Express(fork, length);
     this.edge = width * 0.5 - 1.45;
     this.commands = entries.map((_, i) => command(i));
     this.profiles = entries.map(e => ({ ...styles[e.driver], top: tune(e).maxSpeed }));
@@ -135,11 +138,16 @@ export class Racecraft {
     }
   }
 
+  advance(i: number, distance: number, travel: number, offset = 0) {
+    return this.express?.advance(this.commands[i], distance, travel, offset) ?? distance + travel;
+  }
+
   get wake() { return this.wakes[0].charge; }
 
   reset() {
     this.passes = this.elapsed = 0;
     this.speeds.fill(0);
+    this.express?.reset();
     this.wakes.forEach(w => w.reset());
     this.commands.forEach((c, i) => Object.assign(c, command(i)));
   }
@@ -162,12 +170,18 @@ export class Racecraft {
     for (let i = 0; i < rivals.length; i++) {
       const r = rivals[i], me = pack[i + 1], c = this.commands[i], p = this.profiles[i];
       if (me.finished) continue;
+      c.lane += c.compensation;
+      c.compensation = 0;
       const lap = clamp(Math.floor(me.distance / this.length), 0, 2);
       c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035));
       const wake = this.wakes[i + 1];
       const launch = wake.tick(dt, i + 1, pack, this.speeds, c.steer,
         r.surface.mode !== "road" || r.surface.boost > 0 || c.sling > 0);
       c.sling = me.spin ? 0 : Math.max(launch, c.sling - dt);
+      if (c.service && this.express) {
+        this.express.drive(c, pack, this.speeds, i + 1, dt);
+        continue;
+      }
       const turn = this.bend(me.distance + 7);
       c.decision -= dt;
       if (c.decision <= 0) {
@@ -188,7 +202,8 @@ export class Racecraft {
         if (side > 0 || (side === 0 && i + 1 > j)) left = Math.max(left, other.lane + room);
         else right = Math.min(right, other.lane - room);
       }
-      let target = left <= right ? clamp(c.target, left, right) : (left + right) * 0.5;
+      const goal = this.express?.approach(c, pack, i + 1, lap, r.speed, rate, this.commands) ?? c.target;
+      let target = left <= right ? clamp(goal, left, right) : (left + right) * 0.5;
       // A kinematic bot can push a parked player down the track indefinitely.
       // Reserve a shoulder while lapping, even if the opposite flank is busy.
       const parked = pack[0];

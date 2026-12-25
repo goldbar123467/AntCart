@@ -111,7 +111,9 @@ import {
   pitchAt,
   trackSamples,
   serviceSamples,
+  servicePose,
 } from "./game/simulation/deck";
+import { serviceEdge } from "./game/simulation/junction";
 import { gridLane } from "./game/simulation/grandPrix";
 import { createFx } from "./render/fx";
 import { driveAudio } from "./game/sound";
@@ -163,6 +165,7 @@ let driftVisual = 0,
   lastLapAt = 0,
   lapCue = 0;
 let bestLap = Infinity;
+const lapTimes: number[] = [];
 const drive = driveAudio();
 upgradeArmory();
 
@@ -191,6 +194,8 @@ interface GameSfx {
 }
 
 interface AiRacer extends Competitor {
+  service: boolean;
+  heading: number;
   surface: Traversal;
   group: THREE.Group;
   body: CANNON.Body;
@@ -234,7 +239,9 @@ const touchDevice = matchMedia("(pointer: coarse)").matches;
 // WebKit can retain a blank composited layer when its backing store changes
 // after the first draw. Size it for landscape once. CSS and the camera handle
 // rotation, while the scene buffers follow the viewport and graphics setting.
-const fixedCanvas = touchDevice && /AppleWebKit/.test(navigator.userAgent) &&
+const fixedCanvas =
+  touchDevice &&
+  /AppleWebKit/.test(navigator.userAgent) &&
   !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
 let canvasPrepared = false;
 const kitReady = loadKit(renderer, touchDevice);
@@ -338,6 +345,7 @@ const kartProjection = projection(),
   cameraProjection = projection();
 const vec = () => new THREE.Vector3();
 const aiPose = { position: vec(), heading: 0 },
+  expressPose = { position: vec(), heading: 0, pitch: 0 },
   tangentScratch = vec(),
   direction = vec(),
   bodyPoint = vec(),
@@ -408,9 +416,17 @@ const battle = new Battle(
   { start: cutIn * lapLengthMeters, end: cutOut * lapLengthMeters, length: cutLength },
 );
 const pilot = battle.riders[0];
-const tactics = new Racecraft(entries, lapLengthMeters, roadWidth, centerline(), hazards(lapLengthMeters));
+const tactics = new Racecraft(
+  entries,
+  lapLengthMeters,
+  roadWidth,
+  centerline(),
+  hazards(lapLengthMeters),
+  battle.split,
+);
 const drawWake = draftCue();
 const lapTape = timeAttack ? new LapTape(tapeKey(trackId, course.id), lapLengthMeters, build) : null;
+let trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;
 const ghost = lapTape ? createTapeGhost(scene, kit, lapTape, reduced) : null;
 const trialHud = lapTape ? tapeHud(hud, lapTape) : null;
 const battleFrame = createBattleFx(scene, kit, cars, lanePose);
@@ -924,7 +940,12 @@ function combatEvent(e: CombatEvent) {
   }
   if (audible) {
     fx.burst(
-      e.type === "break" ? lanePose(e.at.distance, e.at.lane).position : p,
+      e.type === "break"
+        ? (e.at.service
+            ? servicePose(e.at.distance, e.at.lane, expressPose)
+            : lanePose(e.at.distance, e.at.lane)
+          ).position
+        : p,
       e.type === "hit" ? 0xff6740 : 0x2dfbff,
       25,
     );
@@ -939,7 +960,7 @@ function updatePowerups(dt: number) {
     const ai = aiRacers[i - 1];
     r.distance = i ? ai.distance : player.distance;
     r.lane = i ? ai.laneOffset : getNearestTrackSample(kart.position).lateral;
-    r.service = !i && shortcut;
+    r.service = i ? ai.service : shortcut;
     const ride = i ? ai.surface : traversal;
     r.airborne = ride.mode === "air";
     r.deck = upperHeight(ride, plan, ride.d);
@@ -995,6 +1016,7 @@ function updatePowerups(dt: number) {
   wake: tactics.wake,
   slings: tactics.passes,
   tactics: tactics.commands,
+  cut: battle.split,
   tape: lapTape
     ? {
         elapsed: lapTape.elapsed,
@@ -1079,6 +1101,11 @@ function updatePowerups(dt: number) {
     z: Number(kart.position.z.toFixed(2)),
   },
   aiSpeeds: aiRacers.map((racer) => ({
+    position: racer.group.position.toArray(),
+    service: racer.service,
+    heading: racer.heading,
+    lane: racer.laneOffset,
+    distance: racer.distance,
     speed: Number(racer.speed.toFixed(3)),
     baseSpeed: Number(racer.baseSpeed.toFixed(3)),
   })),
@@ -1454,13 +1481,14 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   let n = getNearestTrackSample(p);
   const service = chooseDeck(player.distance, n, shortcut, raceState.speed < 0);
   if (service !== shortcut) {
+    if (!service && n.raw >= 1) lastBranchExit = unwrap(player.distance, n.progress, lapLengthMeters);
     shortcut = service;
     n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
   }
   const d = n.progress * lapLengthMeters;
   chooseSurface(traversal, plan, d, n.lateral, shortcut, raceState.speed >= 0);
   const air = traversal.mode === "air";
-  const edge = shortcut ? 3.09 : roadWidth * 0.5 - 1.08;
+  const edge = shortcut ? serviceEdge : roadWidth * 0.5 - 1.08;
   const bounds = landingBounds(traversal, plan, edge);
   if (n.lateral < bounds.min || n.lateral > bounds.max) {
     const sign = n.lateral < bounds.min ? -1 : 1;
@@ -1647,6 +1675,7 @@ function updateCheckpoints(): void {
 
     if (passedIndex === 0) {
       raceState.lap += 1;
+      lapTimes.push(simTime - lastLapAt);
       bestLap = Math.min(bestLap, simTime - lastLapAt);
       lastLapAt = simTime;
       lapCue = 1.25;
@@ -1688,6 +1717,8 @@ function makeAiRacers(): AiRacer[] {
     const baseSpeed = rivalSpeed(i);
     return {
       surface: newTraversal(),
+      service: false,
+      heading: pose.heading,
       body,
       group,
       laneOffset,
@@ -1731,28 +1762,34 @@ function updateAiRacers(dt: number) {
                   cmd.limit,
                   (cmd.cruise + (state.phase > 0 ? 2 : 0)) * Math.min(1, (simTime * spec.acceleration) / 23),
                 ));
-    r.distance += dt * speed;
+    r.distance = tactics.advance(i, r.distance, dt * speed, r.offset);
+    r.service = cmd.service;
+    r.body.collisionFilterMask = shortcut === r.service ? -1 : 0;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
       r.body.collisionFilterMask = 0;
     }
     r.laneOffset = cmd.lane + r.offset;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
-    if (d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
+    if (!r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
       const mix =
         ease(plan.flight.ramp, plan.rings[1].distance, d) *
         (1 - ease(plan.highLanding.end - 12, plan.highLanding.end, d));
       r.laneOffset = THREE.MathUtils.lerp(r.laneOffset, plan.highLanding.lane + ((i % 3) - 1) * 1.55, mix);
     }
-    chooseSurface(s, plan, d, r.laneOffset, false, true);
-    const bounds = landingBounds(s, plan, roadWidth * 0.5 - 1.08);
+    chooseSurface(s, plan, d, r.laneOffset, r.service, true);
+    const bounds = landingBounds(s, plan, r.service ? serviceEdge : roadWidth * 0.5 - 1.08);
     r.laneOffset = THREE.MathUtils.clamp(r.laneOffset, bounds.min, bounds.max);
     positionRival(r, dt);
   });
 }
 
 function positionRival(r: AiRacer, dt: number) {
-  const pose = lanePose(r.distance, r.laneOffset);
+  const pose = r.service
+    ? servicePose(r.distance, r.laneOffset, expressPose)
+    : lanePose(r.distance, r.laneOffset);
+  // Ease orientation across junctions. The Metro merge changes tangent by 64 degrees.
+  r.heading = dt > 0 ? lerpAngle(r.heading, pose.heading, 1 - Math.exp(-19 * dt)) : pose.heading;
   const t = THREE.MathUtils.euclideanModulo(r.distance / lapLengthMeters, 1);
   const s = r.surface,
     m = s.motion;
@@ -1772,9 +1809,11 @@ function positionRival(r: AiRacer, dt: number) {
   const slope = Math.atan2(upperHeight(s, plan, s.d + 1) - upperHeight(s, plan, s.d - 1), 2);
   r.group.position.copy(pose.position);
   r.group.rotation.set(
-    pitchAt(t, r.laneOffset) * (s.mode === "air" ? 0.53 : 1) + slope * 0.7 + m.pitch,
-    pose.heading + spinAngle(r.stun),
-    laneTilt(t, r.laneOffset) + m.bank,
+    (r.service ? expressPose.pitch : pitchAt(t, r.laneOffset)) * (s.mode === "air" ? 0.53 : 1) +
+      slope * 0.7 +
+      m.pitch,
+    r.heading + spinAngle(r.stun),
+    (r.service ? 0 : laneTilt(t, r.laneOffset)) + m.bank,
     "YXZ",
   );
   const b = r.body;
@@ -1782,7 +1821,7 @@ function positionRival(r: AiRacer, dt: number) {
   b.aabbNeedsUpdate = true;
   if (dt > 0) {
     b.velocity.set((pose.position.x - b.position.x) / dt, 0, (pose.position.z - b.position.z) / dt);
-    b.quaternion.setFromEuler(0, pose.heading, 0);
+    b.quaternion.setFromEuler(0, r.heading, 0);
   } else {
     resetBodyPose(b, pose.position, pose.heading);
     b.collisionFilterMask = -1;
@@ -1794,6 +1833,7 @@ function resetRivals() {
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
       surface: Object.assign(r.surface, newTraversal()),
+      service: false,
       distance: startOffset(i),
       finish: null,
       stun: 0,
@@ -1822,7 +1862,8 @@ function updateBoostPads(deltaSeconds: number): void {
   }
 }
 
-let camClearance = 0;
+let camClearance = 0,
+  lastBranchExit = -Infinity;
 function updateCamera(dt: number) {
   const menu =
     screenManager.current === "menu" ||
@@ -1899,7 +1940,13 @@ function updateCamera(dt: number) {
     const limit = shortcut ? 3.14 : roadWidth * 0.5 - 1.28;
     const bounds = landingBounds(traversal, plan, limit);
     const lateral = THREE.MathUtils.clamp(behind.lateral, bounds.min, bounds.max);
-    camera.position.addScaledVector(behind.normal, lateral - behind.lateral);
+    // The camera trails the axle by almost a full kart grid. Give it room
+    // to cross the old deck before applying the new deck's rail constraint.
+    const travelled = shortcut
+      ? ((THREE.MathUtils.euclideanModulo(t, 1) - cutIn) / (cutOut - cutIn)) * cutLength
+      : player.distance - lastBranchExit;
+    const blend = THREE.MathUtils.smoothstep(Math.abs(travelled), 0, 10);
+    camera.position.addScaledVector(behind.normal, (lateral - behind.lateral) * blend);
     const ground =
       (shortcut ? behind.height : heightAt(behind.progress, lateral)) +
       upperHeight(traversal, plan, behind.progress * lapLengthMeters);
@@ -2170,7 +2217,8 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
     const w = fixedCanvas ? Math.max(innerWidth, innerHeight) : innerWidth;
     const h = fixedCanvas ? Math.min(innerWidth, innerHeight) : innerHeight;
     if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
-    if (surface.width !== Math.floor(w * dpr) || surface.height !== Math.floor(h * dpr)) renderer.setSize(w, h);
+    if (surface.width !== Math.floor(w * dpr) || surface.height !== Math.floor(h * dpr))
+      renderer.setSize(w, h);
     if (fixedCanvas) {
       surface.style.width = "100%";
       surface.style.height = "100%";
@@ -2192,11 +2240,14 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
  */
 function resetRaceForNextRace(): void {
   lapTape?.reset();
+  lapTimes.length = 0;
+  trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;
   trickArmed = trickDone = false;
   trickAt = -1;
   trickTotal = 0;
   raceFinished = false;
   shortcut = false;
+  lastBranchExit = -Infinity;
   clearDrivingInput();
   Object.assign(traversal, newTraversal());
   raceTimeSeconds = raceLimit;
@@ -2278,6 +2329,12 @@ function finishRace() {
     score,
     placement: place(player, aiRacers),
     laps: raceState.lap,
+    circuit: circuit.name,
+    mode: course.name,
+    previousBest: trialHud ? trialBestAtStart : recordFor(circuitKey)?.time,
+    trialTimes: lapTape?.times,
+    tapeBest: lapTape?.best ? lapTape.best.ticks / 60 : undefined,
+    lapTimes,
     retired: player.finish === null,
   };
   if (trialHud) {

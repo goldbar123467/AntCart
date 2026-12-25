@@ -1,13 +1,4 @@
-// Race Results overlay for AntCarts.
-//
-// Ant + house themed using the race-track palette (CSS vars from style.css).
-// All decoration is inline SVG / CSS shapes — no external assets. The returned
-// element is a full-viewport `.ac-screen` overlay the ScreenManager toggles.
-//
-// Built programmatically (createElement + appendChild) rather than innerHTML so
-// the dynamic stat fields can be cached and updated by `setResults`, and so the
-// module is unit-testable with a tiny document stub (no jsdom).
-
+import { dispatchSlip, finishClock } from "./dispatch";
 import { getWallet } from "../../game/economy/currency";
 
 export interface ResultsData {
@@ -20,6 +11,13 @@ export interface ResultsData {
   /** Laps completed. */
   laps: number;
   retired?: boolean;
+  circuit?: string;
+  mode?: string;
+  /** Prior full race time, or a single best lap in Time Trial. */
+  previousBest?: number;
+  lapTimes?: readonly number[];
+  trialTimes?: readonly number[];
+  tapeBest?: number;
 }
 
 export interface ResultsScreenOptions {
@@ -118,7 +116,7 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   const backdrop = makeEl<HTMLDivElement>("div", "ac-results__backdrop");
   const card = makeEl<HTMLDivElement>("div", "ac-results__card");
 
-  // --- header / trophy decoration (static) ---
+  // The race director fills in the event-specific title and timing class.
 
   const eyebrow = makeEl<HTMLParagraphElement>("p", "ac-results__eyebrow", "MIDNIGHT TOKYO");
   const title = makeEl<HTMLHeadingElement>("h1", "ac-results__title", "RACE COMPLETE");
@@ -166,10 +164,9 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
 
   // --- assemble ---
 
-  card.appendChild(eyebrow);
-  card.appendChild(title);
-  card.appendChild(stats);
-  card.appendChild(walletRow);
+  const slip = dispatchSlip(card, title, eyebrow);
+  slip.roll.appendChild(stats);
+  slip.roll.appendChild(walletRow);
   card.appendChild(buttons);
   overlay.appendChild(backdrop);
   overlay.appendChild(card);
@@ -177,7 +174,8 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   const screen = overlay as ResultsScreen;
   screen.setResults = (data: ResultsData): void => {
     const earned = computeCoinsEarned(data);
-    timeRow.value.textContent = formatRaceTime(data.time);
+    slip.setRace(data);
+    timeRow.value.textContent = finishClock(data.time);
     lapsRow.value.textContent = `${Math.max(0, Math.floor(data.laps))}`;
     scoreRow.value.textContent = `${Math.max(0, Math.floor(data.score))}`;
     placeRow.value.textContent = data.retired ? "DNF" : formatPlacement(data.placement);

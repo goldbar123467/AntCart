@@ -1,11 +1,4 @@
-// Between-Races overlay for AntCarts.
-//
-// Ant + house themed using the race-track palette (CSS vars from style.css).
-// Shows a brief standings/bracket card with ant-named racers, the current
-// Crumb Coin balance, and Continue / Store buttons. Built programmatically so
-// `setStandings` can update cached row elements and the module is unit-testable
-// with a tiny document stub (no jsdom).
-
+import { dispatchSlip, finishClock } from "./dispatch";
 import { getWallet } from "../../game/economy/currency";
 import { formatPlacement, formatRaceTime } from "./resultsScreen";
 
@@ -76,7 +69,7 @@ export function createBetweenRacesScreen(options: BetweenRacesScreenOptions): Be
   const standingsHead = makeEl<HTMLDivElement>("div", "ac-between__standings-head");
   standingsHead.appendChild(makeEl<HTMLSpanElement>("span", "ac-between__head-place", "POS"));
   standingsHead.appendChild(makeEl<HTMLSpanElement>("span", "ac-between__head-name", "RACER"));
-  standingsHead.appendChild(makeEl<HTMLSpanElement>("span", "ac-between__head-time", "TIME"));
+  standingsHead.appendChild(makeEl<HTMLSpanElement>("span", "ac-between__head-time", "TIME / LEFT"));
   const standings = makeEl<HTMLDivElement>("div", "ac-between__standings");
   const slots: StandingSlots[] = [];
   for (let i = 0; i < ROW_COUNT; i += 1) {
@@ -113,22 +106,21 @@ export function createBetweenRacesScreen(options: BetweenRacesScreenOptions): Be
   storeButton.addEventListener("click", options.onStore);
 
   // --- assemble ---
-  card.appendChild(eyebrow);
-  card.appendChild(title);
-
-  card.appendChild(standingsHead);
-  card.appendChild(standings);
-
-  card.appendChild(walletRow);
+  const slip = dispatchSlip(card, title, eyebrow);
+  slip.roll.appendChild(standingsHead);
+  slip.roll.appendChild(standings);
+  slip.roll.appendChild(walletRow);
   card.appendChild(buttons);
   overlay.appendChild(backdrop);
   overlay.appendChild(card);
 
   const screen = overlay as BetweenRacesScreen;
   screen.setStandings = (rows: StandingRow[]): void => {
+    slip.setOrder(rows);
     walletValue.textContent = String(getWallet().coins);
     for (let i = 0; i < slots.length; i += 1) {
       const row = rows[i];
+      slots[i].row.dataset.you = String(row?.name === "You");
       if (!row) {
         // No data for this slot — keep the pre-race roster.
         const fallbackName = grid[i] ?? `Ant-${i + 1}`;
@@ -140,7 +132,7 @@ export function createBetweenRacesScreen(options: BetweenRacesScreenOptions): Be
       slots[i].place.textContent = formatPlacement(row.placement);
       slots[i].name.textContent = row.name;
       slots[i].time.textContent =
-        row.gap !== undefined ? "+" + row.gap + " m" : row.time < 0 ? "DNF" : formatRaceTime(row.time);
+        row.gap !== undefined ? "+" + row.gap + " m" : row.time < 0 ? "DNF" : finishClock(row.time);
     }
   };
 

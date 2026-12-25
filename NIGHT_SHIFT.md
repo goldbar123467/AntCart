@@ -25,3 +25,29 @@ Run `npm run check`, `npm run dev` and `npm run qa:visual`. Run `node scripts/tr
 ### Technical references
 
 The [SuperTuxKart recorder](https://github.com/supertuxkart/stk-code/blob/master/src/replay/replay_recorder.cpp) was inspected as a public example of time-sampled replay. No code or assets were imported. AntCarts records 15 poses per second of 60 Hz simulation and an exact last tick. This keeps an old lap independent of later physics or AI changes. [Three.js quaternions](https://threejs.org/docs/pages/Quaternion.html) interpolate orientation between samples. The tape reader validates the encoded data and handles [browser storage failures](https://developer.mozilla.org/en-US/docs/Web/API/Storage_API/Storage_quotas_and_eviction_criteria). Course work uses [curve evaluation](https://threejs.org/docs/pages/Curve.html) and [geometry batching](https://threejs.org/manual/en/optimize-lots-of-objects.html). The preview uses [camera view offsets](https://threejs.org/docs/pages/PerspectiveCamera.html), [pointer capture](https://developer.mozilla.org/en-US/docs/Web/API/Element/setPointerCapture) and [button state semantics](https://www.w3.org/WAI/ARIA/apg/patterns/button/). Rival line scoring was informed by [Reynolds on steering](https://www.red3d.com/cwr/papers/1999/gdc99steer.html) and a review of [SuperTuxKart's skidding AI](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/karts/controller/skidding_ai.cpp). No code was copied.
+
+## Pass 2, December 25 at 6:30 p.m. EST
+
+**Choose a line before the fork.** Follow the dashed cyan lane under the sushi, stereo or transfer sign. Turn to the left of the paint before the crossbar. The centre stays on the main road. Tokyo saves about 153 m and Rooftop 110 m. Metro gives up very little road length, so use it to bypass traffic. At most two rivals can commit to a shortcut each lap. They must approach from the correct side, give way at an occupied entrance and anticipate traffic at the merge. The ordinary AI speed cap on that lane is 24 m/s. Skilled players can carry more speed.
+
+**Items stay on their deck.** A homing orb can take the opening after a rival if it reaches the correct lane in time. A missed entrance leaves it on the main route. Oil goes two physical metres behind the kart. EMPs, shields, projectiles and collisions cannot cross between the separated roads. The race order uses equivalent main-route progress so a rival taking a shorter path gains time in proportion to the distance saved.
+
+**Read the finish slip.** The ant stopwatch marks three lap splits, the quickest lap and the change since the previous record. The standings show time to the adjacent finisher or metres left for racers still on the course. The solo tape has its own lap record. The layout checks measured 22 race and trial layouts plus four timeout layouts. In the 22-layout set, buttons were at least 48 px high, with at least 29 px of clearance at the display edge.
+
+### Junction and driving evidence
+
+A solo run holding the accelerator and steering left from 45 m before each fork exposed a 5.03 m chase camera jump on Rooftop and four backward progress samples near the Metro junctions. The camera now progressively applies the new rail constraint over ten metres. Projecting between adjacent road normals avoids the change in the nearest anchor that caused the backward readings.
+
+| Circuit | Earliest guide | Gantry clearance before → after | Largest camera move near either seam before → after | AI crossings in three laps |
+| --- | ---: | ---: | ---: | ---: |
+| Tokyo | 82 m | 5.92 → 5.92 m | 0.47 → 0.47 m | 6 |
+| Rooftop | 76 m | 0.72 → 6.16 m | 5.03 → 0.90 m | 5 |
+| Metro | 54 m | 4.56 → 5.84 m | 2.20 → 0.56 m | 4 |
+
+Camera travel is per 1/60 s simulation step within 11 m of a junction. The final run entered and left all three shortcuts, with no backward progress steps larger than 5 cm. The seeded three-lap AI runs recorded less than 10 cm of extra horizontal movement above speed × timestep at the seams. A separate Tokyo run using steering, drift and items placed third at 136.93 s. Accelerator alone placed eighth at 162.97 s. The parked timeout at 215 s earned zero. These are individual scripted examples.
+
+The build passed 261 tests in 50 files, TypeScript and a production build. Desktop and touch turn screenshots were reviewed. The extracted ZIP finished a lap per circuit, with peak draw counts of 61, 48 and 48. Touch emulation reached 55, 48 and 43. All six runs completed the water and glider transitions with clean landings, as did the three additional high-landing routes. Three-finger touch, cancellation, trick, underwater drift, timing tape retry and reload passed. The accelerated runs measure state and rendering work. They cannot measure real-time FPS.
+
+Run `node scripts/junction-qa.mjs` for the player, `node scripts/racecraft-fork-qa.mjs integrated 1313` for AI, and `node scripts/dispatch-qa.mjs` for the post-race screens. The default dev URL is http://127.0.0.1:5174/. Set `ANTCARTS_URL` to test the built game.
+
+The route work used [Three.js curve parameterization](https://github.com/mrdoob/three.js/blob/r176/src/extras/core/Curve.js) and [Cannon collision filtering](https://github.com/pmndrs/cannon-es/blob/v0.20.0/src/collision/Broadphase.ts). [Raycaster](https://threejs.org/docs/pages/Raycaster.html) informed gantry clearance testing. The slip uses [tabular numbers](https://developer.mozilla.org/en-US/docs/Web/CSS/font-variant-numeric) and follows the game's stricter 48 px target size. A pickup notification can still briefly overlap the distant shortcut sign on mobile. The pavement and arrow provide redundant cues.

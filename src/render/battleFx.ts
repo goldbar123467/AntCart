@@ -1,8 +1,8 @@
 import * as T from "three";
 import type { Battle, Location } from "../game/simulation/battle";
 import { createItem } from "./armory";
-import { routeLength, cutIn, cutOut, shortcutPoint, laneTilt } from "./course";
-import { pitchAt } from "../game/simulation/deck";
+import { routeLength, laneTilt } from "./course";
+import { pitchAt, servicePose } from "../game/simulation/deck";
 
 // Aegis has one translucent glass layer. All other models are a single draw.
 // Grow only if a long-lived projectile pool exceeds its previous high water mark.
@@ -65,7 +65,8 @@ function shockTrails(scene: T.Scene) {
       positions = new T.BufferAttribute(new Float32Array(capacity * 3), 3).setUsage(T.DynamicDrawUsage);
       const colors = new T.BufferAttribute(new Uint8Array(capacity * 3), 3, true);
       const index: number[] = [];
-      const blue = new T.Color(0x11ccff), white = new T.Color(0xffffff);
+      const blue = new T.Color(0x11ccff),
+        white = new T.Color(0xffffff);
       for (let i = 0; i < capacity; i++) {
         const c = Math.floor(i / points) % 3 === 1 ? white : blue;
         colors.setXYZ(i, c.r, c.g, c.b);
@@ -73,7 +74,9 @@ function shockTrails(scene: T.Scene) {
       }
       trails.geometry.dispose();
       trails.geometry = new T.BufferGeometry()
-        .setAttribute("position", positions).setAttribute("color", colors).setIndex(index);
+        .setAttribute("position", positions)
+        .setAttribute("color", colors)
+        .setIndex(index);
     },
     add(matrix: T.Matrix4, time: number) {
       for (let j = 1; j <= 3; j++) {
@@ -88,7 +91,7 @@ function shockTrails(scene: T.Scene) {
       trails.visible = used > 0;
       if (!used) return;
       positions.needsUpdate = true;
-      trails.geometry.setDrawRange(0, used / points * (points - 1) * 2);
+      trails.geometry.setDrawRange(0, (used / points) * (points - 1) * 2);
     },
   };
 }
@@ -104,7 +107,8 @@ export function createBattleFx(
   const counts = new Uint32Array(6);
   counts[0] = cars.length * 2;
   counts[4] = counts[5] = cars.length;
-  const local = new T.Object3D(), matrix = new T.Matrix4();
+  const local = new T.Object3D(),
+    matrix = new T.Matrix4();
   const shot = new T.Object3D();
   function mount(car: T.Group, kind: number, x: number, y: number, z: number, angle: number, stretch = 1) {
     local.position.set(x, y, z);
@@ -114,16 +118,13 @@ export function createBattleFx(
     pool[kind].push(matrix.multiplyMatrices(car.matrixWorld, local.matrix));
   }
   const length = routeLength();
-  const start = new T.Vector3(), end = new T.Vector3(), right = new T.Vector3();
+  const branch = { position: new T.Vector3(), heading: 0, pitch: 0 };
   function place(m: T.Object3D, s: Location, height: number) {
     const t = T.MathUtils.euclideanModulo(s.distance / length, 1);
     if (s.service) {
-      const u = (t - cutIn) / (cutOut - cutIn),
-        v = shortcutPoint(u + 0.001, end)
-          .sub(shortcutPoint(u - 0.001, start))
-          .normalize();
-      shortcutPoint(u, m.position).addScaledVector(right.set(-v.z, 0, v.x), s.lane);
-      m.rotation.set(Math.asin(v.y), Math.atan2(-v.x, -v.z), 0, "YXZ");
+      servicePose(s.distance, s.lane, branch);
+      m.position.copy(branch.position);
+      m.rotation.set(branch.pitch, branch.heading, 0, "YXZ");
     } else {
       const p = pose(s.distance, s.lane);
       m.position.copy(p.position);
@@ -137,7 +138,8 @@ export function createBattleFx(
     for (let i = 0; i < pool.length; i++) pool[i].start(counts[i]);
     arcs.start(counts[1]);
     for (let i = 0; i < cars.length; i++) {
-      const car = cars[i], r = b.riders[i];
+      const car = cars[i],
+        r = b.riders[i];
       if (!car.visible || !(r.nitro > 0 || r.shield > 0 || r.phase > 0)) continue;
       car.updateWorldMatrix(true, false);
       if (r.nitro > 0) {

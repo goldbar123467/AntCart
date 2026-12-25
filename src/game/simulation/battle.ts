@@ -1,3 +1,5 @@
+import { forkCenter, entryLine, serviceEdge } from "./junction";
+
 // IDs keep old inventory saves usable while the race uses compact GLB part indices.
 export const items = [
   {
@@ -97,7 +99,9 @@ export class Battle {
     const d = a.distance - b.distance;
     return (
       (d - Math.round(d / this.length) * this.length) *
-      (a.service ? this.split.length / (this.split.end - this.split.start) : 1)
+      (a.service && this.split.end > this.split.start
+        ? this.split.length / (this.split.end - this.split.start)
+        : 1)
     );
   }
   near(a: Location, b: Location, r: number) {
@@ -105,6 +109,61 @@ export class Battle {
       a.service === b.service &&
       ((a.lift ?? 0) - (b.lift ?? 0)) ** 2 + (a.lane - b.lane) ** 2 + this.gap(a, b) ** 2 <= r * r
     );
+  }
+  // A target that just entered the other lane is reachable only through
+  // the upcoming junction. Never steer across empty space between decks.
+  private pursuit(target: Location, from: Location): number {
+    if (target.service === from.service) return this.gap(target, from);
+    const { start, end, length } = this.split;
+    if (end <= start) return Infinity;
+    const lap = Math.floor(from.distance / this.length) * this.length;
+    const scale = length / (end - start);
+    if (
+      target.service &&
+      from.distance < lap + start &&
+      target.distance >= lap + start &&
+      target.distance <= lap + end
+    ) {
+      return lap + start - from.distance + (target.distance - lap - start) * scale;
+    }
+    if (from.service && target.distance >= lap + end) {
+      return (lap + end - from.distance) * scale + target.distance - lap - end;
+    }
+    return Infinity;
+  }
+
+  // Distance in the standings is main-road equivalent. Movement and weapon
+  // offsets are in metres. Split a crossing step at the exact joint.
+  private moveShot(shot: Missile, metres: number, takeCut: boolean) {
+    const { start, end, length } = this.split;
+    const base = Math.floor(shot.distance / this.length) * this.length;
+    const toStart = base + start - shot.distance;
+    if (
+      !shot.service &&
+      takeCut &&
+      end > start &&
+      toStart >= 0 &&
+      metres >= toStart &&
+      Math.abs(shot.lane - forkCenter) <= serviceEdge &&
+      shot.lane < entryLine
+    ) {
+      shot.distance = base + start;
+      shot.lane -= forkCenter;
+      shot.service = true;
+      metres -= toStart;
+    }
+    if (!shot.service || end <= start) {
+      shot.distance += metres;
+      return;
+    }
+    const ratio = (end - start) / length;
+    const boundary = base + (metres < 0 ? start : end);
+    const remaining = (boundary - shot.distance) / ratio;
+    if (metres < 0 ? metres < remaining : metres >= remaining) {
+      shot.distance = boundary + (metres - remaining);
+      shot.lane += forkCenter;
+      shot.service = false;
+    } else shot.distance += metres * ratio;
   }
   hit(i: number, by: number, kind: number, sign = 1) {
     const r = this.riders[i];
@@ -133,24 +192,27 @@ export class Battle {
     if (kind === 1 || kind === 2 || kind === 3) {
       let target = -1,
         closest = Infinity;
-      this.riders.forEach((b, i) => {
-        const d = b.distance - r.distance;
-        if (!b.finished && r.service === b.service && d > 0 && d < closest) {
-          target = i;
-          closest = d;
-        }
-      });
+      if (kind === 1)
+        this.riders.forEach((b, i) => {
+          const d = this.pursuit(b, r);
+          if (!b.finished && b.distance > r.distance && d > 0 && d < closest) {
+            target = i;
+            closest = d;
+          }
+        });
       const offset = kind === 2 ? -2 : kind === 1 ? 1 : 0;
-      this.shots.push({
+      const shot: Missile = {
         kind,
         owner: who,
         target,
         life: kind === 2 ? 16 : kind === 3 ? 0.48 : 6,
-        distance: r.distance + offset,
+        distance: r.distance,
         lane: r.lane,
         lift: kind === 2 ? r.deck : r.lift,
         service: r.service,
-      });
+      };
+      if (offset !== 0) this.moveShot(shot, offset, kind === 1 && !!this.riders[target]?.service);
+      this.shots.push(shot);
     }
     return true;
   }
@@ -207,21 +269,18 @@ export class Battle {
       if (s.kind === 1) {
         const target = this.riders[s.target];
         let travel = 59 * dt;
-        if (target && !target.finished && target.service === s.service) {
-          const gap = this.gap(target, s);
+        if (target && !target.finished) {
+          const gap = this.pursuit(target, s);
           if (gap >= 0 && gap < 110) {
-            s.lift = (s.lift ?? 0) + (target.lift - (s.lift ?? 0)) * Math.min(1, dt * 10);
-            s.lane += (target.lane - s.lane) * Math.min(1, dt * (gap < 10 ? 17 : 6));
+            const same = target.service === s.service;
+            const aim = same ? target.lane : s.service ? 0 : forkCenter;
+            const lift = same ? target.lift : 0;
+            s.lift = (s.lift ?? 0) + (lift - (s.lift ?? 0)) * Math.min(1, dt * 10);
+            s.lane += (aim - s.lane) * Math.min(1, dt * (gap < 10 ? 17 : 6));
             travel = Math.min(travel, gap + 0.18);
           }
         }
-        if (s.service) {
-          s.distance += (travel * (this.split.end - this.split.start)) / this.split.length;
-          if (s.distance % this.length >= this.split.end) {
-            s.service = false;
-            s.lane -= 7.6;
-          }
-        } else s.distance += travel;
+        this.moveShot(s, travel, !!target?.service && !target.finished && this.pursuit(target, s) < 110);
       }
       const victim = this.riders.findIndex(
         (r, i) => i !== s.owner && !r.finished && this.near(s, r, s.kind === 1 ? 1.65 : 2.15),

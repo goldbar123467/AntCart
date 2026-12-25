@@ -1,4 +1,5 @@
 import { Vector3, MathUtils } from "three";
+import { entryLine } from "./junction";
 import {
   curve,
   laneTilt,
@@ -19,6 +20,38 @@ export const pitchAt = (t: number, lane = 0) =>
   Math.atan2(heightAt(t + 0.002, lane) - heightAt(t - 0.002, lane), 0.004 * routeLength());
 const mod = MathUtils.euclideanModulo;
 const clamp = MathUtils.clamp;
+function tangents(points: Vector3[], closed: boolean) {
+  const index = (i: number) => (closed ? mod(i, points.length) : clamp(i, 0, points.length - 1));
+  return points.map((_, i) =>
+    new Vector3()
+      .subVectors(points[index(i + 1)], points[index(i - 1)])
+      .setY(0)
+      .normalize(),
+  );
+}
+const roadDirections = tangents(trackSamples, true);
+const branchDirections = tangents(serviceSamples, false);
+const serviceStart = new Vector3(),
+  serviceEnd = new Vector3();
+// Both the racers and the weapons use a branch-local lateral offset measured
+// perpendicular to the horizontal tangent, even when the bridge climbs.
+export function servicePose(
+  distance: number,
+  lane: number,
+  out: { position: Vector3; heading: number; pitch: number },
+) {
+  const t = mod(distance / routeLength(), 1);
+  const u = clamp((t - cutIn) / (cutOut - cutIn), 0, 1);
+  const slope = shortcutPoint(u + 0.001, serviceEnd).sub(shortcutPoint(u - 0.001, serviceStart));
+  const horizontal = Math.hypot(slope.x, slope.z);
+  out.heading = Math.atan2(-slope.x, -slope.z);
+  out.pitch = Math.atan2(slope.y, horizontal);
+  shortcutPoint(u, out.position);
+  out.position.x -= (slope.z * lane) / horizontal;
+  out.position.z += (slope.x * lane) / horizontal;
+  out.position.y += 0.087;
+  return out;
+}
 
 // Follow the local chain of road segments, even when another deck intersects
 // in XZ. Store progress in main-route units so either fork scores the same gates.
@@ -51,16 +84,24 @@ export function locate(position: Vector3, distance: number, service: boolean, ou
       closest = index(i);
     }
   }
-  const tangent = out.tangent
-    .copy(points[index(closest + 1)])
-    .sub(points[index(closest - 1)])
-    .setY(0)
-    .normalize();
+  // Interpolate between the two normal planes that bracket the kart.
+  // Measuring only from the closest anchor makes progress jump backwards
+  // when an outside lane switches anchors on a tight bend.
+  const directions = service ? branchDirections : roadDirections;
+  const tangent = out.tangent.copy(directions[closest]);
+  const a = tangent.dot(delta.subVectors(position, points[closest]));
+  const side = a >= 0 ? 1 : -1;
+  const neighbour = index(closest + side);
+  const b = directions[neighbour].dot(delta.subVectors(position, points[neighbour]));
+  let raw = closest / n + a / (service ? cutLength : routeLength());
+  if (a * b <= 0 && a !== b) {
+    const f = a / (a - b);
+    raw = (closest + side * f) / n;
+    tangent.lerp(directions[neighbour], f).normalize();
+    delta.lerpVectors(points[closest], points[neighbour], f);
+  } else delta.copy(points[closest]);
   const normal = out.normal.set(-tangent.z, 0, tangent.x);
-  const anchor = points[closest];
-  delta.copy(position).sub(anchor);
-  const lateral = normal.dot(delta);
-  const raw = closest / n + tangent.dot(delta) / (service ? cutLength : routeLength());
+  const lateral = normal.dot(delta.sub(position).negate());
   const u = clamp(raw, 0, 1);
   const progress = service ? cutIn + u * (cutOut - cutIn) : mod(raw, 1);
   const pitch = service
@@ -87,7 +128,7 @@ export function chooseDeck(
     return projection.raw < 1 && (projection.raw > 0 || (!reversing && projection.raw * cutLength >= -3.1));
   const before = mod(previous / routeLength(), 1);
   return (
-    projection.lateral < -4.65 &&
+    projection.lateral < entryLine &&
     before < cutIn &&
     projection.progress >= cutIn &&
     projection.progress < cutIn + 0.01

@@ -267,16 +267,28 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       new T.MeshBasicMaterial({ map, toneMapped: false }),
     );
     const tan = curve.getTangentAt(t);
-    board.position.y = h;
+    // The header must clear both road edges. Keep the lettering below a 12°
+    // tilt and span any extra bank with a taller post on the lower side.
+    const half = width * 0.49;
+    const left = laneHeight(t, lane - half),
+      right = laneHeight(t, lane + half);
+    const limit = Math.tan(Math.PI / 15);
+    const grade = T.MathUtils.clamp((right - left) / (2 * half), -limit, limit);
+    const top = Math.max(left, right) + h - Math.abs(grade) * half;
+    const baseY = laneHeight(t, lane);
+    board.geometry.applyMatrix4(new T.Matrix4().makeShear(grade, 0, 0, 0, 0, 0));
+    board.position.y = top - baseY;
     assembly.add(board);
     const bar = new T.MeshBasicMaterial({ color: 0x120f27, toneMapped: false });
     const tube = new T.MeshBasicMaterial({ color: 0x27ffe5, toneMapped: false });
     for (const s of [-1, 1]) {
-      const leg = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, h + width / 6, 8), bar);
-      leg.position.set(s * width * 0.49, h * 0.5, -0.4);
+      const floor = s < 0 ? left : right;
+      const post = top + s * grade * half - floor;
+      const leg = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, post + width / 6, 8), bar);
+      leg.position.set(s * half, floor - baseY + post * 0.5, -0.4);
       assembly.add(leg);
-      const trim = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, h * 0.54, 6), tube);
-      trim.position.set(s * width * 0.492, h * 0.49, -0.105);
+      const trim = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, post * 0.54, 6), tube);
+      trim.position.set(s * width * 0.492, floor - baseY + post * 0.49, -0.105);
       assembly.add(trim);
     }
     assembly.position.copy(base(t, lane, 0));
