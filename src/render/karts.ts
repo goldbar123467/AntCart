@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { toonify } from "./toon";
+import { attachFlightRig } from "./flightRig";
 
 type Paint = THREE.MeshBasicMaterial | THREE.MeshLambertMaterial;
 
@@ -98,7 +99,11 @@ const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 
 export async function loadKit(): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const bundle = await loader.loadAsync("/assets/karts/foundry.glb");
+  const [bundle, wings] = await Promise.all([
+    loader.loadAsync("/assets/karts/foundry.glb"),
+    loader.loadAsync("/assets/karts/wings.glb"),
+  ]);
+  bundle.scene.add(wings.scene);
   return bundle.scene;
 }
 
@@ -166,6 +171,7 @@ export function createRacer(
     paints, original, glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
   };
   rigs.set(group, rig);
+  attachFlightRig(group, kit, frames.indexOf(chassis));
   poseWheels(rig, 0);
   if (color !== undefined) {
     paintBody(rig, color);
