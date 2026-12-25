@@ -1,16 +1,20 @@
-# AntCarts | Garden Grand Prix
+# AntCarts | Night Run
 
-An ant in a candy-red open-wheel roadster races seven colony rivals through an enormous backyard. Keep the toy room as a home circuit. A run lasts three laps. Beat the clock to classify, take the podium to earn a medal and chase gold on every course. The lead pack picks up speed each lap.
+## Midnight Tokyo
 
-## Direction
+An ant runs an unsanctioned street kart beneath the last commuter train. Every object should explain this neighborhood. Stacks of crates and an oversized vending machine anchor the scale. Hand-painted shutters and cable runs lead the eye toward a lit radio tower. The track passes under the high road and returns across it. Only the express route gets a view down over the switchyard.
 
-- Shoot from tire height at the menu, with the ant's goggles, gesturing antennae and smiling face in three-quarter view on the right. The sticker logo and staggered race controls occupy the left. In portrait, put the controls below the car.
-- A sunlit miniature, glossy enamel over dark rubber, cream racing stripes, pollen, swept leaves and oversized flowers. Recede to cyan haze. Navy #091838, ivory #fff9e6, mango #ffcc25, vermilion #fa4232. Uppercase Barlow Condensed Black Italic for action, Barlow for detail. Slanted rounded buttons, edge shadows and checkered flag details.
-- In motion, keep the vanishing point clear. Use a damped chase view, wider on boosts. Keep rank and laps together, an item slot and pause above, map and speed low. Quiet motion when requested.
-- Steer with A/D, accelerate W, brake S or use arrows. Hold Shift into a turn and release for a burst. Space fires, Q cycles, R restarts and Escape pauses. Provide touch controls. Punctuate impacts with sparks, brief recoil and sound. Duck race music on pause.
+- Use warm sodium pools to separate the street from indigo distance fog. Cyan marks the left barrier and magenta the right. Reserve acid lime for the driver, turning cues and speed.
+- The kart has an obsidian chassis, angular nose, cambered wheels, exposed exhausts and high wing. Frame the pilot with a slit visor, bent antennae, raised collar and bright windblown scarf. Heavy variable ink on large surfaces, fine lines at the face and controls.
+- Two direct-light bands, violet shadows, hard glints, cyan rim. Print tread, hatch lines, vents and lettering in albedo. Keep sign faces, headlights and catchlights self-lit. The street uses drawn wet reflections. Keep motion confined to the train, signs, vent plumes, sparks and vehicle rig.
+- The title camera frames the live kart. Give the vanishing point and inside line priority during play. Group position and time at the top left, item and pause at the top right, map and MPH at the bottom. Barlow Condensed Black Italic for labels, Barlow for detail.
 
-## Contracts and acceptance
+## Driving rules
 
-One metre per unit. Static Vite build. Keep the seeded tracks, Cannon-es chassis and contact model, wallet, inventory, studio, URL overrides and debug hook. Fixed-step rules own progress, clocks, drift charge, rival finish order and rewards. Three.js owns animation and effects. Persist best performances per course locally. No server required.
+Three laps, seven rivals, 215 seconds, 12 ordered gates per lap. One route, three speed classes. A missed apex costs momentum. Charge by steering with Shift held, release for boost, then choose between a wide descent and a narrow high shortcut. Track steering assistance helps beginners finish. Contact with a barrier on the express carries a larger penalty.
 
-Build and inspect the Blender rig before GLB export. Verify its pivots and compressed load in a browser. Exercise the simulation before wiring the menus. Run npm run check, npm run dev and npm run qa:visual. Inspect title, driving, turning, paused, recovery and results frames at desktop and phone sizes. Check real input, timeout, restart, placement, asset requests, runtime warnings and frame intervals. Target 60 Hz on desktop. Report limits of the measured environment.
+Use a 60 Hz fixed simulation step. One world unit is a metre. The road is 24 m wide in plan view. Main-route distance is measured in XZ. Sample only the local spline neighborhood to prevent jumps at the crossing. Rival bodies are kinematic. Cannon handles kart contact, while lane limits and road angles come from the same curve as the Blender export. Save wallet, cosmetics, inventory, settings and records locally.
+
+## Release gate
+
+Inspect both Blender camera angles and preserve wheel, steering and upper-body pivots. Validate the GLBs and check the actual game from the grid, bank, crossover and both sides of the split. Confirm a parked kart cannot be pushed through checkpoints. Capture timeout, full finishes, retry, mobile and desktop layouts. Measure real frame intervals separately from simulations that advance multiple ticks per frame. Keep the game a static Vite build.

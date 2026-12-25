@@ -1,71 +1,65 @@
-# AntCarts
+# AntCarts | Night Run
 
-AntCarts is a local Vite + TypeScript + Three.js ant racing prototype.
+Eight street racers. Three laps. One midnight circuit. The express lane branches left just past the first elevated crossing. Its 192 m run replaces about 345 m of the main road. Enter left of the dashed line, using the cyan arrows.
 
-## Local Development
+## Run locally
 
-```bash
-npm install
-npm run dev
+Use Node.js 22.18+ and npm. Run `npm ci` and `npm run dev`, then open [the local game](http://127.0.0.1:5174/). For a production build run `npm run build` and `npm run preview`. Use the URL printed by Vite. The static files in `dist/` expect the root of a web server.
+
+The separate Windows release ZIP includes the compiled game. Extract it, run `Play.cmd` and keep the console open. It needs Node.js and a WebGL 2 browser. No npm install, account, or external service is required to race.
+
+| Input | Action |
+| --- | --- |
+| W / Up | Accelerate |
+| A, D / Left, Right | Steer |
+| S / Down | Brake and reverse |
+| Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
+| Q / Space | Cycle / use an item |
+| Esc / R | Pause / restart |
+| Touch | Use the on-screen steering, gas, brake, drift and item buttons |
+
+Road markings are functional. Cyan question marks give items. Yellow C marks pay credits. Lime chevrons give speed. The pink and cyan lights on the barriers trace the racing surface. Avoid striped bollards. Finish before the clock expires to collect a result bonus. A standings entry in metres shows the remaining gap when you crossed the line. Garage purchases and records are stored in this browser at this origin.
+
+## Source guide
+
+- `src/render/course.ts` holds the route, banking, marks and shortcut. `src/game/simulation/deck.ts` projects positions onto the selected route.
+- `src/game/simulation/grandPrix.ts` owns drift, ranking, items and records. `src/main.ts` coordinates screens, input, physics, sound and rendering. `window.antcartsDebug()` reports live metrics.
+- `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. `world.ts` assembles the city. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
+- Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Legacy room and random course controls no longer load maps.
+- The supplied Blender 5.3 file contains the editable racer and a static snapshot of the circuit layout. In Blender select a scene from the top bar and use F12 for its EEVEE view. The game handles animation, fog, glow cards, HUD and opponents in Three.js. The generator scripts and TypeScript sources remain authoritative for a rebuild.
+
+## Regenerate assets
+
+From the repo root with Blender 5.3 on PATH, run the preview steps in dedicated factory sessions. Review the front, rear and prop renders before exporting. All glTF paths below are local.
+
+```sh
+node --experimental-strip-types scripts/map-export.mjs
+blender --background --factory-startup --python scripts/kit.py -- build
+blender --background --factory-startup --python scripts/map-kit.py -- build
+blender --background --factory-startup --python scripts/kit.py -- build --export
+blender --background --factory-startup --python scripts/map-kit.py -- build --export
+blender --background --factory-startup --python scripts/road.py -- build
+npx gltf-transform meshopt build/kit.glb public/assets/karts/roadster.glb --level high
+npx gltf-transform meshopt build/alley.glb public/assets/props/alley.glb --level high
+npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level high
 ```
 
-Open `http://127.0.0.1:5174`.
+## Quality checks
 
-Useful commands:
+Run `npm run check`, install Chromium once with `npx playwright install chromium`, and start the dev server. In a second terminal run the following. Use `ANTCARTS_URL` to override the local address. The browser scripts use Chromium with D3D11 on Windows.
 
-```bash
-npm test
-npm run build
-npm run check
-npm run preview
-```
-
-## First Pass
-
-- Seeded arcade race layout using `1 Three.js unit = 1 meter`, with a 900m lap, 12m road, seed-selected dogleg/kidney/switchback/wide-S topology variants, and hard validation against tight corners, centerline crossings, and broken offset curbs.
-- Arcade-scale raceway in a stripped room with procedural PBR-style carpet, painted wall, and ceiling materials; no loose decor, furniture, crumbs, or backdrop blocks competing with the track.
-- Playable go-kart with WASD / arrow-key steering, a dedicated arcade controller, tight low-speed and high-speed turning, soft section speed limits, normal speed near 24-28m/s, and boost pads up to 42m/s.
-- Three-lap checkpoint-gated race state with 7 AI placeholder racers following the racing line.
-- Invisible checkpoint triggers, score, countdown timer, minimap, speed gauge, and speed-scaled follow camera.
-- Arcade HUD with score/time/checkpoint info, minimap, MPH speed gauge, and an engine-audio unlock button.
-- Web Audio engine hum rises and falls with kart speed after the player enables audio or presses a driving key.
-- Cannon-es static colliders remain available for room walls and future track-only obstacles.
-
-## Game Development Shape
-
-Keep gameplay state outside Three.js objects:
-
-- `src/game/simulation/` should own rules, entities, timers, win/loss state, and saveable state.
-- `src/game/input/` should map keys, pointer, and controller inputs into named actions.
-- `src/render/` should stay focused on scene composition, shaders, camera, lighting, and rendering.
-- `src/ui/` should own DOM HUD, menus, settings, and editor panels.
-- `src/physics/` should bridge `cannon-es` bodies to render objects.
-
-For future assets, use Blender to GLB/glTF and optimize with glTF Transform before shipping.
-
-## Visual QA
-
-For visible gameplay, camera, HUD, track, material, or asset changes, run:
-
-```bash
-npm run check
-npm run dev
+```powershell
 npm run qa:visual
+node scripts/tokyo-qa.mjs
+$env:FORK='1'
+node scripts/tokyo-qa.mjs
+$env:MODES='timeout,driver,coast,pro,elite'
+node scripts/finish-qa.mjs
+node scripts/frame-qa.mjs
+$env:UNCAPPED='1'
+node scripts/frame-qa.mjs
 ```
 
-`npm run qa:visual` expects the dev server at `http://127.0.0.1:5174/` by default. Override it with:
+Screenshots and raw reports are in `test-results/`. Only the frame test measures real time. The track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
 
-```bash
-ANTCARTS_URL=http://127.0.0.1:5174/ npm run qa:visual
-```
-
-The visual QA script drives the kart in desktop and mobile Chromium viewports, captures start/turn/recovery screenshots, checks the WebGL canvas and MPH gauge, and writes reports under `test-results/`. Inspect screenshots manually when fixing visual bugs.
-
-## Deployment
-
-This folder can deploy as a static Vite app if you later make AntCarts public:
-
-- Framework Preset: `Vite`
-- Install Command: `npm install`
-- Build Command: `npm run build`
-- Output Directory: `dist`
+Read [Production direction](PRODUCTION_BIBLE.md) and [verification notes](QA.md) for design decisions and evidence.
