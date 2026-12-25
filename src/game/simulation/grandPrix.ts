@@ -1,0 +1,75 @@
+export const laps = 3;
+export const raceLimit = 168;
+export const courses = [
+  { id:"meadow", name:"Clover Rush", track:"toy-pretzel", seed:1, pace:0 },
+  { id:"sunset", name:"Sunset Switch", track:"toy-kidney", seed:32, pace:.85 },
+  { id:"classic", name:"Toybox GP", track:"toy-pretzel", seed:5, pace:1.5 }
+] as const;
+export const rivals = ["Mica", "Jet", "Pip", "Clover", "Toro", "Pepper", "Rook"];
+export const gridDistance = -17;
+export const startOffset = (i:number) => -2.5 - 4.3*Math.floor(i/2) - .62*(i%2);
+
+export interface Competitor { distance:number; finish:number|null }
+export function order(a:Competitor,b:Competitor):number {
+  if(a.finish !== null || b.finish !== null)
+    return (a.finish ?? Infinity) - (b.finish ?? Infinity);
+  return b.distance-a.distance;
+}
+
+// The nearest point wraps to zero at the stripe, but race distance must not.
+// Negative progress stays negative if the kart backs across the start line.
+export function unwrap(previous:number, fraction:number, length:number):number {
+  return (fraction+Math.round(previous/length-fraction))*length;
+}
+
+export function place(player:Competitor, bots:Competitor[]) {
+  return 1+bots.reduce((count,b)=>count+Number(order(b,player)<0),0);
+}
+
+export class Drift {
+  charge = 0;
+  holding = false;
+  grace = 0;
+  tick(dt:number, hold:boolean, steer:number, speed:number) {
+    let bonus=0;
+    if(!hold && this.holding && this.charge>=.46 && speed>10)
+      bonus=this.charge>=1 ? 1.16 : .63;
+    this.holding=hold;
+    if(hold && speed>12 && Math.abs(steer)>.32) {
+      this.charge=Math.min(1,this.charge+dt*.94);
+      this.grace=.24;
+    } else if(!hold || speed<9 || (this.grace-=dt)<=0) {
+      this.charge=0;
+    }
+    return bonus;
+  }
+}
+
+export interface Best { time:number; place:number }
+export function recordFor(id:string, result?:Best):Best|null {
+  const key="antcarts:gp1:"+id;
+  try {
+    let old:Best|null=JSON.parse(localStorage.getItem(key)??"null");
+    if(!old || !(old.time>0 && old.time<=raceLimit && Number.isInteger(old.place) && old.place>=1 && old.place<=8)) old=null;
+    if(!result) return old;
+    const best={time:Math.min(old?.time??Infinity,result.time), place:Math.min(old?.place??8,result.place)};
+    localStorage.setItem(key,JSON.stringify(best));
+    return best;
+  } catch { return result??null; }
+}
+
+export type Shot = { kind:"aphid"|"dart"|"marble"|"mine"; distance:number; lane:number; life:number };
+export function stepShot(shot:Shot, dt:number, length:number, bots:(Competitor & {laneOffset:number})[]) {
+  const homing=shot.kind==="aphid";
+  const offset=(d:number)=>d-Math.round(d/length)*length;
+  const speed = homing?65:shot.kind==="dart"?92:shot.kind==="marble"?-8:0;
+  shot.distance+=dt*speed;
+  shot.life-=dt;
+  if(homing){
+    const next=bots.filter(b=>b.finish===null && offset(b.distance-shot.distance)>-2)
+      .sort((a,b)=>offset(a.distance-shot.distance)-offset(b.distance-shot.distance))[0];
+    if(next) shot.lane+=(next.laneOffset-shot.lane)*(1-Math.exp(-10*dt));
+  }
+  return bots.findIndex(b=>b.finish===null && Math.abs(offset(b.distance-shot.distance))<2.2
+    && Math.abs(b.laneOffset-shot.lane)<1.6);
+}
