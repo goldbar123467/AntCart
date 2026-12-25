@@ -99,9 +99,67 @@ export const cutIn = at(trackId === "roof" ? 7 : trackId === "metro" ? 8 : 13),
   cutOut = at(trackId === "roof" ? 14 : trackId === "metro" ? 13 : 18.72);
 const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t, a, b);
 
+// Physical section seams are snapped to Blender ribbon samples. Flight, water
+// and trigger distances are local lap metres. All heights are absolute world Y.
+const snap = (metres: number) => (Math.round((metres * divisions) / total) * total) / divisions;
+const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
+  tokyo: [355, 380, 500, 585, 1027, 1195, 0, 27, 15],
+  roof: [106, 132, 248, 332, 855, 1040, 7, 8.2, 14],
+  metro: [1082, 1110, 1236, 1320, 266, 466, 4, 4.5, 6],
+}[trackId];
+export const flight = { ramp: snap(ramp), start: snap(start), end: snap(end) };
+export const water = { start: snap(entry), end: snap(exit), surface, exitRamp: snap(exit - 19) };
+export const highLanding = { lane: 6.5, halfWidth: 4, end: snap(merge) };
+export const upperOffset = (d: number) =>
+  5.2 *
+  THREE.MathUtils.smoothstep(d, THREE.MathUtils.lerp(flight.start, flight.end, 0.69), flight.end) *
+  (1 - THREE.MathUtils.smoothstep(d, flight.end + 24, highLanding.end));
+export function glideY(d: number) {
+  const u = THREE.MathUtils.clamp((d - flight.start) / (flight.end - flight.start), 0, 1);
+  return THREE.MathUtils.lerp(launchY, landingY, u) + 36 * u * (1 - u);
+}
+export const rings = [0.28, 0.63].map((u, i) => {
+  const distance = THREE.MathUtils.lerp(flight.start, flight.end, u);
+  return { distance, lane: [-1.5, 2.5][i], height: glideY(distance) + 2.1, radius: 4.6 };
+});
+function dryWeight(d: number) {
+  return 1 - step(d, water.start - 33, water.start - 3) + step(d, water.end + 3, water.end + 33);
+}
+export function elevation(t: number) {
+  t = THREE.MathUtils.euclideanModulo(t, 1);
+  const d = t * total;
+  if (d >= flight.start && d <= flight.end) return glideY(d);
+  const original = baseElevation(t);
+  if (trackId === "tokyo" && d >= 205 && d < flight.ramp) return 21 * step(d, 205, flight.ramp);
+  if (d >= flight.ramp && d < flight.start) {
+    const u = (d - flight.ramp) / (flight.start - flight.ramp);
+    const y = trackId === "tokyo" ? 21 : baseElevation(flight.ramp / total);
+    return THREE.MathUtils.lerp(y, launchY, u * (0.2 + 0.8 * u));
+  }
+  if (d > flight.end && d < highLanding.end) {
+    return THREE.MathUtils.lerp(landingY, original, step(d, flight.end + 14, highLanding.end));
+  }
+  if (d >= water.start && d <= water.end) {
+    const drop = trackId === "metro" ? 12 : 10;
+    if (d > water.exitRamp) {
+      const u = (d - water.exitRamp) / (water.end - water.exitRamp);
+      return surface - 5.36 * (1 - u * u);
+    }
+    return (
+      surface -
+      drop * step(d, water.start, water.start + 56) +
+      (drop - 5.36) * step(d, water.end - 61, water.exitRamp)
+    );
+  }
+  if (d < water.start && d > water.start - 29)
+    return THREE.MathUtils.lerp(original, surface, step(d, water.start - 29, water.start));
+  if (d > water.end && d < water.end + 32)
+    return THREE.MathUtils.lerp(surface, original, step(d, water.end, water.end + 32));
+  return original;
+}
+
 // Ramp and landing boundaries coincide exactly with exported road sections.
-export const jumps =
-  trackId === "roof" ? [Math.round((132 * divisions) / total), Math.round(at(12) * divisions)] : [];
+export const jumps = trackId === "roof" ? [Math.round(at(12) * divisions)] : [];
 export function jumpAt(t: number) {
   for (const j of jumps) {
     const u = (t * divisions - j) / 11;
@@ -109,7 +167,7 @@ export function jumpAt(t: number) {
   }
   return 0;
 }
-export function elevation(t: number) {
+function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
   if (trackId === "roof") {
     let y = 14 * sweep(t, 3, 5.7, 7.8, 10) + 18 * sweep(t, 9, 11.1, 14, 16) + 8 * sweep(t, 16, 17, 18, 19.75);
@@ -133,6 +191,11 @@ function sweep(t: number, a: number, b: number, c: number, d: number) {
   return step(t, at(a), at(b)) - step(t, at(c), at(d));
 }
 export function bank(t: number) {
+  const d = THREE.MathUtils.euclideanModulo(t, 1) * total;
+  const weight = 1 - step(d, flight.ramp - 36, flight.ramp) + step(d, flight.end + 18, flight.end + 64);
+  return baseBank(t) * weight * dryWeight(d);
+}
+function baseBank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
   if (trackId === "roof")
     return THREE.MathUtils.degToRad(
@@ -159,7 +222,11 @@ export function bank(t: number) {
 }
 // Canal walls steepen outside the centre lanes, capped at 25 degrees.
 export function pipeAt(t: number) {
-  return trackId === "metro" ? sweep(t, 3.65, 4.9, 7.1, 7.94) + sweep(t, 13.2, 14.6, 17.5, 18.7) : 0;
+  return trackId === "metro"
+    ? (sweep(t, 3.65, 4.9, 7.1, 7.94) + sweep(t, 13.2, 14.6, 17.5, 18.7)) *
+        (1 - step(t * total, flight.ramp - 30, flight.ramp)) *
+        dryWeight(t * total)
+    : 0;
 }
 export function laneHeight(t: number, lane = 0) {
   const a = Math.tan(bank(t));
@@ -218,9 +285,9 @@ export function shortcutPoint(u: number) {
     );
 }
 export function padDistances(length: number) {
-  if (trackId === "roof") return [97, at(6) * length, at(11.5) * length, at(17.8) * length];
-  if (trackId === "metro") return [at(4), at(7), at(11.48), at(17.5)].map((t) => t * length);
-  return [0.113, 0.339, 0.477, 0.816].map((t) => t * length);
+  if (trackId === "roof") return [97, 370, at(11.5) * length, at(17.8) * length];
+  if (trackId === "metro") return [at(4), at(6.44), at(11.48), at(14.5)].map((t) => t * length);
+  return [0.113, 0.24, 0.477, 0.816].map((t) => t * length);
 }
 export const padLanes = trackId === "metro" ? [-3, 5, -6, 3] : [-4, 4, 0, -3];
 export function hazards(length: number) {
@@ -228,8 +295,8 @@ export function hazards(length: number) {
     return (
       trackId === "roof"
         ? [
-            [4.9, 4.1],
-            [4.98, 5.2],
+            [6.23, 4.1],
+            [6.29, 5.2],
             [9, -4.9],
             [10.62, 5.6],
             [16, 4.1],
@@ -242,14 +309,14 @@ export function hazards(length: number) {
             [7.2, -4.4],
             [15.63, 6],
             [15.7, 7.3],
-            [19.2, -5],
+            [14.92, -5],
           ]
     ).map(([i, lane]) => ({ distance: length * at(i), lane }));
   return [
     [0.164, 3.6],
     [0.166, 5.5],
-    [0.377, -3.8],
-    [0.379, -5.6],
+    [0.218, -3.8],
+    [0.22, -5.6],
     [0.663, 2.2],
     [0.665, 4],
     [0.878, -2.8],
@@ -258,13 +325,13 @@ export function hazards(length: number) {
 
 export const itemRows =
   trackId === "tokyo"
-    ? [0.125, 0.385, 0.626, 0.869]
+    ? [0.125, 0.248, 0.626, 0.869]
     : [
         80 / total,
-        200 / total,
+        (trackId === "roof" ? 343 : 200) / total,
         ...(trackId === "roof"
           ? [at(6.5), at(10.55), at(15.2), at(19)]
-          : [at(7), at(12.6), at(16.5), at(20.5)]),
+          : [at(7), at(12.6), at(15.5), at(16.8)]),
       ];
 export const tunnel = [at(8.75), at(12.25)];
 export function trainAt(seconds: number, lap = 1) {

@@ -14,6 +14,9 @@ import {
   cutIn,
   cutOut,
   jumps,
+  flight,
+  water,
+  highLanding,
 } from "./course";
 import { Batch, ink, model, pose, highRise } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
@@ -232,7 +235,12 @@ export async function buildRoute(
     for (const s of [1, -1])
       for (let i = 0; i < 512; i += 8) {
         const t = i / 512;
-        if (Math.abs(t * length - 75) < 15) continue;
+        if (
+          Math.abs(t * length - 75) < 15 ||
+          (t * length > flight.start - 3 && t * length < flight.end + 6) ||
+          (t * length > water.start - 5 && t * length < water.end + 4)
+        )
+          continue;
         const f = frame(t, s, 24.6, -1.02);
         const p = v(0, 0, 0).applyMatrix4(f);
         if (
@@ -300,7 +308,12 @@ export async function buildRoute(
       const t = i / 512;
       const flume = (t > 0.108 && t < 0.365) || (t > 0.677 && t < 0.865);
       const entry = Math.abs(t - cutIn) < 0.035 || Math.abs(t - cutOut) < 0.03;
-      if (entry) continue;
+      if (
+        entry ||
+        (t * length > flight.ramp - 12 && t * length < highLanding.end) ||
+        (t * length > water.start - 3 && t * length < water.end + 2)
+      )
+        continue;
       for (const s of [-1, 1]) {
         const f = frame(t, s, flume ? 18.4 : 16.15);
         const h = flume ? 16 : 11.7;

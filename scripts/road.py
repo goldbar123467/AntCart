@@ -18,6 +18,10 @@ def build(root: Path, out: Path, key: str):
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
     roof, metro = key == "roof", key == "metro"
+    launch = data["sections"]["flight"]
+    pool = data["sections"]["water"]
+    waterline = data["surfaces"]["water"]["surface"]
+    landing = data["sections"]["highLanding"]
     previous = {}
     buffers = {}
 
@@ -77,32 +81,173 @@ def build(root: Path, out: Path, key: str):
                 previous[key] = (a, b)
 
             top = 0.087 if service else 0.055
+            airborne = not service and launch["start"] < i <= launch["end"]
+            ramp = not service and launch["ramp"] < i <= launch["start"]
+            submerged = not service and pool["start"] < i <= pool["end"]
+            eject = not service and pool["exitRamp"] < i <= pool["end"]
+            climbing = not service and key == "tokyo" and 82 < i <= launch["ramp"]
             gap = not service and any(
                 j["takeoff"] < i <= j["landing"] for j in data.get("jumps", [])
             )
             glass = not service and any(
                 j["ramp"] < i <= j["takeoff"] for j in data.get("jumps", [])
             )
+            short_gap = gap
+            gap = gap or airborne
+            surface = (
+                "Service"
+                if service
+                else "Glass"
+                if glass
+                else "Launch"
+                if ramp
+                else "Eject"
+                if eject
+                else "Tiles"
+                if submerged
+                else "Escape"
+                if climbing
+                else "Asphalt"
+            )
             sections = 12 if metro and not service else 1
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
                 line(
-                    "Service" if service else "Glass" if glass else "Asphalt",
+                    surface,
                     ("top", k),
                     at(x0, top),
                     at(x1, top),
                     not gap,
                     3 if service else 16,
                 )
-                if sections > 1 and i:
-                    uv = buffers["Asphalt"][2]
+                if sections > 1 and i and not gap:
+                    uv = buffers[surface][2]
                     uv[-4:] = [((k + x) / sections, y) for x, y in uv[-4:]]
                 line("Girders", ("bottom", k), at(x1, -1.03), at(x0, -1.03), not gap)
                 line("Collision", ("drive", k), at(x0, 0), at(x1, 0), not gap)
             if glass and i % 3 == 0:
                 beam("Cyan", at(-half, 0), at(half, 0), 0.08)
-            if gap and i % 2 == 0:
+            if not service:
+                # Hollow steel landing above the base road. Both decks have drivable collision proxies.
+                upper = points[index].get("upper", 0)
+                raised = launch["end"] < i <= landing["end"]
+                line(
+                    "Upper",
+                    "sky",
+                    at(2.5, upper + 0.082),
+                    at(10.5, upper + 0.082),
+                    raised,
+                    18,
+                )
+                line("Collision", "skyDrive", at(2.5, upper), at(10.5, upper), raised)
+                if i == launch["end"]:
+                    strip(
+                        "Gold",
+                        at(2.5, upper - 0.17),
+                        at(10.5, upper - 0.17),
+                        at(10.5, upper + 0.09),
+                        at(2.5, upper + 0.09),
+                    )
+                for x in (2.5, 10.5):
+                    line(
+                        "Gold",
+                        ("bevel", x),
+                        at(x, upper - 0.09),
+                        at(x, upper + 0.156),
+                        raised and upper > 0.1,
+                    )
+                    if raised and i % 3 == 0 and upper > 1:
+                        beam("Gold", at(x, upper), at(x, upper + 0.66), 0.065)
+
+                # A constant-height waterline intersects the actual mesh at each bank.
+                def flat(x, h):
+                    q = at(x, 0)
+                    q.y = h
+                    return q
+
+                line(
+                    "Waterline",
+                    "water",
+                    flat(-half - 4.7, waterline),
+                    flat(half + 4.7, waterline),
+                    submerged,
+                    9,
+                )
+                for s in [-1, 1]:
+                    x = (half + 4.78) * s
+                    wall = "Tank" if roof else "Tunnel" if metro else "Culvert"
+                    line(
+                        wall,
+                        ("wet", s),
+                        flat(x, waterline - 18),
+                        flat(x, waterline + 7),
+                        submerged,
+                        24,
+                    )
+                    line(
+                        "Fluoro",
+                        ("watermark", s),
+                        flat(0.99 * x, waterline + 0.3),
+                        flat(0.99 * x, waterline + 0.54),
+                        submerged,
+                    )
+                    line(
+                        "Cyan",
+                        ("watermark2", s),
+                        flat(0.99 * x, waterline - 5.75),
+                        flat(0.99 * x, waterline - 5.48),
+                        submerged,
+                    )
+                    if submerged and i % 5 == 0:
+                        beam(
+                            "Girders",
+                            flat(x, waterline - 17),
+                            flat(x, waterline + 7),
+                            0.3,
+                        )
+                        if not roof:
+                            beam(
+                                "Fluoro",
+                                flat(0.95 * x, waterline - 8.6),
+                                flat(0.95 * x, waterline - 4.4),
+                                0.119,
+                            )
+                        elif s > 0:
+                            beam(
+                                "Girders",
+                                flat(-x, waterline + 6.25),
+                                flat(x, waterline + 6.25),
+                                0.22,
+                            )
+                if not roof:
+                    line(
+                        "Tunnel",
+                        "wetRoof",
+                        flat(-half - 5, waterline + 6.85),
+                        flat(half + 5, waterline + 6.85),
+                        submerged,
+                    )
+                if climbing:
+                    if i % 4 == 0:
+                        for s in [-1, 1]:
+                            x = (half - 0.9) * s
+                            a = at(x, -0.84)
+                            c = at(x, -1.1)
+                            c.y = -7
+                            beam("Rust", a, c, 0.35)
+                            beam("Rust", at(x, -3.6), at(x - 3 * s, -0.7), 0.24)
+                    if i % 2 == 0:
+                        beam("Edge", at(-half, 0.008), at(half, 0.008), 0.073)
+                if (
+                    roof
+                    and not gap
+                    and launch["end"] < i <= landing["end"]
+                    and i % 4 == 0
+                ):
+                    beam("Girders", at(-half, -1.12), at(half, -1.12), 0.54)
+                    beam("Cyan", at(-half, -1.63), at(half, -1.63), 0.082)
+            if short_gap and i % 2 == 0:
                 for s in [-1, 1]:
                     beam("Rose", at(s * half, -3.7), at(s * half, -2.7), 0.19, 6)
             # Expansion gaps at both ends leave room to merge and exit.
@@ -142,7 +287,7 @@ def build(root: Path, out: Path, key: str):
                         ("apron", s),
                         at(edge, -0.09),
                         at(edge + 3.1 * s, -0.09),
-                        center.y < 5,
+                        center.y < 5 and not gap and not submerged,
                     )
                 profile = [
                     (0, 0.04),
@@ -179,7 +324,11 @@ def build(root: Path, out: Path, key: str):
                     )
                 line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
                 if metro and not service:
-                    exposed = 0.108 < t < 0.365 or 0.677 < t < 0.865
+                    exposed = (
+                        (0.108 < t < 0.365 or 0.677 < t < 0.865)
+                        and not airborne
+                        and not submerged
+                    )
                     profile = [
                         (0, 0),
                         (2, 0.85),
@@ -208,7 +357,12 @@ def build(root: Path, out: Path, key: str):
                     beam("Girders", at(edge, -0.4), at(edge, -2.1), 0.24)
                     beam("Girders", at(edge, -2.1), at(0, -1.1), 0.21)
             if metro:
-                tube = service or t <= 0.108 or 0.365 <= t <= 0.677 or t >= 0.865
+                tube = (
+                    service
+                    or t <= 0.108
+                    or 0.365 <= t <= 0.677
+                    or (t >= 0.865 and i > landing["end"])
+                )
                 wall_half = half + 2.5 if service else half + 4.55
                 ceiling = 9 if service else 12.45
                 profile = [
@@ -259,6 +413,8 @@ def build(root: Path, out: Path, key: str):
                                 0.26,
                                 5,
                             )
+            if airborne:
+                continue
             if key != "tokyo" and not service and i % 11 == 0 and not gap:
                 for s in [-1, 1]:
                     a = at(s * 8, -0.88)
@@ -275,7 +431,7 @@ def build(root: Path, out: Path, key: str):
                 beam("Girders", at(-12, -1.1), at(12, -1.1), 0.48, 6)
                 beam("Sodium", at(-10, -1.57), at(10, -1.57), 0.08, 5)
             # Steel frames carry illuminated conduits around the bank.
-            if not service and (0.173 < t < 0.309 or 0.809 < t < 0.88) and i % 7 == 0:
+            if not service and (0.173 < t < 0.259) and i % 7 == 0:
                 for s in [-1, 1]:
                     beam("Girders", at(s * 13, -0.2), at(s * 13, 7), 0.36, 6)
                     beam("Girders", at(s * 13, 7), at(s * 9, 10.6), 0.35, 6)
@@ -290,7 +446,41 @@ def build(root: Path, out: Path, key: str):
 
     path(data["main"], data["width"] / 2)
     path(data["service"], 4.15, True)
+    triggers = json.loads(
+        (root / f"public/assets/maps/{key}/track_data.json").read_text()
+    )
+    for marker in triggers["UPDRAFT_RING"]:
+        center = Vector(marker["transform"]["position"])
+        yaw = marker["transform"]["rotation"][1]
+        right = Vector((math.cos(yaw), 0, -math.sin(yaw)))
+
+        def hoop(angle, r, center=center, right=right):
+            return center + r * (
+                right * math.cos(angle) + Vector((0, math.sin(angle), 0))
+            )
+
+        for j in range(40):
+            a, b = j * math.tau / 40, (j + 1) * math.tau / 40
+            beam("Girders", hoop(a, 5.05), hoop(b, 5.05), 0.31, 6)
+            beam(
+                "Gold" if j % 5 else "LitWhite", hoop(a, 4.75), hoop(b, 4.75), 0.155, 6
+            )
+            if j % 5 in (1, 2, 3):
+                beam("Cyan", hoop(a, 5.45), hoop(b, 5.45), 0.1, 5)
+            if j % 10 == 0:
+                beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "Gold": "ffd631",
+        "LitWhite": "f6fdff",
+        "Rust": "a73843",
+        "Launch": "25fbd3",
+        "Eject": "e2ff33",
+        "Upper": "255698",
+        "Escape": "9b514a",
+        "Culvert": "195067",
+        "Waterline": "1ba8bc",
+        "Tank": "26cade",
+        "Tiles": "225a76",
         "Glass": "3ccfe7",
         "Tunnel": "35344e",
         "Fluoro": "bdffff",
@@ -332,8 +522,18 @@ def build(root: Path, out: Path, key: str):
                 marker.location = (p["x"], -p["z"], p["y"] + 0.8)
                 marker["type"] = "ITEM_ROW"
                 marker["progress"] = row["t"]
+        for kind in ("GLIDER_RAMP", "UPDRAFT_RING", "WATER_VOLUME"):
+            for info in triggers[kind]:
+                obj = bpy.data.objects.new(info["id"], None)
+                scene.collection.objects.link(obj)
+                tr = info["transform"]
+                x, y, z = tr["position"]
+                obj.location = (x, -z, y)
+                obj.rotation_euler[2] = tr["rotation"][1]
+                obj["type"] = kind
+                obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key != "tokyo":
+        if key in ["tokyo", "metro", "roof"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

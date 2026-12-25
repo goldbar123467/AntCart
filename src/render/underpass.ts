@@ -7,7 +7,9 @@ import {
   trackId,
   width,
   jumps,
-  tunnel,
+  flight,
+  water,
+  highLanding,
   cutIn,
   routeLength,
   padDistances,
@@ -15,6 +17,7 @@ import {
   hazards,
 } from "./course";
 import { mulberry32 } from "../game/random";
+import { specialMaterial, sail } from "./alleySurfaces";
 import { inkPaint } from "./toon";
 
 function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
@@ -170,6 +173,12 @@ function plate(text: string, accent: string, flag = false) {
 export async function installRoad(scene: T.Scene, road: T.Group) {
   await document.fonts.load('italic 900 48px "Barlow Condensed"');
   const palette: Record<string, number> = {
+    Gold: 0xffdb27,
+    LitWhite: 0xe4ffff,
+    Rust: 0xa74244,
+    Tunnel: 0x1c223c,
+    Fluoro: 0xaafffe,
+    Culvert: 0x324466,
     Cyan: 0x21eeff,
     Rose: 0xff2461,
     Sodium: 0xffb649,
@@ -194,6 +203,11 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     const id = o.userData.channel ?? o.name;
     if (id === "Collision") {
       o.visible = false;
+      return;
+    }
+    const custom = specialMaterial(id, o);
+    if (custom) {
+      o.material = custom;
       return;
     }
     if (id === "Glass" || id === "Platform") {
@@ -277,13 +291,13 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
   );
   sign(cutIn - 0.019, 0, 8.1, width + 2.8, plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"));
   if (trackId === "roof")
-    for (const j of jumps.slice(1))
-      sign((j - 17) / 512, 0, 8.4, 28.6, plate("↑    SKY JUMP    ↑", "#18eeff"));
+    for (const j of jumps) sign((j - 17) / 512, 0, 8.4, 28.6, plate("↑    SKY JUMP    ↑", "#18eeff"));
 
-  if (trackId === "tokyo") sign(0.438, 0, 8.9, 26.8, plate("高架   //   EXPRESS LEFT", "#15efff"));
+  sign((flight.ramp - 3) / routeLength(), 0, 10.1, width + 2.8, sail());
   // Batch rubber lines, the grid boxes and brake markers by paint colour.
   const buffers = new Map<number, number[]>();
   function stripe(t: number, u: number, x: number, x2: number, w: number, col: number) {
+    if (t * routeLength() > flight.ramp && t * routeLength() < highLanding.end) return;
     const v = buffers.get(col) ?? [];
     buffers.set(col, v);
     const a = base(t, x - w, 0.112),
@@ -399,19 +413,22 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
         ]) {
     for (let i = 0; i < n; i++) {
       const angle = t + 0.008 * i;
+      if (angle * length > flight.ramp && angle * length < highLanding.end) continue;
       const plane = new T.PlaneGeometry(4.4, 1.88);
       plane.rotateY(dir * 0.97);
       plane.applyMatrix4(frame(angle, -dir * (width * 0.5 - 0.07), 2.16));
       signs[dir > 0 ? 1 : 0].push(plane);
     }
   }
-  signs.forEach((shapes, i) =>
-    scene.add(
-      new T.Mesh(
-        mergeGeometries(shapes),
-        new T.MeshBasicMaterial({ map: arrows[i], toneMapped: false, side: T.DoubleSide }),
+  signs.forEach(
+    (shapes, i) =>
+      shapes.length &&
+      scene.add(
+        new T.Mesh(
+          mergeGeometries(shapes),
+          new T.MeshBasicMaterial({ map: arrows[i], toneMapped: false, side: T.DoubleSide }),
+        ),
       ),
-    ),
   );
   for (const [color, positions] of buffers) {
     const geo = new T.BufferGeometry();

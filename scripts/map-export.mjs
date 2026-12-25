@@ -5,7 +5,11 @@ const {
   trackId,
   itemRows,
   jumps,
-  pipeAt,
+  flight,
+  water,
+  highLanding,
+  rings,
+  upperOffset,
   tunnel,
   laneHeight,
   elevation,
@@ -32,10 +36,7 @@ if (trackId !== "tokyo")
   for (const p of main)
     p.camber = (laneHeight(p.t, width / 2) - p.y - (Math.tan(p.bank) * width) / 2) / (width / 2) ** 2;
 const pose = (t, lane = 0) => {
-  const p =
-    trackId === "tokyo"
-      ? main[Math.round(t * divisions) % divisions]
-      : point(curve.getPointAt(t).setY(elevation(t)), t, bank(t));
+  const p = point(curve.getPointAt(t).setY(elevation(t)), t, bank(t));
   const n = curve.getTangentAt(t);
   return {
     ...p,
@@ -61,7 +62,7 @@ const data = {
   pads: padDistances(length).map((d, i) => pose(d / length, padLanes[i])),
   hazards: hazards(length).map((x) => pose(x.distance / length, x.lane)),
 };
-if (trackId !== "tokyo") {
+{
   data.ITEM_ROW = itemRows.map((t, i) => ({
     id: "ITEM_ROW_" + i,
     t,
@@ -70,6 +71,98 @@ if (trackId !== "tokyo") {
   data.jumps = jumps.map((i) => ({ ramp: i - 9, takeoff: i, landing: i + 11 }));
   if (trackId === "metro") data.train = { tunnel, speed: 54, interval: 10 };
 }
+const section = (d) => Math.round((d * divisions) / length);
+const surfaces = { flight, water, highLanding, rings };
+data.surfaces = surfaces;
+data.sections = {};
+for (const [category, definition] of Object.entries(surfaces)) {
+  if (category === "rings") continue;
+  data.sections[category] = Object.fromEntries(
+    Object.entries(definition)
+      .filter(([k]) => ["ramp", "start", "end", "exitRamp"].includes(k))
+      .map(([k, d]) => [k, section(d)]),
+  );
+}
+for (let i = section(flight.end); i <= section(highLanding.end); i++)
+  main[i].upper = upperOffset((i * length) / divisions);
+function trigger(id, a, b, left, right, low, high) {
+  const mid = (a + b) * 0.5,
+    center = pose(mid / length, (left + right) * 0.5);
+  const stroke = [];
+  for (let i = 0; i <= Math.max(1, b - a); i++) {
+    const d = a + ((b - a) * i) / Math.floor(Math.max(1, b - a));
+    for (const x of [left, right]) stroke.push(pose(d / length, x));
+  }
+  const bound = (fn) => ["x", "z"].map((axis) => fn(...stroke.map((p) => p[axis])));
+  const [x0, z0] = bound(Math.min),
+    [x1, z1] = bound(Math.max);
+  return {
+    id,
+    start: a,
+    end: b,
+    distance: mid,
+    lane: (left + right) * 0.5,
+    transform: {
+      position: [center.x, (low + high) * 0.5, center.z],
+      rotation: [0, center.heading, 0],
+      size: [right - left, high - low, b - a],
+    },
+    bounds: { min: [x0, low, z0], max: [x1, high, z1] },
+  };
+}
+const triggerData = {
+  trackId,
+  units: "m",
+  coordinates: "Three.js XYZ, Y up, distances along main centerline, lane positive right",
+  length,
+  width,
+  surfaces,
+  GLIDER_RAMP: [
+    {
+      ...trigger(
+        "GLIDER_RAMP_0",
+        flight.ramp,
+        flight.start,
+        -width / 2,
+        width / 2,
+        elevation(flight.ramp / length) - 1,
+        elevation(flight.start / length) + 4,
+      ),
+      takeoff: flight.start,
+      landing: flight.end,
+    },
+  ],
+  WATER_VOLUME: [
+    {
+      ...trigger(
+        "WATER_VOLUME_0",
+        water.start,
+        water.end,
+        -width / 2,
+        width / 2,
+        water.surface - 16,
+        water.surface,
+      ),
+      surface: water.surface,
+      exitRamp: water.exitRamp,
+    },
+  ],
+  UPDRAFT_RING: rings.map((r, i) => ({
+    ...trigger(
+      "UPDRAFT_RING_" + i,
+      r.distance - 1,
+      r.distance + 1,
+      r.lane - r.radius,
+      r.lane + r.radius,
+      r.height - r.radius,
+      r.height + r.radius,
+    ),
+    ...r,
+  })),
+  ITEM_ROW: data.ITEM_ROW,
+};
+await mkdir(out + "/" + trackId, { recursive: true });
+await writeFile(out + "/" + trackId + "/track_data.json", JSON.stringify(triggerData, null, 2) + "\n");
 await writeFile(
   out + "/" + trackId + ".json",
   JSON.stringify(data, (k, v) => (typeof v === "number" ? +v.toFixed(6) : v)),

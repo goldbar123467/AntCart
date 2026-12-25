@@ -1,9 +1,10 @@
-import {buildRoute} from "./alleyRoutes";
+import { buildRoute } from "./alleyRoutes";
 import * as T from "three";
 import { installLandmark } from "./alleySalvage";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { bank, shortcutPoint, trackId } from "./course";
+import { installRouteScenery } from "./alleyFlights";
+import { bank, shortcutPoint, trackId, flight, water, routeLength } from "./course";
 import { Batch, pose, model, ink, tenement, highRise } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
 import { mulberry32 } from "../game/random";
@@ -156,6 +157,7 @@ export async function createWorld(
   _seed: number,
   _sunset: boolean,
 ) {
+  const animateLegs = await installRouteScenery(scene);
   if (trackId !== "tokyo") {
     const [animate, landmark] = await Promise.all([
       buildRoute(scene, points, ventPlumes),
@@ -163,6 +165,7 @@ export async function createWorld(
     ]);
     return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
       animate(dt, p, seconds, lap);
+      animateLegs(dt, seconds);
       landmark(dt, seconds ?? 0, lap);
     };
   }
@@ -308,6 +311,9 @@ export async function createWorld(
   for (const side of [1, -1]) {
     for (let index = 0; index < points.length; index += 2) {
       const { p, yaw } = station(index, side, 30.5);
+      const d = (index * routeLength()) / points.length;
+      if (d > flight.ramp - 18 && d < flight.end + 10) p.y = 1;
+      if (d > water.start - 8 && d < water.end + 6) p.y = 3;
       streetShop(p, yaw, Math.floor(rand() * 6), Math.floor(rand() * 4));
     }
   }
@@ -328,6 +334,11 @@ export async function createWorld(
     let previous: T.Vector3 | undefined;
     for (let i = 0; i < points.length; i += 14) {
       const { p, yaw } = station(i, side, 14.65);
+      const d = (i * routeLength()) / points.length;
+      if ((d > flight.ramp - 18 && d < flight.end + 9) || (d > water.start - 14 && d < water.end + 12)) {
+        previous = undefined;
+        continue;
+      }
       if (!empty(p, 0.96) || Math.abs(p.x - railX) < 5) continue;
       ground.box(0x35334b, p.x, (p.y - 7) / 2, p.z, 1.72, p.y + 7, 1.7);
       lamp(pose(p.x, p.y, p.z, yaw));
@@ -350,7 +361,7 @@ export async function createWorld(
     }
   }
   // Raised Yamanote-style commuter service. No support piers inside either ribbon.
-  ground.box(0x16172e, 0, -7.5, 0, 950, 1, 920);
+  ground.box(0x16172e, 0, -23.5, 0, 950, 1, 920);
   ground.box(0x32304e, railX, 32, 0, 7.43, 2.15, 940);
   for (const s of [-1, 1]) {
     ground.box(0x555475, railX + s * 3.58, 32.6, 0, 0.48, 1.99, 940);
@@ -413,6 +424,7 @@ export async function createWorld(
   };
   const tick = (dt: number, _player: T.Vector3, _raceTime?: number, lap = 1) => {
     elapsed += dt;
+    animateLegs(dt, _raceTime);
     landmark(dt, elapsed, lap);
     for (let i = 0; i < 5; i++)
       cars.setMatrixAt(i, pose(railX, 33.23, ((elapsed * 35 + 421) % 872) - 436 - i * 24.8, -halfPi));
