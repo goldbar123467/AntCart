@@ -1250,6 +1250,8 @@ function makeAiRacers(): AiRacer[] {
 }
 
 function updateAiRacers(dt: number) {
+  const passStoppedDriver = Math.abs(raceState.speed) < 6 && !shortcut && simTime > 2;
+  const parkedLane = passStoppedDriver ? getNearestTrackSample(kart.position).lateral : 0;
   aiRacers.forEach((r, i) => {
     if (r.finish !== null) {
       r.body.velocity.setZero();
@@ -1269,6 +1271,24 @@ function updateAiRacers(dt: number) {
       gridLane(i) * 0.77 + 1.42 * Math.sin(r.distance * 0.035 + i * 2),
       Math.min(1, simTime * 0.4),
     );
+    // Kinematic rivals cannot be stopped by contact. Give a parked driver
+    // a wide berth before lapping them, avoiding an indefinite push.
+    if (passStoppedDriver) {
+      const delta = r.distance - player.distance;
+      const gap = delta - Math.round(delta / lapLengthMeters) * lapLengthMeters;
+      if (gap > -32 && gap < 18) {
+        const clearance =
+          THREE.MathUtils.smootherstep(gap, -32, -7) * (1 - THREE.MathUtils.smootherstep(gap, 5, 18));
+        const sign = gridLane(i) < parkedLane ? -1 : 1;
+        const offset = r.laneOffset - parkedLane;
+        const outside = parkedLane + sign * Math.max(3.4, offset * sign);
+        r.laneOffset = THREE.MathUtils.lerp(
+          r.laneOffset,
+          THREE.MathUtils.clamp(outside, -9.5, 9.5),
+          clearance,
+        );
+      }
+    }
     positionRival(r, dt);
   });
 }

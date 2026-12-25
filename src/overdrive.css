@@ -826,3 +826,45 @@ body[data-from="menu"] .ac-pause [data-action="quit"] {
     bottom: 31%;
   }
 }
+/* Keep all post-race actions visible on short landscape displays. */
+@media (max-height: 610px) {
+  .ac-screen :is(.ac-results__card, .ac-between__card) {
+    gap: 6px;
+    padding: 10px 16px;
+  }
+  .ac-results__buttons {
+    grid-template-columns: 1.24fr 1fr 1fr;
+  }
+  .ac-results__buttons button,
+  .ac-between__buttons button {
+    padding: 6px 8px;
+    font-size: 18px;
+  }
+  .ac-between__row,
+  .ac-results__stat {
+    padding: 4px 10px;
+  }
+  .ac-between__standings {
+    gap: 3px;
+  }
+}
+@media (max-height: 450px) {
+  .ac-screen :is(.ac-results__card, .ac-between__card) {
+    gap: 3px;
+  }
+  .ac-between__row,
+  .ac-results__stat {
+    padding: 2px 8px;
+    font-size: 14px;
+  }
+  .ac-screen :is(.ac-results__title, .ac-between__title) {
+    font-size: 25px;
+  }
+  .ac-between__standings-head {
+    display: none;
+  }
+  .ac-between__wallet,
+  .ac-results__wallet {
+    margin: 0;
+  }
+}

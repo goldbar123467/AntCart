@@ -144,8 +144,8 @@ async function clickSelector(page, selector) {
 async function runScenario(browser, scenario) {
   console.log(`Visual QA: starting ${scenario.name}`);
   const scenarioUrl = new URL(targetUrl);
-  scenarioUrl.searchParams.set("track", "toy-pretzel");
-  scenarioUrl.searchParams.set("seed", "1");
+  scenarioUrl.searchParams.set("course", "rookie");
+
   scenarioUrl.searchParams.delete("start");
   const context = await browser.newContext({
     viewport: scenario.viewport,
@@ -160,7 +160,7 @@ async function runScenario(browser, scenario) {
 
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error") {
+    if (["error","warning"].includes(message.type())) {
       consoleErrors.push(message.text());
     }
   });
@@ -276,7 +276,7 @@ await assertServerReachable();
 const { chromium } = await importPlaywright();
 const browser = await chromium.launch({
   headless: true,
-  args: ["--enable-webgl", "--use-gl=swiftshader"],
+  args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"],
 });
 
 const scenarios = [];
