@@ -44,7 +44,7 @@ export class Batch {
   window(color: number, x: number, y: number, z: number, yaw: number, w: number, h: number, lit = true) {
     this.append(facade, pose(x, y, z, yaw).scale(new T.Vector3(w, h, 1)), new T.Color(color), lit);
   }
-  cable(a: T.Vector3, b: T.Vector3, gauge: number, color = 0x121228) {
+  cable(a: T.Vector3, b: T.Vector3, gauge: number, color = 0x121228, lit = false) {
     const q = new T.Quaternion().setFromUnitVectors(unitY, b.clone().sub(a).normalize());
     this.append(
       cube,
@@ -54,6 +54,7 @@ export class Batch {
         new T.Vector3(gauge, a.distanceTo(b) + 0.035, gauge),
       ),
       new T.Color(color),
+      lit,
     );
   }
   finish() {

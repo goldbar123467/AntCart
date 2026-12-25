@@ -1,4 +1,4 @@
-# AntCarts | Pocket edition
+# AntCarts | Night Shift
 
 After the last train, Tick flips over a soda can and opens his four-arm welding shop. Pick a driver and a salvaged kart at **Tab 13**, choose a circuit and class, then take on seven rivals. Quick Race uses the current setup. A race lasts three laps, with 215 seconds on the clock.
 
@@ -23,6 +23,18 @@ The separate Windows release ZIP includes the compiled game. Extract it, run `Pl
 | Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
 | Touch flight | Move your left thumb vertically to pitch. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
+
+## Tape duel
+
+Select **Tab 13 → Time Trial** to run three solo laps. The stopwatch begins at the stripe. Your fastest completed lap returns as a scanline racer on the next lap, complete with its original body, chassis, stunts, wings and prop. A negative split means you reached this point sooner. Take the same cut or try a faster line. **Race tape** restarts the trial. The main menu's **Quick race** always starts a Grand Prix.
+
+Each circuit and class has its own local tape. Change chassis and driver to challenge it. No rivals, random boxes, stock use, coin awards or Grand Prix records apply in a trial. Track hazards, ramps, boost pads and last-lap changes stay live. If the browser blocks storage you can still chase a tape during the session.
+
+## Passing and drifting
+
+Follow a fast rival about 4 to 14 metres behind until the slipstream bar reads **Pull out!**. Steer out of line to earn a brief slingshot. You must move sideways under your own steering. Contact, airborne racers, different decks and a running boost block the reward. Rivals can use the same move.
+
+Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Release when the meter turns lime, or hold for a full charge before releasing for a longer boost.
 
 ## Controls and graphics
 
@@ -113,6 +125,7 @@ Remove-Item Env:MOBILE
 $env:ANTCARTS_URL='http://127.0.0.1:4175/'
 node scripts/surface-frames.mjs
 node scripts/device-qa.mjs after
+node scripts/trial-qa.mjs
 node scripts/touch-qa.mjs
 node scripts/route-memory.mjs
 Remove-Item Env:ANTCARTS_URL

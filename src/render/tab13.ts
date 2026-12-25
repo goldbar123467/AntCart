@@ -58,7 +58,7 @@ function print() {
     c.fillText("0 1337 35   04 13 7", 31, 344);
     c.restore();
   }
-  c.setTransform(0.5, 0, 0, 0.5, 0, 0);
+  c.setTransform(canvas.width / 3072, 0, 0, canvas.height / 1024, 0, 0);
   for (const y of [40, 900]) {
     c.fillStyle = "#930c36";
     c.fillRect(0, y, 3072, 25);

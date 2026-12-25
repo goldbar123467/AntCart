@@ -93,6 +93,12 @@ try {
   await page.waitForTimeout(115);
   const triple = await state();
   await snap("three-fingers");
+  // Check the banner while the item that earned it is still active. Settings
+  // and orientation changes may exceed the four-second toast lifetime.
+  await page.waitForTimeout(180);
+  const message = await page.locator(".ac-toast.is-visible").boundingBox();
+  const gauge = await page.locator(".speed-gauge").boundingBox();
+  assert.ok(message && gauge && message.y >= gauge.y + gauge.height, "Achievement obscured MPH");
   assert.ok(
     triple.pad.touches === 3 &&
       triple.pad.axis > 0.6 &&
@@ -125,9 +131,6 @@ try {
   await page.waitForTimeout(105);
   assert.equal((await state()).pad.axis, -1);
   await snap("split");
-  const message = await page.locator(".ac-toast.is-visible").boundingBox();
-  const gauge = await page.locator(".speed-gauge").boundingBox();
-  assert.ok(message && gauge && message.y >= gauge.y + gauge.height, "Achievement obscured MPH");
   await touch("End");
   await empty();
   await page.setViewportSize({ width: 360, height: 800 });

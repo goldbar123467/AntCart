@@ -1,4 +1,5 @@
 import * as T from "three";
+import { buildExpress } from "./alleyExpress";
 import { Batch, pose, ink, model } from "./alleyGeometry";
 import { trackId, flight, water, laneHeight, routeLength, curve, width, shortcutPoint } from "./course";
 import { Signs } from "./alleySigns";
@@ -414,6 +415,7 @@ export function installRouteScenery(
       }
     }
   for (const f of vending) placeTokyo("Vendor", f);
+  buildExpress(batch, signs);
   scene.add(new T.Mesh(batch.finish(), material));
   const bubble = bubbles(scene);
   let elapsed = 0;

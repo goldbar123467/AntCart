@@ -25,6 +25,8 @@ export interface ArcadeKartState {
 
 export interface ArcadeKartStep {
   controls: InputState;
+  /** True for the drift button on either keyboard or touch. */
+  drifting?: boolean;
   speedLimit: number;
   boostTimer: number;
   finished: boolean;
@@ -94,15 +96,25 @@ export function stepArcadeKart(
   const speedRatio = clamp(Math.abs(speed) / speedCap, 0, 1);
   const speedTurnFactor = lerp(config.lowSpeedTurnFactor, 1, clamp(Math.abs(speed) / 10, 0, 1));
   const highSpeedTurnFactor = lerp(1, config.highSpeedSteerFactor, speedRatio);
-  const targetDrift = Math.abs(steer) > 0.55 && speedRatio > 0.42 ? steer : 0;
-  const driftRate = targetDrift === 0 ? config.driftReleaseSpeed : config.driftBuildSpeed;
+  // A partial stick sweep should move the tail as soon as it charges.
+  // Enter above the thumb's neutral zone; once committed, lighter pressure
+  // feathers the same slide without repeatedly dropping and re-entering it.
+  const held = !!step.drifting && speed > 12;
+  const continuing = state.drift * steer > 0 && Math.abs(state.drift) > 0.08;
+  const sliding = held && Math.abs(steer) >= (continuing ? 0.2 : 0.3);
+  const targetDrift = sliding
+    ? 0.24 * Math.sign(steer) + 0.76 * steer
+    : Math.abs(steer) > 0.55 && speedRatio > 0.42 ? steer : 0;
+  const correcting = targetDrift * state.drift < 0;
+  const driftRate = correcting ? 1.5 * config.driftReleaseSpeed
+    : targetDrift === 0 ? config.driftReleaseSpeed : config.driftBuildSpeed;
   const drift = lerp(state.drift, targetDrift, 1 - Math.exp(-driftRate * dt));
   const speedDirection = Math.sign(speed || 1);
   const yawRate = steer
     * config.turnRate
     * speedTurnFactor
     * highSpeedTurnFactor
-    * (1 + Math.abs(drift) * config.driftTurnBonus);
+    * (1 + (steer * drift > 0 ? Math.abs(drift) * config.driftTurnBonus : 0));
   const heading = state.heading + yawRate * speedDirection * dt;
 
   return {

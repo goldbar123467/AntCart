@@ -1,0 +1,180 @@
+/* The starting slip shares its die-cut, inked route with the circuit tickets. */
+.ac-start .race-tag {
+  padding-left: clamp(86px, 8.5vw, 164px);
+  border-right-width: 0;
+  box-shadow:
+    4px 5px #040112,
+    inset -6px 0 0 var(--acid);
+  background: linear-gradient(100deg, #251432 0 21%, var(--ink) 21%);
+}
+.ac-start .race-tag::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -5px;
+  width: 6px;
+  background: linear-gradient(135deg, transparent 4px, #251432 4px) 0 0/6px 9px;
+}
+.ac-start .ticket-map {
+  position: absolute;
+  left: 4%;
+  top: 11%;
+  width: clamp(62px, 6vw, 126px);
+  height: 78%;
+  color: var(--acid);
+}
+.ac-start .launch nav {
+  width: min(80%, max(61%, 43vh));
+}
+.ac-start .launch button {
+  gap: 0.4em;
+  font-size: clamp(19px, min(2.5vw, 3.8vh), 48px);
+  white-space: nowrap;
+}
+.ac-start .launch .go {
+  font-size: clamp(25px, min(3.45vw, 5.3vh), 65px);
+}
+.ac-start .launch button i {
+  margin-left: auto;
+}
+.ac-start .menu-print {
+  width: 0.96em;
+  height: 0.96em;
+  color: var(--ice);
+  flex: none;
+}
+.ac-start .go .menu-print,
+.ac-start button:is(:hover, :focus-visible) .menu-print {
+  color: var(--ink);
+}
+.ac-start .go:is(:hover, :focus-visible) .menu-print {
+  --acid: white;
+}
+.ac-start .launch small {
+  font:
+    700 0.5em/1 "Barlow",
+    sans-serif;
+  padding: 0.3em 0.4em;
+  letter-spacing: 0.03em;
+  background: var(--ice);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  transform: rotate(-4deg);
+}
+.ac-start .launch small .tape {
+  width: 1.25em;
+  color: inherit;
+}
+@media (max-aspect-ratio: 17/10) {
+  .ac-start .launch nav {
+    width: 67%;
+  }
+  .ac-start .launch small {
+    display: none;
+  }
+}
+@media (max-height: 530px) and (orientation: landscape) {
+  .ac-start .launch {
+    top: 50%;
+    width: min(44vw, max(69vh, 250px));
+  }
+  .ac-start .launch nav {
+    width: 84%;
+  }
+  .ac-start .launch button {
+    font-size: 18px;
+  }
+  .ac-start .launch .go {
+    font-size: 24px;
+    width: 110%;
+  }
+  .ac-start .wordmark {
+    margin: 0 0 20px;
+  }
+  .ac-start .race-tag {
+    padding-left: 65px;
+  }
+  .ac-start .ticket-map {
+    width: 49px;
+  }
+}
+@media (max-height: 368px) and (orientation: landscape) {
+  .ac-start .launch {
+    top: calc(50% + 2px);
+  }
+  .ac-start .launch .wordmark {
+    margin-bottom: 15px;
+  }
+  .ac-start .wordmark span {
+    font-size: 11px;
+  }
+  .ac-start .launch nav {
+    gap: 3px;
+  }
+  .ac-start .launch button {
+    padding-block: 0.14em;
+  }
+  .ac-start .launch small {
+    display: none;
+  }
+}
+@media (max-height: 341px) and (orientation: landscape) {
+  .ac-start .launch {
+    width: min(43vw, 220px);
+    top: calc(50% - 10px);
+  }
+  .ac-start .launch .wordmark {
+    margin-bottom: 10px;
+  }
+  .ac-start .launch nav {
+    width: 94%;
+  }
+  .ac-start .wordmark span {
+    display: none;
+  }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .ac-start .launch {
+    left: max(5.4vw, var(--tl));
+  }
+  .ac-start .race-tag {
+    right: max(3vw, var(--tr));
+    bottom: var(--tb);
+  }
+}
+@media (max-aspect-ratio: 91/100) {
+  .ac-start .launch nav {
+    width: min(80vw, calc(100vw - var(--tl) - var(--tr) - 16px));
+    left: max(10vw, calc(var(--tl) + 8px));
+    bottom: max(5vh, var(--tb));
+    transform: skewX(-4deg);
+  }
+  .ac-start .launch button {
+    font-size: clamp(15px, 4.2vw, 32px);
+    padding-inline: 0.5em;
+  }
+  .ac-start .launch .go {
+    font-size: clamp(23px, 6.5vw, 44px);
+  }
+  .ac-start .launch [data-action="circuit"] .menu-print {
+    display: none;
+  }
+  .ac-start .race-tag {
+    padding-left: 59px;
+    bottom: max(30%, calc(var(--tb) + 180px));
+  }
+  .ac-start .ticket-map {
+    width: 44px;
+  }
+  .ac-start .launch .controls {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ac-start button {
+    transition: none;
+  }
+}

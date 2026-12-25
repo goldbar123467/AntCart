@@ -4,9 +4,11 @@ import { drivers, chassis, circuits, tune, type Build } from "../../game/simulat
 import { courses } from "../../game/simulation/grandPrix";
 import { loadInventory } from "../../game/economy/inventory";
 import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../render/karts";
+import { getSpeedGaugeState } from "../../game/speedGauge";
+import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
 
-export type Setup = Build & { track: string; mode: string };
+export type Setup = Build & { track: string; mode: string; ghost?: boolean };
 
 import { tab13 } from "../../render/tab13";
 function podium() {
@@ -51,11 +53,16 @@ export function createGarage(
   start: (s: Setup) => void,
   back: () => void,
   reward: () => void,
+  ghostAvailable?: (choice: Setup) => boolean,
 ) {
   const el = document.createElement("section");
   el.className = "hangar";
   el.setAttribute("aria-label", "Race garage");
-  const options = (key: string, list: readonly { name: string; role?: string }[]) =>
+  const traits = {
+    driver: ["Balanced", "Weight", "Speed", "Drift"],
+    kart: ["Balanced", "Drift", "Speed", "Launch", "Weight"],
+  };
+  const options = (key: keyof typeof traits, list: readonly { name: string; role?: string }[]) =>
     list
       .map(
         (d, i) =>
@@ -63,29 +70,67 @@ export function createGarage(
           key +
           '="' +
           i +
-          '"><small>0' +
-          (i + 1) +
-          "</small>" +
+          '">' +
+          patch(key, i) +
+          "<strong>" +
           d.name +
-          (d.role ? "<em>" + d.role + "</em>" : "") +
-          "</button>",
+          "</strong><em>" +
+          traits[key][i] +
+          "</em></button>",
       )
       .join("");
   el.innerHTML = `
  <div class="g-left" data-page="driver">
    <header><button data-exit aria-label="Back to title">‹</button><h1>Tab 13</h1><span class="g-mark">CHOP<br>SHOP</span></header>
-   <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver</button><button data-pagepick="kart" aria-pressed="false">02 / Chassis</button></nav>
+   <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver<small></small></button><button data-pagepick="kart" aria-pressed="false">02 / Chassis<small></small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
    <h2>02 &nbsp; / &nbsp; Chassis</h2>${options("kart", chassis)}
  </div>
  <div class="g-spin" aria-label="Drag to rotate the preview"></div>
- <div class="g-talk" hidden></div><div class="g-class"><span>Race class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
- <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><div class="g-tracks">
-   ${circuits.map((c, i) => '<button data-track="' + c.id + '" style="--photo:url(/assets/cards/' + c.id + '.webp)"><small>0' + (i + 1) + "  /  " + c.width + " M</small>" + c.name + "</button>").join("")}
-   <button data-launch>Race <i>››</i></button>
+ <div class="g-talk" hidden></div>
+ <div class="g-class" role="group" aria-label="Race class and mode">
+ <button data-trial aria-pressed="false" aria-label="Time Trial" aria-describedby="trial-status">
+   ${tapeIcon}<span>Time Trial<small id="trial-status"></small></span><b aria-hidden="true"></b>
+ </button>
+ <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
+ <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
+ <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks">
+   ${circuits
+     .map(
+       (
+         c,
+         i,
+       ) => `<button data-track="${c.id}" style="--photo:url(/assets/cards/${c.id}.webp);--stamp:${tickets[c.id].color}">
+   <small>0${i + 1} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
+     )
+     .join("")}
+   <button data-launch><span>Race</span> <i>››</i></button>
  </div></footer>`;
   const setup = { ...initial };
+  const trial = el.querySelector<HTMLButtonElement>("[data-trial]")!;
+  const status = el.querySelector("#trial-status")!;
+  const launch = el.querySelector("[data-launch] span")!;
+  const route = el.querySelector(".g-hint")!;
+  const statsBox = el.querySelector(".g-stats")!;
+  function printStats(selection: Build, compare = false) {
+    const { maxSpeed, acceleration, turnRate, mass } = tune(selection);
+    const values = [
+      [(maxSpeed - 21) / 12, getSpeedGaugeState(maxSpeed).valueText + " MPH"],
+      [(acceleration - 7) / 12, acceleration.toFixed(1)],
+      [(turnRate - 1.16) / 0.95, turnRate.toFixed(2)],
+      [mass / 162, String(mass)],
+    ] as const;
+    statsBox.querySelectorAll<HTMLElement>("div").forEach((div, i) => {
+      const [fraction, text] = values[i];
+      const width = Math.min(100, Math.max(0, 100 * fraction)).toFixed(1) + "%";
+      if (compare) {
+        div.style.setProperty("--candidate", width);
+      } else {
+        div.querySelector("span")!.textContent = text;
+        div.querySelector("b")!.style.width = width;
+      }
+    });
+  }
   const stage = new THREE.Scene(),
     lens = new THREE.PerspectiveCamera(34, 1, 0.1, 45);
   const sun = new THREE.DirectionalLight(0xffeedb, 2.2);
@@ -107,16 +152,21 @@ export function createGarage(
       el.querySelectorAll<HTMLElement>("[data-" + key + "]").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset[key] === String(setup[key])));
       });
-    const stats = tune(setup);
-    const values = [
-      (stats.maxSpeed - 21) / 12,
-      (stats.acceleration - 7) / 12,
-      (stats.turnRate - 1.16) / 0.95,
-      stats.mass / 162,
-    ];
-    el.querySelectorAll<HTMLElement>(".g-stats b").forEach(
-      (b, i) => (b.style.width = (100 * values[i]).toFixed(1) + "%"),
-    );
+    el.querySelector("[data-pagepick=driver] small")!.textContent = drivers[setup.driver].name;
+    el.querySelector("[data-pagepick=kart] small")!.textContent = chassis[setup.kart].name;
+    const picked = circuits.find((c) => c.id === setup.track) ?? circuits[0];
+    const hasTape = ghostAvailable?.(setup) ?? false;
+    trial.setAttribute("aria-pressed", String(!!setup.ghost));
+    trial.classList.toggle("has-tape", hasTape);
+    trial.querySelector("b")!.textContent = setup.ghost ? "On" : "Off";
+    status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
+    launch.textContent = setup.ghost ? "Run solo" : "Race";
+    route.textContent = setup.ghost
+      ? hasTape
+        ? "Three solo laps against your ghost. No items."
+        : "Three solo laps. Your fastest lap becomes the ghost."
+      : tickets[picked.id].tip;
+    printStats(setup);
     const id = setup.driver * chassis.length + setup.kart;
     if (id !== currentId || !model) {
       if (model) disposeRacer(model);
@@ -139,20 +189,50 @@ export function createGarage(
     }
     if ("exit" in d) return back();
     if ("launch" in d) return start({ ...setup });
+    if ("trial" in d) setup.ghost = !setup.ghost;
     if (d.driver) setup.driver = +d.driver;
     if (d.kart) setup.kart = +d.kart;
     if (d.track) setup.track = d.track;
     if (d.mode) setup.mode = d.mode;
     update();
   });
+  // A single marker compares a candidate against the installed parts.
+  function compare(e: Event) {
+    const row = (e.target as Element).closest<HTMLButtonElement>("[data-kart],[data-driver]");
+    if (!row || row.matches('[aria-pressed="true"]')) return;
+    const { driver, kart } = row.dataset;
+    printStats(
+      {
+        driver: driver === undefined ? setup.driver : +driver,
+        kart: kart === undefined ? setup.kart : +kart,
+      },
+      true,
+    );
+    statsBox.classList.add("comparing");
+  }
+  function resetStats() {
+    statsBox.classList.remove("comparing");
+  }
+  left.addEventListener("pointermove", (e) => {
+    if (e.pointerType === "mouse" && !statsBox.classList.contains("comparing")) compare(e);
+  });
+  left.addEventListener("focusin", compare);
+  for (const event of ["pointerout", "focusout", "click"]) left.addEventListener(event, resetStats);
   let hub: ReturnType<typeof tab13> | undefined;
   const talk = el.querySelector<HTMLElement>(".g-talk")!;
   const spin = el.querySelector<HTMLElement>(".g-spin")!;
   window.addEventListener("keydown", (e) => {
     if (!e.repeat && e.code === "KeyH" && el.classList.contains("is-active")) hub?.tap();
   });
+  let dragging = false;
+  spin.onlostpointercapture = () => {
+    dragging = false;
+  };
   spin.onpointerdown = (e) => {
+    if (!e.isPrimary) return;
     hub?.touch(e.clientX, e.clientY, lens);
+    dragging = true;
+    hold = 2;
     drag = e.clientX;
     spin.setPointerCapture(e.pointerId);
   };
@@ -165,6 +245,8 @@ export function createGarage(
     }
   };
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let viewportWidth = 0,
+    viewportHeight = 0;
   function render(renderer: THREE.WebGLRenderer, dt: number) {
     if (!hub) {
       setupStand();
@@ -175,17 +257,25 @@ export function createGarage(
     talk.hidden = !line;
     if (talk.textContent !== line) talk.textContent = line;
     if (!model) update();
-    hold -= dt;
+    if (!dragging) hold -= dt;
     if (hold <= 0 && !reduced) angle += dt * 0.4;
     stand.rotation.y = angle;
     animateRacer(model!, dt, 0, 0, 0, 0, false);
-    const box = spin.getBoundingClientRect(),
-      w = innerWidth,
-      h = innerHeight;
-    const dist = Math.max((5.2 * h) / box.height, ((w < h ? 7.48 : 6.2) * h) / box.width);
-    lens.position.set(-0.52, 0.73 + dist * 0.225, -dist);
-    lens.lookAt(-0.52, 0.73, 0);
-    lens.setViewOffset(w, h, (w - box.width) / 2 - box.x, (h - box.height) / 2 - box.y, w, h);
+    if (viewportWidth !== innerWidth || viewportHeight !== innerHeight) {
+      const box = spin.getBoundingClientRect(),
+        w = innerWidth,
+        h = innerHeight;
+      const compact = w > h && h <= 500;
+      const dist = Math.max(
+        ((compact ? 4.0 : 5.2) * h) / box.height,
+        ((w / h < 1.45 ? 7.32 : 6.2) * h) / box.width,
+      );
+      lens.position.set(-0.52, 0.73 + dist * 0.225, -dist);
+      lens.lookAt(-0.52, 0.73, 0);
+      lens.setViewOffset(w, h, (w - box.width) / 2 - box.x, (h - box.height) / 2 - box.y, w, h);
+      viewportWidth = w;
+      viewportHeight = h;
+    }
     renderer.render(stage, lens);
   }
   function release() {
@@ -195,6 +285,7 @@ export function createGarage(
     for (const n of stage.children.slice())
       if (n !== stand && !(n instanceof THREE.Light)) n.removeFromParent();
     model = undefined;
+    viewportWidth = viewportHeight = 0;
     currentId = -1;
     hub = undefined;
     stand.position.set(0, 0, 0);

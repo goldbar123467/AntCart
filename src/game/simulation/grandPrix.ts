@@ -33,15 +33,34 @@ export class Drift {
   charge = 0;
   holding = false;
   grace = 0;
+  private direction = 0;
+  private opposite = 0;
   tick(dt: number, hold: boolean, steer: number, speed: number) {
     let bonus = 0;
     if (!hold && this.holding && this.charge >= 0.46 && speed > 10) bonus = this.charge >= 1 ? 1.16 : 0.63;
     this.holding = hold;
-    if (hold && speed > 12 && Math.abs(steer) > 0.32) {
+    if (!hold || speed < 9 || this.charge === 0) {
+      this.charge = this.grace = this.direction = this.opposite = 0;
+    }
+    if (!hold || speed < 9) return bonus;
+
+    const sign = Math.sign(steer);
+    const entering = !this.direction || sign !== this.direction;
+    if (speed > 12 && Math.abs(steer) >= (entering ? 0.3 : 0.2)) {
+      if (this.direction && this.direction !== sign) {
+        // A short countersteer saves the slide. A sustained direction change
+        // starts a new one, so left-right taps can't charge a straight-line turbo.
+        this.opposite += dt;
+        this.grace -= dt;
+        if (this.charge >= 0.18 && this.opposite < 0.15 && this.grace > 0) return 0;
+        this.charge = 0;
+      }
+      this.direction = sign;
+      this.opposite = 0;
       this.charge = Math.min(1, this.charge + dt * 0.94);
       this.grace = 0.24;
-    } else if (!hold || speed < 9 || (this.grace -= dt) <= 0) {
-      this.charge = 0;
+    } else if ((this.grace -= dt) <= 0) {
+      this.charge = this.direction = this.opposite = 0;
     }
     return bonus;
   }

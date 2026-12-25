@@ -1,3 +1,7 @@
+import { LapTape, tapeKey, hasTape } from "./game/lapTape";
+import { Racecraft } from "./game/simulation/racecraft";
+import { tapeHud, draftCue } from "./ui/hud/tapeHud";
+import { createTapeGhost } from "./render/tapeGhost";
 import * as THREE from "three";
 import {
   readSurfaces,
@@ -136,13 +140,14 @@ import { graphics, renderRatio } from "./render/quality";
 import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
 
 const query = new URLSearchParams(location.search);
+const timeAttack = query.get("trial") === "1";
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
 let shortcut = false,
   pullUp = false;
 const heldKeys = new Set<string>();
 const traversal = newTraversal();
 const build = loadBuild(query),
-  entries = grid(build);
+  entries = timeAttack ? [] : grid(build);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drift = new Drift();
 const player: Competitor = { distance: gridDistance, finish: null };
@@ -226,6 +231,12 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 app.appendChild(renderer.domElement);
 const touchDevice = matchMedia("(pointer: coarse)").matches;
+// WebKit can retain a blank composited layer when its backing store changes
+// after the first draw. Size it for landscape once. CSS and the camera handle
+// rotation, while the scene buffers follow the viewport and graphics setting.
+const fixedCanvas = touchDevice && /AppleWebKit/.test(navigator.userAgent) &&
+  !/Chrome\/|Chromium\/|Android/.test(navigator.userAgent);
+let canvasPrepared = false;
 const kitReady = loadKit(renderer, touchDevice);
 
 const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 1000);
@@ -292,7 +303,7 @@ interface CoinMesh {
   base: THREE.Vector3;
   pull: number;
 }
-const coinStates: CoinState[] = createCoinStates(createCoinPlacements());
+const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
@@ -358,10 +369,10 @@ const kit = await kitReady;
 const points = trackSamples;
 scene.add(finishGrid(createFinishLineGroup(points[0], points[1], roadWidth)));
 const checkpoints = makeCheckpoints(checkpointPoints);
-const aiRacers = makeAiRacers();
+const aiRacers = timeAttack ? [] : makeAiRacers();
 makeTrackPickups();
-const boxBatch = instancePickups(scene, mysteryBoxes);
-const coinBatch = instancePickups(scene, coinMeshes);
+const boxBatch = timeAttack ? null : instancePickups(scene, mysteryBoxes);
+const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 equipRacer(kart, loadInventory().equippedCosmetic);
 kart.position.copy(startPose.position);
@@ -386,7 +397,7 @@ const speedGauge = createSpeedGauge();
 const coinHud = createCoinHud();
 
 const sfxAudio = createGameSfx();
-const panels = comicPanels(scene, reduced);
+const panels = comicPanels(scene, reduced, camera, kart);
 let finalKick = false;
 
 const cars = [kart, ...aiRacers.map((r) => r.group)];
@@ -397,6 +408,11 @@ const battle = new Battle(
   { start: cutIn * lapLengthMeters, end: cutOut * lapLengthMeters, length: cutLength },
 );
 const pilot = battle.riders[0];
+const tactics = new Racecraft(entries, lapLengthMeters, roadWidth, centerline(), hazards(lapLengthMeters));
+const drawWake = draftCue();
+const lapTape = timeAttack ? new LapTape(tapeKey(trackId, course.id), lapLengthMeters, build) : null;
+const ghost = lapTape ? createTapeGhost(scene, kit, lapTape, reduced) : null;
+const trialHud = lapTape ? tapeHud(hud, lapTape) : null;
 const battleFrame = createBattleFx(scene, kit, cars, lanePose);
 const powerupHud = battleHud();
 let selectedPowerupId = pickDefaultSelectedPowerup();
@@ -404,6 +420,7 @@ let trainSound = 0,
   trainHits = 0,
   boxesTaken = 0;
 function pickDefaultSelectedPowerup() {
+  if (timeAttack) return -1;
   const stock = getPowerupStock();
   return items.findIndex((item) => stock[item.id] > 0);
 }
@@ -508,7 +525,7 @@ const paintDial = surfaceHud(plan);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
-  { ...build, track: trackId, mode: course.id },
+  { ...build, track: trackId, mode: course.id, ghost: timeAttack },
   (choice) => {
     const url = new URL(location.href);
     url.search = new URLSearchParams({
@@ -518,7 +535,14 @@ const garage = createGarage(
       kart: String(choice.kart),
       start: "1",
     }).toString();
-    if (choice.track !== trackId || choice.kart !== build.kart || choice.driver !== build.driver) {
+    if (choice.ghost) url.searchParams.set("trial", "1");
+    if (
+      choice.track !== trackId ||
+      choice.kart !== build.kart ||
+      choice.driver !== build.driver ||
+      !!choice.ghost !== timeAttack ||
+      (timeAttack && choice.mode !== course.id)
+    ) {
       location.assign(url);
       return;
     }
@@ -532,6 +556,7 @@ const garage = createGarage(
   () => {
     void startEngineAudio().then(() => sfxAudio.play("powerup"));
   },
+  (choice) => hasTape(choice.track, choice.mode),
 );
 document.body.appendChild(garage.el);
 screenManager.register("trackSelect", garage.el);
@@ -543,6 +568,14 @@ const startScreen = createStartScreen({
     screenManager.goto("trackSelect");
   },
   onStart: () => {
+    if (timeAttack) {
+      const url = new URL(location.href);
+      url.searchParams.delete("trial");
+      url.searchParams.delete("garage");
+      url.searchParams.set("start", "1");
+      location.assign(url);
+      return;
+    }
     screenManager.goto("race");
   },
   onStore: () => {
@@ -561,6 +594,12 @@ screenManager.register("menu", startScreen);
 
 const resultsScreen = createResultsScreen({
   onContinue: () => {
+    if (timeAttack) {
+      resetRaceForNextRace();
+      garage.update();
+      screenManager.goto("trackSelect");
+      return;
+    }
     betweenRacesScreen.setStandings(buildStandings());
     screenManager.goto("betweenRaces");
   },
@@ -671,6 +710,7 @@ addEventListener(
     void sharedAudioContext?.close();
     garage.release();
     lensEffects.dispose();
+    ghost?.dispose();
     for (const racer of cars) disposeRacer(racer);
     releaseGraph(scene);
     releaseGraph(kit);
@@ -688,7 +728,7 @@ window.addEventListener("keyup", (event) => setKey(event.code, false));
 window.addEventListener("resize", () => {
   // A portrait touch screen is covered by the orientation prompt.
   // Avoid reallocating the WebGL backing store while play is suspended.
-  if (!touchDevice || innerWidth >= innerHeight) resize();
+  if (!touchDevice || screenManager.current !== "race" || innerWidth >= innerHeight) resize();
 });
 
 let accumulator = 0,
@@ -738,7 +778,9 @@ renderer.setAnimationLoop((time) => {
     lensEffects.update(traversal, dt, simTime, boostTimer);
     paintDial(traversal);
     updateCamera(dt);
-    for (const ai of aiRacers) {
+    ghost?.update(dt, kart, racing && !raceFinished);
+    for (let index = 0; index < aiRacers.length; index++) {
+      const ai = aiRacers[index];
       const dx = camera.position.x - ai.group.position.x,
         dz = camera.position.z - ai.group.position.z;
       ai.group.visible =
@@ -748,7 +790,15 @@ renderer.setAnimationLoop((time) => {
         ai.group.position.distanceToSquared(kart.position) < 125 * 125;
       if (ai.group.visible) animateFlightRig(ai.group, ai.surface.motion, dt, ai.speed);
       if (ai.group.visible)
-        animateRacer(ai.group, dt, racing && countdown <= 0 ? ai.speed : 0, 0, ai.nitro, ai.stun, false);
+        animateRacer(
+          ai.group,
+          dt,
+          racing && countdown <= 0 ? ai.speed : 0,
+          tactics.commands[index].steer,
+          ai.nitro,
+          ai.stun,
+          false,
+        );
     }
     fx.frame(
       dt,
@@ -770,8 +820,8 @@ renderer.setAnimationLoop((time) => {
     raceUI.frame(countdown, drift.charge, boostTimer, simTime, lapCue, raceState.lap, chargeCue);
   }
   drive.update(getSpeedGaugeState(raceState.speed).ratio, racing, paused, raceState.lap, traversal.mode);
-  boxBatch(kart.position);
-  coinBatch(kart.position);
+  boxBatch?.(kart.position);
+  coinBatch?.(kart.position);
   shadowPass(renderer.shadowMap.enabled);
   lensEffects.render(renderer, camera);
   graphicsManager.frame(
@@ -794,14 +844,34 @@ function stepRace(dt: number) {
   lapCue = Math.max(0, lapCue - dt);
   chargeCue = Math.max(0, chargeCue - dt);
   updatePowerups(dt);
+  if (!timeAttack) {
+    const rush = tactics.tick(
+      dt,
+      battle.riders,
+      aiRacers,
+      raceState.speed,
+      kartDriveState.steer,
+      impact > 0 || boostTimer > 0 || traversal.mode !== "road",
+    );
+    if (rush > 0) {
+      boostTimer = Math.max(boostTimer, rush);
+      chargeCue = 0;
+      panels.punch("SLING!!", kart.position, 0x36f7fc);
+      fx.burst(kart.position, 0x75fffd, 12);
+      sfxAudio.play("turbo");
+      raceUI.pulse(11);
+    }
+  }
   updateKart(dt);
   updateAiRacers(dt);
   physicsWorld.step(dt);
   syncKartFromPhysics(dt);
   handleBoostPads();
   updateBoostPads(dt);
-  handleMysteryBoxes(dt);
-  handleCoins();
+  if (!timeAttack) {
+    handleMysteryBoxes(dt);
+    handleCoins();
+  }
 
   if (
     traversal.mode !== "air" &&
@@ -922,6 +992,21 @@ function updatePowerups(dt: number) {
   }
 ).antcartsDebug = () => ({
   trackId,
+  wake: tactics.wake,
+  slings: tactics.passes,
+  tactics: tactics.commands,
+  tape: lapTape
+    ? {
+        elapsed: lapTape.elapsed,
+        ticks: lapTape.ticks,
+        times: lapTape.times,
+        pb: lapTape.best?.ticks,
+        ghost: ghost?.active,
+        visible: ghost?.visible,
+        position: ghost?.position.toArray(),
+        persisted: lapTape.persisted,
+      }
+    : null,
   surfaces: plan,
   surface: traversal.mode,
   routeMeters: traversal.d,
@@ -1017,20 +1102,21 @@ function makeCheckpointPoints(curve: THREE.CatmullRomCurve3, checkpointCount: nu
 
 function makeTrackPickups() {
   const coin = paintPickup(false);
-  for (const t of itemRows)
-    for (const lane of [-9, -6, -3, 0, 3, 6, 9]) {
-      const mesh = createItem(kit, -1);
-      mesh.position.copy(lanePose(t * lapLengthMeters, lane).position);
-      mesh.position.y += 1.06;
-      mesh.scale.setScalar(1.3);
-      mysteryBoxes.push({
-        mesh,
-        cooldown: 0,
-        height: mesh.position.y,
-        angle: lane * 0.3,
-        core: mesh.getObjectByName("Core"),
-      });
-    }
+  if (!timeAttack)
+    for (const t of itemRows)
+      for (const lane of [-9, -6, -3, 0, 3, 6, 9]) {
+        const mesh = createItem(kit, -1);
+        mesh.position.copy(lanePose(t * lapLengthMeters, lane).position);
+        mesh.position.y += 1.06;
+        mesh.scale.setScalar(1.3);
+        mysteryBoxes.push({
+          mesh,
+          cooldown: 0,
+          height: mesh.position.y,
+          angle: lane * 0.3,
+          core: mesh.getObjectByName("Core"),
+        });
+      }
   for (const { placement } of coinStates) {
     const d = placement.progress * lapLengthMeters;
     // Move airborne floor stencils to the approach and landing runouts.
@@ -1194,6 +1280,7 @@ function activateSelectedPowerup() {
   refreshPowerupHud();
 }
 function cycleSelectedPowerup() {
+  if (timeAttack) return;
   const stock = getPowerupStock();
   for (let i = 1; i <= items.length; i++) {
     const k = (selectedPowerupId + i) % items.length;
@@ -1307,6 +1394,7 @@ function updateKart(deltaSeconds: number): void {
       controls: flying ? { ...input, backward: false, forward: true } : input,
       speedLimit: flying || pilot.phase > 0 ? boostedConfig.maxSpeed : currentSection.speedLimit,
       boostTimer,
+      drifting: !flying && shift,
       finished: raceFinished,
       deltaSeconds,
     },
@@ -1538,6 +1626,19 @@ function lerpAngle(current: number, target: number, alpha: number): number {
 function updateCheckpoints(): void {
   const target = checkpoints[raceState.nextCheckpointIndex];
   const gate = (raceState.lap + (target.index || checkpoints.length) / checkpoints.length) * lapLengthMeters;
+  if (lapTape && !raceFinished) {
+    const crosses = target.index === 0 && player.distance >= gate;
+    lapTape.step(
+      player.distance - raceState.lap * lapLengthMeters,
+      kart.position,
+      kart.quaternion,
+      raceState.speed,
+      kartDriveState.steer,
+      traversal.motion.wing,
+      traversal.motion.prop,
+      crosses,
+    );
+  }
   if (!raceFinished && player.distance >= gate) {
     target.passed = true;
     score += 500;
@@ -1602,8 +1703,6 @@ function makeAiRacers(): AiRacer[] {
 }
 
 function updateAiRacers(dt: number) {
-  const passStoppedDriver = Math.abs(raceState.speed) < 6 && !shortcut && simTime > 2;
-  const parkedLane = passStoppedDriver ? getNearestTrackSample(kart.position).lateral : 0;
   aiRacers.forEach((r, i) => {
     if (r.finish !== null) {
       r.body.velocity.setZero();
@@ -1614,8 +1713,7 @@ function updateAiRacers(dt: number) {
     r.stun = state.spin;
     r.nitro = state.nitro;
     r.offset = THREE.MathUtils.clamp((r.offset + state.push * dt) * Math.exp(-dt * 1.32), -4.5, 4.5);
-    const pace = 1 + Math.min(2, Math.floor(Math.max(0, r.distance) / lapLengthMeters)) * 0.035;
-    const band = THREE.MathUtils.clamp((player.distance - r.distance) / 950, -0.046, 0.064);
+    const cmd = tactics.commands[i];
     const s = r.surface;
     const speed = (r.speed =
       s.mode === "air"
@@ -1627,37 +1725,18 @@ function updateAiRacers(dt: number) {
           ? 4
           : r.nitro > 0 || s.boost > 0
             ? spec.boostSpeed
-            : (r.baseSpeed * (pace + band) + (state.phase > 0 ? 2 : 0)) *
-              Math.min(1, (simTime * spec.acceleration) / 23));
+            : cmd.sling > 0
+              ? Math.min(spec.boostSpeed, Math.max(35, r.speed + dt * spec.acceleration))
+              : Math.min(
+                  cmd.limit,
+                  (cmd.cruise + (state.phase > 0 ? 2 : 0)) * Math.min(1, (simTime * spec.acceleration) / 23),
+                ));
     r.distance += dt * speed;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
       r.body.collisionFilterMask = 0;
     }
-    r.laneOffset = THREE.MathUtils.lerp(
-      gridLane(i),
-      gridLane(i) * 0.77 + 1.42 * Math.sin(r.distance * 0.035 + i * 2),
-      Math.min(1, simTime * 0.4),
-    );
-    r.laneOffset += r.offset;
-    // Kinematic rivals cannot be stopped by contact. Give a parked driver
-    // a wide berth before lapping them, avoiding an indefinite push.
-    if (passStoppedDriver) {
-      const delta = r.distance - player.distance;
-      const gap = delta - Math.round(delta / lapLengthMeters) * lapLengthMeters;
-      if (gap > -32 && gap < 18) {
-        const clearance =
-          THREE.MathUtils.smootherstep(gap, -32, -7) * (1 - THREE.MathUtils.smootherstep(gap, 5, 18));
-        const sign = gridLane(i) < parkedLane ? -1 : 1;
-        const offset = r.laneOffset - parkedLane;
-        const outside = parkedLane + sign * Math.max(3.4, offset * sign);
-        r.laneOffset = THREE.MathUtils.lerp(
-          r.laneOffset,
-          THREE.MathUtils.clamp(outside, -9.5, 9.5),
-          clearance,
-        );
-      }
-    }
+    r.laneOffset = cmd.lane + r.offset;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
     if (d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
       const mix =
@@ -1711,6 +1790,7 @@ function positionRival(r: AiRacer, dt: number) {
 }
 
 function resetRivals() {
+  tactics.reset();
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
       surface: Object.assign(r.surface, newTraversal()),
@@ -1838,6 +1918,11 @@ function updateCamera(dt: number) {
   sunLight.position.copy(sunLight.target.position).add(sunOffset);
 }
 function updateHud() {
+  if (trialHud) {
+    trialHud.frame(player.distance - raceState.lap * lapLengthMeters, raceState.lap, raceTimeSeconds);
+    return;
+  }
+  drawWake(tactics.wake);
   const rank = place(player, aiRacers);
   const html =
     "<b>" +
@@ -1883,6 +1968,12 @@ function updateMiniMap(): void {
     ctx.beginPath();
     ctx.arc(p.x, p.y, 2.7, 0, Math.PI * 2);
     ctx.fill();
+  }
+  if (ghost?.active) {
+    const point = mapToMini(ghost.position);
+    ctx.strokeStyle = "#ff40a7";
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(point.x - 4, point.y - 4, 8, 8);
   }
   const kartPoint = mapToMini(kart.position);
   ctx.fillStyle = "#4effff";
@@ -2074,13 +2165,21 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
   // Keep the presentation surface stable. Only the 3D and bloom buffers
   // shrink under pressure. WebKit can lose its composited canvas after a resize.
   const dpr = renderRatio(devicePixelRatio, touchDevice, tier, 1);
-  if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
   const surface = renderer.domElement;
-  if (surface.width !== Math.floor(innerWidth * dpr) || surface.height !== Math.floor(innerHeight * dpr))
-    renderer.setSize(innerWidth, innerHeight);
+  if (!fixedCanvas || !canvasPrepared) {
+    const w = fixedCanvas ? Math.max(innerWidth, innerHeight) : innerWidth;
+    const h = fixedCanvas ? Math.min(innerWidth, innerHeight) : innerHeight;
+    if (renderer.getPixelRatio() !== dpr) renderer.setPixelRatio(dpr);
+    if (surface.width !== Math.floor(w * dpr) || surface.height !== Math.floor(h * dpr)) renderer.setSize(w, h);
+    if (fixedCanvas) {
+      surface.style.width = "100%";
+      surface.style.height = "100%";
+    }
+    canvasPrepared = true;
+  }
   lensEffects.resize(
-    Math.max(1, Math.floor(surface.width * scale)),
-    Math.max(1, Math.floor(surface.height * scale)),
+    Math.max(1, Math.floor(innerWidth * dpr * scale)),
+    Math.max(1, Math.floor(innerHeight * dpr * scale)),
     tier,
   );
 }
@@ -2092,6 +2191,7 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
  * mesh — it only resets gameplay state + transform.
  */
 function resetRaceForNextRace(): void {
+  lapTape?.reset();
   trickArmed = trickDone = false;
   trickAt = -1;
   trickTotal = 0;
@@ -2180,6 +2280,12 @@ function finishRace() {
     laps: raceState.lap,
     retired: player.finish === null,
   };
+  if (trialHud) {
+    resultsScreen.setResults(data);
+    trialHud.results(resultsScreen, !!data.retired);
+    screenManager.goto("results");
+    return;
+  }
   try {
     const completed = Number(localStorage.getItem("antcarts:races") || 0) + 1;
     localStorage.setItem("antcarts:races", String(completed));

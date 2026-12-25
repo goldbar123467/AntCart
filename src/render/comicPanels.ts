@@ -1,7 +1,12 @@
 import * as T from "three";
 
 // The two ink frames count actual presentations, even during a hit stop.
-export function comicPanels(scene: T.Scene, reduced: boolean) {
+export function comicPanels(
+  scene: T.Scene,
+  reduced: boolean,
+  camera: T.PerspectiveCamera,
+  driver: T.Object3D,
+) {
   const page = document.createElement("div");
   page.className = "manga-page";
   document.body.append(page);
@@ -17,6 +22,8 @@ export function comicPanels(scene: T.Scene, reduced: boolean) {
   sprite.renderOrder = 1000;
   sprite.visible = false;
   scene.add(sprite);
+  const view = new T.Vector3();
+  let personal = false;
   let ticks = 0,
     life = 0,
     kick = 0;
@@ -44,6 +51,7 @@ export function comicPanels(scene: T.Scene, reduced: boolean) {
     c.fillStyle = "white";
     c.fillText(label, 384, 226, 625);
     map.needsUpdate = true;
+    personal = p === driver.position;
     sprite.position.copy(p);
     sprite.position.y += 2.28;
     page.style.setProperty("--print", tint);
@@ -56,7 +64,11 @@ export function comicPanels(scene: T.Scene, reduced: boolean) {
     page.classList.remove("stamp", "streak");
   }
   function frame(steer: number, speed: number, boost: number, impact: number, dt: number) {
-    if (reduced || document.body.dataset.phase !== "race") return;
+    if (reduced || document.body.dataset.phase !== "race") {
+      sprite.visible = false;
+      page.classList.remove("stamp");
+      return;
+    }
     kick = T.MathUtils.damp(kick, steer * Math.min(1, speed / 24) * -6, 12, dt);
     const b = document.body.style;
     b.setProperty("--roll", kick.toFixed(1) + "deg");
@@ -67,8 +79,21 @@ export function comicPanels(scene: T.Scene, reduced: boolean) {
     sprite.visible = life > 0;
     if (life > 0) {
       life -= dt;
-      sprite.position.y += dt * 1.15;
-      const size = 2.9 + 1.8 * life;
+      // Local cues kick out to the left of the driving line. Other hits
+      // stay anchored over the opponent. Bound the projected size so that
+      // passing the impact point cannot expand a sprite across the screen.
+      camera.updateMatrixWorld();
+      if (personal) {
+        const f = 1 - life / 0.48;
+        view.copy(driver.position).project(camera);
+        sprite.position.set(-0.41 - f * 0.18, 0.055 + 0.19 * f, view.z).unproject(camera);
+      } else sprite.position.y += dt * 1.15;
+      const depth = -view.copy(sprite.position).applyMatrix4(camera.matrixWorldInverse).z;
+      if (depth < 0.25) {
+        sprite.visible = false;
+        return;
+      }
+      const size = Math.min(2.9 + 1.8 * life, (0.41 * depth) / camera.projectionMatrix.elements[0]);
       sprite.scale.set(size, size * 0.416, 1);
       sprite.material.opacity = Math.min(1, life * 8);
     }

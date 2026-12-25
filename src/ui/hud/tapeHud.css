@@ -1,0 +1,122 @@
+body.time-trial .overlay .pad [data-pad="cycle"],
+body.time-trial .overlay .pad [data-pad="item"],
+body.time-trial .ac-results__wallet,
+body.time-trial .coin-hud {
+  display: none;
+}
+body .arcade-hud.trial-timing {
+  gap: 10px;
+  padding: 0 13px 0 0;
+  color: white;
+  border-bottom: 2px solid var(--ice);
+}
+.trial-timing .tape-num {
+  background: var(--ice);
+  color: #0e0b26;
+  padding: 5px 11px 7px;
+  min-width: 110px;
+  font-variant-numeric: tabular-nums;
+}
+.trial-timing small {
+  font: 700 10px Barlow;
+  letter-spacing: 0.1em;
+  display: block;
+}
+.arcade-hud.trial-timing .tape-num strong {
+  font: var(--face);
+  font-size: 31px;
+  line-height: 1.08;
+}
+.tape-gap {
+  position: absolute;
+  top: 100%;
+  left: 4px;
+  background: #0d0a25ed;
+  padding: 6px 12px;
+  font: 700 13px Barlow;
+  letter-spacing: 0.06em;
+  white-space: pre;
+  border-left: 4px solid currentColor;
+  color: white;
+}
+.tape-gap.faster {
+  color: var(--acid);
+}
+.tape-gap.slower {
+  color: #ff8ca3;
+}
+.draft-cue {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(var(--tb, 22px) + 39px);
+  left: 50%;
+  transform: translateX(-50%) skewX(-12deg);
+  padding: 3px 10px 4px;
+  color: var(--ice);
+  background: #0a061fed;
+  pointer-events: none;
+}
+.draft-cue strong {
+  font: var(--face);
+  font-size: clamp(14px, 2.4vh, 21px);
+  display: block;
+  text-align: center;
+  min-width: 6em;
+}
+.draft-cue div {
+  background: #39325b;
+  height: 4px;
+}
+.draft-cue i {
+  display: block;
+  background: var(--ice);
+  height: 100%;
+  transform-origin: left;
+}
+.draft-cue.ready {
+  color: #0a061f;
+  background: var(--acid);
+}
+.draft-cue.ready i {
+  background: #0a061f;
+}
+body:not([data-phase="race"]) .draft-cue,
+body.no-hud .draft-cue {
+  display: none;
+}
+@media (max-width: 920px), (max-height: 510px) {
+  body .arcade-hud.trial-timing {
+    gap: 6px;
+    padding-right: 8px;
+    left: var(--tl);
+  }
+  .trial-timing .tape-num {
+    padding: 3px 7px 4px;
+    min-width: 72px;
+  }
+  .trial-timing small {
+    font-size: 8px;
+  }
+  .arcade-hud.trial-timing .tape-num strong {
+    font-size: 21px;
+  }
+  .trial-timing .tape-lap strong {
+    font-size: 15px;
+  }
+  .trial-timing .tape-lap span {
+    font-size: 10px;
+  }
+  .tape-gap {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+}
+@media (max-height: 410px) {
+  .draft-cue {
+    bottom: calc(var(--tb) + 32px);
+    padding: 1px 6px 2px;
+  }
+  .draft-cue strong {
+    font-size: 12px;
+  }
+}
