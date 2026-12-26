@@ -1,3 +1,4 @@
+import { districtPaint } from "../src/game/economy/districtPaint";
 import { describe, expect, it, vi } from "vitest";
 import {
   createResultsScreen,
@@ -112,17 +113,11 @@ describe("results screen helpers", () => {
 
   it("computes coins earned from score, time, and placement", () => {
     // score 4200 -> 42, time 65 -> 6, placement 1 -> 250 = 298
-    expect(
-      computeCoinsEarned({ time: 65, score: 4200, placement: 1, laps: 3 }),
-    ).toBe(298);
+    expect(computeCoinsEarned({ time: 65, score: 4200, placement: 1, laps: 3 })).toBe(298);
     // placement 2 -> 120
-    expect(
-      computeCoinsEarned({ time: 0, score: 0, placement: 2, laps: 3 }),
-    ).toBe(120);
+    expect(computeCoinsEarned({ time: 0, score: 0, placement: 2, laps: 3 })).toBe(120);
     // placement 4 -> 20
-    expect(
-      computeCoinsEarned({ time: 0, score: 0, placement: 4, laps: 3 }),
-    ).toBe(20);
+    expect(computeCoinsEarned({ time: 0, score: 0, placement: 4, laps: 3 })).toBe(20);
   });
 });
 
@@ -154,7 +149,7 @@ describe("createResultsScreen", () => {
       const paint = findByClassName(root, "dispatch-paint")[0];
       const result = { time: 125, score: 4200, placement: 3, laps: 3 };
       expect(stamp.hidden).toBe(true);
-      for (const paintPrize of ["Wasabi Rush", "Mixtape 99", "Last Transfer", "Six Ton Fizz"]) {
+      for (const { name: paintPrize } of districtPaint) {
         screen.setResults({ ...result, paintPrize });
         expect(stamp.hidden).toBe(false);
         expect(paint.textContent).toBe(paintPrize);

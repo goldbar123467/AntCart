@@ -24,21 +24,16 @@
     sans-serif;
   letter-spacing: 0.05em;
 }
+/* Wrap full-width tickets, sharing the final row rather than leaving
+   one tiny stamp and a run of empty slots. */
 .paint-rack__strip {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(238px, 100%), 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 12px;
 }
-/* Pair the small press sheets. Give all four a single row when room allows. */
-@container ink-rack (min-width: 440px) and (max-width: 895px) {
-  .paint-rack__strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@container ink-rack (min-width: 896px) {
-  .paint-rack__strip {
-    grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
-  }
+.paint-rack__strip > .ink-ticket {
+  flex: 1 1 224px;
+  min-width: 0;
 }
 .ac-store .ink-ticket {
   position: relative;
@@ -164,7 +159,7 @@
   color: #fffaf0;
   text-shadow: 1px 2px #230832;
 }
-/* Leave both rows and the equipped state visible above Back on a 320px-tall phone. */
+/* Keep the action and the earned paint name on the same ticket on narrow phones. */
 @media (max-height: 380px) and (orientation: landscape) {
   .paint-rack__strip {
     gap: 6px;
@@ -175,6 +170,20 @@
   }
   .ink-ticket__label svg {
     height: 55px;
+  }
+  @container ink-rack (min-width: 496px) and (max-width: 679px) {
+    .paint-rack__strip > .ink-ticket {
+      flex-basis: 160px;
+      grid-template-columns: 39px 1fr;
+      gap: 0 4px;
+      padding-right: 3px;
+    }
+    .ink-ticket__text b {
+      font-size: 17px;
+    }
+    .ink-ticket__text small {
+      font-size: 11px;
+    }
   }
   .ink-ticket__text {
     gap: 1px;

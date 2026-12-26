@@ -56,8 +56,9 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 - **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Dive into the glass tank and boost up the submerged ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
 - **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive through the flooded platforms, then launch through the broken vent over a passing train. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
 - **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
+- **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.
 
-Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
+Swipe the circuit tickets or use the arrows beside them. Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz** and Koi Kiln awards **Koi Flash**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
 
 Vex is balanced, Bruiser trades speed for weight, Phantom leads on top speed and Rebel turns hardest. Drag the lift to inspect the rig. Bigger weight bars mean stronger contact, with no direct speed bonus. Choose Razor GT for balance, Tape Deck 90 for drift, Flint Trike for speed, Clip Rail for acceleration or Staple Jaw for contact.
 
@@ -77,7 +78,7 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 - `src/render/course.ts` holds the route, banking, marks and shortcut. `src/game/simulation/deck.ts` projects positions onto the selected route.
 - `src/game/simulation/grandPrix.ts` owns drift, ranking and records. The active item simulation is in `src/game/simulation/battle.ts` and the grid and tuning live in `roster.ts`. `src/main.ts` coordinates screens, input, physics, sound and rendering. `window.antcartsDebug()` reports live metrics.
 - `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. `world.ts` assembles the city. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
-- Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=roof&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof`, `metro` and `yuzu`. Driver and kart indices start at zero.
+- Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=onsen&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof`, `metro`, `yuzu` and `onsen`. Driver and kart indices start at zero.
 - The editable Foundry and Maps files accompany the release. Blender holds the meshes, printed textures and variable ink hulls. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
 
 - `src/game/simulation/surfaces.ts` reads each circuit's `public/assets/maps/<track>/track_data.json`. The route picks the deck, `flight.ts` integrates pitch, bank, suspension and lift, `flightRig.ts` drives the shared hinges, and `immersion.ts` projects the caustics. The Blender flight file contains five snap-out propellers and 20 wing panels.
@@ -91,6 +92,7 @@ node --experimental-strip-types scripts/map-export.mjs tokyo
 node --experimental-strip-types scripts/map-export.mjs roof
 node --experimental-strip-types scripts/map-export.mjs metro
 node --experimental-strip-types scripts/map-export.mjs yuzu
+node --experimental-strip-types scripts/map-export.mjs onsen
 blender --background --factory-startup --python scripts/foundry.py -- build --blend build/Foundry.blend
 blender --background --factory-startup --python scripts/map-kit.py -- build
 blender --factory-startup -b -P scripts/wings.py -- build/flight --blend build/Flight-Foundry.blend
@@ -98,12 +100,13 @@ blender --factory-startup -b -P scripts/wings.py -- build/flight --export
 npx gltf-transform meshopt build/flight/wings.glb public/assets/karts/wings.glb --level high
 blender --background --factory-startup --python scripts/foundry.py -- build --export
 blender --background --factory-startup --python scripts/map-kit.py -- build --export
-blender --background --factory-startup --python scripts/road.py -- build tokyo roof metro yuzu
+blender --background --factory-startup --python scripts/road.py -- build tokyo roof metro yuzu onsen
 blender --background --factory-startup --python scripts/map-landmarks.py -- build
 npx gltf-transform meshopt build/salvage.glb public/assets/props/salvage.glb --level high
 npx gltf-transform meshopt build/roof.glb public/assets/maps/roof.glb --level high
 npx gltf-transform meshopt build/metro.glb public/assets/maps/metro.glb --level high
 npx gltf-transform meshopt build/yuzu.glb public/assets/maps/yuzu.glb --level high
+npx gltf-transform meshopt build/onsen.glb public/assets/maps/onsen.glb --level high
 node -e "require('fs').mkdirSync('build/packed',{recursive:true})"
 npx gltf-transform meshopt build/foundry.glb build/packed/foundry.glb --level high
 node scripts/pack-racers.mjs build/packed basisu build/atlas

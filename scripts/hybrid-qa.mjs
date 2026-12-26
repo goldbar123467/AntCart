@@ -28,6 +28,7 @@ const drag = (type, x) =>
 const state = async (key) => {
   const s = await p.evaluate(() => ({
     ...window.antcartsDebug().pad,
+    hint: document.querySelector(".keys b")?.textContent,
     stick: !!document.querySelector(".stick-zone")?.offsetWidth,
     arrows: !!document.querySelector(".split")?.offsetWidth,
     lock: !!document.querySelector(".rotate-notice")?.offsetWidth,
@@ -48,6 +49,7 @@ try {
   await drag("Move", 323);
   await p.waitForFunction(() => window.antcartsDebug().pad.axis < -0.95, null, { timeout: 2500 });
   pad = await state("touch");
+  assert.equal(pad.hint, "JOYSTICK");
   await snap("touch");
   assert.ok(pad.auto && pad.stick && pad.axis < -0.95);
   await drag("Move", 243);
@@ -62,6 +64,7 @@ try {
   await p.mouse.click(470, 220);
   pad = await state("mouse");
   assert.ok(!pad.auto && !pad.stick && !pad.touches);
+  assert.equal(pad.hint, "WASD / ARROWS");
   await p.setViewportSize({ width: 450, height: 940 });
   await p.waitForTimeout(240);
   pad = await state("portrait");
@@ -74,6 +77,7 @@ try {
   await load();
   pad = await state("reload");
   assert.ok(pad.auto && !pad.stick && pad.arrows);
+  assert.equal(pad.hint, "ARROWS");
   await snap("arrows");
   assert.deepEqual(report.errors, []);
 } finally {

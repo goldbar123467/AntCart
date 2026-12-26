@@ -77,6 +77,17 @@ export function installControls(o: Options) {
     return null;
   }
   let activeTouch = false;
+  const help = document.createElement("div");
+  help.className = "keys";
+  function updateHelp() {
+    const steer = layer.classList.contains("arrows")
+      ? "<b>ARROWS</b> Hold either direction"
+      : "<b>JOYSTICK</b> Drag on the left to steer";
+    help.innerHTML = activeTouch
+      ? steer +
+        " · Slide up or down in flight to pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
+      : "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Drift · <b>↑ / ↓</b> Pitch · <b>E</b> Hop / Trick<br><b>SPACE</b> Fire · <b>Q</b> Swap · <b>R</b> Restart · <b>ESC</b> Pause · <b>F3</b> Stats";
+  }
   function syncTouch() {
     const capable = hasTouch();
     activeTouch = source === "touch" || (coarse.matches && (!fine.matches || !source));
@@ -86,6 +97,7 @@ export function installControls(o: Options) {
       "touch-drive",
       activeTouch || (!source && capable && !portrait.matches),
     );
+    updateHelp();
     clear();
   }
   function choose(sourceType: "touch" | "mouse") {
@@ -148,6 +160,7 @@ export function installControls(o: Options) {
   toggle("arrows", "Split arrows", false, (v) => {
     clear();
     layer.classList.toggle("arrows", v);
+    updateHelp();
   });
   toggle("haptics", "Haptics", true, (v) => (haptic = v));
   const debug = toggle("meters", "Live stats", false, g.show);
@@ -172,11 +185,6 @@ export function installControls(o: Options) {
   };
   panel.parentElement!.prepend(quality);
   g.change(select.value as Preset);
-  const help = document.createElement("div");
-  help.className = "keys";
-  help.innerHTML = activeTouch
-    ? "<b>JOYSTICK</b> Drag on the left to steer · Slide up or down in flight to pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
-    : "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Drift · <b>↑ / ↓</b> Pitch · <b>E</b> Hop / Trick<br><b>SPACE</b> Fire · <b>Q</b> Swap · <b>R</b> Restart · <b>ESC</b> Pause · <b>F3</b> Stats";
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;

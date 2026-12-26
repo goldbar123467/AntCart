@@ -16,6 +16,14 @@ const motifs = {
    <path fill="var(--b)" stroke="#0b1738" stroke-width="2" d="M5 42 70 32 64 52 10 60Z"/>
    <path fill="var(--c)" d="M15 43 39 40 36 44 24 46 23 48 34 46 31 50 21 52 18 56 11 57ZM43 39 51 38 43 53 35 54ZM55 37 63 36 55 51 47 52Z"/>
   </g>`,
+  onsen: `<g transform="rotate(-27 40 45)">
+    <path d="M2 34 14 25Q36 19 62 37L78 29 72 45 79 59 61 49Q18 65 2 47Z" fill="var(--b)" stroke="#100a27" stroke-width="3"/>
+    <path d="M7 35Q22 22 36 28Q30 41 35 52Q18 55 7 47Z" fill="var(--c)"/>
+    <path d="M6 35 15 30 24 36 20 48 7 45Z" fill="var(--a)"/>
+    <circle cx="20" cy="38" r="7" fill="var(--c)"/><circle cx="20" cy="38" r="4" fill="#100a27"/><circle cx="18" cy="36" r="1.5" fill="white"/>
+    <path d="M37 31q9 3 0 10q9 4 0 10M46 34q9 3 0 8q9 4 0 7M54 37q9 4 0 10" stroke="var(--c)" stroke-width="3" fill="none"/>
+    <path d="M10 53Q17 62 37 60L19 64 10 61ZM14 58 20 71H33L23 75Z" fill="var(--c)"/>
+  </g>`,
 } satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);

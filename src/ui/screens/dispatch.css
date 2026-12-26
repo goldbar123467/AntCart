@@ -214,6 +214,15 @@ body .dispatch-cover .ac-between__title {
     transparent 80%
   );
 }
+.dispatch-roll[data-prize="Koi Flash"] .dispatch-prize {
+  --paint: #ff4929;
+  color: #120b29;
+  border-left-color: #2739b7;
+}
+.dispatch-roll[data-prize="Koi Flash"] .dispatch-prize::after {
+  color: #fff2cc;
+  background: repeating-linear-gradient(90deg, #2739b7 0 25%, currentColor 25% 50%);
+}
 .dispatch-prize svg {
   width: 2.8em;
   height: 2.12em;

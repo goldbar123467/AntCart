@@ -137,7 +137,7 @@ async function test(track, mobile) {
   await p.close();
 }
 try {
-  for (const track of (process.env.TRACKS || "tokyo,roof,metro,yuzu").split(","))
+  for (const track of (process.env.TRACKS || "tokyo,roof,metro,yuzu,onsen").split(","))
     await test(track, track !== "tokyo");
   assert.deepEqual(report.errors, []);
 } finally {

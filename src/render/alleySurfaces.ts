@@ -1,3 +1,4 @@
+import { bathTiles } from "./onsenPrint";
 import * as T from "three";
 import { trackId } from "./course";
 import { mulberry32 } from "../game/random";
@@ -77,6 +78,7 @@ function paint(channel: string) {
       c.fillRect(rand() * 1024, rand() * 2048, rand() * 46, rand() * 2.6);
     }
   }
+  if (trackId === "onsen" && channel === "Tiles") bathTiles(c);
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -203,13 +205,15 @@ export function sail() {
   c.font = 'italic 900 181px "Barlow Condensed", sans-serif';
   c.textAlign = "center";
   c.fillText(
-    trackId === "yuzu"
-      ? "JUICE LIFT"
-      : trackId === "metro"
-        ? "VENT LAUNCH"
-        : trackId === "roof"
-          ? "SKY GLIDE"
-          : "WING OUT",
+    trackId === "onsen"
+      ? "KITE RISE"
+      : trackId === "yuzu"
+        ? "JUICE LIFT"
+        : trackId === "metro"
+          ? "VENT LAUNCH"
+          : trackId === "roof"
+            ? "SKY GLIDE"
+            : "WING OUT",
     768,
     190,
     676,

@@ -1,3 +1,4 @@
+import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import type { SurfacePlan, Traversal } from "../../game/simulation/surfaces";
 import "./surfaceHud.css";
 
@@ -7,7 +8,7 @@ const fan =
   '<path d="M25 13Q14 -5 29 1L33 6L26 14Q49 14 37 24L31 25L25 17Q13 35 10 22L12 16L22 14Z"/><circle fill="#130923" cx="24" cy="15" r="3"/>';
 const flag =
   '<path d="M6 4H43L32 15H19L13 24H4L13 11Z"/><path stroke="#0a0822" stroke-width="3" d="M14 7L29 7M17 11H25"/>';
-export function surfaceHud(plan: SurfacePlan) {
+export function surfaceHud(plan: SurfacePlan, current?: KoiCurrent) {
   const el = document.createElement("div");
   el.className = "flight-dial";
   el.hidden = true;
@@ -59,15 +60,26 @@ export function surfaceHud(plan: SurfacePlan) {
             : ""
         : Math.max(0, Math.ceil((s.approach ? plan.flight.start : plan.flight.end) - s.d)) + " m";
     const coarse = document.documentElement.classList.contains("touch-drive");
-    const note = water
-      ? coarse
-        ? "HOP  /  DRIFT"
-        : "E  HOP     SHIFT  DRIFT"
-      : landed
-        ? ""
-        : s.decision
-          ? "LEVEL OUT"
-          : (coarse ? "↕ PITCH   ↔ BANK" : "↑ LIFT    ↓ DIVE") + "    " + s.rings + "/" + plan.rings.length;
+    const note =
+      water && current
+        ? current.hits >= 2
+          ? "KOI RUSH " + current.hits + "/3"
+          : current.next === 3
+            ? "EXIT RAMP"
+            : "GOLD FINS  " + current.hits + "/2"
+        : water
+          ? coarse
+            ? "HOP  /  DRIFT"
+            : "E  HOP     SHIFT  DRIFT"
+          : landed
+            ? ""
+            : s.decision
+              ? "LEVEL OUT"
+              : (coarse ? "↕ PITCH   ↔ BANK" : "↑ LIFT    ↓ DIVE") +
+                "    " +
+                s.rings +
+                "/" +
+                plan.rings.length;
     if (caption.textContent !== status) caption.textContent = status;
     if (value.textContent !== metric) value.textContent = metric;
     if (hint.textContent !== note) hint.textContent = note;

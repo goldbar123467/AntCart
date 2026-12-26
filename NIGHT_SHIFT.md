@@ -96,3 +96,33 @@ The tests accelerated the game clock on desktop Chromium. No physical phone perf
 Blender MCP was disconnected. Background Blender 5.3.1 exported the road and collision data and Meshopt reduced its GLB from 2,792,612 to 567,744 bytes. Hand-built Three.js geometry and canvas prints supply the port. All 4,749 drivable samples hit pavement. One extreme outer-lane sample differed from the analytic height by 12.4 cm. No visible hole appeared. A separate scenery sweep cleared 20,672 sample points.
 
 Sources included the [Three.js spline](https://threejs.org/docs/pages/CatmullRomCurve3.html), [ring geometry](https://threejs.org/docs/pages/RingGeometry.html), [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), [geometry optimization](https://threejs.org/manual/en/optimize-lots-of-objects.html), [Meshopt](https://gltf-transform.dev/modules/functions/functions/meshopt), [pointer events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events), [touch capability](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/maxTouchPoints) and [Playwright CDP sessions](https://playwright.dev/docs/api/class-cdpsession).
+
+## Pass 5, December 25 at 7:18 p.m. EST
+
+**Koi Kiln Springs** is the fifth circuit, a 1,412.68 m loop on a 25 m road. In Tab 13 swipe to the last ticket or select it with the arrows. Finish a Grand Prix to unlock Koi Flash in the Pit Shop. The garage now shows the selected circuit's reward. The hybrid device pause screen follows the current controls.
+
+The opening plunge puts you among swimming carp under a cable ferry. Aim for the gold arches. Any two give Koi Rush and the third adds 0.75 seconds. The line mirrors on lap two and zigzags on lap three, when the base rush increases from 1.9 to 2.8 seconds. Take the split bamboo chute at 523 m to save 65 m. At 1,054 m, aim through the windsock mouths toward the right-hand high deck.
+
+The first hoop briefly covered the entire driver on a high flight. Each passed hoop now disappears separately until the chase camera is clear. Compare near-high-ring1091.4.jpg and final-high-ring1091.4.jpg in NightShift/Pass05 at the same 1,091.829 m. Both rings still registered. Five regression tests decode the compressed roads, verify geometry counts and check that the correct hoop disappears and returns. I also corrected the offline launcher's SVG content type for the two newest tickets.
+
+### Gameplay evidence
+
+* All 300 tests in 58 files, TypeScript, production build and desktop and mobile visual QA passed. The visual report is under test-results/visual-qa-2026-12-26T00-14-48-180Z*. The five-paint run earned each finish reward, equipped it and confirmed persistence after reload.
+* A three-lap solo run used the actual floating joystick through Chromium touch events. It hit nine gold gates, earned all three bursts and cleared its streak on retry. The script steps the game clock between gestures. This verifies steering response. Human difficulty still needs playtesting. Two throttle-only race runs both finished eighth. A seeded race saw five AI shortcuts.
+* We replaced repetitive far peaks with asymmetrical ridges and trees after inspecting the climb. The detailed ridge panorama adds one draw and 22,788 triangles. A single-pose environment sweep found no hits at 20,672 samples. That sweep excluded close inn detail and shader motion. The disconnected Blender MCP required a separate Blender 5.3.1 process for the road. The editable onsen.blend is included with the evidence. All 4,751 collision rays hit within 6.74 cm of the simulation.
+* The desktop ZIP test, touch test and separate high-landing test ran all five tracks with accelerated simulation clocks. All five upper routes ended in clean landings. The largest draw count was 68. These runs measure traversal and rendering work.
+
+### Real time on the new circuit
+
+Run scripts/device-qa.mjs with TRACK=onsen and RUN_SECONDS=12. The test recorded the launch and opening dive using the desktop RTX 5070. JavaScript heap is measured after collection and excludes GPU memory. The mobile rows emulate viewports and throttle Chromium CPU on Windows. No physical phone or Safari measurement was made.
+
+| Profile | Mean FPS | p95 ms | Worst ms | Peak GL draws | JS heap MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop 1600 × 900 | 60.00 | 16.7 | 16.8 | 56 | 21.94 |
+| iPhone viewport, 2× CPU slowdown | 59.83 | 16.7 | 50.0 | 39 | 21.51 |
+| Android viewport, 4× CPU slowdown | 59.75 | 16.8 | 66.8 | 39 | 21.49 |
+| Playwright WebKit on Windows | 23.44 | 51.0 | 64.0 | 39 | unavailable |
+
+WebKit reached the resolution floor. Chromium averaged near 60 on this short run, with isolated missed frames on both emulations. Sustained 60 FPS remains unproven.
+
+Sources included [Three.js instance transforms](https://threejs.org/docs/pages/InstancedMesh.html), [buffer geometry](https://threejs.org/docs/pages/BufferGeometry.html), [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), [Meshopt compression](https://gltf-transform.dev/modules/functions/functions/meshopt), [WAI carousel control guidance](https://www.w3.org/WAI/tutorials/carousels/functionality/) and [SVG media type guidance](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/MIME_types/Common_types).

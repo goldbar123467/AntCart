@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = "test-results/pass04-pit/";
+const dir = "test-results/pass05-pit/";
 const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const b = await chromium.launch({ args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"] });
 await mkdir(dir, { recursive: true });
@@ -30,12 +30,72 @@ try {
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.includes("yuzu"));
+    assert.ok(tracks.includes("onsen"));
+    // Verify the packaged artwork too. A successful GET with an octet-stream
+    // MIME type can leave an SVG-backed ticket blank in the offline game.
+    await p.locator(".g-routes [data-track]").evaluateAll((cards) =>
+      Promise.all(cards.map(async (card) => {
+        const art = card.style.getPropertyValue("--photo").trim();
+        const image = new Image();
+        image.src = art.slice(4, -1).replace(/^["']|["']$/g, "");
+        await image.decode();
+        if (!image.naturalWidth) throw Error("Missing ticket " + card.dataset.track);
+      })),
+    );
+    if (mobile) {
+      const next = p.locator("[data-step='1']"),
+        prev = p.locator("[data-step='-1']");
+      const selected = () => p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track");
+      const row = await p.locator(".g-routes").boundingBox();
+      const cdp = await p.context().newCDPSession(p);
+      for (const [i, t] of [0, 0.1, 0.25, 0.4, 0.55, 0.7, 1].entries()) {
+        const point = { x: row.x + (0.85 - 0.64 * t) * row.width, y: row.y + row.height / 2, id: 4 };
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: i ? "touchMove" : "touchStart",
+          touchPoints: [point],
+        });
+        await p.waitForTimeout(35);
+      }
+      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await p.waitForTimeout(550);
+      assert.notEqual(await selected(), tracks[0]);
+      await p.locator("[data-track=" + tracks[0] + "]").tap();
+      await prev.tap();
+      assert.equal(await selected(), tracks.at(-1));
+      await next.tap();
+      assert.equal(await selected(), tracks[0]);
+      for (const t of tracks.slice(1)) {
+        await next.tap();
+        assert.equal(await selected(), t);
+      }
+    } else {
+      const first = p.locator(".g-routes [data-track]").first();
+      await first.focus();
+      await p.keyboard.press("End");
+      assert.equal(
+        await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"),
+        tracks.at(-1),
+      );
+      await p.keyboard.press("Home");
+      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[0]);
+    }
     for (const key of tracks) {
       const btn = p.locator(".g-routes [data-track=" + key + "]");
       await btn[action]();
       assert.equal(await btn.getAttribute("aria-pressed"), "true");
     }
+    await p.locator(".g-routes [data-track=onsen]")[action]();
+    const trial = p.locator(".hangar [data-trial]");
+    const stamp = p.locator(".g-ink");
+    assert.equal(await stamp.locator("strong").textContent(), "Koi Flash");
+    await trial[action]();
+    assert.equal(await stamp.isVisible(), false);
+    assert.match(
+      await p.locator(".g-tracks [data-launch]").getAttribute("aria-label"),
+      /Run solo · Koi Kiln Springs/,
+    );
+    await trial[action]();
+    assert.equal(await stamp.isVisible(), true);
     for (const [width, height] of mobile
       ? [
           [800, 360],
@@ -57,10 +117,26 @@ try {
         const row = document.querySelector(".g-routes"),
           r = row.getBoundingClientRect();
         const issues = [];
+        const pager = document.querySelector(".g-tracks.paged");
+        const reward = document.querySelector(".g-ink");
+        const active = document.querySelector(".g-routes [aria-pressed=true]");
+        if (active.dataset.track !== "onsen") issues.push("selection lost after rotation");
+        if (
+          reward.offsetWidth &&
+          reward.getBoundingClientRect().bottom >
+            document.querySelector(".hangar footer").getBoundingClientRect().top + 1
+        )
+          issues.push("reward clipping");
+        if (!pager && row.scrollWidth > row.clientWidth + 1) issues.push("missing pagination");
         for (const el of document.querySelectorAll(".g-tracks button")) {
+          if (!el.offsetWidth && !pager && el.dataset.step) continue;
           const t = el.getBoundingClientRect(),
             label = el.querySelector("strong"),
             name = el.dataset.track ?? "launch";
+          if (el.dataset.track && (t.right <= r.left + 10 || t.left >= r.right - 10)) {
+            if (el.getAttribute("aria-pressed") === "true") issues.push("selected offscreen");
+            continue;
+          }
           if (Math.min(t.left, t.top, innerWidth - t.right, innerHeight - t.bottom) < 19.95)
             issues.push("edge " + name);
           if (t.width < 47.95 || t.height < 47.95) issues.push("size " + name);
@@ -73,12 +149,22 @@ try {
           issues,
           w: r.width,
           extra: row.scrollWidth - row.clientWidth,
+          carousel: !!pager,
           h: row.scrollHeight - row.clientHeight,
         };
       });
       results.push({ width, height, ...checks });
       console.log(width, height, checks);
       await p.screenshot({ path: dir + "ticket-" + width + ".jpg", quality: 95, scale: "css" });
+    }
+    if (mobile) {
+      await p.setViewportSize({ width: 844, height: 390 });
+      await p.waitForTimeout(260);
+      await p.locator("[data-launch]").tap();
+      await p.waitForURL(/[?&]track=onsen(?:&|$)/);
+      await p.waitForSelector("body[data-phase=race]");
+      await p.waitForFunction(() => window.antcartsDebug().distance > 7);
+      await p.screenshot({ path: dir + "ticket-race.jpg", quality: 95, scale: "css" });
     }
     await p.close();
   }

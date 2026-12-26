@@ -51,6 +51,7 @@ try {
     ["roof", "trophy-stereo", "Mixtape 99"],
     ["metro", "trophy-transfer", "Last Transfer"],
     ["yuzu", "trophy-soda", "Six Ton Fizz"],
+    ["onsen", "trophy-koi", "Koi Flash"],
   ];
   for (const [track, id, name] of awardsByTrack) {
     await page.goto(url + "?start=1&driver=3&kart=1&track=" + track);

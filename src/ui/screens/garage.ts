@@ -2,12 +2,15 @@ import { releaseGraph } from "../../render/dispose";
 import * as THREE from "three";
 import { drivers, chassis, circuits, tune, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
+import { districtPaint } from "../../game/economy/districtPaint";
 import { loadInventory } from "../../game/economy/inventory";
 import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../render/karts";
 import { getSpeedGaugeState } from "../../game/speedGauge";
 import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
+import onsenArt from "./onsenTicket.svg?no-inline";
+const art: Partial<Record<(typeof circuits)[number]["id"], string>> = { yuzu: yuzuArt, onsen: onsenArt };
 
 export type Setup = Build & { track: string; mode: string; ghost?: boolean };
 
@@ -86,6 +89,7 @@ export function createGarage(
    <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver<small></small></button><button data-pagepick="kart" aria-pressed="false">02 / Chassis<small></small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
    <h2>02 &nbsp; / &nbsp; Chassis</h2>${options("kart", chassis)}
+   <div class="g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
  </div>
  <div class="g-spin" aria-label="Drag to rotate the preview"></div>
  <div class="g-talk" hidden></div>
@@ -95,17 +99,21 @@ export function createGarage(
  </button>
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
  <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks"><div class="g-routes" role="group" aria-label="Circuits">
+ <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks">
+ <button data-step="-1" aria-label="Previous circuit"><i aria-hidden="true">‹</i></button>
+ <div class="g-routes" role="group" aria-label="Circuits">
    ${circuits
      .map(
        (
          c,
          i,
-       ) => `<button data-track="${c.id}" style="--photo:url(${c.id === "yuzu" ? yuzuArt : `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
+       ) => `<button data-track="${c.id}" style="--photo:url(${art[c.id] ?? `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
    <small>${String(i + 1).padStart(2, "0")} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
      )
      .join("")}
-   </div><button data-launch><span>Race</span> <i>››</i></button>
+   </div>
+   <button data-step="1" aria-label="Next circuit"><i aria-hidden="true">›</i></button>
+   <button data-launch><span>Race</span> <i>››</i><small aria-live="polite"></small></button>
  </div></footer>`;
   const setup = { ...initial };
   const trial = el.querySelector<HTMLButtonElement>("[data-trial]")!;
@@ -113,6 +121,65 @@ export function createGarage(
   const launch = el.querySelector("[data-launch] span")!;
   const route = el.querySelector(".g-hint")!;
   const statsBox = el.querySelector(".g-stats")!;
+  const ink = el.querySelector<HTMLElement>(".g-ink")!;
+  const trackBar = el.querySelector<HTMLElement>(".g-tracks")!;
+  const launchButton = el.querySelector<HTMLElement>("[data-launch]")!;
+  const receipt = launchButton.querySelector("small")!;
+  const strip = el.querySelector<HTMLElement>(".g-routes")!;
+  const cards = Array.from(strip.querySelectorAll<HTMLButtonElement>("[data-track]"));
+  const indexOfTrack = () =>
+    Math.max(
+      0,
+      circuits.findIndex((c) => c.id === setup.track),
+    );
+  const showTrack = (index: number, focus = false) => {
+    const card = cards[(index + cards.length) % cards.length];
+    if (focus) card.focus({ preventScroll: true });
+    card.click();
+  };
+  // Give each card its full print area. On narrower displays, bookend
+  // the strip with repeatable 48px controls and keep Race anchored.
+  let visible = cards.length;
+  function fitTickets() {
+    const gap = parseFloat(getComputedStyle(trackBar).columnGap);
+    const stacked = getComputedStyle(trackBar).display === "grid";
+    const room = trackBar.clientWidth - (stacked ? 0 : launchButton.offsetWidth + gap);
+    const paged = room + gap < (142 + gap) * cards.length;
+    trackBar.classList.toggle("paged", paged);
+    visible = paged ? Math.max(1, Math.floor((strip.clientWidth + gap) / (142 + gap))) : cards.length;
+    strip.style.setProperty("--visible", String(visible));
+    cards[indexOfTrack()].scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+  // Native horizontal swipes keep their momentum. If the active ticket slides
+  // away, select the nearest remaining ticket so Race always matches the view.
+  strip.addEventListener("scroll", () => {
+    if (visible >= cards.length || !strip.clientWidth) return;
+    const max = strip.scrollWidth - strip.clientWidth;
+    if (max <= 0) return;
+    const first = Math.min(
+      cards.length - visible,
+      Math.max(0, Math.round((strip.scrollLeft / max) * (cards.length - visible))),
+    );
+    const picked = indexOfTrack();
+    const nearest = Math.min(first + visible - 1, Math.max(first, picked));
+    if (picked === nearest) return;
+    setup.track = circuits[nearest].id;
+    printRoute();
+  });
+  strip.addEventListener("keydown", (e) => {
+    const target = (e.target as HTMLElement).closest<HTMLButtonElement>("[data-track]");
+    if (!target) return;
+    const i = cards.indexOf(target);
+    const jump: Record<string, number> = {
+      Home: 0,
+      End: cards.length - 1,
+      ArrowLeft: i - 1,
+      ArrowRight: i + 1,
+    };
+    if (!(e.key in jump)) return;
+    e.preventDefault();
+    showTrack(jump[e.key], true);
+  });
   function printStats(selection: Build, compare = false) {
     const { maxSpeed, acceleration, turnRate, mass } = tune(selection);
     const values = [
@@ -148,25 +215,16 @@ export function createGarage(
   let currentId = -1;
   const left = el.querySelector<HTMLElement>(".g-left")!;
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
+  let inventory = loadInventory();
   function update() {
-    for (const key of ["driver", "kart", "track", "mode"] as const)
+    inventory = loadInventory();
+    for (const key of ["driver", "kart", "mode"] as const)
       el.querySelectorAll<HTMLElement>("[data-" + key + "]").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset[key] === String(setup[key])));
       });
     el.querySelector("[data-pagepick=driver] small")!.textContent = drivers[setup.driver].name;
     el.querySelector("[data-pagepick=kart] small")!.textContent = chassis[setup.kart].name;
-    const picked = circuits.find((c) => c.id === setup.track) ?? circuits[0];
-    const hasTape = ghostAvailable?.(setup) ?? false;
-    trial.setAttribute("aria-pressed", String(!!setup.ghost));
-    trial.classList.toggle("has-tape", hasTape);
-    trial.querySelector("b")!.textContent = setup.ghost ? "On" : "Off";
-    status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
-    launch.textContent = setup.ghost ? "Run solo" : "Race";
-    route.textContent = setup.ghost
-      ? hasTape
-        ? "Three solo laps against your ghost. No items."
-        : "Three solo laps. Your fastest lap becomes the ghost."
-      : tickets[picked.id].tip;
+    printRoute();
     printStats(setup);
     const id = setup.driver * chassis.length + setup.kart;
     if (id !== currentId || !model) {
@@ -177,7 +235,52 @@ export function createGarage(
       angle = -0.79;
       hold = 1;
     }
-    equipRacer(model, loadInventory().equippedCosmetic);
+    equipRacer(model, inventory.equippedCosmetic);
+  }
+  function printRoute() {
+    cards.forEach((card, index) =>
+      card.setAttribute("aria-pressed", String(circuits[index].id === setup.track)),
+    );
+    const picked = circuits.find((c) => c.id === setup.track) ?? circuits[0];
+    const prize = districtPaint.find((p) => p.track === picked.id);
+    ink.hidden = !prize || !!setup.ghost;
+    if (prize && !ink.hidden) {
+      ink.querySelector("small")!.textContent =
+        inventory.equippedCosmetic === prize.id
+          ? "Paint fitted"
+          : inventory.ownedCosmetics.includes(prize.id)
+            ? "Paint earned"
+            : "Finish to unlock";
+      ink.querySelector("strong")!.textContent = prize.name;
+      ink.style.setProperty(
+        "--ink-set",
+        "linear-gradient(90deg," +
+          prize.inks[0] +
+          " 0 40%, " +
+          prize.inks[1] +
+          " 40% 71%, " +
+          prize.inks[2] +
+          " 71%)",
+      );
+    }
+    const hasTape = ghostAvailable?.(setup) ?? false;
+    trial.setAttribute("aria-pressed", String(!!setup.ghost));
+    trial.classList.toggle("has-tape", hasTape);
+    trial.querySelector("b")!.textContent = setup.ghost ? "On" : "Off";
+    status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
+    const order = String(indexOfTrack() + 1).padStart(2, "0");
+    const total = String(cards.length).padStart(2, "0");
+    launch.textContent = setup.ghost ? "Run solo" : "Race";
+    receipt.textContent = order + " / " + total;
+    launchButton.setAttribute(
+      "aria-label",
+      launch.textContent + " · " + picked.name + ", circuit " + order + " of " + total,
+    );
+    route.textContent = setup.ghost
+      ? hasTape
+        ? "Three solo laps against your ghost. No items."
+        : "Three solo laps. Your fastest lap becomes the ghost."
+      : tickets[picked.id].tip;
   }
   el.addEventListener("click", (ev) => {
     const button = (ev.target as Element).closest("button");
@@ -188,6 +291,7 @@ export function createGarage(
       pageBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pagepick === d.pagepick)));
       return;
     }
+    if (d.step) return showTrack(indexOfTrack() + Number(d.step));
     if ("exit" in d) return back();
     if ("launch" in d) return start({ ...setup });
     if ("trial" in d) setup.ghost = !setup.ghost;
@@ -266,10 +370,7 @@ export function createGarage(
     stand.rotation.y = angle;
     animateRacer(model!, dt, 0, 0, 0, 0, false);
     if (viewportWidth !== innerWidth || viewportHeight !== innerHeight) {
-      el.querySelector('[data-track][aria-pressed="true"]')?.scrollIntoView({
-        block: "nearest",
-        inline: "nearest",
-      });
+      fitTickets();
       const box = spin.getBoundingClientRect(),
         w = innerWidth,
         h = innerHeight;

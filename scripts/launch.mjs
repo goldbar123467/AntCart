@@ -29,6 +29,7 @@ const mime = {
   ".ogg": "audio/ogg",
   ".mp3": "audio/mpeg",
   ".webp": "image/webp",
+  ".svg": "image/svg+xml",
   ".png": "image/png",
   ".wasm": "application/wasm",
   ".ktx2": "image/ktx2",
@@ -62,7 +63,7 @@ server.on("error", (e) => {
 server.on("listening", () => {
   const url = "http://127.0.0.1:" + server.address().port + "/";
   console.log(
-    "AntCarts   /   Midnight Tokyo     " +
+    "AntCarts   /   Night Shift     " +
       url +
       "\nKeep this window open while racing. Press Ctrl+C to quit.",
   );

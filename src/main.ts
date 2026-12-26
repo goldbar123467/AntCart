@@ -1,3 +1,4 @@
+import { KoiCurrent } from "./game/simulation/koiCurrent";
 import { LapTape, tapeKey, hasTape } from "./game/lapTape";
 import { Racecraft } from "./game/simulation/racecraft";
 import { tapeHud, draftCue } from "./ui/hud/tapeHud";
@@ -318,8 +319,9 @@ const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
 const daylight = trackId === "yuzu";
-scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : 0xb7ccff, 0x612a89, daylight ? 0.78 : 0.55));
-const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : 0xffdeae, 2.25);
+const sunset = trackId === "onsen";
+scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
+const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
 sunLight.position.set(-32, 54, -28);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.setScalar(touchDevice ? 1024 : 1536);
@@ -374,7 +376,8 @@ const [tickWorld, road, plan] = await Promise.all([
     readSurfaces(await res.json(), trackId, lapLengthMeters, roadWidth),
   ),
 ]);
-const tickRoad = await installRoad(scene, road.scene);
+const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
+const tickRoad = await installRoad(scene, road.scene, koi);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -543,7 +546,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan);
+const paintDial = surfaceHud(plan,koi);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -792,7 +795,7 @@ renderer.setAnimationLoop((time) => {
   }
   if (!paused) {
     tickWorld?.(dt, kart.position, simTime, raceState.lap + 1);
-    tickRoad?.(simTime, raceState.lap + 1);
+    tickRoad?.(simTime, raceState.lap + 1, traversal.d);
     battleFrame(battle, simTime);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     animateRacer(
@@ -903,6 +906,7 @@ function stepRace(dt: number) {
   physicsWorld.step(dt);
   syncKartFromPhysics(dt);
   handleBoostPads();
+  if (koi) catchGoldFins(koi);
   updateBoostPads(dt);
   if (!timeAttack) {
     handleMysteryBoxes(dt);
@@ -1070,6 +1074,7 @@ function updatePowerups(dt: number) {
   build,
   entries,
   finalKick,
+  koi,
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
   trainHits,
@@ -1597,6 +1602,28 @@ function syncKartFromPhysics(deltaSeconds: number): void {
 
   if (!air && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
     raceState.speed = THREE.MathUtils.lerp(raceState.speed, targetSpeed, 1 - Math.exp(-7 * deltaSeconds));
+  }
+}
+
+function catchGoldFins(current: KoiCurrent) {
+  const hit = current.tick(
+    raceState.lap,
+    traversal.d,
+    getNearestTrackSample(kart.position).lateral,
+    traversal.mode === "water" && pilot.spin <= 0 && raceState.speed > 0,
+  );
+  if (!hit) return;
+  score += hit * 100;
+  fx.burst(kart.position, 0xffca28, hit === 1 ? 9 : 18);
+  raceUI.pulse(hit === 1 ? 7 : 15);
+  if (hit === 2) {
+    boostTimer = Math.max(boostTimer, raceState.lap === 2 ? 2.8 : 1.9);
+    raceState.speed = vehicleConfig.boostSpeed;
+    panels.punch("KOI!!", kart.position, 0xffcd25);
+    sfxAudio.play("turbo");
+    if (raceState.lap === 2) finalKick = true;
+  } else if (hit === 3) {
+    boostTimer += 0.75;
   }
 }
 
@@ -2271,6 +2298,7 @@ function resetRaceForNextRace(): void {
   panels.clear();
   trainSound = trainHits = boxesTaken = 0;
   finalKick = false;
+  koi?.reset();
   selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
   score = 0;

@@ -14,6 +14,9 @@ const cases = {
   chromebook: [1366, 768, 1, 4],
   webkit: [844, 390, 3, 1],
 };
+const track = process.env.TRACK || "tokyo";
+const seconds = Number(process.env.RUN_SECONDS || 7.6);
+assert.ok(seconds >= 3 && seconds <= 100);
 const results = [];
 for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(",")) {
   const wk = id === "webkit";
@@ -28,7 +31,7 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
         },
   );
   const errors = [];
-  const r = { id, version: browser.version(), width, height, dpr, cpu, errors };
+  const r = { id, track, seconds, version: browser.version(), width, height, dpr, cpu, errors };
   results.push(r);
   try {
     const p = await browser.newPage({
@@ -67,17 +70,18 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
       let n = 0x170;
       Math.random = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
     });
-    await p.goto(url + "?track=tokyo&driver=3&kart=1&start=1");
+    await p.goto(url + "?track=" + encodeURIComponent(track) + "&driver=3&kart=1&start=1");
     await p.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, {
       timeout: 24000,
     });
     r.readyMs = await p.evaluate(() => performance.now());
-    await p.keyboard.down("w");
+    assert.equal(await p.evaluate(() => window.antcartsDebug().trackId), track);
+    if (!mobile) await p.keyboard.down("w");
     await p.waitForFunction(() => window.antcartsDebug().simTime > 0.1);
     Object.assign(
       r,
       await p.evaluate(
-        () =>
+        (seconds) =>
           new Promise((resolve) => {
             const calls = [],
               intervals = [],
@@ -95,7 +99,7 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
               }
               window.glCalls = 0;
               prev = t;
-              if (s.simTime < 7.6) return requestAnimationFrame(frame);
+              if (s.simTime < seconds) return requestAnimationFrame(frame);
               const stats = (arr) => {
                 arr.sort((a, b) => a - b);
                 return {
@@ -120,6 +124,7 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
             }
             requestAnimationFrame(frame);
           }),
+        seconds,
       ),
     );
     if (c) {

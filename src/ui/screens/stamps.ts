@@ -37,6 +37,14 @@ export const tickets = {
     tip: "Slip left after the citrus rings to cut the crown bend.",
     color: "#ff9d24",
   },
+  onsen: {
+    length: 1413,
+    start: "M40 6",
+    road: "H78Q100 5 100 23Q100 37 84 35C74 35 68 23 57 23Q46 23 46 34C46 43 62 47 62 58Q62 72 44 72C23 72 13 57 20 36C20 25 2 6 23 6Z",
+    lane: "M70 28C64 32 55 36 53 44",
+    tip: "Take the left bamboo chute after the hot spring.",
+    color: "#ff6748",
+  },
 } as const satisfies Record<
   Track,
   {

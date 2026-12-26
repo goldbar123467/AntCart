@@ -19,7 +19,8 @@ def build(root: Path, out: Path, key: str):
     scene.unit_settings.scale_length = 1
     roof, metro = key == "roof", key == "metro"
     harbor = key == "yuzu"
-    open_tank = roof or harbor
+    bath = key == "onsen"
+    open_tank = roof or harbor or bath
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -113,7 +114,7 @@ def build(root: Path, out: Path, key: str):
             )
             # Break the twist across the width of banked turns into four
             # smaller triangles per side to follow the physical lane plane.
-            sections = 1 if service else 12 if metro else 4 if harbor else 1
+            sections = 1 if service else 12 if metro else 4 if harbor or bath else 1
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
@@ -244,7 +245,7 @@ def build(root: Path, out: Path, key: str):
                     if i % 2 == 0:
                         beam("Edge", at(-half, 0.008), at(half, 0.008), 0.073)
                 if (
-                    (roof or harbor)
+                    (roof or harbor or bath)
                     and not gap
                     and launch["end"] < i <= landing["end"]
                     and i % 4 == 0
@@ -285,6 +286,8 @@ def build(root: Path, out: Path, key: str):
                 if harbor and service and s > 0:
                     # Keep the inside guardrail beyond both junction mouths.
                     clear = 0.10 < t < 0.83
+                if bath and service:
+                    clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
                 clear = clear and not gap
                 edge = half * s
                 line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05), not gap)
@@ -307,6 +310,29 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if bath and service:
+                    # Curled edges of a split stalk. A dark cut line, soft
+                    # yellow inner rind and green lacquer trace each rail.
+                    stalk = [
+                        (0, 0.075, "BambooGold"),
+                        (0.21, 0.19, "BambooGold"),
+                        (0.47, 0.46, "BambooGold"),
+                        (0.69, 0.96, "Girders"),
+                        (0.74, 1.33, "BambooGold"),
+                        (1.05, 1.33, "Bamboo"),
+                        (1.01, 0.69, "Bamboo"),
+                        (0.60, -0.17, "Bamboo"),
+                        (0, -0.74, ""),
+                    ]
+                    for j, (a, b) in enumerate(itertools.pairwise(stalk)):
+                        paint = a[2] if i % 7 else "Girders"
+                        line(paint, (s, j), at(edge + s * a[0], a[1]),
+                             at(edge + s * b[0], b[1]), clear)
+                    if i % 7 == 0 and clear:
+                        beam("Bamboo", at(edge + s * 0.09, 0.25),
+                             at(edge + s * 0.74, 1.37), 0.119, 6)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
                 for j, (a, b) in enumerate(itertools.pairwise(profile)):
                     name = [
                         "Girders",
@@ -360,7 +386,7 @@ def build(root: Path, out: Path, key: str):
                             at(edge + s * 4.4, h + 0.18),
                             exposed,
                         )
-                if service and (roof or harbor) and 0.15 < t < 0.89 and i % 4 == 0:
+                if service and (roof or harbor or bath) and 0.15 < t < 0.89 and i % 4 == 0:
                     beam("Girders", at(edge, -0.4), at(edge, -2.1), 0.24)
                     beam("Girders", at(edge, -2.1), at(0, -1.1), 0.21)
             if metro:
@@ -466,6 +492,69 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if bath:
+            # Two carp kites in complementary dyes. Their hollow mouths
+            # preserve the trigger radius. The folded gills stay outside it.
+            toward = right.cross(Vector((0, 1, 0)))
+            up = Vector((0, 1, 0))
+            ink = "Girders"
+            dye = "KoiRed" if marker["id"].endswith("_0") else "KoiBlue"
+
+            def face(x, y, depth, center=center, right=right, up=up, toward=toward):
+                return center + x * right + y * up + depth * toward
+
+            def scale(a, radius, depth, hoop=hoop, toward=toward):
+                return hoop(a, radius) + toward * depth
+
+            profile = [
+                (4.66, -1.20, ink),
+                (4.66, 0.24, "Pith"),
+                (4.86, 0.45, ink),
+                (4.96, 0.42, dye),
+                (5.74, 0.24, ink),
+                (5.87, 0.10, dye),
+                (5.95, -0.65, "Pith"),
+                (5.74, -1.10, dye),
+                (5.41, -1.56, ink),
+                (4.66, -1.20, ""),
+            ]
+            for j in range(48):
+                a, b = j * math.tau / 48, (j + 1) * math.tau / 48
+                for (r0, z0, name), (r1, z1, _) in itertools.pairwise(profile):
+                    if name == dye and z0 > 0 and j % 8 in (0, 1):
+                        name = "Gold"
+                    strip(name, scale(a, r0, z0), scale(a, r1, z1),
+                          scale(b, r1, z1), scale(b, r0, z0))
+            for side in [-1, 1]:
+                # The pupil is offset toward the aperture, with a tiny glint.
+                for name, x, y, z, radius in [
+                    (ink, 4.67, 3.25, 0.52, 1.17),
+                    ("Pith", 4.67, 3.25, 0.55, 1.02),
+                    ("Gold", 4.55, 3.19, 0.58, 0.78),
+                    (ink, 4.49, 3.16, 0.61, 0.61),
+                    ("LitWhite", 4.31, 3.41, 0.64, 0.22),
+                ]:
+                    # Diametric pairs tessellate the disc with real quads.
+                    def eye(j, x=x, y=y, z=z, radius=radius, side=side, face=face):
+                        a = math.tau * j / 20
+                        return face(side * (x + radius * math.cos(a)), y + radius * math.sin(a), z)
+
+                    for j in range(9):
+                        strip(name, eye(j), eye(j + 1), eye(18 - j), eye(19 - j))
+
+                def fin(x, y, z, side=side, face=face):
+                    return face(x * side, y, z)
+
+                strip(ink, fin(5.37, 1.57, -0.18), fin(8.69, 1.16, -1.03),
+                      fin(7.25, -1.34, -1.73), fin(5.43, -0.63, -0.45))
+                strip(dye, fin(5.51, 1.35, 0.03), fin(8.38, 0.98, -0.72),
+                      fin(7.18, -1.12, -1.42), fin(5.57, -0.47, -0.19))
+                strip("Pith", fin(5.57, 0.58, 0.13), fin(7.93, 0.38, -0.74),
+                      fin(7.81, 0.14, -0.80), fin(5.57, 0.38, 0.12))
+                beam("Gold", fin(5.39, -1.59, 0.24), fin(7.19, -2.26, 0.15), 0.09, 5)
+                beam("Gold", fin(7.19, -2.26, 0.15), fin(7.78, -1.82, -0.83), 0.09, 5)
+            continue
+
         if harbor:
             # A pressed, hollow citrus wheel. The 4.6 m trigger remains
             # entirely open. Positive depth faces the incoming racer.
@@ -515,6 +604,10 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "KoiRed": "ff4b32",
+        "KoiBlue": "067792",
+        "Bamboo": "98b93e",
+        "BambooGold": "eeb64b",
         "Rind": "ff7511",
         "Pith": "fffacf",
         "Juice": "ffc11a",
@@ -581,7 +674,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )
