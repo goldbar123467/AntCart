@@ -387,3 +387,37 @@ The workshop opened 66% sooner. Race entries load less JavaScript but show no co
 [Desktop, Android and iPhone layouts](NightShift/Pass13/timings/radio13.json) measured 60.00, 59.69 and 59.88 FPS on the same RTX 5070 Windows host. Android peaked at 66.6 ms per frame. These are Chromium emulations. Physical phone GPU, heat, battery and iOS Safari remain unmeasured. The full check passed 485 tests in 76 files and built production. Desktop and touch steering passed. [Nine extracted ZIP races](NightShift/Pass13/release/race.json) landed cleanly with peak draw counts of 63, 55, 50, 49, 49, 42, 42, 51 and 42 in district order.
 
 The loading work follows [Vite's dynamic chunk preloading](https://vite.dev/guide/features.html#async-chunk-loading-optimization), [Rollup's shared chunk controls](https://rollupjs.org/configuration-options/#output-manualchunks), [cache revalidation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching), [cooperative yielding](https://developer.mozilla.org/en-US/docs/Web/API/Scheduler/yield) and [Resource Timing](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming). The [story plan](AntCart/CAMPAIGN_PLAN.md) is a design handoff. This release contains the three existing cups and the radio world art. Campaign implementation is in a separate checkout pending integration.
+
+## Pass 14 | The rainwater post office
+
+Ant couriers in lanternfish submersibles now work the rooftop mail exchange. Follow the striped lane edge to the [working model above the dive](NightShift/Pass14/world/gate-mobile-roof-779.jpg). The [empty tank wall](NightShift/Pass14/world/before-mobile-roof-890.jpg) now has [sorting wheels, tube capsules and tugs](NightShift/Pass14/world/gate-mobile-roof-890.jpg). At four matched points the new scenery added five submissions. The [clearance sweep](NightShift/Pass14/world/results.md) sampled 30 poses, with at least 3.21 m of lateral clearance and 9.30 m overhead. Refraction still ripples the small tugs near the window seams. The lock above water gives a clearer view. The post office uses procedural Three.js geometry.
+
+The floating stick's suggested rest now permits a full dive on a 568 × 320 phone while keeping the thumb 22 px inside the glass. Compare the [original flight cue](NightShift/Pass14/stick/before-568-neutral.jpg) with [neutral](NightShift/Pass14/stick/after-568-neutral.jpg) and [full dive](NightShift/Pass14/stick/after-568-dive.jpg). Pitch reached 1.00, up from 0.715. The same lateral sweep yielded 0.948 on both builds. The ring moves inward only when it would clip. Actual steering stays relative to the contact, so a finger placed right at an edge can still run out of travel. The [touch tests](NightShift/Pass14/stick/README.md) covered simultaneous steer, drift and fire, gliding, cancellation and rotation.
+
+### Launch work
+
+- Quantizing each primitive's colors once and packing signed normals during assembly cut the median for 18 scenery models from 170.1 to 40.8 ms in [nine alternating pairs](NightShift/Pass14/batch/packed.json). A [separate comparison](NightShift/Pass14/batch/compare.json) passed identical source meshes to both packers across all nine races. All 43,170,615 bytes of positions, normals, colors and indices matched across 102 geometry batches.
+- [Eight-racer assembly](NightShift/Pass14/racer/README.md) fell from 607.5 to 270.9 ms after decoding the compressed vertex layouts directly. All 435 buffers and 200 pose samples matched. This test starts after GLB decoding.
+- [Tokyo](NightShift/Pass14/batch/tokyo-new.jpg), [Roof](NightShift/Pass14/batch/roof-new.jpg) and [Metro](NightShift/Pass14/batch/metro-new.jpg) have separate gutter marks and sharp bands of reflected light. The asphalt grain repeats on a small screen while hand-drawn details span the full print. Median [canvas work for both roads](NightShift/Pass14/batch/ink.json) fell from 292 to 82, 281 to 66 and 281 to 55 ms, respectively, over five alternating pairs. These microbenchmarks used Chromium at 4× CPU throttling. They measure overlapping stages and should not be added to estimate total time.
+
+### Local package measurements
+
+[Three alternating pairs per entry](NightShift/Pass14/paired/samples.json) at 800 × 360, 4× CPU throttling, cache disabled. Times in milliseconds. The development machine also ran other work during this test. The ranges matter.
+
+| Entry | Previous median (range) | Updated median (range) | Median longest task before → after |
+| --- | ---: | ---: | ---: |
+| Workshop | 1,709 (1,297–2,090) | 1,791 (1,170–1,855) | 547 → 513 |
+| Tokyo | 5,670 (3,895–6,144) | 3,970 (3,006–4,454) | 1,024 → 578 |
+| Roof | 3,190 (3,069–4,068) | 2,891 (2,313–3,042) | 757 → 555 |
+| Metro | 3,689 (3,639–4,494) | 2,868 (2,866–3,774) | 711 → 478 |
+| Tilt | 2,537 (2,478–3,645) | 2,114 (2,045–2,946) | 785 → 499 |
+
+Matched Tokyo runs [before](NightShift/Pass14/timings/tokyo-before14.json) and [after](NightShift/Pass14/timings/tokyo-after14.json) covered 307.06 m with the same foil and trail. Peak draws stayed at 55. Collected JS heap fell from 29.70 to 26.31 MiB, with backing storage near 23.52 MiB in both. The 16 s samples measured 59.44 and 59.50 FPS. Worst frame time remained about 67 ms. [Three returns](NightShift/Pass14/timings/radio-return14.json) through Tokyo, Roof, Metro and Tilt each ended with 14 geometries, 3 textures, 9 programs and 143 listeners. Collected heap varied by less than 3 KiB. These are Windows RTX 5070 measurements with mobile emulation. No conclusion on physical phone thermals or sustained 60 FPS follows.
+
+The final check passed 498 tests across 79 files plus TypeScript and production compilation. [Nine extracted ZIP smoke runs](NightShift/Pass14/release/race.json) landed cleanly. Draw peaks were 63, 56, 50, 49, 49, 42, 42, 51 and 42. Inspected [desktop](NightShift/Pass14/visual/visual-qa-2026-12-26T02-42-37-058Z-desktop-left-turn.jpg) and [mobile steering](NightShift/Pass14/visual/visual-qa-2026-12-26T02-42-37-058Z-mobile-left-turn.jpg).
+
+References include [Three.js buffer layout](https://threejs.org/docs/pages/BufferAttribute.html), [r176 index selection](https://github.com/mrdoob/three.js/blob/r176/src/core/BufferGeometry.js), [canvas patterns](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/createPattern), [canvas performance](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) and [browser storage scope](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage).
+
+### Windows WebKit limitation
+
+The [nine-second rooftop drive](NightShift/Pass14/timings/gate14.json) measured 60.00 FPS on desktop Chromium, 59.78 in the Chromium iPhone viewport and **23.26 in Playwright WebKit 26.4 on Windows**. All three displayed the race without console or page errors. The WebKit result is below target. Its physical draw count peaked at 44 and its internal 3D scale reached 0.75. In a [diagnostic run](NightShift/Pass14/timings/webkit-isolation14.json) a blank page averaged 33.6 animation callbacks per second. Suppressing all scene and fullscreen draws for two short windows gave 23.6 and 21.7 FPS while the game and HUD continued running. The complete game measured 21.1–23.2 during the same run. This isolates the draw submissions only. Browser compositing, scheduling and host load remain possible factors. These figures do not measure actual iPhone Safari.
