@@ -30,6 +30,9 @@ try {
       await p.locator("[data-action=circuit]").first().tap();
     } else {
       await p.keyboard.press("Home");
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.action), "story");
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.action), "start");
       await p.keyboard.press("ArrowDown");
       assert.equal(await p.evaluate(() => document.activeElement.dataset.action), "circuit");
       await p.keyboard.press("Enter");

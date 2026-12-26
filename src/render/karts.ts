@@ -122,6 +122,7 @@ function pivotFor(mesh: THREE.Object3D): THREE.Group {
 
 export function createRacer(
   kit: THREE.Group, color?: number, driverIndex = 0, kartIndex = 0,
+  atlas?: THREE.Texture,
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = color === undefined ? "Player" : "Rival";
@@ -147,7 +148,7 @@ export function createRacer(
   const actor = [...wheels, steering, torso, head, ...feelers];
   if (scarf) actor.push(scarf);
   const key = chassis + "-" + pilot + (distant ? "-AI" : "");
-  const batch = batchRacer(kit, group, car, distant, actor, parts, key);
+  const batch = batchRacer(kit, group, car, distant, actor, parts, key, atlas);
   parts.pose = batch.poseFlight;
   const rig: RacerRig = {
     wheels, steering, torso, head, scarf, feelers, batch,
@@ -203,7 +204,7 @@ export function disposeRacer(group: THREE.Group): void {
 
 // Three contrasting channels survive the shadow band in the chase camera.
 // Keep tires, carbon, silhouette ink and screen-printed white details intact.
-function applyDistrictPaint(rig: RacerRig, [body, suit, rim]: (typeof districtPaint)[number]["inks"]) {
+function applyDistrictPaint(rig: RacerRig, [body, suit, rim]: readonly [string, string, string]) {
   for (const key of ["Candy", "Fairing", "Sakura", "Scarlet", "Gold", "Solar", "Tip", "Hose", "Wire"])
     tintPaint(rig, key, body);
   for (const key of ["Jacket", "Shell", "Ghost", "Night", "Flame", "Ember", "Stripe", "Stop", "Heat", "Lace"])
@@ -214,7 +215,7 @@ function applyDistrictPaint(rig: RacerRig, [body, suit, rim]: (typeof districtPa
   tintPaint(rig, "Axle", rim, true);
 }
 
-export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
+export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: readonly [string, string, string]): void {
   const rig = rigs.get(group);
   if (!rig) return;
   rig.batch.reset();
@@ -224,6 +225,7 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null): void {
   } else {
     rig.glow.removeFromParent();
   }
+  if (inks) return applyDistrictPaint(rig, inks);
   const paint = districtPaint.find(p => p.id === cosmetic);
   if (paint) return applyDistrictPaint(rig, paint.inks);
   const tint = (key: string, hex: number) => tintPaint(rig, key, hex);

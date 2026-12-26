@@ -10,6 +10,7 @@
 
 export type GamePhase =
   | "menu"
+  | "story"
   | "race"
   | "results"
   | "betweenRaces"

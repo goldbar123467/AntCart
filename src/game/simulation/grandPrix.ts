@@ -30,6 +30,7 @@ export function place(player: Competitor, bots: Competitor[]) {
 }
 
 export class Drift {
+  constructor(private readonly extraGrace = 0) {}
   charge = 0;
   holding = false;
   grace = 0;
@@ -52,13 +53,13 @@ export class Drift {
         // starts a new one, so left-right taps can't charge a straight-line turbo.
         this.opposite += dt;
         this.grace -= dt;
-        if (this.charge >= 0.18 && this.opposite < 0.15 && this.grace > 0) return 0;
+        if (this.charge >= 0.18 && this.opposite < 0.15 + this.extraGrace && this.grace > 0) return 0;
         this.charge = 0;
       }
       this.direction = sign;
       this.opposite = 0;
       this.charge = Math.min(1, this.charge + dt * 0.94);
-      this.grace = 0.24;
+      this.grace = 0.24 + this.extraGrace;
     } else if ((this.grace -= dt) <= 0) {
       this.charge = this.direction = this.opposite = 0;
     }

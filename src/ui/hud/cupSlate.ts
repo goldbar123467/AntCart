@@ -13,7 +13,7 @@ export function cupSlate(clock: Element, brief: ReturnType<typeof cupBrief>) {
   const name = circuits.find((c) => c.id === district)!.name;
   const stakes = rival
     ? "You " + bank + " &nbsp; / &nbsp; " + rival.name + " " + rival.points + " pts"
-    : "Top 3 wins gear &nbsp; / &nbsp; 1st wins gold";
+    : brief.goal ?? "Top 3 wins gear &nbsp; / &nbsp; 1st wins gold";
   card.innerHTML = `<div><small>${series} &nbsp; ${round} / ${rounds}</small>
     <strong>${name}</strong><b>${stakes}</b></div>`;
   card.hidden = true;

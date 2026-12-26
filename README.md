@@ -28,6 +28,26 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 
 Saves stay in this browser profile at the address printed by the launcher. To keep the same local save when you update, stop the previous game server with Ctrl+C before running the new copy. If the launcher uses a different port, the browser opens a separate save.
 
+## Story | Last Seat on the Night Run
+
+Tokyo, 2091. You’re the courier who delivers a cancellation slip. Tick punches your badge into a provisional racing licence. The champion decides who gets a place on the overnight grid.
+
+Choose **Story** on the title screen. Use **Change ride** before a cup to pick any of the four drivers and five karts. **Tape log** replays the broadcasts. The optional stamp on each circuit is a driving challenge. You can qualify without collecting stamps.
+
+| Cup | How to advance |
+| --- | --- |
+| Midnight Pirate | Finish Tokyo, Roof and Metro in any position. Claim a free ability after Metro. |
+| Paper Sun | Finish the cup in the top three. |
+| Ripjaw Relay | Take first overall to become champion and unlock rematches. |
+
+If you miss a cut, **Rewind final** repeats that last race with the same gear. **Rerun cup** starts the three races over. Keep your parts and stamps. Each Rookie circuit pays its main prize once. A first finish is worth at least 30 rivets, enough for one upgrade, even in eighth place. The story workshop uses rivets. The ordinary Pit Shop and its Crumb Coins stay separate.
+
+At the workshop, fit the click-pen motor for acceleration, the emery patch for sharper turns or the watch spring for longer clean landing boosts. Parts cost 30 then 60 rivets. Equip one ability at a time. **Splice** keeps drift charge during corrections, **Bellows** boosts on resurfacing and **Catchlight** rewards clean tricks. The first ability is free after Metro, further abilities cost 30 and second ranks cost 45. Story tuning applies only in Story.
+
+Every first Rookie finish gives a sealed matchbox. Open it in **Parcels** or save it. All 16 paints can also be bought directly with earned rivets. The initial odds are 60% Common, 28% Rare, 10% Epic and 2% Legendary. After four consecutive Common or Rare draws, the next box is 98% Epic and 2% Legendary. A duplicate pays five rivets. Paint is cosmetic and boxes are optional.
+
+The browser remembers your next event. If you leave a live race, resume from that race’s starting grid. Other modes keep their own records.
+
 ## Championship
 
 Pick your driver, chassis and class at **Tab 13 → Cups**. The same seven rivals follow you through three races. Watch the small **CUP** rank next to the timer. It predicts your overall finish if the current order holds. Lime means you’re on the podium. Pink means you need another pass.
