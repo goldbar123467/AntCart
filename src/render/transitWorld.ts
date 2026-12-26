@@ -1,3 +1,4 @@
+import { roofPost } from "./roofPost";
 import type * as T from "three";
 import { expressCoach } from "./metroExpress";
 import { clockworkStation } from "./metroClock";
@@ -18,6 +19,7 @@ export async function transitWorld(scene: T.Scene, points: T.Vector3[]) {
   if (trackId === "roof") {
     for (let i = 0; i < 12; i++) signs.signs.push(skyPoster(i % 6, i >= 6));
   }
+  const post = trackId === "roof" ? roofPost(scene) : null;
   const coach = trackId === "metro" ? expressCoach() : null;
   const animateLegs = installRouteScenery(scene, coach, signs, () => {});
   await yieldAtBoot();
@@ -26,6 +28,7 @@ export async function transitWorld(scene: T.Scene, points: T.Vector3[]) {
   const animate = buildRoute(scene, points, coach, signs, ventPlumes);
   return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
     animate(dt, p, seconds, lap);
+    post?.(dt);
     animateLegs(dt, seconds);
     landmark(dt, seconds ?? 0, lap);
     station?.(dt, seconds);

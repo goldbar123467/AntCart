@@ -1,11 +1,18 @@
 export type PadAction = "stick" | "left" | "right" | "drift" | "item" | "cycle" | "gas" | "brake";
 type Contact = { kind: PadAction; x: number; y: number; dx: number; dy: number };
-export function stickAxes(x: number, y: number, radius: number) {
+
+export function stickRadius(height: number) {
+  return Math.min(80, Math.max(65, height * 0.18));
+}
+
+export function stickAxes(x: number, y: number, radius: number, out = { dx: 0, dy: 0 }) {
   const d = Math.hypot(x, y),
     len = Math.min(1, d / radius);
   const response = Math.max(0, (len - 0.135) / 0.865);
   const k = d > 0 ? response / d : 0;
-  return { dx: x * k, dy: y * k };
+  out.dx = x * k;
+  out.dy = y * k;
+  return out;
 }
 // A control belongs to the pointer which pressed it until release or cancellation.
 // Multiple fingers can share the same button, including during hand changes.
@@ -29,7 +36,7 @@ export class Pad {
   }
   move(id: number, x: number, y: number, radius: number) {
     const c = this.contacts.get(id);
-    if (!c || !["stick", "left", "right"].includes(c.kind)) return;
+    if (!c || (c.kind !== "stick" && c.kind !== "left" && c.kind !== "right")) return;
     if (c.kind === "stick") {
       // Let the pivot follow excess travel. One radius back always reaches
       // neutral, even after a long swipe or a change of thumb position.
@@ -41,9 +48,7 @@ export class Pad {
         c.y = y - (dy * radius) / length;
       }
     }
-    const axes = stickAxes(x - c.x, y - c.y, radius);
-    c.dx = axes.dx;
-    c.dy = axes.dy;
+    stickAxes(x - c.x, y - c.y, radius, c);
     this.update();
     return c;
   }
@@ -83,7 +88,18 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     spoke = grip.querySelector("b")!;
   let pivotX = 0,
     pivotY = 0;
-  let radius = 70;
+  // Give the resting cue the same travel as the real stick. The layout can
+  // reserve a full dive even before the first thumb lands.
+  let radius = stickRadius(innerHeight);
+  layer.style.setProperty("--throw", radius + "px");
+  function paintOrigin(x: number, y: number) {
+    // CSS keeps the readout on the glass. Always measure steering against
+    // the original contact, even at an edge or beyond the left half.
+    pivotX = x;
+    pivotY = y;
+    grip.style.setProperty("--origin-x", x - radius + "px");
+    grip.style.setProperty("--origin-y", y - radius + "px");
+  }
   function clear() {
     for (const id of pad.contacts.keys()) if (layer.hasPointerCapture(id)) layer.releasePointerCapture(id);
     pad.reset();
@@ -101,18 +117,8 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     btn.classList.add("pressed");
     unlock();
     if (kind === "stick") {
-      radius = Math.min(80, Math.max(65, innerHeight * 0.18));
-      pivotX = e.clientX;
-      pivotY = e.clientY;
       grip.dataset.pitch = "level";
-      grip.style.cssText =
-        "--travel:" +
-        radius +
-        "px;transform:translate(" +
-        (pivotX - radius) +
-        "px," +
-        (pivotY - radius) +
-        "px)";
+      paintOrigin(e.clientX, e.clientY);
       spoke.style.transform = "scaleX(0)";
       knob.style.transform = "translate(0,0)";
       grip.hidden = false;
@@ -125,11 +131,7 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     if (c?.kind !== "stick") return;
     const pitch = c.dy < -0.24 ? "lift" : c.dy > 0.24 ? "dive" : "level";
     if (pitch !== grip.dataset.pitch) grip.dataset.pitch = pitch;
-    if (pivotX !== c.x || pivotY !== c.y) {
-      pivotX = c.x;
-      pivotY = c.y;
-      grip.style.transform = "translate(" + (pivotX - radius) + "px," + (pivotY - radius) + "px)";
-    }
+    if (pivotX !== c.x || pivotY !== c.y) paintOrigin(c.x, c.y);
     spoke.style.transform =
       "rotate(" + Math.atan2(c.dy, c.dx) + "rad) scaleX(" + Math.hypot(c.dx, c.dy) + ")";
     knob.style.transform = "translate(" + c.dx * radius + "px," + c.dy * radius + "px)";
@@ -144,7 +146,11 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     layer.addEventListener(type, end);
   window.addEventListener("blur", clear);
   window.addEventListener("pagehide", clear);
-  window.addEventListener("resize", clear);
+  window.addEventListener("resize", () => {
+    clear();
+    radius = stickRadius(innerHeight);
+    layer.style.setProperty("--throw", radius + "px");
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) clear();
   });

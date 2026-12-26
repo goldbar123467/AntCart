@@ -90,6 +90,11 @@ body .ac-pause .ac-options-panel__toggles {
   display: block;
   --button: clamp(78px, 23vh, 114px);
   --base: clamp(54px, 14vh, 72px);
+  /* The thumb cap extends 36% of a radius beyond the ring at full lock.
+     Keep its shadow on screen and reserve the middle 16% for the kart. */
+  --rim: calc(var(--throw) * 0.36 + 7px);
+  --stick-left: max(var(--tl), var(--rim));
+  --stick-bottom: max(var(--tb), var(--rim));
 }
 :where(html.touch-drive) .pad .stick-zone {
   position: fixed;
@@ -112,16 +117,32 @@ body .ac-pause .ac-options-panel__toggles {
   display: none;
 }
 :where(html.touch-drive) .pad-origin {
+  --travel: var(--throw);
+  --screen-height: 100vh;
   position: absolute;
   left: 0;
   top: 0;
+  transform: translate(
+    clamp(var(--stick-left), var(--origin-x), 42vw - 2 * var(--travel) - var(--rim)),
+    clamp(
+      max(var(--tt), var(--rim)),
+      var(--origin-y),
+      var(--screen-height) - 2 * var(--travel) - var(--stick-bottom)
+    )
+  );
   will-change: transform;
+}
+@supports (height: 100dvh) {
+  :where(html.touch-drive) .pad-origin {
+    --screen-height: 100dvh;
+  }
 }
 :where(html.touch-drive) .pad .ghost-pad {
   --travel: clamp(45px, 13vh, 62px);
   position: absolute;
-  bottom: 4px;
-  left: 4vw;
+  bottom: calc(var(--stick-bottom) - var(--tb) + var(--throw) - var(--travel));
+  /* A straight pull up from the suggested start clears the minimap. */
+  left: max(4vw, 94px - var(--travel), var(--stick-left) - var(--tl) + var(--throw) - var(--travel));
   opacity: 0.83;
 }
 :where(html.touch-drive) .pad .ghost-pad b {
@@ -559,14 +580,17 @@ body[data-surface="glider"] .pitch-cues {
   bottom: 3%;
   border-bottom: 2px solid;
 }
-/* Leave room for the knob as the thumb approaches either stop. */
+/* Keep both neutral wing tabs inside the rim, clear of the pitch deadzone. */
+body[data-surface="glider"] .pad-origin .pitch-cues {
+  font-size: clamp(14px, 3.8vh, 18px);
+}
 .pad-origin .pitch-cues::before {
-  top: auto;
-  bottom: calc(100% + 4px);
+  content: "↑ LIFT";
+  top: 5%;
 }
 .pad-origin .pitch-cues::after {
-  bottom: auto;
-  top: calc(100% + 4px);
+  content: "↓ DIVE";
+  bottom: 5%;
 }
 /* At full travel the thumb covers the knob. Move the active pitch label
    across the circle and keep the opposite stroke visible at the rim. */
@@ -579,11 +603,9 @@ body[data-surface="glider"] .pad-origin[data-pitch="dive"] .pitch-cues::after {
   color: var(--ink);
 }
 body[data-surface="glider"] .pad-origin[data-pitch="lift"] .pitch-cues::before {
-  content: "↑ LIFT";
   top: 78%;
 }
 body[data-surface="glider"] .pad-origin[data-pitch="dive"] .pitch-cues::after {
-  content: "↓ DIVE";
   top: 22%;
 }
 body[data-surface="glider"] .pad-origin[data-pitch="lift"] .pitch-cues::after,

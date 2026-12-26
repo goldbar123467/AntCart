@@ -23,8 +23,10 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 | Esc / R | Pause / restart |
 | Touch | Turn the device sideways. Drag on the left to steer with the floating joystick. It follows long sweeps so you can countersteer immediately. Gas is automatic. |
 | Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
-| Touch flight | Move your left thumb vertically to pitch. Tap Trick on the ramp or in the first half of a glide. |
+| Touch flight | Start at **Drag** for full travel on small screens. Push up for lift and down to dive. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
+
+Saves stay in this browser profile at the address printed by the launcher. To keep the same local save when you update, stop the previous game server with Ctrl+C before running the new copy. If the launcher uses a different port, the browser opens a separate save.
 
 ## Championship
 
@@ -73,7 +75,7 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 ## The circuits
 
 - **Midnight Tokyo** runs 1,279 m on a 24 m road. Climb the fire escape to a market awning, glide over the night stalls and dive through the flooded vending-machine culvert near the finish. Enter the elevated express shortcut on the left near 660 m. On the last lap FM 88.8 flips the tape. Run over the pink strip left of center for an extra kick.
-- **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Dive into the glass tank and boost up the submerged ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
+- **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Follow the striped air-mail curbs to the submerged post office. Drift past the sorting wheels and boost up the glass tank ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
 - **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive past the watch-case inspection pods. Avoid the express in the center tunnel or take the left branch. Look for the pocket-watch stationmaster at the merge, then launch through the broken vent over the train and spinning brass gears. On the last lap the train takes the right lane.
 - **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
 - **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.

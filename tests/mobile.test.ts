@@ -1,9 +1,38 @@
 import { it, expect, describe } from "vitest";
 import { AdaptiveScale, detectTier, renderRatio } from "../src/render/quality";
-import { Pad, stickAxes } from "../src/ui/touch";
+import { Pad, stickAxes, stickRadius } from "../src/ui/touch";
 import { stepArcadeKart, createArcadeKartState, DEFAULT_ARCADE_KART_CONFIG } from "../src/game/arcadeKart";
 
 describe("touch ownership", () => {
+  it.each([
+    [320, 65],
+    [390, 70.2],
+    [768, 80],
+  ])("keeps the steering and glider radius at height %i", (height, radius) => {
+    expect(stickRadius(height)).toBeCloseTo(radius);
+    const p = new Pad();
+    p.begin(1, "stick", 127, 208);
+    p.move(1, 127, 208 + radius, radius);
+    expect(p.pitch).toBeCloseTo(1);
+    p.move(1, 127, 208 - radius, radius);
+    expect(p.pitch).toBeCloseTo(-1);
+    p.move(1, 127 - 0.5 * radius, 208, radius);
+    expect(p.steer).toBeCloseTo((0.5 - 0.135) / 0.865);
+    expect(p.pitch).toBeCloseTo(0);
+  });
+  it("uses the actual thumb, independent of where the edge readout is drawn", () => {
+    const p = new Pad();
+    const radius = stickRadius(320);
+    p.begin(7, "stick", 33, 288);
+    const contact = p.move(7, 33, 288, radius);
+    expect(p.steer).toBeCloseTo(0);
+    expect(p.pitch).toBeCloseTo(0);
+    expect(p.move(7, 33, 223, radius)).toBe(contact);
+    expect(p.steer).toBeCloseTo(0);
+    expect(p.pitch).toBeCloseTo(-1);
+    p.move(7, 33, 288, radius);
+    expect(p.pitch).toBeCloseTo(0);
+  });
   it("holds steering and drift after a third finger fires and lifts", () => {
     const p = new Pad();
     expect(p.begin(4, "stick", 152, 123)).toBe(true);

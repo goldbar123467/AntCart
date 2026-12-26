@@ -16,20 +16,29 @@ export class Batch {
   private normals: number[] = [];
   private colors: number[] = [];
   private indices: number[] = [];
+  private readonly vector = new T.Vector3();
+  private readonly normalMatrix = new T.Matrix3();
 
   append(g: T.BufferGeometry, transform: T.Matrix4, color: T.Color, lit = false) {
     const pos = g.getAttribute("position"),
       normals = g.getAttribute("normal"),
       offset = this.positions.length / 3;
-    const normalMatrix = new T.Matrix3().getNormalMatrix(transform),
-      tmp = new T.Vector3();
+    // A whole primitive shares its linear paint. Quantize it once, and keep
+    // the zero-normal sentinel exact on unlit signs and lamps.
+    const r = Math.round(Math.min(color.r, 1) * 65535),
+      green = Math.round(Math.min(color.g, 1) * 65535),
+      b = Math.round(Math.min(color.b, 1) * 65535);
+    const { normalMatrix, vector: tmp } = this;
+    if (!lit) normalMatrix.getNormalMatrix(transform);
     for (let i = 0; i < pos.count; i++) {
       tmp.fromBufferAttribute(pos, i).applyMatrix4(transform);
       this.positions.push(tmp.x, tmp.y, tmp.z);
-      if (!lit) tmp.fromBufferAttribute(normals, i).applyNormalMatrix(normalMatrix);
-      else tmp.set(0, 0, 0);
-      this.normals.push(tmp.x, tmp.y, tmp.z);
-      this.colors.push(color.r, color.g, color.b);
+      if (lit) this.normals.push(0, 0, 0);
+      else {
+        tmp.fromBufferAttribute(normals, i).applyNormalMatrix(normalMatrix);
+        this.normals.push(Math.round(tmp.x * 127), Math.round(tmp.y * 127), Math.round(tmp.z * 127));
+      }
+      this.colors.push(r, green, b);
     }
     for (let i = 0; i < (g.index?.count ?? pos.count); i++)
       this.indices.push(offset + (g.index ? g.index.getX(i) : i));
@@ -60,22 +69,8 @@ export class Batch {
   finish() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.positions, 3));
-    g.setAttribute(
-      "normal",
-      new T.BufferAttribute(
-        Int8Array.from(this.normals, (v) => Math.round(v * 127)),
-        3,
-        true,
-      ),
-    );
-    g.setAttribute(
-      "color",
-      new T.BufferAttribute(
-        Uint16Array.from(this.colors, (v) => Math.round(Math.min(v, 1) * 65535)),
-        3,
-        true,
-      ),
-    );
+    g.setAttribute("normal", new T.BufferAttribute(new Int8Array(this.normals), 3, true));
+    g.setAttribute("color", new T.BufferAttribute(new Uint16Array(this.colors), 3, true));
     g.setIndex(this.indices);
     return g;
   }
