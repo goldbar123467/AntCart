@@ -452,3 +452,32 @@ Follow the [gold diamond](NightShift/Campaign/story-latest/grid.jpg) on the map 
 - [Race again](NightShift/Campaign/story-retry/timeout.jpg) preserves the grid on timeout. Refit lets you change equipment. A seeded failed cup followed by an actual replay produced [one settlement](NightShift/Campaign/story-retry/run.json), including after reload.
 - [Retry save](NightShift/Campaign/story-retry/quota.jpg) holds a finished race in memory when a write fails. Stay on the page until it succeeds. A two-tab run at 568 × 320 triggered [Load latest](NightShift/Campaign/story-latest/changed.jpg). The older result could not overwrite the [newer prize](NightShift/Campaign/story-latest/latest.jpg).
 - [Ability checks](NightShift/Campaign/story-abilities/results.json) drove the same trick with three setups. The stock landing boost had 1.25 s left at the sample. Two spring ranks brought it to 1.35 s, with Catchlight II taking it to 1.45 s. Bellows II raised the water exit sample from 1.15 to 1.31 s. Test fixtures supply the equipment and advance the clock. Run the three scripts named `campaign-retry-qa.mjs`, `campaign-stale-finish-qa.mjs` and `campaign-abilities-qa.mjs` under `scripts/` with Node against the development server on port 5174.
+
+## Pass 15 | Maki Switch, 10:23 p.m. EST
+
+**Choose Garage → Maki Switch**, or press **0** in the garage or circuit index. This is a bonus circuit in Quick Race and Time Trial. The three championship cups still have nine races and the existing Story save format is unchanged.
+
+[See the Prawn Express](NightShift/Pass15/world/final-desktop-maki-29.jpg) and [the market from the air](NightShift/Pass15/checks/maki-MobileFlight.jpg). The 1,455 m route runs along a 26 m conveyor, then cuts across market stalls and into a [shrimp wash](NightShift/Pass15/checks/maki-MobileDrift.jpg). The raised [Wasabi Cut](NightShift/Pass15/course/touch-bridge-apex.jpg) saves 51.34 m. Two sushi rings can lift a glider to the upper landing. The [editable Blender file](NightShift/Pass15/maki.blend) contains the road, collision deck, chopstick rail, triggers and updraft hoops. The animated trains, knife-cut maki tunnel, stalls and other market scenery are generated in Three.js. An isolated Blender 5.3.1 factory session ran the road build through Blender MCP, with protocol 23 on both sides. Meshopt reduced the GLB from 2.81 MB to 562 kB. The temporary session was closed.
+
+### Collect both rewards
+
+- Finish a full Quick Race to unlock [Bento Burn](NightShift/Pass15/verified/maki-paint.jpg).
+- Follow the lime arrows and hit the express lanes on **both sides** of the straight in one lap. The plates change sides on lap two. [Both lanes open on lap three](NightShift/Pass15/verified/maki-2-66.jpg) and a pair pays a 2.45-second boost. Finish the race to claim [Salmon Tail](NightShift/Pass15/verified/maki-shop.jpg). Equip either reward in the Pit Shop.
+- A [three-lap test](NightShift/Pass15/verified/trails.json) from the extracted ZIP used the floating stick against seven AI opponents with accelerated timing. It hit all nine targets. Rivals hit 20. The game [awarded both items](NightShift/Pass15/verified/maki-result.jpg) and the test equipped them, removed and restored the trail, reloaded, then checked it [underwater](NightShift/Pass15/verified/salmon-tail-hydro.jpg) and [in flight](NightShift/Pass15/verified/salmon-tail-wings.jpg). No console errors appeared in that run.
+
+### Checks and limits
+
+[550 tests across 85 files](NightShift/Pass15/checks/p15-check.log) passed, followed by TypeScript and the Vite build. [All ten courses](NightShift/Pass15/checks/race.json) completed one automated surface lap with clean landings in the extracted release. Maximum draw count was 63. Maki peaked at 49 on that run and 45 in a separate [touch run](NightShift/Pass15/checks/mobile.json). The [course probes](NightShift/Pass15/course/README.md) found no misses in 4,700 collision rays and a 13.32 cm worst sampled height difference. See the [art review](NightShift/Pass15/world/results.md), [menu checks](NightShift/Pass15/tickets/ticket.json) and [visual report](NightShift/Pass15/checks/visual-qa-2026-12-26T03-19-43-460Z.json).
+
+A stationary tap after repeated joystick gestures delivered pointer down and up but sometimes no click in Chromium emulation. The results buttons now recover a missing click after 100 ms. [Synthetic checks](NightShift/Pass15/checks/taps.json) in Chromium and Windows WebKit covered single activation, native click, cancellation, drag, secondary finger and leaving the screen. The extracted gameplay test reached the store on the first tap.
+
+**Performance remains uneven.** On Windows and an RTX 5070, two samples of 360 real frame intervals per layout gave the following results. [Run one](NightShift/Pass15/speed/maki.json) sampled the launch straight. [Run two](NightShift/Pass15/trace/maki.json) also recorded slow frames and browser long tasks.
+
+| Chromium setup | Mean FPS by run | p95 frame time | Slowest frame | Peak draws | Collected JS heap |
+| --- | --- | --- | --- | --- | --- |
+| 1365 × 768 desktop, High | 57.4 / 35.9 | 16.8 / 33.3 ms | 683 ms | 44 | 13.0 MiB in run one |
+| 844 × 390 touch, 3× screen, 4× CPU slowdown, Medium | 51.3 / 58.2 | 16.8 / 16.7 ms | 850 ms | 35 | 12.8 MiB in run one |
+
+The repeat showed slow frames without corresponding main-thread long tasks. Their cause remains open. The touch renderer used a 1.25 pixel ratio with adaptive scaling. These short desktop measurements do not establish performance on physical phones or a sustained 60 FPS.
+
+Implementation references include [Three.js InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html), [CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html), [MDN Pointer Events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events) and [Touch Events](https://developer.mozilla.org/en-US/docs/Web/API/Touch_events).
