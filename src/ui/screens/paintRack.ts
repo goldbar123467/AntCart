@@ -8,7 +8,15 @@ const motifs = {
   tokyo: `<g transform="rotate(-19 40 52)"><path fill="#100b24" d="M10 52q24-20 60-4l-6 23-46 1Z"/><path fill="var(--cream)" d="M15 47q23-13 50 0l-5 20H19Z"/><path fill="var(--b)" d="M5 38q28-24 70-6l-4 23q-36-8-65 2Z"/><path d="m19 31 7 20m7-23 8 22m7-23 7 24" stroke="#ffedb9" stroke-width="4"/><path fill="#120e28" d="m33 27 13 0 3 43H36Z"/></g>`,
   roof: `<g transform="rotate(13 40 49)"><path fill="#100b24" d="M4 25H76V71H4Z"/><path fill="var(--b)" d="M8 30H72V58H8Z"/><path stroke="#100b24" stroke-width="14" d="M19 44H60"/><circle cx="21" cy="44" r="9" fill="var(--cream)"/><circle cx="58" cy="44" r="9" fill="var(--cream)"/><path stroke="var(--a)" stroke-width="6" d="M21 41V47M58 41V47"/><path fill="var(--c)" d="M17 71 22 61H57L62 71Z"/></g>`,
   metro: `<g transform="rotate(-17 40 46)"><path fill="#100b24" d="M4 27H76V40q-10 7 0 14V67H4V54q10-7 0-14Z"/><path fill="var(--b)" d="M15 31H53V62H15Z"/><path d="M18 50H45m-9-10 10 10-10 10M20 40H31" fill="none" stroke="#100b24" stroke-width="5"/><path stroke="var(--c)" stroke-width="7" stroke-dasharray="2 2" d="M63 34V61"/></g>`,
-};
+  yuzu: `<g transform="rotate(-17 40 45)">
+   <path fill="#0b1738" d="M41 4 48 12 59 9 62 19 73 21 72 32 79 40 73 50 76 61 65 66 62 77 51 77 43 86 34 80 23 82 18 72 8 70 8 58 1 51 6 41 3 30 13 25 16 14 27 14Z"/>
+   <circle cx="40" cy="45" r="30" fill="var(--c)"/>
+   <circle cx="40" cy="45" r="25" fill="var(--a)"/>
+   <path stroke="var(--c)" stroke-width="4" d="M40 19V71M13 45H67M21 26 59 64M21 64 59 26"/>
+   <path fill="var(--b)" stroke="#0b1738" stroke-width="2" d="M5 42 70 32 64 52 10 60Z"/>
+   <path fill="var(--c)" d="M15 43 39 40 36 44 24 46 23 48 34 46 31 50 21 52 18 56 11 57ZM43 39 51 38 43 53 35 54ZM55 37 63 36 55 51 47 52Z"/>
+  </g>`,
+} satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);
   el.className = cls;

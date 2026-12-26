@@ -106,7 +106,7 @@ async function run(track) {
     const result = await page.evaluate(() => {
       const s = window.antcartsDebug();
       return {
-        ...window.continuity, rank: s.rank, lap: s.lap, time: s.simTime, distance: s.distance,
+        ...window.continuity, finalKick: s.finalKick, rank: s.rank, lap: s.lap, time: s.simTime, distance: s.distance,
         entries: s.entries, cut: s.cut, playerCut: s.shortcut, byRival: s.tactics.map(c => c.cuts),
       };
     });
@@ -127,7 +127,7 @@ async function run(track) {
   }
 }
 try {
-  for (const track of tracks.length ? tracks : ["tokyo", "roof", "metro"]) await run(track);
+  for (const track of tracks.length ? tracks : ["tokyo", "roof", "metro", "yuzu"]) await run(track);
 } finally {
   await browser.close();
 }

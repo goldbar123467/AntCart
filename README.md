@@ -19,7 +19,7 @@ The separate Windows release ZIP includes the compiled game. Extract it, run `Pl
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
 | Esc / R | Pause / restart |
-| Touch | Turn the device sideways. Place your left thumb anywhere in the steering zone and drag from that point. Gas is automatic. |
+| Touch | Turn the device sideways. Drag on the left to steer with the floating joystick. It follows long sweeps so you can countersteer immediately. Gas is automatic. |
 | Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
 | Touch flight | Move your left thumb vertically to pitch. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
@@ -50,11 +50,14 @@ The wings unfold automatically in a quarter second. Fly through the first steam 
 
 In water the propeller takes over. Start a drift earlier, use a longer hop to clear trouble, then aim for the exit ramp. It kicks you through the waterline automatically. The depth dial measures the distance from the kart to the surface.
 
-## The night shift
+## The circuits
 
 - **Midnight Tokyo** runs 1,279 m on a 24 m road. Climb the fire escape to a market awning, glide over the night stalls and dive through the flooded vending-machine culvert near the finish. Enter the elevated express shortcut on the left near 660 m. On the last lap FM 88.8 flips the tape. Run over the pink strip left of center for an extra kick.
 - **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Dive into the glass tank and boost up the submerged ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
 - **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive through the flooded platforms, then launch through the broken vent over a passing train. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
+- **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
+
+Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
 
 Vex is balanced, Bruiser trades speed for weight, Phantom leads on top speed and Rebel turns hardest. Drag the lift to inspect the rig. Bigger weight bars mean stronger contact, with no direct speed bonus. Choose Razor GT for balance, Tape Deck 90 for drift, Flint Trike for speed, Clip Rail for acceleration or Staple Jaw for contact.
 
@@ -74,7 +77,7 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 - `src/render/course.ts` holds the route, banking, marks and shortcut. `src/game/simulation/deck.ts` projects positions onto the selected route.
 - `src/game/simulation/grandPrix.ts` owns drift, ranking and records. The active item simulation is in `src/game/simulation/battle.ts` and the grid and tuning live in `roster.ts`. `src/main.ts` coordinates screens, input, physics, sound and rendering. `window.antcartsDebug()` reports live metrics.
 - `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. `world.ts` assembles the city. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
-- Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=roof&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof` and `metro`. Driver and kart indices start at zero.
+- Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=roof&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof`, `metro` and `yuzu`. Driver and kart indices start at zero.
 - The editable Foundry and Maps files accompany the release. Blender holds the meshes, printed textures and variable ink hulls. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
 
 - `src/game/simulation/surfaces.ts` reads each circuit's `public/assets/maps/<track>/track_data.json`. The route picks the deck, `flight.ts` integrates pitch, bank, suspension and lift, `flightRig.ts` drives the shared hinges, and `immersion.ts` projects the caustics. The Blender flight file contains five snap-out propellers and 20 wing panels.
@@ -87,6 +90,7 @@ From the repo root with Blender 5.3 on PATH, run the preview steps in dedicated 
 node --experimental-strip-types scripts/map-export.mjs tokyo
 node --experimental-strip-types scripts/map-export.mjs roof
 node --experimental-strip-types scripts/map-export.mjs metro
+node --experimental-strip-types scripts/map-export.mjs yuzu
 blender --background --factory-startup --python scripts/foundry.py -- build --blend build/Foundry.blend
 blender --background --factory-startup --python scripts/map-kit.py -- build
 blender --factory-startup -b -P scripts/wings.py -- build/flight --blend build/Flight-Foundry.blend
@@ -94,11 +98,12 @@ blender --factory-startup -b -P scripts/wings.py -- build/flight --export
 npx gltf-transform meshopt build/flight/wings.glb public/assets/karts/wings.glb --level high
 blender --background --factory-startup --python scripts/foundry.py -- build --export
 blender --background --factory-startup --python scripts/map-kit.py -- build --export
-blender --background --factory-startup --python scripts/road.py -- build tokyo roof metro
+blender --background --factory-startup --python scripts/road.py -- build tokyo roof metro yuzu
 blender --background --factory-startup --python scripts/map-landmarks.py -- build
 npx gltf-transform meshopt build/salvage.glb public/assets/props/salvage.glb --level high
 npx gltf-transform meshopt build/roof.glb public/assets/maps/roof.glb --level high
 npx gltf-transform meshopt build/metro.glb public/assets/maps/metro.glb --level high
+npx gltf-transform meshopt build/yuzu.glb public/assets/maps/yuzu.glb --level high
 node -e "require('fs').mkdirSync('build/packed',{recursive:true})"
 npx gltf-transform meshopt build/foundry.glb build/packed/foundry.glb --level high
 node scripts/pack-racers.mjs build/packed basisu build/atlas

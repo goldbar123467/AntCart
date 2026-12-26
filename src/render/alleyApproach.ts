@@ -11,13 +11,13 @@ const length = routeLength(),
 const cyan = 0x27f3ff,
   navy = 0x110e25,
   ivory = 0xfffae0;
-const arrowStart = { tokyo: -82, roof: -76, metro: -54 }[trackId];
+const arrowStart = { tokyo: -82, roof: -76, metro: -54, yuzu: -70 }[trackId];
 export const branchCues = {
   split,
   center: forkCenter,
   threshold: entryLine,
   start: split + arrowStart,
-  board: split + { tokyo: -58, roof: -53, metro: -42 }[trackId],
+  board: split + { tokyo: -58, roof: -53, metro: -42, yuzu: -44 }[trackId],
 };
 
 /** Project a painted strip onto the actual bank and grade at each edge.

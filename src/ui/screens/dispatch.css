@@ -199,6 +199,21 @@ body .dispatch-cover .ac-between__title {
 .dispatch-roll[data-prize="Last Transfer"] .dispatch-prize {
   --paint: #1ce9ce;
 }
+.dispatch-roll[data-prize="Six Ton Fizz"] .dispatch-prize {
+  --paint: #ff9120;
+  color: #101530;
+  border-left-color: #276aff;
+}
+.dispatch-roll[data-prize="Six Ton Fizz"] .dispatch-prize::after {
+  color: #fffbe1;
+  background: linear-gradient(
+    90deg,
+    #2455de 0 32%,
+    transparent 32% 44%,
+    currentColor 44% 80%,
+    transparent 80%
+  );
+}
 .dispatch-prize svg {
   width: 2.8em;
   height: 2.12em;

@@ -1,3 +1,4 @@
+import { dockAsphalt, installYuzuWorks, yuzuTape } from "./yuzuWorks";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -38,6 +39,7 @@ function tarmac(narrow: boolean) {
   const res = narrow ? 512 : 1024;
   const texture = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
+    if (trackId === "yuzu") return dockAsphalt(c, narrow, rand);
     const metro = trackId === "metro",
       roof = trackId === "roof";
     c.fillStyle = metro ? "#48465a" : roof ? "#181735" : narrow ? "#393344" : "#302e47";
@@ -201,6 +203,18 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       Edge: 0x696075,
       Girders: 0x0e0e1f,
     });
+  if (trackId === "yuzu")
+    Object.assign(palette, {
+      Rind: 0xff670f,
+      Juice: 0xffc11a,
+      Pith: 0xfffacf,
+      Rose: 0xff5a24,
+      Cyan: 0x1cdcf9,
+      Concrete: 0x6999aa,
+      Edge: 0xffefca,
+      Apron: 0x366074,
+      Girders: 0x172741,
+    });
   road.traverse((o) => {
     if (!(o instanceof T.Mesh)) return;
     const id = o.userData.channel ?? o.name;
@@ -300,13 +314,23 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     0,
     9.2,
     width + 2.6,
-    plate(
-      trackId === "roof" ? "SKYLINE  //  02" : trackId === "metro" ? "METRO  //  03" : "ANTCARTS  //  07",
-      "#ceff11",
-      true,
-    ),
+    trackId === "yuzu"
+      ? canvas(1536, 256, yuzuTape)
+      : plate(
+          trackId === "roof" ? "SKYLINE  //  02" : trackId === "metro" ? "METRO  //  03" : "ANTCARTS  //  07",
+          "#ceff11",
+          true,
+        ),
   );
-  sign(cutIn - 0.019, 0, 8.1, width + 2.8, plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"));
+  sign(
+    cutIn - 0.019,
+    0,
+    8.1,
+    width + 2.8,
+    trackId === "yuzu"
+      ? plate("↖  FIZZ CUT      /      MAIN  ↗", "#ff8217")
+      : plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"),
+  );
   if (trackId === "roof")
     for (const j of jumps) sign((j - 17) / 512, 0, 8.4, 28.6, plate("↑    SKY JUMP    ↑", "#18eeff"));
 
@@ -323,11 +347,13 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
       d = base(u, x2 - w, 0.112);
     for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
   }
-  for (const bend of trackId === "roof"
-    ? [0.19, 0.255, 0.794]
-    : trackId === "metro"
-      ? [0.23, 0.295, 0.749]
-      : [0.226, 0.252, 0.402, 0.625, 0.853]) {
+  for (const bend of trackId === "yuzu"
+    ? [0.19, 0.22, 0.5, 0.78, 0.81, 0.94]
+    : trackId === "roof"
+      ? [0.19, 0.255, 0.794]
+      : trackId === "metro"
+        ? [0.23, 0.295, 0.749]
+        : [0.226, 0.252, 0.402, 0.625, 0.853]) {
     for (const lane of [-5.4, -3.85, 2.1, 3.75]) {
       const arc = (i: number) => lane + Math.sin(i * 0.096 + lane * 0.061) * 2.78;
       for (let i = 0; i < 36; i++) {
@@ -410,24 +436,34 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
     }),
   );
   const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of trackId === "roof"
+  for (const [t, dir, n] of trackId === "yuzu"
     ? [
-        [0.16, -1, 14],
-        [0.387, 1, 5],
-        [0.713, -1, 14],
+        [0.069, 1, 7],
+        [0.145, -1, 16],
+        [0.445, -1, 13],
+        [0.615, 1, 8],
+        [0.714, -1, 18],
+        [0.879, 1, 6],
+        [0.937, -1, 6],
       ]
-    : trackId === "metro"
+    : trackId === "roof"
       ? [
-          [0.153, 1, 21],
-          [0.665, 1, 12],
-          [0.84, -1, 9],
+          [0.16, -1, 14],
+          [0.387, 1, 5],
+          [0.713, -1, 14],
         ]
-      : [
-          [0.176, 1, 15],
-          [0.377, 1, 7],
-          [0.566, -1, 11],
-          [0.804, -1, 14],
-        ]) {
+      : trackId === "metro"
+        ? [
+            [0.153, 1, 21],
+            [0.665, 1, 12],
+            [0.84, -1, 9],
+          ]
+        : [
+            [0.176, 1, 15],
+            [0.377, 1, 7],
+            [0.566, -1, 11],
+            [0.804, -1, 14],
+          ]) {
     for (let i = 0; i < n; i++) {
       const angle = t + 0.008 * i;
       if (angle * length > flight.ramp && angle * length < highLanding.end) continue;
@@ -454,6 +490,7 @@ export async function installRoad(scene: T.Scene, road: T.Group) {
   }
   furniture.updateMatrixWorld(true);
   bakeRoad(road, furniture);
+  return trackId === "yuzu" ? installYuzuWorks(scene) : undefined;
 }
 export function paintPickup(isItem: boolean) {
   const size = isItem ? 3.3 : 2.25;

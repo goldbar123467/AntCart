@@ -18,6 +18,8 @@ def build(root: Path, out: Path, key: str):
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1
     roof, metro = key == "roof", key == "metro"
+    harbor = key == "yuzu"
+    open_tank = roof or harbor
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -109,7 +111,9 @@ def build(root: Path, out: Path, key: str):
                 if climbing
                 else "Asphalt"
             )
-            sections = 12 if metro and not service else 1
+            # Break the twist across the width of banked turns into four
+            # smaller triangles per side to follow the physical lane plane.
+            sections = 1 if service else 12 if metro else 4 if harbor else 1
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
@@ -176,7 +180,7 @@ def build(root: Path, out: Path, key: str):
                 )
                 for s in [-1, 1]:
                     x = (half + 4.78) * s
-                    wall = "Tank" if roof else "Tunnel" if metro else "Culvert"
+                    wall = "Tank" if open_tank else "Tunnel" if metro else "Culvert"
                     line(
                         wall,
                         ("wet", s),
@@ -206,7 +210,7 @@ def build(root: Path, out: Path, key: str):
                             flat(x, waterline + 7),
                             0.3,
                         )
-                        if not roof:
+                        if not open_tank:
                             beam(
                                 "Fluoro",
                                 flat(0.95 * x, waterline - 8.6),
@@ -220,7 +224,7 @@ def build(root: Path, out: Path, key: str):
                                 flat(x, waterline + 6.25),
                                 0.22,
                             )
-                if not roof:
+                if not open_tank:
                     line(
                         "Tunnel",
                         "wetRoof",
@@ -240,7 +244,7 @@ def build(root: Path, out: Path, key: str):
                     if i % 2 == 0:
                         beam("Edge", at(-half, 0.008), at(half, 0.008), 0.073)
                 if (
-                    roof
+                    (roof or harbor)
                     and not gap
                     and launch["end"] < i <= landing["end"]
                     and i % 4 == 0
@@ -278,6 +282,9 @@ def build(root: Path, out: Path, key: str):
                             < data["cutIn"] + (0.051 if roof else 0.022)
                             or data["cutOut"] - 0.027 < t < data["cutOut"] + 0.003
                         )
+                if harbor and service and s > 0:
+                    # Keep the inside guardrail beyond both junction mouths.
+                    clear = 0.10 < t < 0.83
                 clear = clear and not gap
                 edge = half * s
                 line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05), not gap)
@@ -353,7 +360,7 @@ def build(root: Path, out: Path, key: str):
                             at(edge + s * 4.4, h + 0.18),
                             exposed,
                         )
-                if service and roof and 0.15 < t < 0.89 and i % 4 == 0:
+                if service and (roof or harbor) and 0.15 < t < 0.89 and i % 4 == 0:
                     beam("Girders", at(edge, -0.4), at(edge, -2.1), 0.24)
                     beam("Girders", at(edge, -2.1), at(0, -1.1), 0.21)
             if metro:
@@ -459,6 +466,44 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if harbor:
+            # A pressed, hollow citrus wheel. The 4.6 m trigger remains
+            # entirely open. Positive depth faces the incoming racer.
+            toward = right.cross(Vector((0, 1, 0)))
+
+            def wedge(a, r, depth, toward=toward, hoop=hoop):
+                return hoop(a, r) + toward * depth
+
+            # Stepped silhouette, orange peel, pale pith and juicy interior.
+            profile = [
+                (4.65, -0.28, "Girders"),
+                (4.65, 0.27, "Pith"),
+                (4.83, 0.36, "Juice"),
+                (6.05, 0.36, "Pith"),
+                (6.30, 0.32, "Rind"),
+                (6.57, 0.20, "Rind"),
+                (6.57, -0.24, "Girders"),
+                (6.48, -0.32, "Rind"),
+                (4.65, -0.28, ""),
+            ]
+            # Twelve slightly chamfered flesh segments with pith between
+            # them and a reflected sliver at the outer edge of each cheek.
+            for j in range(48):
+                a = math.tau * j / 48
+                b = math.tau * (j + 1) / 48
+                for (r0, z0, name), (r1, z1, _) in itertools.pairwise(profile):
+                    strip(name, wedge(a, r0, z0), wedge(a, r1, z1),
+                          wedge(b, r1, z1), wedge(b, r0, z0))
+                if j % 4 == 0:
+                    strip("Pith", wedge(a - 0.020, 4.80, 0.37),
+                          wedge(a - 0.009, 6.06, 0.37), wedge(a + 0.013, 6.06, 0.37),
+                          wedge(a + 0.020, 4.80, 0.37))
+                elif j % 4 == 1:
+                    strip("LitWhite", wedge(a - 0.060, 5.71, 0.37),
+                          wedge(a + 0.013, 5.93, 0.37), wedge(b + 0.022, 5.90, 0.37),
+                          wedge(b - 0.015, 5.80, 0.37))
+            continue
+
         for j in range(40):
             a, b = j * math.tau / 40, (j + 1) * math.tau / 40
             beam("Girders", hoop(a, 5.05), hoop(b, 5.05), 0.31, 6)
@@ -470,6 +515,9 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "Rind": "ff7511",
+        "Pith": "fffacf",
+        "Juice": "ffc11a",
         "Gold": "ffd631",
         "LitWhite": "f6fdff",
         "Rust": "a73843",
@@ -533,7 +581,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof"]:
+        if key in ["tokyo", "metro", "roof", "yuzu"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

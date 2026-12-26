@@ -105,7 +105,7 @@ async function test(track) {
   await page.close();
 }
 try {
-  for (const track of ["tokyo", "roof", "metro"]) await test(track);
+  for (const track of (process.env.TRACKS ?? "tokyo,roof,metro,yuzu").split(",")) await test(track);
   assert.deepEqual(errors, []);
   for (const s of runs) {
     assert.deepEqual(

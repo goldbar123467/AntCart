@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="150" viewBox="0 0 384 150">
+  <rect width="384" height="150" fill="#21d6ec"/>
+  <path fill="#fffbe3" d="M0 22H62q12-18 24-11q9-16 31-11q31 0 29 16h42L0 37Zm257 35h34q10-20 29-16q13-25 36-18q24-1 28 6v33Z"/>
+  <path fill="#00a9ce" d="M0 80H384V150H0Z"/>
+  <path d="M0 86H57L21 91H140L106 95H0ZM256 91H384V94H268ZM0 114L139 111L111 116H0ZM286 102L384 100V107Z" fill="#dbfff8"/>
+  <path d="M35 87V43H43V15H51V43H60V33H98V42H125V75L85 87ZM253 78H301V60H333V42H370V78H384V93H253Z" fill="#206ca3"/>
+  <path d="M320 2H337L348 95H341L329 21L319 95H311ZM281 34L375 3L382 12L277 45Z" fill="#11275b"/>
+  <path d="M0 12H85L143 87H101L75 50L61 90H37L68 24H0Z" fill="#ff562d"/>
+  <path d="M48 104L89 3H104L153 104H130L97 27L72 104ZM26 26L196 3L224 12L27 45Z" fill="#101c4b"/>
+  <path d="M64 104L95 10L138 104H131L96 31L71 104ZM31 29L192 8L201 13L28 39Z" fill="#ff9526"/>
+  <path stroke="#13204c" stroke-width="4" d="M155 17V74M184 13V74"/>
+  <!-- Freight crane hauling a fresh cross-section. -->
+  <g transform="translate(172 68) rotate(-12)">
+    <circle r="58" fill="#0f254d"/>
+    <circle r="53" fill="#ff751e"/>
+    <circle r="46" fill="#fff4c2"/>
+    <circle r="39" fill="#ffc31b"/>
+    <path d="M0-40V40M-40 0H40M-28-28L28 28M-28 28L28-28" stroke="#fff4c2" stroke-width="6"/>
+    <circle r="9" fill="#fff4c2"/>
+    <path d="M-28-4Q-40-26-9-31L-11-24Q-31-21-28-4Z" fill="white"/>
+  </g>
+  <path fill="#0d2752" d="M0 102H244L268 92H384V150H0Z"/>
+  <path fill="#fb7d2c" d="M0 102H244L235 108H0Z"/>
+  <path d="M186 150Q266 95 367 97L388 106L282 150Z" fill="#0bb1ce"/>
+  <path fill="#fffde3" d="M180 150L267 107L226 134L297 104L250 135L304 119L268 150Z"/>
+  <path d="M240 34L254 38L270 29L255 45ZM243 53L254 55L264 49L255 60Z" fill="#082653"/>
+</svg>

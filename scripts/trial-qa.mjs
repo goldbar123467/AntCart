@@ -95,6 +95,14 @@ async function test(track, mobile) {
   const chase = await state();
   await go(1, start.surfaces.flight.start + 25);
   await snap("second");
+  if (track === "yuzu") {
+    await go(2, 10);
+    assert.equal((await state()).finalKick, false);
+    await snap("charge");
+    await go(2, 49);
+    assert.equal((await state()).finalKick, true);
+    await snap("pop");
+  }
   await ready("results");
   const finish = await state();
   await snap("result");
@@ -129,7 +137,7 @@ async function test(track, mobile) {
   await p.close();
 }
 try {
-  for (const track of (process.env.TRACKS || "tokyo,roof,metro").split(","))
+  for (const track of (process.env.TRACKS || "tokyo,roof,metro,yuzu").split(","))
     await test(track, track !== "tokyo");
   assert.deepEqual(report.errors, []);
 } finally {

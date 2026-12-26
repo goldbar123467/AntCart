@@ -30,6 +30,17 @@ export class Pad {
   move(id: number, x: number, y: number, radius: number) {
     const c = this.contacts.get(id);
     if (!c || !["stick", "left", "right"].includes(c.kind)) return;
+    if (c.kind === "stick") {
+      // Let the pivot follow excess travel. One radius back always reaches
+      // neutral, even after a long swipe or a change of thumb position.
+      const dx = x - c.x,
+        dy = y - c.y;
+      const length = Math.hypot(dx, dy);
+      if (length > radius) {
+        c.x = x - (dx * radius) / length;
+        c.y = y - (dy * radius) / length;
+      }
+    }
     const axes = stickAxes(x - c.x, y - c.y, radius);
     c.dx = axes.dx;
     c.dy = axes.dy;
@@ -68,7 +79,10 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
   for (const el of layer.querySelectorAll<HTMLElement>("[data-pad]"))
     targets.set(el.dataset.pad as PadAction, el);
   const grip = layer.querySelector<HTMLElement>(".pad-origin")!,
-    knob = grip.firstElementChild as HTMLElement;
+    knob = grip.firstElementChild as HTMLElement,
+    spoke = grip.querySelector("b")!;
+  let pivotX = 0,
+    pivotY = 0;
   let radius = 70;
   function clear() {
     for (const id of pad.contacts.keys()) if (layer.hasPointerCapture(id)) layer.releasePointerCapture(id);
@@ -76,8 +90,8 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     targets.forEach((t) => t.classList.remove("pressed"));
     grip.hidden = true;
   }
-  layer.addEventListener("pointerdown", (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>("[data-pad]");
+  function press(e: PointerEvent, target: Element | null) {
+    const btn = target?.closest<HTMLElement>("[data-pad]");
     if (!btn || e.button !== 0 || document.body.dataset.phase !== "race") return;
     const kind = btn.dataset.pad as PadAction;
     e.preventDefault();
@@ -88,16 +102,34 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
     unlock();
     if (kind === "stick") {
       radius = Math.min(80, Math.max(65, innerHeight * 0.18));
-      grip.style.cssText = "left:" + e.clientX + "px;top:" + e.clientY + "px;--travel:" + radius + "px";
+      pivotX = e.clientX;
+      pivotY = e.clientY;
+      grip.style.cssText =
+        "--travel:" +
+        radius +
+        "px;transform:translate(" +
+        (pivotX - radius) +
+        "px," +
+        (pivotY - radius) +
+        "px)";
+      spoke.style.transform = "scaleX(0)";
       knob.style.transform = "translate(0,0)";
       grip.hidden = false;
     }
     if (start) onAction(kind);
-  });
+  }
+  layer.addEventListener("pointerdown", (e) => press(e, e.target as Element));
   layer.addEventListener("pointermove", (e) => {
     const c = pad.move(e.pointerId, e.clientX, e.clientY, radius);
-    if (c?.kind === "stick")
-      knob.style.transform = "translate(" + c.dx * radius + "px," + c.dy * radius + "px)";
+    if (c?.kind !== "stick") return;
+    if (pivotX !== c.x || pivotY !== c.y) {
+      pivotX = c.x;
+      pivotY = c.y;
+      grip.style.transform = "translate(" + (pivotX - radius) + "px," + (pivotY - radius) + "px)";
+    }
+    spoke.style.transform =
+      "rotate(" + Math.atan2(c.dy, c.dx) + "rad) scaleX(" + Math.hypot(c.dx, c.dy) + ")";
+    knob.style.transform = "translate(" + c.dx * radius + "px," + c.dy * radius + "px)";
   });
   const end = (e: PointerEvent) => {
     const kind = pad.end(e.pointerId);
@@ -116,5 +148,5 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
   document.addEventListener("contextmenu", (e) => {
     if (document.body.dataset.phase === "race") e.preventDefault();
   });
-  return { pad, clear };
+  return { pad, clear, press };
 }

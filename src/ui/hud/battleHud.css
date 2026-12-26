@@ -66,7 +66,7 @@ body.no-hud .combat {
   margin-top: 0.22em;
 }
 @media (pointer: fine) and (min-width: 761px) {
-  .item-badge small::after {
+  :where(html:not(.touch-drive)) .item-badge small::after {
     content: "  /  SPACE FIRE  ·  Q SWAP";
     color: var(--hue);
   }
@@ -119,23 +119,21 @@ body[data-phase="race"] :is(.speed-gauge, .arcade-hud, .coin-hud, .item-badge) {
     font-size: 15px;
   }
 }
-@media (pointer: coarse) {
-  body .combat {
-    top: calc(var(--tt) + clamp(57px, 10vh, 76px));
-    right: calc(var(--tr) + 3px);
-    bottom: auto;
-    font-size: clamp(14px, 3.8vh, 20px);
-  }
-  .item-badge {
-    padding-right: 0.42em;
-    gap: 0.39em;
-  }
-  .item-badge small {
-    margin-top: 0.12em;
-  }
-  .buffs {
-    font-size: max(13px, 0.84em);
-  }
+:where(html.touch-drive) body .combat {
+  top: calc(var(--tt) + clamp(57px, 10vh, 76px));
+  right: calc(var(--tr) + 3px);
+  bottom: auto;
+  font-size: clamp(14px, 3.8vh, 20px);
+}
+:where(html.touch-drive) .item-badge {
+  padding-right: 0.42em;
+  gap: 0.39em;
+}
+:where(html.touch-drive) .item-badge small {
+  margin-top: 0.12em;
+}
+:where(html.touch-drive) .buffs {
+  font-size: max(13px, 0.84em);
 }
 body[data-phase="race"] .manga-page {
   position: fixed;

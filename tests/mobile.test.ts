@@ -27,6 +27,16 @@ describe("touch ownership", () => {
     expect(p.contacts.size).toBe(0);
     expect(p.drift).toBe(false);
   });
+  it("countersteers without retracing an oversized swipe", () => {
+    const p = new Pad();
+    p.begin(42, "stick", 110, 151);
+    p.move(42, 310, 151, 70);
+    expect(p.steer).toBe(-1);
+    p.move(42, 240, 151, 70);
+    expect(p.steer).toBeCloseTo(0);
+    p.move(42, 190, 151, 70);
+    expect(p.steer).toBeGreaterThan(0.6);
+  });
   it("filters jitter, limits diagonals, and preserves analog travel", () => {
     expect(stickAxes(5, 4, 70)).toEqual({ dx: 0, dy: 0 });
     const { dx, dy } = stickAxes(150, -180, 70);

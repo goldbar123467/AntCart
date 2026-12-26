@@ -1,3 +1,4 @@
+import { joystick } from "./joystick.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 
@@ -154,6 +155,11 @@ async function runScenario(browser, scenario) {
     hasTouch: scenario.hasTouch ?? false,
   });
   const page = await context.newPage();
+  // Vite hot reload would otherwise silently replace a turn with the title screen.
+  await page.routeWebSocket(/^wss?:\/\/(?:localhost|127\.0\.0\.1):\d+\/\?token=/, (socket) => {
+    socket.onMessage(() => {});
+    socket.send(JSON.stringify({ type: "connected" }));
+  });
   const pageErrors = [];
   const consoleErrors = [];
   const screenshots = [];
@@ -192,11 +198,18 @@ async function runScenario(browser, scenario) {
   await page.waitForTimeout(350);
   const afterRaceStart = await readPageState(page);
 
-  await holdKeys(page, ["KeyW", "KeyA"], scenario.driveMs);
+  const stick = scenario.hasTouch ? await joystick(page) : null;
+  if (stick) {
+    await stick.drag(-41);
+    await page.waitForTimeout(scenario.driveMs);
+  } else await holdKeys(page, ["KeyW", "KeyA"], scenario.driveMs);
   await captureScreenshot(page, screenshots, `${scenario.name}-left-turn`);
   const afterLeftTurn = await readPageState(page);
 
-  await page.keyboard.press("Escape");
+  if (stick) {
+    await stick.release();
+    await page.locator(".pit").tap();
+  } else await page.keyboard.press("Escape");
   await page.waitForFunction(() => window.antcartsDebug?.().phase === "paused", { timeout: 10000 });
   await captureScreenshot(page, screenshots, `${scenario.name}-paused-race`);
   const afterPausedRace = await readPageState(page);
@@ -204,10 +217,16 @@ async function runScenario(browser, scenario) {
   await clickSelector(page, ".ac-pause [data-action='resume']");
   await page.waitForFunction(() => window.antcartsDebug?.().phase === "race", { timeout: 10000 });
 
-  await holdKeys(page, ["KeyW", "KeyD"], Math.round(scenario.driveMs * 0.75));
+  if (stick) {
+    await stick.drag(46);
+    await page.waitForTimeout(Math.round(scenario.driveMs * 0.75));
+  } else await holdKeys(page, ["KeyW", "KeyD"], Math.round(scenario.driveMs * 0.75));
   const afterRightTurn = await readPageState(page);
 
-  await holdKeys(page, ["KeyW"], Math.round(scenario.driveMs * 0.45));
+  if (stick) {
+    await stick.release();
+    await page.waitForTimeout(Math.round(scenario.driveMs * 0.45));
+  } else await holdKeys(page, ["KeyW"], Math.round(scenario.driveMs * 0.45));
   const afterRecovery = await readPageState(page);
 
   await context.close();
@@ -322,7 +341,7 @@ const failures = [];
 
 for (const scenario of scenarios) {
   if (scenario.maxSpeedMps < 4) {
-    failures.push(`${scenario.name}: keyboard drive did not move the kart enough`);
+    failures.push(`${scenario.name}: drive did not move the kart enough`);
   }
 
   if (scenario.states.afterLanding.debug?.phase !== "menu") {
@@ -342,7 +361,16 @@ for (const scenario of scenarios) {
   }
 
   if (scenario.states.afterPausedRace.debug?.phase !== "paused") {
-    failures.push(`${scenario.name}: Escape did not pause during race`);
+    failures.push(`${scenario.name}: pause did not stop the race`);
+  }
+
+  const left = scenario.states.afterLeftTurn.debug;
+  const right = scenario.states.afterRightTurn.debug;
+  if (left?.phase !== "race" || right?.phase !== "race" || right.distance <= left.distance) {
+    failures.push(`${scenario.name}: lost forward motion during the steering test`);
+  }
+  if (scenario.name === "mobile" && !(left?.pad.axis > 0.2 && right?.pad.axis < -0.2)) {
+    failures.push("mobile: the joystick did not steer in both directions");
   }
 
   if (scenario.pageErrors.length > 0) {

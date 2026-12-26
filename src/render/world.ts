@@ -1,3 +1,4 @@
+import { yuzuHarbor } from "./yuzuHarbor";
 import { installDistrict, movingFleet } from "./alleyBatches";
 import { buildRoute } from "./alleyRoutes";
 import * as T from "three";
@@ -158,6 +159,7 @@ export async function createWorld(
   _seed: number,
   _sunset: boolean,
 ) {
+  if (trackId === "yuzu") return yuzuHarbor(scene, points, width);
   const [asset, landmark] = await Promise.all([
     trackId === "roof"
       ? new T.Group()

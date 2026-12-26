@@ -21,7 +21,7 @@ export function surfaceHud(plan: SurfacePlan) {
     bar = el.querySelector("i")!;
   const drift = document.querySelector<HTMLElement>("[data-pad=drift] strong")!;
   const hop = document.querySelector<HTMLElement>("[data-pad=drift] span")!;
-  const coarse = matchMedia("(pointer:coarse)").matches;
+
   let kind = "";
   return (s: Traversal) => {
     const water = s.mode === "water",
@@ -58,6 +58,7 @@ export function surfaceHud(plan: SurfacePlan) {
             ? "+Turbo"
             : ""
         : Math.max(0, Math.ceil((s.approach ? plan.flight.start : plan.flight.end) - s.d)) + " m";
+    const coarse = document.documentElement.classList.contains("touch-drive");
     const note = water
       ? coarse
         ? "HOP  /  DRIFT"

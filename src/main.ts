@@ -317,8 +317,9 @@ const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPla
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-scene.add(new THREE.HemisphereLight(0xb7ccff, 0x612a89, 0.55));
-const sunLight = new THREE.DirectionalLight(0xffdeae, 2.25);
+const daylight = trackId === "yuzu";
+scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : 0xb7ccff, 0x612a89, daylight ? 0.78 : 0.55));
+const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : 0xffdeae, 2.25);
 sunLight.position.set(-32, 54, -28);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.setScalar(touchDevice ? 1024 : 1536);
@@ -373,7 +374,7 @@ const [tickWorld, road, plan] = await Promise.all([
     readSurfaces(await res.json(), trackId, lapLengthMeters, roadWidth),
   ),
 ]);
-await installRoad(scene, road.scene);
+const tickRoad = await installRoad(scene, road.scene);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -791,6 +792,7 @@ renderer.setAnimationLoop((time) => {
   }
   if (!paused) {
     tickWorld?.(dt, kart.position, simTime, raceState.lap + 1);
+    tickRoad?.(simTime, raceState.lap + 1);
     battleFrame(battle, simTime);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     animateRacer(
@@ -1604,13 +1606,17 @@ function handleBoostPads(): void {
   if (
     !finalKick &&
     raceState.lap === 2 &&
-    ((trackId === "tokyo" && d > 155 && d < 174 && Math.abs(pilot.lane + 5) < 2.6) ||
+    ((trackId === "yuzu" && d > 38 && d < 50 && Math.abs(pilot.lane) <= 6) ||
+      (trackId === "tokyo" && d > 155 && d < 174 && Math.abs(pilot.lane + 5) < 2.6) ||
       (trackId === "roof" && d > 75 && d < 90 && Math.abs(pilot.lane) < 3))
   ) {
     finalKick = true;
     boostTimer = 2.8;
     raceState.speed = vehicleConfig.boostSpeed;
-    panels.punch(trackId === "roof" ? "SPLASH!!" : "SIDE B!!", kart.position, 0x00eaff);
+    if (trackId === "yuzu") {
+      panels.punch("POP!!", kart.position, 0xff8417);
+      fx.burst(kart.position, 0xffff56, 30);
+    } else panels.punch(trackId === "roof" ? "SPLASH!!" : "SIDE B!!", kart.position, 0x00eaff);
     sfxAudio.play("turbo");
   }
   for (const pad of boostPads) {

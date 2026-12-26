@@ -29,6 +29,14 @@ export const tickets = {
     tip: "Take the left fork to dodge the midnight express.",
     color: "#ffba54",
   },
+  yuzu: {
+    length: 1448,
+    start: "M45 61",
+    road: "H65C76 60 80 72 92 72Q104 72 106 61C108 49 89 41 87 31C86 17 81 7 70 7C59 6 54 22 43 26C34 30 25 12 14 19C3 25 4 39 19 43C36 49 28 62 42 61Z",
+    lane: "M80 14C66 13 55 27 43 27",
+    tip: "Slip left after the citrus rings to cut the crown bend.",
+    color: "#ff9d24",
+  },
 } as const satisfies Record<
   Track,
   {

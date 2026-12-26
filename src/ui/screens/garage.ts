@@ -7,6 +7,7 @@ import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../rende
 import { getSpeedGaugeState } from "../../game/speedGauge";
 import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
+import yuzuArt from "./yuzuTicket.svg?no-inline";
 
 export type Setup = Build & { track: string; mode: string; ghost?: boolean };
 
@@ -94,17 +95,17 @@ export function createGarage(
  </button>
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
  <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks">
+ <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks"><div class="g-routes" role="group" aria-label="Circuits">
    ${circuits
      .map(
        (
          c,
          i,
-       ) => `<button data-track="${c.id}" style="--photo:url(/assets/cards/${c.id}.webp);--stamp:${tickets[c.id].color}">
-   <small>0${i + 1} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
+       ) => `<button data-track="${c.id}" style="--photo:url(${c.id === "yuzu" ? yuzuArt : `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
+   <small>${String(i + 1).padStart(2, "0")} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
      )
      .join("")}
-   <button data-launch><span>Race</span> <i>››</i></button>
+   </div><button data-launch><span>Race</span> <i>››</i></button>
  </div></footer>`;
   const setup = { ...initial };
   const trial = el.querySelector<HTMLButtonElement>("[data-trial]")!;
@@ -192,7 +193,10 @@ export function createGarage(
     if ("trial" in d) setup.ghost = !setup.ghost;
     if (d.driver) setup.driver = +d.driver;
     if (d.kart) setup.kart = +d.kart;
-    if (d.track) setup.track = d.track;
+    if (d.track) {
+      setup.track = d.track;
+      button.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
     if (d.mode) setup.mode = d.mode;
     update();
   });
@@ -262,6 +266,10 @@ export function createGarage(
     stand.rotation.y = angle;
     animateRacer(model!, dt, 0, 0, 0, 0, false);
     if (viewportWidth !== innerWidth || viewportHeight !== innerHeight) {
+      el.querySelector('[data-track][aria-pressed="true"]')?.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+      });
       const box = spin.getBoundingClientRect(),
         w = innerWidth,
         h = innerHeight;

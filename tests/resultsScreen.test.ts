@@ -154,7 +154,7 @@ describe("createResultsScreen", () => {
       const paint = findByClassName(root, "dispatch-paint")[0];
       const result = { time: 125, score: 4200, placement: 3, laps: 3 };
       expect(stamp.hidden).toBe(true);
-      for (const paintPrize of ["Wasabi Rush", "Mixtape 99", "Last Transfer"]) {
+      for (const paintPrize of ["Wasabi Rush", "Mixtape 99", "Last Transfer", "Six Ton Fizz"]) {
         screen.setResults({ ...result, paintPrize });
         expect(stamp.hidden).toBe(false);
         expect(paint.textContent).toBe(paintPrize);

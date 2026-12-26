@@ -86,331 +86,373 @@ body .ac-pause .ac-options-panel__toggles {
 .ac-pause .ac-options-toggle__switch {
   flex-shrink: 0;
 }
-@media (pointer: coarse) {
-  .overlay .pad {
-    display: block;
-    --button: clamp(78px, 23vh, 114px);
-    --base: clamp(54px, 14vh, 72px);
-  }
-  .pad .stick-zone {
-    position: fixed;
-    inset: var(--tt) 50% var(--tb) var(--tl);
-    pointer-events: auto;
-  }
-  .pad-origin,
-  .ghost-pad {
-    pointer-events: none;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    width: calc(2 * var(--travel));
-    height: calc(2 * var(--travel));
-    border: 2px solid #9cfaffaa;
-    box-shadow: inset 0 0 0 5px #0c0b1e69;
-    background: #0c0c2a66;
-  }
-  .pad-origin[hidden] {
-    display: none;
-  }
-  .pad-origin {
-    position: absolute;
-    transform: translate(-50%, -50%);
-  }
-  .pad .ghost-pad {
-    --travel: clamp(45px, 13vh, 62px);
-    position: absolute;
-    bottom: 4px;
-    left: 4vw;
-    opacity: 0.83;
-  }
-  .pad .ghost-pad b {
-    position: absolute;
-    left: 8%;
-    color: #dbf9ff;
-    font-size: 10px;
-  }
-  .pad .ghost-pad b:last-of-type {
-    left: auto;
-    right: 8%;
-  }
-  .stick-zone.pressed .ghost-pad {
-    opacity: 0;
-  }
-  .pad-origin i,
-  .ghost-pad i {
-    width: 45%;
-    height: 45%;
-    border-radius: 50%;
-    background: #0c0922d4;
-    border: 3px solid #eee8ffcc;
-    box-shadow: 0 0 0 2px #170832;
-  }
-  .pad-origin i {
-    background: #61fff1bd;
-    border-color: white;
-    will-change: transform;
-  }
-  .overlay .pad button {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 2px;
-    pointer-events: auto;
-    min-height: 50px;
-    min-width: 50px;
-    position: fixed;
-    bottom: var(--tb);
-    right: var(--tr);
-    border-radius: 50%;
-    width: var(--base);
-    height: var(--base);
-    font-size: clamp(15px, 4vh, 19px);
-    line-height: 1;
-    font-weight: 900;
-    background: #0b0729e3;
-    border: 2px solid #dcdfffba;
-    box-shadow:
-      inset 0 0 0 3px #16132b,
-      0 3px #060319a8;
-    transition: transform 0.065s ease-out;
-  }
-  .pad button span {
-    font:
-      700 10px/1 Barlow,
-      sans-serif;
-    letter-spacing: 0.12em;
-  }
-  .overlay .pad [data-pad="drift"] {
-    background: #caff1b;
-    color: #130e29;
-    font-size: clamp(20px, 5.6vh, 27px);
-    border: 2px solid #fff;
-    width: var(--button);
-    height: var(--button);
-    bottom: calc(var(--tb) + 7px);
-    right: calc(var(--tr) + var(--base) + 12px);
-  }
-  .overlay .pad [data-pad="item"] {
-    bottom: calc(var(--tb) + var(--button) + 12px);
-    right: var(--tr);
-    width: calc(var(--base) + 10px);
-    height: calc(var(--base) + 10px);
-    border: 2px solid #7df5ff;
-    background: #1c143aee;
-    color: var(--ice);
-    font-size: 19px;
-  }
-
-  .overlay .pad [data-pad="item"]:not(.loaded) {
-    color: #cec5ee;
-    border-color: #bcaed7;
-    background: #100a2477;
-  }
-  .overlay .pad [data-pad="item"].loaded {
-    color: var(--hue);
-    border-color: currentColor;
-    background: #0e0626f5;
-  }
-  .overlay .pad [data-pad="item"].loaded span {
-    color: white;
-    font-size: 11px;
-  }
-  .overlay .pad [data-pad="item"] svg {
-    display: block;
-    height: calc(var(--base) * 0.55);
-    width: calc(var(--base) * 0.55);
-  }
-  .overlay .pad [data-pad="item"].pressed {
-    background: white;
-    color: var(--ink);
-  }
-  .overlay .pad [data-pad="item"].pressed span {
-    color: var(--ink);
-  }
-  .overlay .pad [data-pad="cycle"] {
-    width: 50px;
-    height: 50px;
-    font-size: 14px;
-    bottom: calc(var(--tb) + var(--button) + 24px);
-    right: calc(var(--tr) + var(--base) + 20px);
-  }
-  .overlay .pad [data-pad="gas"] {
-    display: none;
-    right: calc(var(--tr) + var(--base) + var(--button) + 24px);
-    background: #caff1b;
-    color: #140926;
-  }
-  .overlay.manual .pad [data-pad="gas"] {
-    display: flex;
-  }
-  .pad .split,
-  .arrows .stick-zone {
-    display: none;
-  }
-  .arrows .split {
-    display: flex;
-    position: fixed;
-    gap: 10px;
-    left: var(--tl);
-    bottom: var(--tb);
-    pointer-events: auto;
-  }
-  .overlay .split button {
-    position: static;
-    width: clamp(60px, 10vw, 92px);
-    height: clamp(70px, 20vh, 105px);
-    border-radius: 17px;
-  }
-  .overlay .pad button.pressed,
-  .overlay .pit:active {
-    transform: scale(0.91);
-    background: white;
-    border-color: white;
-    color: #140928;
-    box-shadow: 0 0 17px #65ffff;
-  }
-  .ac-screen button,
-  .hangar button,
-  .ac-pause .ac-options-toggle__label,
-  .tier-choice select {
-    min-height: 48px;
-    min-width: 48px;
-    touch-action: manipulation;
-  }
-  body .ac-pause .ac-pause__card {
-    max-height: calc(100dvh - var(--tb) - var(--tt));
-    width: min(680px, calc(100vw - var(--tl) - var(--tr)));
-    overflow: auto;
-    overscroll-behavior: contain;
-  }
-  body .ac-pause .ac-pause__buttons {
-    position: sticky;
-    bottom: -1px;
-    background: #100c26;
-    z-index: 2;
-    padding: 5px 0;
-  }
-  body .ac-pause .ac-options-panel {
-    padding: 6px;
-  }
-  body .arcade-hud {
-    left: var(--tl);
-    top: var(--tt);
-  }
-  body .coin-hud {
-    top: calc(var(--tt) + 51px);
-    left: var(--tl);
-    width: 64px;
-    justify-content: center;
-    font:
-      700 12px/1 Barlow,
-      sans-serif;
-    padding: 4px 5px;
-  }
-  body .coin-hud .coin-hud__icon {
-    font-size: 14px;
-  }
-  body .mini-map {
-    top: calc(var(--tt) + 84px);
-    bottom: auto;
-    left: var(--tl);
-    width: clamp(68px, 16vh, 120px);
-    height: clamp(68px, 16vh, 120px);
-  }
-  body .speed-gauge {
-    right: calc(var(--tr) + 68px);
-    top: var(--tt);
-    bottom: auto;
-    width: clamp(106px, 21vh, 148px);
-    gap: 5px;
-    background: #100920e8;
-    padding: 0 9px 8px;
-    -webkit-text-stroke: 0;
-    text-shadow: none;
-    justify-content: center;
-    font-variant-numeric: tabular-nums;
-  }
-  body .speed-gauge .speed-value {
-    font-size: clamp(38px, 9.9vh, 59px);
-  }
-  body .speed-gauge .speed-unit {
-    font-size: clamp(15px, 3.7vh, 20px);
-  }
-  body .speed-gauge::before,
-  body .speed-gauge::after {
-    height: 5px;
-  }
-  body .speed-gauge::before {
-    background: #605379;
-  }
-  body .speed-gauge::after {
-    background: repeating-linear-gradient(90deg, var(--ice) 0px 9px, transparent 9px 11px);
-  }
-  /* Achievements share a line with the coin tally. Both stay outside the
-     glider, train and road-sign sightline, even under boost. */
-  body[data-phase="race"] .ac-toast {
-    top: calc(var(--tt) + 51px);
-    left: calc(var(--tl) + 71px);
-    right: auto;
-    scale: 1;
-    padding: 2px 6px;
-    max-width: min(18vw, 166px);
-    transform: none;
-    gap: 3px;
-    font-size: 14px;
-    align-items: center;
-  }
-  body[data-phase="race"] .ac-toast__icon {
-    width: 18px;
-    height: 19px;
-    font-size: 16px;
-  }
-  body[data-phase="race"] .ac-toast__desc,
-  body[data-phase="race"] .ac-toast__eyebrow {
-    display: none;
-  }
-  body[data-phase="race"] .ac-toast__body {
-    min-width: 0;
-  }
-  body[data-phase="race"] .ac-toast__title {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  body .overlay .charge {
-    bottom: var(--tb);
-    width: 22vw;
-  }
-  .live-meters {
-    top: calc(var(--tt) + 84px);
-    left: calc(var(--tl) + clamp(68px, 16vh, 120px) + 6px);
-    font-size: 10px;
-  }
-  body .flight-dial {
-    top: var(--tt);
-    left: 50%;
-    font-size: clamp(14px, 4vh, 19px);
-  }
+:where(html.touch-drive) .overlay .pad {
+  display: block;
+  --button: clamp(78px, 23vh, 114px);
+  --base: clamp(54px, 14vh, 72px);
 }
-@media (pointer: coarse) and (max-height: 520px) {
-  body .ac-pause .ac-pause__card {
+:where(html.touch-drive) .pad .stick-zone {
+  position: fixed;
+  inset: var(--tt) 50% var(--tb) var(--tl);
+  pointer-events: auto;
+}
+:where(html.touch-drive) .pad-origin,
+:where(html.touch-drive) .ghost-pad {
+  pointer-events: none;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: calc(2 * var(--travel));
+  height: calc(2 * var(--travel));
+  border: 2px solid #9cfaffaa;
+  box-shadow: inset 0 0 0 5px #0c0b1e69;
+  background: #0c0c2a66;
+}
+:where(html.touch-drive) .pad-origin[hidden] {
+  display: none;
+}
+:where(html.touch-drive) .pad-origin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  will-change: transform;
+}
+:where(html.touch-drive) .pad .ghost-pad {
+  --travel: clamp(45px, 13vh, 62px);
+  position: absolute;
+  bottom: 4px;
+  left: 4vw;
+  opacity: 0.83;
+}
+:where(html.touch-drive) .pad .ghost-pad b {
+  position: absolute;
+  left: 6%;
+  color: white;
+  font:
+    900 21px/1 Barlow,
+    sans-serif;
+  letter-spacing: -1px;
+  text-shadow: 0 2px 1px var(--ink);
+}
+:where(html.touch-drive) .pad .ghost-pad b:last-of-type {
+  left: auto;
+  right: 7%;
+}
+:where(html.touch-drive) .stick-zone.pressed .ghost-pad {
+  opacity: 0;
+}
+:where(html.touch-drive) .pad-origin i,
+:where(html.touch-drive) .ghost-pad i {
+  display: grid;
+  place-items: center;
+  width: 50%;
+  height: 50%;
+  border-radius: 50%;
+  background: #0c0922ea;
+  border: 2px solid var(--ice);
+  box-shadow:
+    0 0 0 2px #170832,
+    0 4px 0 #170832;
+  color: white;
+  font: var(--face);
+  text-transform: uppercase;
+  font-size: clamp(15px, 4vh, 19px);
+}
+:where(html.touch-drive) .pad-origin i {
+  position: relative;
+  z-index: 1;
+  width: 36%;
+  height: 36%;
+  background: var(--ice);
+  border-color: white;
+  will-change: transform;
+}
+:where(html.touch-drive) .pad-origin i::after {
+  content: "";
+  width: 43%;
+  height: 28%;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 16%, transparent 16% 42%);
+  transform: skew(-18deg);
+}
+:where(html.touch-drive) .pad-origin b {
+  position: absolute;
+  top: calc(50% - 3px);
+  left: 50%;
+  width: var(--travel);
+  height: 6px;
+  background: var(--ice);
+  border-block: 1px solid var(--ink);
+  transform-origin: left;
+}
+:where(html.touch-drive) .pad-origin::before {
+  content: "";
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  background: var(--ice);
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+:where(html.touch-drive) .overlay .pad button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 2px;
+  pointer-events: auto;
+  min-height: 50px;
+  min-width: 50px;
+  position: fixed;
+  bottom: var(--tb);
+  right: var(--tr);
+  border-radius: 50%;
+  width: var(--base);
+  height: var(--base);
+  font-size: clamp(15px, 4vh, 19px);
+  line-height: 1;
+  font-weight: 900;
+  background: #0b0729e3;
+  border: 2px solid #dcdfffba;
+  box-shadow:
+    inset 0 0 0 3px #16132b,
+    0 3px #060319a8;
+  transition: transform 0.065s ease-out;
+}
+:where(html.touch-drive) .pad button span {
+  font:
+    700 10px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0.12em;
+}
+:where(html.touch-drive) .overlay .pad [data-pad="drift"] {
+  background: #caff1b;
+  color: #130e29;
+  font-size: clamp(20px, 5.6vh, 27px);
+  border: 2px solid #fff;
+  width: var(--button);
+  height: var(--button);
+  bottom: calc(var(--tb) + 7px);
+  right: calc(var(--tr) + var(--base) + 12px);
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"] {
+  bottom: calc(var(--tb) + var(--button) + 12px);
+  right: var(--tr);
+  width: calc(var(--base) + 10px);
+  height: calc(var(--base) + 10px);
+  border: 2px solid #7df5ff;
+  background: #1c143aee;
+  color: var(--ice);
+  font-size: 19px;
+}
+
+:where(html.touch-drive) .overlay .pad [data-pad="item"]:not(.loaded) {
+  color: #cec5ee;
+  border-color: #bcaed7;
+  background: #100a2477;
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"].loaded {
+  color: var(--hue);
+  border-color: currentColor;
+  background: #0e0626f5;
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"].loaded span {
+  color: white;
+  font-size: 11px;
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"] svg {
+  display: block;
+  height: calc(var(--base) * 0.55);
+  width: calc(var(--base) * 0.55);
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"].pressed {
+  background: white;
+  color: var(--ink);
+}
+:where(html.touch-drive) .overlay .pad [data-pad="item"].pressed span {
+  color: var(--ink);
+}
+:where(html.touch-drive) .overlay .pad [data-pad="cycle"] {
+  width: 50px;
+  height: 50px;
+  font-size: 14px;
+  bottom: calc(var(--tb) + var(--button) + 24px);
+  right: calc(var(--tr) + var(--base) + 20px);
+}
+:where(html.touch-drive) .overlay .pad [data-pad="gas"] {
+  display: none;
+  right: calc(var(--tr) + var(--base) + var(--button) + 24px);
+  background: #caff1b;
+  color: #140926;
+}
+:where(html.touch-drive) .overlay.manual .pad [data-pad="gas"] {
+  display: flex;
+}
+:where(html.touch-drive) .pad .split,
+:where(html.touch-drive) .arrows .stick-zone {
+  display: none;
+}
+:where(html.touch-drive) .arrows .split {
+  display: flex;
+  position: fixed;
+  gap: 10px;
+  left: var(--tl);
+  bottom: var(--tb);
+  pointer-events: auto;
+}
+:where(html.touch-drive) .overlay .split button {
+  position: static;
+  width: clamp(60px, 10vw, 92px);
+  height: clamp(70px, 20vh, 105px);
+  border-radius: 17px;
+}
+:where(html.touch-drive) .overlay .pad button.pressed,
+:where(html.touch-drive) .overlay .pit:active {
+  transform: scale(0.91);
+  background: white;
+  border-color: white;
+  color: #140928;
+  box-shadow: 0 0 17px #65ffff;
+}
+:where(html.touch-drive) .ac-screen button,
+:where(html.touch-drive) .hangar button,
+:where(html.touch-drive) .ac-pause .ac-options-toggle__label,
+:where(html.touch-drive) .tier-choice select {
+  min-height: 48px;
+  min-width: 48px;
+  touch-action: manipulation;
+}
+:where(html.touch-drive) body .ac-pause .ac-pause__card {
+  max-height: calc(100dvh - var(--tb) - var(--tt));
+  width: min(680px, calc(100vw - var(--tl) - var(--tr)));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+:where(html.touch-drive) body .ac-pause .ac-pause__buttons {
+  position: sticky;
+  bottom: -1px;
+  background: #100c26;
+  z-index: 2;
+  padding: 5px 0;
+}
+:where(html.touch-drive) body .ac-pause .ac-options-panel {
+  padding: 6px;
+}
+:where(html.touch-drive) body .arcade-hud {
+  left: var(--tl);
+  top: var(--tt);
+}
+:where(html.touch-drive) body .coin-hud {
+  top: calc(var(--tt) + 51px);
+  left: var(--tl);
+  width: 64px;
+  justify-content: center;
+  font:
+    700 12px/1 Barlow,
+    sans-serif;
+  padding: 4px 5px;
+}
+:where(html.touch-drive) body .coin-hud .coin-hud__icon {
+  font-size: 14px;
+}
+:where(html.touch-drive) body .mini-map {
+  top: calc(var(--tt) + 84px);
+  bottom: auto;
+  left: var(--tl);
+  width: clamp(68px, 16vh, 120px);
+  height: clamp(68px, 16vh, 120px);
+}
+:where(html.touch-drive) body .speed-gauge {
+  right: calc(var(--tr) + 68px);
+  top: var(--tt);
+  bottom: auto;
+  width: clamp(106px, 21vh, 148px);
+  gap: 5px;
+  background: #100920e8;
+  padding: 0 9px 8px;
+  -webkit-text-stroke: 0;
+  text-shadow: none;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+:where(html.touch-drive) body .speed-gauge .speed-value {
+  font-size: clamp(38px, 9.9vh, 59px);
+}
+:where(html.touch-drive) body .speed-gauge .speed-unit {
+  font-size: clamp(15px, 3.7vh, 20px);
+}
+:where(html.touch-drive) body .speed-gauge::before,
+:where(html.touch-drive) body .speed-gauge::after {
+  height: 5px;
+}
+:where(html.touch-drive) body .speed-gauge::before {
+  background: #605379;
+}
+:where(html.touch-drive) body .speed-gauge::after {
+  background: repeating-linear-gradient(90deg, var(--ice) 0px 9px, transparent 9px 11px);
+}
+/* Achievements share a line with the coin tally. Both stay outside the
+   glider, train and road-sign sightline, even under boost. */
+:where(html.touch-drive) body[data-phase="race"] .ac-toast {
+  top: calc(var(--tt) + 51px);
+  left: calc(var(--tl) + 71px);
+  right: auto;
+  scale: 1;
+  padding: 2px 6px;
+  max-width: min(18vw, 166px);
+  transform: none;
+  gap: 3px;
+  font-size: 14px;
+  align-items: center;
+}
+:where(html.touch-drive) body[data-phase="race"] .ac-toast__icon {
+  width: 18px;
+  height: 19px;
+  font-size: 16px;
+}
+:where(html.touch-drive) body[data-phase="race"] .ac-toast__desc,
+:where(html.touch-drive) body[data-phase="race"] .ac-toast__eyebrow {
+  display: none;
+}
+:where(html.touch-drive) body[data-phase="race"] .ac-toast__body {
+  min-width: 0;
+}
+:where(html.touch-drive) body[data-phase="race"] .ac-toast__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:where(html.touch-drive) body .overlay .charge {
+  bottom: var(--tb);
+  width: 22vw;
+}
+:where(html.touch-drive) .live-meters {
+  top: calc(var(--tt) + 84px);
+  left: calc(var(--tl) + clamp(68px, 16vh, 120px) + 6px);
+  font-size: 10px;
+}
+:where(html.touch-drive) body .flight-dial {
+  top: var(--tt);
+  left: 50%;
+  font-size: clamp(14px, 4vh, 19px);
+}
+@media (max-height: 520px) {
+  :where(html.touch-drive) body .ac-pause .ac-pause__card {
     display: grid;
     grid-template-columns: 1fr 148px;
     column-gap: 14px;
     padding: 10px 12px;
     align-items: start;
   }
-  .ac-pause .ac-pause__eyebrow,
-  .ac-pause .keys,
-  .ac-pause .ac-pause__title {
+  :where(html.touch-drive) .ac-pause .ac-pause__eyebrow,
+  :where(html.touch-drive) .ac-pause .keys,
+  :where(html.touch-drive) .ac-pause .ac-pause__title {
     display: none;
   }
-  .ac-pause .ac-options-panel {
+  :where(html.touch-drive) .ac-pause .ac-options-panel {
     grid-column: 1;
     min-width: 0;
   }
-  body .ac-pause .ac-pause__buttons {
+  :where(html.touch-drive) body .ac-pause .ac-pause__buttons {
     grid-column: 2;
     grid-row: 1;
     align-self: start;
@@ -420,38 +462,38 @@ body .ac-pause .ac-options-panel__toggles {
     flex-direction: column;
     gap: 9px;
   }
-  body .ac-pause .ac-pause__buttons .ac-btn {
+  :where(html.touch-drive) body .ac-pause .ac-pause__buttons .ac-btn {
     padding: 4px;
     font-size: 18px;
     width: 100%;
     margin: 0;
     min-width: 0;
   }
-  .ac-pause .ac-options-toggle__label {
+  :where(html.touch-drive) .ac-pause .ac-options-toggle__label {
     font-size: 14px;
   }
-  body .ac-pause .ac-options-panel__toggles {
+  :where(html.touch-drive) body .ac-pause .ac-options-panel__toggles {
     column-gap: 12px;
   }
-  body .ac-pause .ac-options-toggle {
+  :where(html.touch-drive) body .ac-pause .ac-options-toggle {
     padding: 0;
   }
 }
-@media (pointer: coarse) and (min-height: 501px) and (min-width: 676px) {
-  body[data-phase="race"] .ac-toast,
-  body .coin-hud {
+@media (min-height: 501px) and (min-width: 676px) {
+  :where(html.touch-drive) body[data-phase="race"] .ac-toast,
+  :where(html.touch-drive) body .coin-hud {
     top: calc(var(--tt) + 76px);
   }
-  body .mini-map,
-  body .live-meters {
+  :where(html.touch-drive) body .mini-map,
+  :where(html.touch-drive) body .live-meters {
     top: calc(var(--tt) + 110px);
   }
 }
-@media (pointer: coarse) and (orientation: portrait) {
-  body[data-phase="race"] .overlay {
+@media (orientation: portrait) {
+  :where(html.touch-drive) body[data-phase="race"] .overlay {
     z-index: 80;
   }
-  .overlay .rotate-notice {
+  :where(html.touch-drive) .overlay .rotate-notice {
     display: flex;
     position: fixed;
     inset: 0;
@@ -463,25 +505,25 @@ body .ac-pause .ac-options-panel__toggles {
     background: repeating-linear-gradient(-42deg, #13112af8 0 9px, #15142efa 9px 18px);
     color: #eae6ff;
   }
-  .rotate-notice b {
+  :where(html.touch-drive) .rotate-notice b {
     font: var(--face);
     font-size: clamp(25px, 8vw, 38px);
     color: var(--acid);
   }
-  .rotate-notice small {
+  :where(html.touch-drive) .rotate-notice small {
     font:
       700 15px Barlow,
       sans-serif;
     text-align: center;
     padding: 0 34px;
   }
-  .rotate-notice svg {
+  :where(html.touch-drive) .rotate-notice svg {
     color: var(--ice);
   }
-  .live-meters {
+  :where(html.touch-drive) .live-meters {
     display: none;
   }
-  .ac-pause .ac-options-panel__toggles {
+  :where(html.touch-drive) .ac-pause .ac-options-panel__toggles {
     grid-template-columns: 1fr !important;
   }
 }

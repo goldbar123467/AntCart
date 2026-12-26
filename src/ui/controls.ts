@@ -31,8 +31,8 @@ export function installControls(o: Options) {
     <button class="pit" aria-label="Pause">Ⅱ</button>
     <span class="count-in"></span><div class="charge"><i></i><b></b></div>
     <div class="pad">
-     <div data-pad="stick" class="stick-zone" aria-label="Steering and glider pitch"><div class="ghost-pad"><b>◀</b><i></i><b>▶</b></div></div>
-     <div hidden class="pad-origin"><i></i></div>
+     <div data-pad="stick" class="stick-zone" aria-label="Drag to steer and pitch the glider"><div class="ghost-pad" aria-hidden="true"><b>‹‹</b><i>Drag</i><b>››</b></div></div>
+     <div hidden class="pad-origin" aria-hidden="true"><i></i><b></b></div>
      <div class="split"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button></div>
      <button data-pad="item"><strong>ITEM</strong><span>FIRE</span></button>
      <button data-pad="cycle" aria-label="Next item">SWAP</button>
@@ -51,7 +51,7 @@ export function installControls(o: Options) {
   pit.addEventListener("click", (e) => {
     if (e.detail === 0) o.pause();
   });
-  const { pad, clear } = installPad(
+  const { pad, clear, press } = installPad(
     layer,
     (kind) => {
       if (kind === "drift") o.hop();
@@ -61,7 +61,64 @@ export function installControls(o: Options) {
     o.hint,
   );
   const coarse = matchMedia("(pointer:coarse)");
-  const portrait = matchMedia("(pointer:coarse) and (orientation:portrait)");
+  const fine = matchMedia("(any-pointer:fine)");
+  const anyTouch = matchMedia("(any-pointer:coarse)");
+  const portrait = matchMedia("(orientation:portrait)");
+  const hasTouch = () => coarse.matches || anyTouch.matches || navigator.maxTouchPoints > 0;
+  let source = readDriveSource();
+  function readDriveSource(): "touch" | "mouse" | null {
+    // Remember hybrid input across the full page navigation that loads a circuit.
+    try {
+      const key = sessionStorage.getItem("antcarts:input");
+      if (key === "touch" || key === "mouse") return key;
+    } catch {
+      /* no session storage */
+    }
+    return null;
+  }
+  let activeTouch = false;
+  function syncTouch() {
+    const capable = hasTouch();
+    activeTouch = source === "touch" || (coarse.matches && (!fine.matches || !source));
+    // Offer the stick on hybrid hardware. Acceleration and portrait lock
+    // require an actual touch when a mouse is the primary device.
+    document.documentElement.classList.toggle(
+      "touch-drive",
+      activeTouch || (!source && capable && !portrait.matches),
+    );
+    clear();
+  }
+  function choose(sourceType: "touch" | "mouse") {
+    if ((coarse.matches && !fine.matches) || source === sourceType || (!hasTouch() && sourceType === "mouse"))
+      return;
+    source = sourceType;
+    try {
+      sessionStorage.setItem("antcarts:input", source);
+    } catch {
+      /* in-memory preference */
+    }
+    syncTouch();
+  }
+  syncTouch();
+  for (const query of [coarse, fine, anyTouch, portrait]) query.addEventListener("change", syncTouch);
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerType === "mouse" && !pad.contacts.size) choose("mouse");
+      if (e.pointerType !== "touch" || activeTouch) return;
+      const hidden = !document.documentElement.classList.contains("touch-drive");
+      choose("touch");
+      // When the previous gesture used a mouse, the touch was initially
+      // targeted at the canvas. Pick up that very first swipe too.
+      if (hidden && activeTouch && document.body.dataset.phase === "race") {
+        press(e, document.elementFromPoint(e.clientX, e.clientY));
+      }
+    },
+    true,
+  );
+  window.addEventListener("keydown", (e) => {
+    if (!pad.contacts.size && /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) choose("mouse");
+  });
   const panel = document.querySelector(".ac-options-panel__toggles")!;
   let auto = true,
     haptic = true;
@@ -117,8 +174,8 @@ export function installControls(o: Options) {
   g.change(select.value as Preset);
   const help = document.createElement("div");
   help.className = "keys";
-  help.innerHTML = coarse.matches
-    ? "<b>LEFT THUMB</b> Steer · Slide up or down in flight to change pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
+  help.innerHTML = activeTouch
+    ? "<b>JOYSTICK</b> Drag on the left to steer · Slide up or down in flight to pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
     : "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Drift · <b>↑ / ↓</b> Pitch · <b>E</b> Hop / Trick<br><b>SPACE</b> Fire · <b>Q</b> Swap · <b>R</b> Restart · <b>ESC</b> Pause · <b>F3</b> Stats";
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
@@ -127,7 +184,7 @@ export function installControls(o: Options) {
   function pulse(ms: number) {
     if (
       haptic &&
-      coarse.matches &&
+      activeTouch &&
       document.visibilityState === "visible" &&
       typeof navigator.vibrate === "function"
     )
@@ -137,8 +194,8 @@ export function installControls(o: Options) {
     pad,
     clear,
     pulse,
-    auto: () => coarse.matches && auto,
-    portrait: () => portrait.matches,
+    auto: () => activeTouch && auto,
+    portrait: () => activeTouch && portrait.matches,
     frame(
       count: number,
       charge: number,

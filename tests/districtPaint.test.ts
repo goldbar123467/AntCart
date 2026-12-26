@@ -21,6 +21,15 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 describe("District paints", () => {
+  it("assigns one unique livery with three distinct colors to each course", () => {
+    expect(districtPaint.map((p) => p.track).sort()).toEqual(circuits.map((c) => c.id).sort());
+    for (const key of ["id", "name"] as const)
+      expect(new Set(districtPaint.map((p) => p[key])).size).toBe(circuits.length);
+    for (const { inks } of districtPaint) {
+      expect(new Set(inks).size).toBe(3);
+      for (const color of inks) expect(color).toMatch(/^#[0-9a-f]{6}$/i);
+    }
+  });
   it("protects locked designs from purchases, time trials and corrupt records", () => {
     addCoins(10000);
     storage.set("antcarts:mixtape:v1:tokyo:rookie", "{}");

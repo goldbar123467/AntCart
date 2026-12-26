@@ -48,6 +48,7 @@ const pose = (t, lane = 0) => {
 };
 const data = {
   name: {
+    yuzu: "Yuzu Breakwater",
     tokyo: "Midnight Underpass",
     roof: "Neon Rooftop Overpass",
     metro: "Underground Metro & Drainage Driftway",

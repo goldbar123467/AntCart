@@ -73,3 +73,26 @@ With low-tier rendering and 240 fixed viewpoints per track, culling reduced aver
 The Tokyo opening linked 42 shader programs in the original desktop test, including one during play. A first attempt reduced this to 29 but still linked one at the first spark. Matching the actual offscreen target, preparing the color attribute and pinning particle precision brought the total to 28 with zero new links in the measured race. The HUD now uses real frame time independently of the capped physics step. Long gaps remain. The final desktop sample averaged 35.8 FPS with a 1.17 s worst interval. This is below target. Separate runs varied substantially and did not identify the cause of the longest stalls. Emulated viewports cannot establish phone performance.
 
 Reproduce with `node scripts/paint-qa.mjs`, `node scripts/meter-qa.mjs` and `node scripts/pacing-qa.mjs current desktop`. Pacing uses an unmodified animation clock on the production preview at port 4175. The scripted unlock runs accelerate race time. The changes follow [Three.js program selection](https://github.com/mrdoob/three.js/blob/r176/src/renderers/webgl/WebGLPrograms.js), [instance colors](https://github.com/mrdoob/three.js/blob/r176/src/objects/InstancedMesh.js), [distance-based detail](https://threejs.org/docs/pages/LOD.html), [attribute upload ranges](https://threejs.org/docs/pages/BufferAttribute.html) and [DOM mutation observation](https://developer.mozilla.org/en-US/docs/Web/API/MutationObserver).
+
+## Pass 4, December 25 at 7:02 p.m. EST
+
+**Yuzu Breakwater** is circuit 04 in Tab 13. Pick a body and chassis, select the orange ticket and race. A finish in any class unlocks **Six Ton Fizz** in Pit Shop under Circuit Inks. The clock and class records are separate from Time Trial. All four paints were earned by finishing races, equipped, then checked after reload.
+
+The 1,447.88 m soda port has a 26 m road, 21° peak banking, cargo cranes swinging bottle crowns, citrus glider rings, a tug, and a bottle lighthouse. The high deck rejoins before the fork. The pull-tab conveyor on the left removes 37.98 m. The submerged 181 m return passes spinning impellers. The center chevrons 38 to 50 m after the stripe release a 2.8 second burst on lap three. The solo test verified it was off before the chevrons and on after crossing them. A seeded eight-kart run finished three laps with six AI shortcut traversals.
+
+**Use the floating joystick on mobile.** Touch the left side and drag to steer or pitch the glider. The center follows long sweeps so a single radius brings the steering back to neutral. Left and right arrows remain optional in Settings. On touchscreen laptops the first touch activates the stick and automatic throttle. Keyboard and mouse switch back to manual. The pause instructions on a hybrid can lag behind a mid-race input change until reload.
+
+The production build passed 286 tests in 55 files. An extracted game ZIP completed one desktop lap per course. A separate production run replaced the old forced split buttons with actual joystick contacts during flight and underwater drifting. There were no page, console or request errors in either four-track run.
+
+| Course | Peak draws, desktop | Peak draws, emulated touch |
+| --- | ---: | ---: |
+| Midnight Tokyo | 60 | 52 |
+| Neon Rooftop | 48 | 45 |
+| Metro Driftway | 48 | 41 |
+| Yuzu Breakwater | 49 | 42 |
+
+The tests accelerated the game clock on desktop Chromium. No physical phone performance or sustained FPS conclusion follows from these draw counts. Three hybrid runs reached neutral after an 80 px reversal and then 0.798 steering in the opposite direction. A three-contact check steered, drifted and fired together. A development reload interrupted the first visual test. The rerun isolated Vite hot reload, asserted forward travel and both joystick directions, and passed. Desktop and mobile turn images and reports are under test-results/visual-qa-2026-12-26T00-01-05-944Z*. The released evidence folder is NightShift/Pass04. Run node scripts/hybrid-qa.mjs and set MOBILE=1 for node scripts/surface-qa.mjs to repeat the touch checks.
+
+Blender MCP was disconnected. Background Blender 5.3.1 exported the road and collision data and Meshopt reduced its GLB from 2,792,612 to 567,744 bytes. Hand-built Three.js geometry and canvas prints supply the port. All 4,749 drivable samples hit pavement. One extreme outer-lane sample differed from the analytic height by 12.4 cm. No visible hole appeared. A separate scenery sweep cleared 20,672 sample points.
+
+Sources included the [Three.js spline](https://threejs.org/docs/pages/CatmullRomCurve3.html), [ring geometry](https://threejs.org/docs/pages/RingGeometry.html), [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), [geometry optimization](https://threejs.org/manual/en/optimize-lots-of-objects.html), [Meshopt](https://gltf-transform.dev/modules/functions/functions/meshopt), [pointer events](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events), [touch capability](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/maxTouchPoints) and [Playwright CDP sessions](https://playwright.dev/docs/api/class-cdpsession).

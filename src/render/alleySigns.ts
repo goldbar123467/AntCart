@@ -103,8 +103,14 @@ function graffiti(i: number) {
 
 /** Compile texture layers into a static atlas, a blinking atlas and a glow pass. */
 export class Signs {
-  readonly signs = Array.from({ length: 12 }, (_, i) => marquee(i % 6, i >= 6));
-  readonly tags = [graffiti(0), graffiti(1)];
+  readonly signs: T.Texture[];
+  readonly tags: T.Texture[];
+  constructor(city = true) {
+    // The harbor only needs the shared junction and water symbols. Skip
+    // the twelve storefront marquees and two graffiti canvases there.
+    this.signs = city ? Array.from({ length: 12 }, (_, i) => marquee(i % 6, i >= 6)) : [];
+    this.tags = city ? [graffiti(0), graffiti(1)] : [];
+  }
   readonly logo = print(512, 192, (c) => {
     c.fillStyle = "#e0213e";
     c.fillRect(0, 0, 512, 192);

@@ -1,3 +1,4 @@
+import { joystick } from "./joystick.mjs";
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
@@ -92,10 +93,6 @@ async function drive(track, driver, kart) {
   await open();
   if (mobile) {
     await page.setViewportSize({ width: 844, height: 390 });
-    await page.addInitScript(() => {
-      localStorage.setItem("antcarts:arrows", "on");
-      localStorage.setItem("antcarts:auto", "off");
-    });
   }
   const name = track + (high ? "-High" : mobile ? "-Mobile" : "");
   await page.goto(root + "?track=" + track + "&driver=" + driver + "&kart=" + kart + "&start=1");
@@ -103,26 +100,9 @@ async function drive(track, driver, kart) {
   const initial = await state();
   const { flight: f, water: w, highLanding } = initial.surfaces;
   const span = f.end - f.start;
-  const session = mobile ? await page.context().newCDPSession(page) : null;
-  const touches = new Map();
-  async function driveKey(key, down) {
-    if (!session) return down ? page.keyboard.down(key) : page.keyboard.up(key);
-    const code = { a: "left", d: "right", w: "gas", Shift: "drift", e: "drift" }[key];
-    if (down) {
-      const rect = await page.locator('.pad [data-pad="' + code + '"]').boundingBox();
-      assert.ok(rect && rect.x >= 0 && rect.x + rect.width <= 844, "Reachable touch " + code);
-      touches.set(code, { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2, id: touches.size + 1 });
-    } else {
-      touches.delete(code);
-      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-    }
-    if (touches.size)
-      await session.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [...touches.values()],
-      });
-  }
-  await driveKey("w", true);
+  const stick = mobile ? await joystick(page) : null;
+  if (!stick) await page.keyboard.down("w");
+  assert.equal(initial.trackId, track);
   await page.evaluate((high) => {
     let held = false,
       counter = false,
@@ -186,11 +166,16 @@ async function drive(track, driver, kart) {
   async function air() {
     await go(f.ramp + 3, shots && name + "Ramp");
     await go(f.start + 4, shots && name + "Open");
+    if (stick) {
+      await go(f.start + 0.28 * span);
+      await stick.drag(0, -39);
+    }
     if (high) {
       await go(f.start + 0.32 * span);
       await page.keyboard.down("ArrowUp");
     }
     await go(f.start + 0.44 * span, name + "Flight");
+    if (stick) await stick.release();
     if (high) {
       await go(f.start + 0.59 * span);
       await page.keyboard.up("ArrowUp");
@@ -203,19 +188,31 @@ async function drive(track, driver, kart) {
     await go(w.start + 16, shots && name + "Dive");
     await go(w.start + 60, shots && name + "Deep");
     const side = (await state()).lateral < 0 ? "d" : "a";
-    await driveKey("Shift", true);
-    await driveKey(side, true);
+    if (stick) await stick.drag(side === "a" ? -63 : 63, 0, true);
+    else {
+      await page.keyboard.down("Shift");
+      await page.keyboard.down(side);
+    }
     await go(w.start + 79, name + "Drift");
-    await driveKey(side, false);
-    await driveKey("Shift", false);
-    await driveKey("e", true);
-    await driveKey("e", false);
+    if (stick) {
+      await stick.release();
+      await page.locator('[data-pad="drift"]').tap();
+    } else {
+      await page.keyboard.up(side);
+      await page.keyboard.up("Shift");
+      await page.keyboard.press("e");
+    }
     await go(w.start + 94, shots && name + "Hop");
     await go(w.exitRamp + 8, shots && name + "Surface");
     await go(w.end + 14, name + "Exit");
   }
   if (f.start < w.start) {
+    if (track === "yuzu" && shots) {
+      await go(25, name + "Pier");
+      await go(220, name + "Quay");
+    }
     await air();
+    if (track === "yuzu" && shots) await go(695, name + "Cut");
     await water();
   } else {
     await water();
@@ -235,8 +232,8 @@ async function drive(track, driver, kart) {
   await page.close();
 }
 try {
-  for (const track of (process.env.TRACKS ?? "tokyo,roof,metro").split(",")) {
-    const [driver, kart] = { tokyo: [3, 1], roof: [2, 2], metro: [1, 4] }[track];
+  for (const track of (process.env.TRACKS ?? "tokyo,roof,metro,yuzu").split(",")) {
+    const [driver, kart] = { tokyo: [3, 1], roof: [2, 2], metro: [1, 4], yuzu: [3, 1] }[track];
     await drive(track, driver, Number(process.env.KART ?? kart));
   }
   assert.deepEqual(report.errors, []);

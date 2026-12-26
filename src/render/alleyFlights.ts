@@ -18,7 +18,7 @@ function frame(d: number, lane: number, y: number, yaw = 0) {
 }
 
 // Vents create strings of air bubbles. The rim is a hard, moving cel highlight.
-function bubbles(scene: T.Scene) {
+export function bubbles(scene: T.Scene) {
   const xyz: number[] = [],
     rand = mulberry32(67);
   for (let d = water.start + 32; d < water.end - 24; d += 14)

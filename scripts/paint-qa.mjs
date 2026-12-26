@@ -2,7 +2,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = "test-results/circuit-inks/";
+const dir = process.env.INKS_OUT ?? "test-results/circuit-inks/";
 const url = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const browser = await chromium.launch({
   args: [
@@ -46,11 +46,13 @@ await page.addInitScript(() => {
 const capture = (label) => page.screenshot({ path: dir + label + ".jpg", quality: 93 });
 const state = () => page.evaluate(() => JSON.parse(localStorage.getItem("antcarts:inventory")));
 try {
-  for (const [track, id, name] of [
+  const awardsByTrack = [
     ["tokyo", "trophy-sushi", "Wasabi Rush"],
     ["roof", "trophy-stereo", "Mixtape 99"],
     ["metro", "trophy-transfer", "Last Transfer"],
-  ]) {
+    ["yuzu", "trophy-soda", "Six Ton Fizz"],
+  ];
+  for (const [track, id, name] of awardsByTrack) {
     await page.goto(url + "?start=1&driver=3&kart=1&track=" + track);
     await page.waitForSelector("body[data-phase=race]");
     await page.keyboard.down("w");
@@ -75,7 +77,7 @@ try {
     const row = { track, id, prize, owned: before.ownedCosmetics, locked };
     awards.push(row);
     console.log(row);
-    assert.equal(locked, 3 - awards.length);
+    assert.equal(locked, awardsByTrack.length - awards.length);
     if (track === "tokyo") {
       for (const [width, height] of [
         [568, 320],

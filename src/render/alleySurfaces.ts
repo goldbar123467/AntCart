@@ -203,7 +203,13 @@ export function sail() {
   c.font = 'italic 900 181px "Barlow Condensed", sans-serif';
   c.textAlign = "center";
   c.fillText(
-    trackId === "metro" ? "VENT LAUNCH" : trackId === "roof" ? "SKY GLIDE" : "WING OUT",
+    trackId === "yuzu"
+      ? "JUICE LIFT"
+      : trackId === "metro"
+        ? "VENT LAUNCH"
+        : trackId === "roof"
+          ? "SKY GLIDE"
+          : "WING OUT",
     768,
     190,
     676,
