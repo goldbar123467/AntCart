@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = process.env.TICKETS_OUT ?? "test-results/pass07-pit/";
+const dir = process.env.TICKETS_OUT ?? "test-results/pass09-pit/";
 const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const b = await chromium.launch({ args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"] });
 await mkdir(dir, { recursive: true });
@@ -30,7 +30,7 @@ try {
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.length >= 6, "Missing a circuit");
+    assert.ok(tracks.length >= 7, "Missing a circuit");
     const destination = tracks.at(-1);
     const last = p.locator(".g-routes [data-track]").last();
     const course = await last.locator("strong").textContent();
@@ -133,6 +133,35 @@ try {
         ]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(260);
+      const all = p.locator("[data-all-routes]");
+      if (await all.isVisible()) {
+        await all[action]();
+        const grid = p.locator(".route-book");
+        assert.equal(await grid.locator("button[data-pick]").count(), tracks.length);
+        const issues = await grid.evaluate((sheet) => {
+          const issues = [];
+          for (const btn of sheet.querySelectorAll("button")) {
+            const name = btn.dataset.pick ?? "back";
+            const t = btn.getBoundingClientRect();
+            if (t.width < 47.95 || t.height < 47.95) issues.push("small " + name);
+            if (Math.min(t.left, t.top, innerWidth - t.right, innerHeight - t.bottom) < 19.95)
+              issues.push("edge " + name);
+            if (!btn.contains(document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)))
+              issues.push("covered " + name);
+            if (btn.scrollWidth > btn.clientWidth + 1) issues.push("clip " + name);
+          }
+          return issues;
+        });
+        console.log("index", width, issues);
+        await p.screenshot({ path: dir + "index-" + width + ".jpg", quality: 95, scale: "css" });
+        assert.deepEqual(issues, []);
+        await grid.locator("[data-pick]").first()[action]();
+        assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[0]);
+        await all[action]();
+        await grid.locator("[data-pick]").last()[action]();
+        assert.equal(await grid.isVisible(), false);
+        await p.waitForTimeout(110);
+      }
       const checks = await p.evaluate((id) => {
         const row = document.querySelector(".g-routes"),
           r = row.getBoundingClientRect();
@@ -149,7 +178,7 @@ try {
           issues.push("reward clipping");
         if (!pager && row.scrollWidth > row.clientWidth + 1) issues.push("missing pagination");
         for (const el of document.querySelectorAll(".g-tracks button")) {
-          if (!el.offsetWidth && !pager && el.dataset.step) continue;
+          if (!el.offsetWidth && !pager && (el.dataset.step || "allRoutes" in el.dataset)) continue;
           const t = el.getBoundingClientRect(),
             label = el.querySelector("strong"),
             name = el.dataset.track ?? "launch";

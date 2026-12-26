@@ -21,7 +21,7 @@ const gold = new T.Color(0xffde29);
 const pearl = new T.Color(0xfff2b2);
 const red = new T.Color(0xff382d);
 const teal = new T.Color(0x0586a3);
-const styles = { tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel, onsen: carp, press: panels };
+const styles = { tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel, onsen: carp, press: panels, ice: shavings };
 type Style = (brush: TrailArt) => void;
 export function flightDesign(id: string | null): Style | undefined {
   if (id && Object.hasOwn(styles, id)) return styles[id as keyof typeof styles];
@@ -291,6 +291,30 @@ function panels(b: TrailArt) {
             x+Math.cos(a)*rad,y+Math.sin(a)*rad,x+Math.cos(a+0.54)*rad*0.44,y+Math.sin(a+0.54)*rad*0.44);
         }
       }
+    }
+  }
+}
+
+// Razor Flake. Three curled strips cut from one piece of blue ice. The
+// ragged syrup-dipped ends bend away from the gilded edge of the spoon.
+function shavings(b: TrailArt) {
+  if (b.water) b.bubbles(cyan);
+  b.quad(ink,0,-0.08,1.89,-0.045,2.46,0.06,0,0.09);
+  b.block(gold,0,-0.034,2,0.073);
+  for (let i=0;i<3;i++){
+    const x=0.53+i*0.738, v=(i%2?-1:1)*0.12+0.061*Math.sin(12*b.phase-i);
+    const twist=0.23*Math.cos(b.phase*8+i), start=twist-2.32, end=twist+2.21;
+    b.arc(ink,x,v,0.376,0.142,start-0.15,end+0.13,9);
+    b.arc(ice,x,v,0.331,0.193,start,end,9);
+    b.arc(white,x,v,0.331,0.267,start,twist+0.12,5);
+    b.arc(pink,x,v,0.331,0.193,twist+1.1,end,3);
+    b.quad(ink,x-0.27,v+0.27,x-0.18,v-0.25,x-0.035,v+0.02,x-0.085,v+0.14);
+    b.quad(white,x-0.212,v+0.149,x-0.17,v-0.17,x-0.082,v,x-0.117,v+0.101);
+    const u=x+0.21, y=v-0.176;
+    for(let j=0;j<4;j++){
+      const a=0.24+j*tau*0.25, r=0.18+0.069*Math.sin(b.phase*11+i);
+      b.quad(pearl,u,y,u+Math.cos(a-0.73)*0.069,y+Math.sin(a-0.73)*0.069,
+        u+Math.cos(a)*r,y+Math.sin(a)*r,u+Math.cos(a+0.73)*0.069,y+Math.sin(a+0.73)*0.069);
     }
   }
 }

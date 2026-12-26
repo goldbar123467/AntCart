@@ -26,6 +26,7 @@ const awards = {
   yuzu: "Peel Out",
   onsen: "Koi Thread",
   press: "Panel Riot",
+  ice: "Razor Flake",
 };
 await mkdir(out, { recursive: true });
 p.on("pageerror", (e) => report.errors.push(String(e)));
@@ -162,8 +163,32 @@ async function ink(lap, length) {
   if (lap === 2) assert.ok(s.finalKick);
 }
 
+async function carve(stick, lap, length) {
+  const base = lap * length;
+  let s;
+  for (const start of [52, 131, 224, 300]) {
+    s = await go(base + start);
+    await stick.drag(s.lateral > 0 ? -41 : 41, 0, true);
+    const held = await go(base + start + 29);
+    await snap("ice-" + lap + "-carve-" + start);
+    await stick.release();
+    s = await go(base + start + 38);
+    console.log("shave", lap + 1, start, held.drift.toFixed(3), s.shave.scoops, s.shave.launches);
+    if (s.shave.scoops === 2) break;
+  }
+  assert.equal(s.shave.launches, lap + 1);
+  assert.ok(s.shave.wave.life > 0 && s.boostTimer > 1.4);
+  if (lap === 2) assert.ok(s.finalKick && s.shave.wave.width > 7);
+  await snap("ice-" + lap + "-wave");
+  if (process.env.ICE_GP) {
+    const after = await go(s.distance + 40);
+    console.log("wave", lap + 1, after.shave.hits, after.shave.shattered);
+    await snap("ice-" + lap + "-front");
+  }
+}
+
 async function race(track, previous) {
-  const trial = track !== "tokyo" ? "&trial=1" : "";
+  const trial = track !== "tokyo" && !(track === "ice" && process.env.ICE_GP) ? "&trial=1" : "";
   await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
   await p.waitForFunction(() => window.frozen && !document.querySelector("#loading"));
   const initial = await state();
@@ -215,6 +240,9 @@ async function race(track, previous) {
       await snap(track + "-trick");
       await go(f.end + 40);
       break;
+    case "ice":
+      await carve(stick, 0, initial.lapLengthMeters);
+      break;
     case "press":
       await ink(0, initial.lapLengthMeters);
       break;
@@ -234,6 +262,10 @@ async function race(track, previous) {
     await ink(1, initial.lapLengthMeters);
     await ink(2, initial.lapLengthMeters);
   }
+  if (track === "ice") {
+    await carve(stick, 1, initial.lapLengthMeters);
+    await carve(stick, 2, initial.lapLengthMeters);
+  }
   const result = await go(Infinity);
   assert.equal(result.lap, 3);
   await p.waitForSelector(".ac-results.is-active");
@@ -241,6 +273,14 @@ async function race(track, previous) {
   await snap(track + "-result");
   const prize = await p.locator(".dispatch-roll[data-trail-prize]").getAttribute("data-trail-prize");
   assert.equal(prize, awards[track]);
+  if (track === "ice" && process.env.ICE_GP) {
+    report.shave = result.shave;
+    assert.equal(result.shave.launches, 3);
+    assert.equal(
+      await p.locator(".ac-results.is-active .dispatch-roll").getAttribute("data-prize"),
+      "Spoon Strike",
+    );
+  }
   assert.ok((await save()).owned.includes(track));
   await p.tap(".ac-results [data-action=store]");
   await p.waitForSelector(".ac-store.is-active");
@@ -282,14 +322,15 @@ try {
     await p.waitForFunction(() => window.frozen);
     const reloaded = await state();
     assert.equal(reloaded.trail.equipped, previous);
-    if (previous === "press") {
+    if (previous === "press" || previous === "ice") {
+      const label = previous === "press" ? "panel-riot" : "razor-flake";
       const air = reloaded.surfaces.flight;
       const wing = await go(air.start + 0.38 * (air.end - air.start));
       assert.equal(wing.flight.wing, 1);
-      await snap("panel-riot-wings");
+      await snap(label + "-wings");
       const wet = await go(reloaded.surfaces.water.start + 94);
       assert.equal(wet.flight.prop, 1);
-      await snap("panel-riot-hydro");
+      await snap(label + "-hydro");
     }
   }
   assert.deepEqual(report.errors, []);

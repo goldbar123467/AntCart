@@ -167,6 +167,13 @@ export function upperHeight(s: Traversal, { flight, highLanding }: SurfacePlan, 
     5.2 * ease(flight.start + len * 0.69, flight.end, d) * (1 - ease(flight.end + 24, highLanding.end, d))
   );
 }
+// As the barrier ends, either deck can expose a racing line several lanes
+// away in just 5 m. Feed that line back at a bounded lateral speed.
+export function mergeRivalLane(previous: number, desired: number, dt: number) {
+  const step = dt * 10;
+  return previous + Math.max(-step, Math.min(step, desired - previous));
+}
+
 export function landingBounds(s: Traversal, { flight, highLanding }: SurfacePlan, edge: number) {
   const d = s.d;
   let min = -edge,

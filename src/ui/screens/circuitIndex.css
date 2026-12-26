@@ -1,0 +1,193 @@
+.hangar .g-tracks [data-all-routes] {
+  display: none;
+}
+.hangar .g-tracks.paged [data-all-routes] {
+  display: flex;
+  flex: 0 0 48px;
+  padding: 0;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--ice);
+  color: var(--ink);
+  box-shadow: inset 0 -3px #1c88aa;
+  min-height: 48px;
+  font-size: 14px;
+}
+.hangar .g-tracks [data-all-routes]:is(:active, :focus-visible, :hover) {
+  background: white;
+}
+.hangar [data-all-routes] svg {
+  width: 28px;
+  height: 17px;
+  fill: currentColor;
+}
+@media (max-aspect-ratio: 4/5) {
+  .hangar .g-tracks.paged [data-all-routes] {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .hangar .g-tracks.paged [data-launch] {
+    grid-column: 2/-1;
+  }
+}
+.route-book {
+  --index-gap: clamp(5px, 1.25dvh, 12px);
+  position: fixed;
+  inset: var(--tt) var(--tr) var(--tb) var(--tl);
+  margin: auto;
+  width: min(1080px, 100vw - var(--tl) - var(--tr));
+  max-width: none;
+  max-height: calc(100dvh - var(--tt) - var(--tb));
+  color: white;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.route-book::backdrop {
+  background:
+    linear-gradient(107deg, #0e0323e8 58%, #150523e3 58%),
+    repeating-linear-gradient(6deg, transparent 0 5px, #041231 5px 8px);
+}
+.route-book header {
+  display: flex;
+  align-items: center;
+  gap: clamp(8px, 2vw, 20px);
+  padding: 0 0 var(--index-gap);
+}
+.hangar .route-book [data-close-book] {
+  display: grid;
+  place-items: center;
+  width: 1.22em;
+  height: 1.14em;
+  min-width: 48px;
+  min-height: 48px;
+  font-size: clamp(29px, 5.4vw, 50px);
+  padding: 0 0.08em 0.16em 0;
+  background: var(--pink);
+}
+.route-book header strong {
+  font: var(--face);
+  font-size: clamp(25px, 4.9vw, 53px);
+}
+.route-book header span {
+  margin-left: auto;
+  font: var(--face);
+  font-size: clamp(13px, 2.6vw, 24px);
+  color: var(--ice);
+}
+.route-book__sheets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--index-gap);
+}
+.hangar .route-book__sheets button {
+  --title: clamp(15px, 2.6vw, 28px);
+  flex: 1 1 calc(25% - var(--index-gap));
+  min-width: 0;
+  color: white;
+  text-align: left;
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  background: #35254a;
+  box-shadow: inset 0 0 0 1px #4c426c;
+}
+.route-book__scene {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: clamp(64px, 18dvh, 120px);
+  padding: 0.4em 0.54em;
+  font-size: var(--title);
+  background:
+    linear-gradient(10deg, #0b041a 12%, #0b0a2666 45%, transparent 72%),
+    var(--photo) center / cover;
+}
+.route-book__scene small {
+  font: 700 max(10px, 0.53em)/1.15 Barlow;
+  letter-spacing: 0.065em;
+  padding: 0.15em 0.32em;
+  background: #120a26e6;
+}
+.route-book__scene strong {
+  text-shadow: 1px 2px 2px #10051f;
+}
+.route-book__scene .ticket-map {
+  position: absolute;
+  width: 25%;
+  top: 4%;
+  right: 4%;
+  height: 47%;
+}
+.route-book__prize {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  font-size: max(13px, calc(var(--title) * 0.69));
+  padding: 0.34em 0.78em 0.4em;
+}
+.route-book__prize i {
+  width: 1.57em;
+  height: 0.88em;
+  transform: skewX(-16deg);
+  background: var(--sample);
+}
+.hangar .route-book__sheets [aria-pressed="true"] {
+  color: var(--acid);
+  background: var(--acid);
+}
+.hangar .route-book__sheets [aria-pressed="true"] .route-book__prize {
+  color: var(--ink);
+}
+.hangar .route-book__sheets [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--acid);
+  pointer-events: none;
+}
+.hangar .route-book__sheets button:is(:focus-visible, :hover)::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid white;
+  z-index: 1;
+  pointer-events: none;
+}
+@media (orientation: landscape) and (max-width: 660px) {
+  .hangar .route-book__sheets button {
+    --title: 14px;
+  }
+  .route-book__scene {
+    height: clamp(64px, 22dvh, 77px);
+  }
+  .route-book__scene small {
+    letter-spacing: 0;
+  }
+}
+@media (max-aspect-ratio: 1/1) {
+  .hangar .route-book__sheets button {
+    flex-basis: calc(50% - var(--index-gap));
+    --title: clamp(15px, 4.25vw, 29px);
+  }
+  .route-book__scene {
+    height: clamp(66px, 12.25dvh, 129px);
+  }
+  .route-book header span {
+    max-width: 30%;
+    text-align: right;
+  }
+}
+@media (max-width: 335px) {
+  .route-book__scene small {
+    letter-spacing: 0;
+  }
+  .route-book__scene .ticket-map {
+    width: 22%;
+  }
+}

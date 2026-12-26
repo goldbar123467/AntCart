@@ -1,4 +1,5 @@
 import { PrintRun } from "./game/simulation/printRun";
+import { ShaveRun } from "./game/simulation/shaveRun";
 import { mulberry32 } from "./game/random";
 import {
   currentCup, cupURL, enterCup, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup,
@@ -19,6 +20,7 @@ import {
   moveOnSurface,
   upperHeight,
   landingBounds,
+  mergeRivalLane,
   ease,
   type Traversal,
 } from "./game/simulation/surfaces";
@@ -339,7 +341,7 @@ const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPla
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const daylight = trackId === "yuzu" || trackId === "press";
+const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice";
 const sunset = trackId === "onsen";
 scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
 const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
@@ -399,7 +401,8 @@ const [tickWorld, road, plan] = await Promise.all([
 ]);
 const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
 const press = trackId === "press" ? new PrintRun() : undefined;
-const tickRoad = await installRoad(scene, road.scene, koi, press);
+const shave = trackId === "ice" ? new ShaveRun() : undefined;
+const tickRoad = await installRoad(scene, road.scene, koi, press, shave);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -581,7 +584,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan, koi, trail, press);
+const paintDial = surfaceHud(plan, koi, trail, press, shave);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -863,7 +866,7 @@ renderer.setAnimationLoop((time) => {
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     lensEffects.update(traversal, dt, simTime, boostTimer);
-    paintDial(traversal, simTime, locker.owned.includes(trackId) ? undefined : trailRun);
+    paintDial(traversal, simTime, locker.owned.includes(trackId) ? undefined : trailRun, drift.charge);
     updateCamera(dt);
     ghost?.update(dt, kart, racing && !raceFinished);
     for (let index = 0; index < aiRacers.length; index++) {
@@ -1015,7 +1018,7 @@ function combatEvent(e: CombatEvent) {
       raceState.speed *= 0.21;
       drift.charge = 0;
     } else if (e.by === 0) score += 350;
-    if (e.who === 0 || e.by === 0) panels.punch(e.kind === 6 ? "KLANG!!" : "CRUSH!!", p, 0xff3056);
+    if (e.who === 0 || e.by === 0) panels.punch(e.kind === 6 ? "KLANG!!" : e.kind === 8 ? "SLUSH!!" : "CRUSH!!", p, e.kind === 8 ? 0x7dfbff : 0xff3056);
   }
   if (audible) {
     fx.burst(
@@ -1069,6 +1072,7 @@ function updatePowerups(dt: number) {
     sfxAudio.play("railrush");
     trainSound = 4;
   }
+  shave?.advance(dt, battle);
   battle.tick(dt);
   if (pilot.nitro > 0) boostTimer = Math.max(boostTimer, pilot.nitro);
   powerupHud.frame(pilot, warn, raceState.lap >= 2);
@@ -1138,6 +1142,7 @@ function updatePowerups(dt: number) {
   finalKick,
   koi,
   press,
+  shave,
   trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
@@ -1481,17 +1486,31 @@ function updateKart(deltaSeconds: number): void {
   const bonus = drift.tick(deltaSeconds, !flying && shift, kartDriveState.steer, raceState.speed);
   if (previousCharge < 0.46 && drift.charge >= 0.46) raceUI.pulse(9);
   if (previousCharge < 1 && drift.charge >= 1) raceUI.pulse(16);
+  const scoop = shave?.carve(
+    raceState.lap, player.distance, lapLengthMeters, traversal.lane,
+    bonus > 0 && !shift && m.mode === "road" && !shortcut && pilot.spin <= 0 && raceState.speed > 10,
+  );
+  const carving = shave?.glazed && !shortcut;
   const boostedConfig = {
     ...vehicleConfig,
     maxSpeed: vehicleConfig.maxSpeed + m.speedCapDelta,
     turnRate: vehicleConfig.turnRate * m.turnScale,
-    steeringResponse: vehicleConfig.steeringResponse * m.gripScale,
-    driftReleaseSpeed: vehicleConfig.driftReleaseSpeed * m.gripScale,
+    steeringResponse: vehicleConfig.steeringResponse * m.gripScale * (carving ? 0.86 : 1),
+    driftReleaseSpeed: vehicleConfig.driftReleaseSpeed * m.gripScale * (carving ? 0.71 : 1),
     driftTurnBonus: vehicleConfig.driftTurnBonus * m.driftScale,
   };
   if (bonus) {
     if (pilot.spin <= 0) trailRun.release(m.mode);
-    if (bonus > 1) panels.punch("SKRR!!", kart.position, 0xccff00);
+    if (scoop) {
+      if (scoop === 2) {
+        trailRun.serve();
+        boostTimer = Math.max(boostTimer, raceState.lap === 2 ? 3.1 : 2.05);
+        if (raceState.lap === 2) finalKick = true;
+        score += 640;
+        raceUI.pulse(22);
+      }
+      panels.punch(scoop === 1 ? "SHAVE!!" : "AVALANCHE!!", kart.position, scoop === 1 ? 0x68f9ff : 0xff2870);
+    } else if (bonus > 1) panels.punch("SKRR!!", kart.position, 0xccff00);
     boostTimer = Math.max(boostTimer, bonus);
     score += 180;
     chargeCue = 0.65;
@@ -1915,6 +1934,7 @@ function updateAiRacers(dt: number) {
       r.finish = simTime;
       r.body.collisionFilterMask = 0;
     }
+    const previousLane = r.laneOffset;
     r.laneOffset = cmd.lane + r.offset;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
     if (!r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
@@ -1925,6 +1945,8 @@ function updateAiRacers(dt: number) {
     }
     chooseSurface(s, plan, d, r.laneOffset, r.service, true);
     const bounds = landingBounds(s, plan, r.service ? serviceEdge : roadWidth * 0.5 - 1.08);
+    if (!r.service && d >= plan.highLanding.end - 12 && d < plan.highLanding.end + 52)
+      r.laneOffset = mergeRivalLane(previousLane, r.laneOffset, dt);
     r.laneOffset = THREE.MathUtils.clamp(r.laneOffset, bounds.min, bounds.max);
     positionRival(r, dt);
   });
@@ -2400,6 +2422,7 @@ function resetRaceForNextRace(): void {
   finalKick = false;
   koi?.reset();
   press?.reset();
+  shave?.reset();
   trailRun.reset();
   locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();

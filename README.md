@@ -71,8 +71,11 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 - **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
 - **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.
 - **Misprint Mile** runs 1,502 m on a 24 m road through an underground manga printworks. Drive along 9 m of each cyan, magenta and yellow strip to print the cover on the overhead sign. The first lap goes left, right, left. Lap two mirrors it. The last lap goes center, right, left and extends the **Full Bleed** boost from 2.45 to 3.5 seconds. Steer left at the Fold sign for a shortcut over the presses. Glide through the spools at 792 m and dive into the roller wash at 1,079 m. Complete the Grand Prix for **Proof Zero** paint.
+- **Syrup Avalanche** runs 1,484 m on a 26 m road through an ant-operated shaved ice mill. The opening bends have less grip from 45 to 365 m. Steer left near 356 m for the Chisel Cut, a raised shortcut that saves 73 m. Launch between the shaving wheels at 817 m, then dive into the slush basin at 1,090 m. Complete a Grand Prix here for **Spoon Strike** paint.
 
-Swipe the circuit tickets or use the arrows beside them. Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz** and Koi Kiln awards **Koi Flash**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
+On the glazed bends, steer with the floating stick and hold Drift until **Release** lights up. Let go, then charge and release again before the ice ends. The second cut fires a wave of shavings down your lane. It spins out unprotected rivals, breaks incoming shock orbs and gives you 2.05 seconds of boost. A shield absorbs a whole wave. On the last lap the wave widens from 8.8 to 15 m and the boost lasts 3.1 seconds. You get one wave per lap.
+
+Swipe the circuit tickets or open **All 7** to see every course and its two rewards. Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz** and Koi Kiln awards **Koi Flash**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
 
 ## Wingtip and hydro trails
 
@@ -86,6 +89,7 @@ Meet a goal in Grand Prix or Time Trial and finish the three laps in the same ru
 | Yuzu Breakwater | Tap Trick early in a glide and land level. | **Peel Out** curls citrus peel around spinning wedges. |
 | Koi Kiln Springs | Catch all three gold fins in a single dive. | **Koi Thread** unfurls a pair of carp windsocks. |
 | Misprint Mile | Ink all three strips in one lap. | **Panel Riot** trails comic panels with flashing stars. |
+| Syrup Avalanche | Release two charged drifts in the glazed bends on one lap. | **Razor Flake** sprays shards of shaved ice. |
 
 Keep using the same browser profile and local address for saved gear. When you run the ZIP again, close any earlier launcher first so the port stays the same.
 

@@ -3,7 +3,7 @@ import type { trails } from "../../game/economy/trails";
 export type Trail = (typeof trails)[number];
 
 // Hand-cut silhouettes. Each one carries the same markings as the stream
-// from the kart: ribs, equalizer, ticket punches, rind, a carp windsock or offset panels.
+// from the kart: ribs, equalizer, ticket punches, rind, a carp windsock, offset panels and syrup shavings.
 const impressions = {
   tokyo: `<g transform="rotate(-8 80 35)">
     <path d="M14 10L50 33 12 53 20 33Z" fill="var(--a)"/>
@@ -59,6 +59,13 @@ const impressions = {
     <path d="M100 33H107M97 38H101M105 38H110M112 33H115M91 33H95" stroke="#1c0b2e" stroke-width="3"/>
     <circle cx="89" cy="13" r="2" fill="#1c0b2e"/><circle cx="82" cy="17" r="2" fill="#1c0b2e"/>
     <path d="M3 57H62M24 63H56" stroke="var(--b)" stroke-width="3"/>
+  </g>`,
+  ice: `<g transform="rotate(-7 76 35)">
+    <path fill="var(--b)" d="M5 26 86 19 111 48 94 52 76 31ZM23 46 89 38 100 48 28 53Z"/>
+    <path fill="var(--a)" d="M10 8 106 20 125 44 62 29 80 28ZM23 35 76 33 94 47 61 42 66 48ZM19 53 104 49 115 57 71 60 76 55Z"/>
+    <path fill="var(--b)" d="M72 58 107 45 140 12 143 32 125 52 101 61Z"/>
+    <path fill="var(--a)" d="M136 5 140 28 122 43 128 30 103 49 88 51 111 35 101 36Z"/>
+    <path fill="var(--c)" d="M133 11 126 27 110 31ZM68 29 40 16 91 22ZM75 5 79 14 92 15 80 17 78 24 75 17 65 15 74 13ZM141 38 143 46 151 47 143 50 141 60 139 50 130 48 139 46Z"/>
   </g>`,
 } satisfies Record<Trail["track"], string>;
 

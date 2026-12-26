@@ -69,6 +69,7 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
   // --- footer / back ---
   const footer = makeEl<HTMLDivElement>("div", "ac-store__footer");
   let shelf: "parts" | "trails" = "parts";
+  const positions = { parts: 0, trails: 0 };
   const parts = makeEl<HTMLButtonElement>("button", "store-shelf", "Parts");
   const streamers = makeEl<HTMLButtonElement>("button", "store-shelf", "Trails");
   const count = makeEl<HTMLSpanElement>("span", "store-shelf__count");
@@ -81,9 +82,11 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     button.dataset.shelf = key;
     button.addEventListener("click", () => {
       if (shelf === key) return;
+      positions[shelf] = gridWrap.scrollTop;
       shelf = key;
-      gridWrap.scrollTop = 0;
       refresh();
+      gridWrap.scrollTop = positions[key];
+      updatePager();
     });
     footer.appendChild(button);
   }
@@ -98,6 +101,11 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     const limit = gridWrap.scrollHeight - gridWrap.clientHeight;
     more.hidden = !(limit >= 2);
     if (more.hidden) return;
+    const cursor = Math.round((100 * gridWrap.scrollTop) / limit);
+    if (cursor !== Number(more.dataset.cursor)) {
+      more.dataset.cursor = String(cursor);
+      more.style.setProperty("--reel", String(Math.max(0, Math.min(100, cursor))) + "%");
+    }
     const end = gridWrap.scrollTop >= limit - 2;
     if (more.dataset.end === String(end)) return;
     more.dataset.end = String(end);
@@ -263,6 +271,10 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     const coins = getWallet().coins;
     coinValue.textContent = `${coins}`;
 
+    const scroll = gridWrap.scrollTop;
+    const focus = document.activeElement as HTMLElement | null;
+    const paint = focus?.dataset?.paint;
+    const item = focus?.dataset?.itemId;
     // clear previous grid content
     while (gridWrap.firstChild) {
       gridWrap.removeChild(gridWrap.firstChild);
@@ -278,12 +290,22 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     gridWrap.appendChild(paintRack(inv, refresh));
     gridWrap.appendChild(renderSection("Paint & salvage", getCosmetics(), inv, coins));
     gridWrap.appendChild(renderSection("One-shot contraband", getPowerups(), inv, coins));
+    gridWrap.scrollTop = scroll;
+    // The paint rack is rebuilt to clear any formerly fitted catalog part.
+    // Restore keyboard focus without making the page snap to a different row.
+    if (paint || item) {
+      const focused = Array.from(gridWrap.querySelectorAll<HTMLButtonElement>("button")).find((b) =>
+        paint ? b.dataset.paint === paint : b.dataset.itemId === item,
+      );
+      focused?.focus({ preventScroll: true });
+    }
     updatePager();
   }
 
   const screen = overlay as StoreScreen;
   screen.refresh = () => {
     shelf = "parts";
+    positions.parts = positions.trails = 0;
     gridWrap.scrollTop = 0;
     refresh();
   };

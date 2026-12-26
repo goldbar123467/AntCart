@@ -12,15 +12,18 @@ import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
 import onsenArt from "./onsenTicket.svg?no-inline";
+import iceArt from "./iceTicket.svg?no-inline";
 import pressArt from "./pressTicket.svg?no-inline";
 const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   yuzu: yuzuArt,
   onsen: onsenArt,
   press: pressArt,
+  ice: iceArt,
 };
 
 import { loadTrophies, type CupId } from "../../game/simulation/cups";
 import { tabCup } from "./cupArt";
+import { mountCircuitIndex } from "./circuitIndex";
 import { mountCupGarage } from "./cupGarage";
 
 export type Setup = Build & {
@@ -119,6 +122,9 @@ export function createGarage(
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
  <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
  <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><div class="g-tracks">
+ <button data-all-routes aria-haspopup="dialog" aria-label="All circuits">
+<svg aria-hidden="true" viewBox="0 0 28 17"><path d="M0 0H8V7H0ZM10 0H18V7H10ZM20 0H28V7H20ZM0 10H8V17H0ZM10 10H18V17H10ZM20 10H28V17H20Z"/></svg>
+All ${circuits.length}</button>
  <button data-step="-1" aria-label="Previous circuit"><i aria-hidden="true">‹</i></button>
  <div class="g-routes" role="group" aria-label="Circuits">
    ${circuits
@@ -164,9 +170,10 @@ export function createGarage(
     const gap = parseFloat(getComputedStyle(trackBar).columnGap);
     const stacked = getComputedStyle(trackBar).display === "grid";
     const room = trackBar.clientWidth - (stacked ? 0 : launchButton.offsetWidth + gap);
-    const paged = room + gap < (142 + gap) * cards.length;
+    const ticketWidth = 135;
+    const paged = room + gap < (ticketWidth + gap) * cards.length;
     trackBar.classList.toggle("paged", paged);
-    visible = paged ? Math.max(1, Math.floor((strip.clientWidth + gap) / (142 + gap))) : cards.length;
+    visible = paged ? Math.max(1, Math.floor((strip.clientWidth + gap) / (ticketWidth + gap))) : cards.length;
     strip.style.setProperty("--visible", String(visible));
     cards[indexOfTrack()].scrollIntoView({
       block: "nearest",
@@ -332,12 +339,13 @@ export function createGarage(
         : "Three solo laps. Your fastest lap becomes the ghost."
       : tickets[picked.id].tip;
   }
+  const indexBook = mountCircuitIndex(el, cards, showTrack);
   const championship = mountCupGarage(el, setup, start, update);
   el.addEventListener("click", (ev) => {
     const button = (ev.target as Element).closest("button");
     if (!button) return;
     const d = button.dataset;
-    if ("cups" in d) return;
+    if ("cups" in d || "allRoutes" in d) return;
     if (d.pagepick) {
       left.dataset.page = d.pagepick;
       pageBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pagepick === d.pagepick)));
@@ -382,7 +390,13 @@ export function createGarage(
   const talk = el.querySelector<HTMLElement>(".g-talk")!;
   const spin = el.querySelector<HTMLElement>(".g-spin")!;
   window.addEventListener("keydown", (e) => {
-    if (!championship.open && !e.repeat && e.code === "KeyH" && el.classList.contains("is-active"))
+    if (
+      !championship.open &&
+      !indexBook.open &&
+      !e.repeat &&
+      e.code === "KeyH" &&
+      el.classList.contains("is-active")
+    )
       hub?.tap();
   });
   let dragging = false;
@@ -444,6 +458,7 @@ export function createGarage(
     renderer.render(stage, lens);
   }
   function release() {
+    if (indexBook.open) indexBook.close();
     if (championship.open) championship.close();
     if (model) disposeRacer(model);
     releaseGraph(stage, kit.userData.racerAtlas);

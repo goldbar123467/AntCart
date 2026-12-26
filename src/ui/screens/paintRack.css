@@ -225,3 +225,28 @@
     font-size: 17px;
   }
 }
+/* Fit the district collection into two rows on a wide phone. Flex growth
+   distributes the extra width between the last three ink tickets. */
+@container ink-rack (min-width:700px) {
+  .paint-rack__strip {
+    gap: 8px;
+  }
+  .paint-rack__strip > .ink-ticket {
+    flex-basis: calc(25% - 8px);
+    grid-template-columns: min(24%, 66px) 1fr;
+    gap: 0 5px;
+    padding-right: 4px;
+  }
+  .ink-ticket__text b {
+    font-size: clamp(17px, 2.42cqw, 24px);
+  }
+  .ink-ticket__text small {
+    font-size: clamp(11px, 1.51cqw, 14px);
+  }
+}
+.ac-store .ink-ticket[data-paint="trophy-spoon"] .ink-ticket__label {
+  background: #4aedff;
+}
+.ink-ticket__label svg {
+  max-height: 84px;
+}

@@ -121,3 +121,11 @@ body[data-surface="ink"] .flight-dial small {
 body[data-surface="ink"] .flight-dial i {
   height: 0.17em;
 }
+body[data-surface="shave"] .flight-dial {
+  --hue: #76f9ff;
+  border-left-color: #ff276e;
+}
+body[data-surface="shave"] .flight-dial small {
+  font-size: max(9px, 0.52em);
+  letter-spacing: .055em;
+}

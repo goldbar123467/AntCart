@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createStoreScreen } from "../src/ui/screens/storeScreen";
+import { districtPaint } from "../src/game/economy/districtPaint";
 import { trailRack } from "../src/ui/screens/trailRack";
 import { trailPrint } from "../src/ui/screens/trailInk";
 import { trails } from "../src/game/economy/trails";
@@ -163,6 +164,40 @@ describe("createStoreScreen", () => {
         expect(findByClassName(tag, "trail-tag__action")[0].textContent).toBe(
           t.track === "roof" ? "Remove" : t.track === "metro" ? "Fit" : "Locked",
         );
+      }
+    } finally {
+      restore();
+    }
+  });
+  it("puts the latest unlock in reach and keeps it there when another item is fitted", () => {
+    const restore = installFakeDocument();
+    try {
+      const fresh = districtPaint[1],
+        earlier = districtPaint.at(-1)!;
+      localStorage.setItem(
+        "antcarts:inventory",
+        JSON.stringify({
+          ownedCosmetics: [earlier.id, fresh.id],
+          equippedCosmetic: earlier.id,
+        }),
+      );
+      localStorage.setItem(
+        "antcarts:trails",
+        JSON.stringify({
+          owned: [earlier.track, "ghost", fresh.track, fresh.track],
+          equipped: earlier.track,
+        }),
+      );
+      const shop = createStoreScreen({ onBack: vi.fn() });
+      const root = shop as unknown as FakeEl;
+      for (let i = 0; i < 2; i++) {
+        const labels = findByClassName(root, "ink-ticket");
+        expect(labels).toHaveLength(districtPaint.length);
+        expect(labels.slice(0, 2).map((e) => e.dataset.paint)).toEqual([fresh.id, earlier.id]);
+        const stamps = findByClassName(trailRack() as unknown as FakeEl, "trail-tag");
+        expect(stamps).toHaveLength(trails.length);
+        expect(stamps.slice(0, 2).map((e) => e.dataset.trail)).toEqual([fresh.track, earlier.track]);
+        shop.refresh();
       }
     } finally {
       restore();

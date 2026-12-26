@@ -196,6 +196,11 @@ body .dispatch-cover .ac-between__title {
   --paint: #49149b;
   color: #ffeb49;
 }
+.dispatch-roll[data-prize="Spoon Strike"] .dispatch-prize {
+  --paint: #d80c49;
+  color: #fff8de;
+  box-shadow: inset 0 -0.19em #18cbee;
+}
 .dispatch-roll[data-prize="Last Transfer"] .dispatch-prize {
   --paint: #1ce9ce;
 }

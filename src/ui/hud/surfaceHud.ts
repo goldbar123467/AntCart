@@ -1,4 +1,5 @@
 import { type PrintRun, inkRequired, inkHalfWidth, stripStarts } from "../../game/simulation/printRun";
+import { type ShaveRun, iceEnd, iceStart } from "../../game/simulation/shaveRun";
 import type { TrailRun } from "../../game/simulation/trailRun";
 import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import { highApproach, type SurfacePlan, type Traversal } from "../../game/simulation/surfaces";
@@ -42,6 +43,7 @@ export function surfaceHud(
   current?: KoiCurrent,
   trail?: { name: string; goal: string },
   press?: PrintRun,
+  shave?: ShaveRun,
 ) {
   const el = document.createElement("div");
   el.className = "flight-dial";
@@ -62,7 +64,7 @@ export function surfaceHud(
   // Borrow the flight readout while on open road. A landing or a dive
   // always has priority. Keep the finish reminder until there's room.
   let shownAt = -1;
-  return (s: Traversal, now: number, challenge?: TrailRun) => {
+  return (s: Traversal, now: number, challenge?: TrailRun, charge = 0) => {
     const water = s.mode === "water",
       air = s.mode === "air";
     const landed =
@@ -72,27 +74,57 @@ export function surfaceHud(
     if (road && challenge?.ready && shownAt < 0) shownAt = now;
     const cue = road && trail && challenge && (challenge.ready ? now < shownAt + 2.8 : now < 2.2);
     const printing = road && !cue && press && press.metres >= 0 && press.metres < 241;
+    const scooping =
+      road && !cue && shave && shave.d >= 0 && shave.d <= iceEnd && (shave.scoops < 2 || shave.wave.life > 0);
     const next = cue
       ? "trail"
-      : printing
-        ? "ink"
-        : water
-          ? "hydro"
-          : air || s.approach
-            ? "glider"
-            : landed
-              ? "landed"
-              : "road";
+      : scooping
+        ? "shave"
+        : printing
+          ? "ink"
+          : water
+            ? "hydro"
+            : air || s.approach
+              ? "glider"
+              : landed
+                ? "landed"
+                : "road";
     if (kind !== next) {
       mark = -1;
       kind = next;
       el.hidden = next === "road";
       document.body.dataset.surface = kind;
-      icon.innerHTML = cue ? spool : water ? fan : landed ? flag : wing;
+      icon.innerHTML = cue
+        ? spool
+        : scooping
+          ? '<path d="M3 15L12 5L25 2L36 10L46 0L47 4L38 14Z M1 17H42L30 26H12Z M12 28H30V30H12Z"/>'
+          : water
+            ? fan
+            : landed
+              ? flag
+              : wing;
       drift.textContent = next === "glider" ? "TRICK" : "DRIFT";
       hop.textContent = next === "glider" ? "TAP" : "HOP";
     }
     if (el.hidden) return;
+    if (scooping) {
+      const fired = shave.scoops === 2;
+      const label = fired ? "Surge" : "Shave";
+      const tally = fired ? shave.hits + (shave.hits === 1 ? " HIT" : " HITS") : shave.scoops + "/2";
+      const note = fired
+        ? "SLUSH WAVE"
+        : shave.d < iceStart
+          ? "ICE IN " + Math.ceil(iceStart - shave.d) + " M"
+          : (charge >= 0.46 ? "RELEASE!" : charge > 0 ? "HOLD DRIFT" : "DRIFT + STEER") +
+            " · " +
+            Math.ceil(iceEnd - shave.d) +
+            " M";
+      if (caption.textContent !== label) caption.textContent = label;
+      if (value.textContent !== tally) value.textContent = tally;
+      if (hint.textContent !== note) hint.textContent = note;
+      bar.style.transform = "scaleX(" + Math.min(1, (iceEnd - shave.d) / (iceEnd - iceStart)) + ")";
+      return;
+    }
     if (printing) {
       const i = press.next;
       if (mark !== press.mask || el.dataset.pass !== String(i)) {

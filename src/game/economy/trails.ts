@@ -39,6 +39,12 @@ export const trails = [
     goal: "Ink all three strips on one lap",
     inks: ["#ff2494", "#12f7fa", "#ffe12b"],
   },
+  {
+    track: "ice",
+    name: "Razor Flake",
+    goal: "Release two drifts on the ice",
+    inks: ["#72f7ff", "#ff276e", "#fff2b9"],
+  },
 ] as const;
 
 interface TrailLocker {
@@ -52,7 +58,11 @@ export function loadTrails(): TrailLocker {
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? "null");
     if (Array.isArray(raw?.owned)) {
-      const owned: string[] = trails.filter((t) => raw.owned.includes(t.track)).map((t) => t.track);
+      // Preserve the order earned for the Pit Shop. Sorting by district here
+      // put fresh unlocks out of sight when the rack was taller than a phone.
+      const owned = [...new Set<unknown>(raw.owned)].filter(
+        (key): key is string => typeof key === "string" && trails.some((t) => t.track === key),
+      );
       return { owned, equipped: owned.includes(raw.equipped) ? raw.equipped : null };
     }
   } catch {

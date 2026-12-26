@@ -15,12 +15,18 @@ page.setDefaultTimeout(9500);
 const c = await page.context().newCDPSession(page);
 const tour = (process.env.TRACKS || "tokyo,roof").split(",");
 const trail = process.env.TRAIL;
-const results = { tour, trail, errors: [], series: [] };
+const gear = process.env.GEAR;
+const results = { tour, trail, gear, errors: [], series: [] };
 page.on("pageerror", (e) => results.errors.push(String(e)));
 page.on("console", (m) => {
   if (m.type() === "error" || (m.type() === "warning" && !/CONTEXT_LOST/i.test(m.text())))
     results.errors.push(m.text().slice(0, 330));
 });
+if (gear) {
+  await page.addInitScript((id) => {
+    localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], equipped: id, active: {} }));
+  }, gear);
+}
 if (trail) {
   await page.addInitScript((id) => {
     localStorage.setItem("antcarts:trails", JSON.stringify({ owned: [id], equipped: id }));
@@ -73,6 +79,7 @@ async function enter(track) {
   await press("[data-track=" + track + "]");
   await press("[data-launch]");
   await ready("race", track);
+  if (gear) assert.equal(await page.evaluate(() => window.antcartsDebug().gear), gear);
   if (trail) assert.equal(await page.evaluate(() => window.antcartsDebug().trail.equipped), trail);
   await record("grid");
 }
@@ -122,6 +129,6 @@ try {
   }
   assert.deepEqual(results.errors, []);
 } finally {
-  await writeFile(output + "roundtrip.json", JSON.stringify(results, null, 2));
+  await writeFile(output + (process.env.MEM_LABEL ?? "roundtrip") + ".json", JSON.stringify(results, null, 2));
   await browser.close();
 }

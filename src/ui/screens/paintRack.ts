@@ -37,6 +37,15 @@ const motifs = {
     <path d="M44 36V66M27 51H61" stroke="#140e2e" stroke-width="3"/>
     <path d="M49 72 72 50V72Z" fill="var(--a)" stroke="#100924" stroke-width="3"/>
   </g>`,
+  ice: `<g transform="rotate(-14 40 46)">
+    <path fill="#ffd027" stroke="#130f37" stroke-width="3" d="M41 48 65 9Q74 5 74 13L50 50Q50 63 37 71Q22 77 21 66Q23 52 41 48Z"/>
+    <path stroke="#071a41" stroke-width="4" fill="var(--c)" d="M6 47 17 35 18 25 31 19 42 14 56 28 66 33 74 48Z"/>
+    <path fill="var(--a)" d="M12 44 21 36 21 27 42 17 51 30 44 28 39 39 33 30 27 43Z"/>
+    <path fill="var(--b)" d="M14 34 18 24 43 13 55 25 50 37 45 33 41 24 33 26 25 40 23 28Z"/>
+    <path d="M4 45H76L66 62 49 74H33L15 63Z" stroke="#110825" stroke-width="4" fill="var(--b)"/>
+    <path d="M12 50H70L66 56H16ZM37 55 33 67H40L46 55Z" fill="var(--a)"/>
+    <path d="M26 74H54V80H26Z" fill="#10132e"/>
+  </g>`,
 } satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);
@@ -51,7 +60,11 @@ export function paintRack(inv: Inventory, refresh: () => void) {
     tag("h2", "paint-rack__label", "Circuit inks   /   " + total + " of " + districtPaint.length),
   );
   const strip = tag("div", "paint-rack__strip");
-  for (const p of districtPaint) {
+  // Keep the same earned-first order as the independent trail rack.
+  const newest = [...districtPaint].sort(
+    (a, b) => inv.ownedCosmetics.indexOf(b.id) - inv.ownedCosmetics.indexOf(a.id),
+  );
+  for (const p of newest) {
     const owned = inv.ownedCosmetics.includes(p.id),
       on = owned && inv.equippedCosmetic === p.id;
     const course = circuits.find((c) => c.id === p.track)!.name;

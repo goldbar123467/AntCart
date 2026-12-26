@@ -206,6 +206,14 @@ async function drive(track, driver, kart) {
     await go(w.exitRamp + 8, shots && name + "Surface");
     await go(w.end + 14, name + "Exit");
   }
+  if (track === "ice" && shots) {
+    await go(16, name+"Grid");
+    await go(87, name+"Slalom");
+    await go(206, name+"Sugar");
+    await go(347, name+"Chisel");
+    await go(585, name+"Climb");
+    await go(742, name+"Summit");
+  }
   if (track === "press" && shots) {
     await go(13, name + "Grid");
     await go(90, name + "Press");
@@ -248,8 +256,8 @@ async function drive(track, driver, kart) {
   await page.close();
 }
 try {
-  for (const track of (process.env.TRACKS ?? "tokyo,roof,metro,yuzu,onsen,press").split(",")) {
-    const [driver, kart] = { tokyo: [3, 1], roof: [2, 2], metro: [1, 4], yuzu: [3, 1], onsen: [2, 2], press: [3, 1] }[track];
+  for (const track of (process.env.TRACKS ?? "tokyo,roof,metro,yuzu,onsen,press,ice").split(",")) {
+    const [driver, kart] = { tokyo: [3, 1], roof: [2, 2], metro: [1, 4], yuzu: [3, 1], onsen: [2, 2], press: [3, 1], ice: [3,1] }[track];
     await drive(track, driver, Number(process.env.KART ?? kart));
   }
   assert.deepEqual(report.errors, []);

@@ -21,7 +21,8 @@ def build(root: Path, out: Path, key: str):
     harbor = key == "yuzu"
     bath = key == "onsen"
     press = key == "press"
-    open_tank = roof or harbor or bath or press
+    ice = key == "ice"
+    open_tank = roof or harbor or bath or press or ice
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -113,9 +114,11 @@ def build(root: Path, out: Path, key: str):
                 if climbing
                 else "Asphalt"
             )
+            if ice and not service and 45 <= (i - 0.5) / n * data["length"] <= 365:
+                surface = "Glaze"
             # Break the twist across the width of banked turns into four
             # smaller triangles per side to follow the physical lane plane.
-            sections = 1 if service else 12 if metro else 4 if harbor or bath or press else 1
+            sections = 1 if service else 12 if metro else 4 if harbor or bath or press or ice else 1
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
@@ -291,6 +294,15 @@ def build(root: Path, out: Path, key: str):
                     clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
                 if press and service:
                     clear = 0.06 < t < 0.92 if s < 0 else 0.17 < t < 0.80
+                if ice:
+                    # Leave a clean merge before fitting the chiselled rails.
+                    if service:
+                        clear = 0.08 < t < 0.92 if s < 0 else 0.28 < t < 0.76
+                    elif s < 0:
+                        clear = not (
+                            data["cutIn"] - 0.004 < t < data["cutIn"] + 0.031
+                            or data["cutOut"] - 0.030 < t < data["cutOut"] + 0.004
+                        )
                 clear = clear and not gap
                 edge = half * s
                 line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05), not gap)
@@ -313,6 +325,27 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if ice and service:
+                    # Broken blue facets with a ribbon of frozen red syrup.
+                    # All peaks face out of the drive corridor.
+                    shard = 0.4 + 1.3 * ((i + 2 * s) % 5) / 4
+                    crust = [
+                        (0.0, 0.05, "Girders"),
+                        (0.16, 0.24, "IceBlue"),
+                        (0.27, 0.63, "IceJam"),
+                        (0.36, 0.88, "IceMilk"),
+                        (0.52, 1.12, "IceBlue"),
+                        (0.68 + shard * 0.45, 1.12 + shard, "Girders"),
+                        (1.14 + shard * 0.4, 1.02 + shard, "IceMilk"),
+                        (1.30, -0.65, "Girders"),
+                        (0.0, -0.90, ""),
+                    ]
+                    for j, (a, b) in enumerate(itertools.pairwise(crust)):
+                        shade = "LitWhite" if j == 4 and i % 5 == 0 else a[2]
+                        line(shade, (s, j), at(edge + s * a[0], a[1]),
+                             at(edge + s * b[0], b[1]), clear)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
                 if press and service:
                     # Accordion pleats alternate between a mountain fold and
                     # a valley fold. Keep the crease outside the ride surface.
@@ -525,6 +558,45 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if ice:
+            # Opposing shaving wheels. Radial teeth point away from the
+            # 4.6 m trigger, with thick ink around their trailing edges.
+            front = right.cross(Vector((0, 1, 0)))
+            first = marker["id"].endswith("_0")
+            spin = 1 if first else -1
+            dye = "IceJam" if first else "IceBlue"
+
+            def blade(a, r, z, hoop=hoop, front=front, spin=spin):
+                return hoop(a * spin, r) + z * front
+
+            rim = [
+                (4.69, -0.50, "IceMilk"),
+                (4.69, 0.32, "Girders"),
+                (4.85, 0.46, dye),
+                (5.64, 0.46, "Girders"),
+                (5.81, 0.46, "IceMilk"),
+                (6.00, 0.28, "Girders"),
+                (6.00, -0.40, dye),
+                (4.69, -0.50, ""),
+            ]
+            for j in range(48):
+                a, b = j * math.tau / 48, (j + 1) * math.tau / 48
+                for k, ((r0, z0, name), (r1, z1, _)) in enumerate(itertools.pairwise(rim)):
+                    if k == 2 and j % 8 == 0:
+                        name = "Gold"
+                    strip(name, blade(a, r0, z0), blade(a, r1, z1),
+                          blade(b, r1, z1), blade(b, r0, z0))
+            for j in range(12):
+                a = j * math.tau / 12
+                tip = 7.97 if j % 3 == 0 else 7.25
+                strip("Girders", blade(a, 5.85, 0), blade(a + 0.29, tip, -0.18),
+                      blade(a + 0.43, tip, -0.18), blade(a + 0.39, 5.85, 0))
+                strip("IceMilk", blade(a + 0.04, 5.94, 0.16),
+                      blade(a + 0.30, tip - 0.16, 0),
+                      blade(a + 0.40, tip - 0.16, 0), blade(a + 0.36, 5.94, 0.16))
+                strip(dye, blade(a + 0.14, 5.95, 0.22), blade(a + 0.36, tip - 0.26, 0.13),
+                      blade(a + 0.39, tip - 0.26, 0.13), blade(a + 0.36, 5.95, 0.22))
+            continue
         if press:
             # Hollow CMYK web spools. The two flanges and a set of offset
             # registration crosses clear the 4.6 m physical scoring volume.
@@ -691,6 +763,10 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "Glaze": "5bbbdd",
+        "IceMilk": "fff5c9",
+        "IceJam": "f2256b",
+        "IceBlue": "28d6ff",
         "PressPink": "ff0980",
         "PressBlue": "009ee8",
         "Stock": "fff1b9",
@@ -764,7 +840,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

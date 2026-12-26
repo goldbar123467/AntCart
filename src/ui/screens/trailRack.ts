@@ -21,7 +21,10 @@ export function trailRack() {
   const rack = tag("div", "trail-rack");
   sheet.appendChild(rack);
   const { owned, equipped } = loadTrails();
-  const rows = trails.map((t) => {
+  // Most recent unlock is first, so fitting it never takes a second
+  // page. Switching the current effect doesn't reshuffle the shelf.
+  const newest = [...trails].sort((a, b) => owned.indexOf(b.track) - owned.indexOf(a.track));
+  const rows = newest.map((t) => {
     const unlocked = owned.includes(t.track);
     const course = circuits.find((c) => c.id === t.track)!.name;
     const button = tag("button", "trail-tag");

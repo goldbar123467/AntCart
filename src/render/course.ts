@@ -7,11 +7,43 @@ const requested =
     ? (globalThis as { process?: { env?: { ANTCARTS_TRACK?: string } } }).process?.env?.ANTCARTS_TRACK
     : new URLSearchParams(window.location.search).get("track");
 export const trackId =
-  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press"
+  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press" || requested === "ice"
     ? requested
     : "tokyo";
-export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24 }[trackId],
+export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24, ice: 26 }[trackId],
   divisions = 512;
+// Broken ice-saw teeth. The first slalom runs up the spine. The east
+// hairpin feeds a left-hand cut along a shaved edge below the summit.
+const ice = [
+  [-93, 0],
+  [-39, 0],
+  [9, -24],
+  [51, -20],
+  [95, 13],
+  [141, 16],
+  [177, -24],
+  [207, -70],
+  [249, -98],
+  [260, -148],
+  [225, -184],
+  [177, -181],
+  [141, -157],
+  [96, -159],
+  [67, -198],
+  [64, -249],
+  [28, -286],
+  [-32, -294],
+  [-96, -282],
+  [-169, -303],
+  [-231, -285],
+  [-256, -230],
+  [-231, -178],
+  [-180, -146],
+  [-168, -102],
+  [-188, -57],
+  [-172, -16],
+  [-130, 0],
+];
 // Trace a folded speech balloon. The long flat feed runs under the print
 // heads, then a dog-ear climbs over the inside of the eastern return.
 const press = [
@@ -191,7 +223,7 @@ class Circuit extends THREE.CatmullRomCurve3 {
   }
 }
 export const curve = new Circuit(
-  { roof, metro, tokyo, yuzu, onsen, press }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  { roof, metro, tokyo, yuzu, onsen, press, ice }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
 );
@@ -203,6 +235,7 @@ const bridge = at(12);
 // Entry and exit use control-point indices. The handles are world-space
 // XZ coordinates, and the rise is in meters relative to the road mouths.
 const fork = {
+  ice: { entry: 7.4, exit: 11.51, a: [266, -130], b: [204, -177], rise: 12 },
   press: { entry: 5.48, exit: 9.23, a: [233, -37], b: [218, -76], rise: 14 },
   tokyo: { entry: 13, exit: 18.72, a: [-15, -114], b: [-99, -74], rise: 5 },
   roof: { entry: 7, exit: 14, a: [39, -113], b: [-54, -179], rise: 10 },
@@ -218,6 +251,7 @@ const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t
 // and trigger distances are local lap metres. All heights are absolute world Y.
 const snap = (metres: number) => (Math.round((metres * divisions) / total) * total) / divisions;
 const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
+  ice: [789, 817, 938, 1004, 1089, 1249, -3, 36, 16],
   press: [764, 792, 915, 981, 1080, 1269, 2, 26, 15],
   onsen: [1026, 1053, 1174, 1241, 134, 318, 1, 26, 12],
   yuzu: [414, 439, 560, 629, 1080, 1260, 0, 15, 13],
@@ -226,7 +260,7 @@ const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
   metro: [1082, 1110, 1236, 1320, 266, 466, 4, 4.5, 6],
 }[trackId];
 export const flight = { ramp: snap(ramp), start: snap(start), end: snap(end) };
-export const water = { start: snap(entry), end: snap(exit), surface, exitRamp: snap(exit - 19) };
+export const water = { start: snap(entry), end: snap(exit), surface, exitRamp: snap(exit - (trackId === "ice" ? 28 : 19)) };
 export const highLanding = { lane: 6.5, halfWidth: 4, end: snap(merge) };
 export const upperOffset = (d: number) =>
   5.2 *
@@ -288,6 +322,19 @@ export function jumpAt(t: number) {
 }
 function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "ice") {
+    const d = t * total;
+    return (
+      16 * step(d, 47, 252) -
+      10 * step(d, 257, 360) +
+      12 * step(d, 418, 553) +
+      12 * step(d, 616, 766) -
+      14 * step(d, 821, 929) -
+      19 * step(d, 955, 1080) +
+      9 * step(d, 1277, 1360) -
+      6 * step(d, 1371, 1454)
+    );
+  }
   if (trackId === "press") {
     const d = t * total;
     return (
@@ -350,6 +397,19 @@ export function bank(t: number) {
 }
 function baseBank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "ice")
+    return THREE.MathUtils.degToRad(
+      14 * sweep(t, 0.24, 0.97, 1.09, 1.8) -
+      18 * sweep(t, 1.41, 2.23, 2.9, 3.77) +
+      21 * sweep(t, 3.26, 4.23, 5.02, 5.97) -
+      12 * sweep(t, 5.68, 6.54, 6.71, 7.27) +
+      23 * sweep(t, 8.05, 8.97, 10.07, 10.86) -
+      19 * sweep(t, 11.83, 12.81, 14.05, 15.01) +
+      12 * sweep(t, 14.57, 15.26, 15.63, 16.21) +
+      13 * sweep(t, 18.81, 19.60, 19.73, 20.49) -
+      15 * sweep(t, 23.11, 23.69, 23.93, 24.63) +
+      19 * sweep(t, 24.42, 25.15, 25.93, 26.95),
+    );
   if (trackId === "press")
     return THREE.MathUtils.degToRad(
       21 * sweep(t, 5.65, 6.64, 7.83, 9.01) -
@@ -438,6 +498,10 @@ const service = new THREE.CubicBezierCurve3(
 );
 export const cutLength = service.getLength();
 export function shortcutHeight(u: number) {
+  if (trackId === "ice") {
+    // Leave both mouths level until the two ribbons have peeled apart.
+    return 6 + fork.rise * step(u, 0.21, 0.79);
+  }
   // Level seams leave room for a clean merge at both ends of the dog-ear.
   if (trackId === "press") {
     // Broader shoulders keep the chase camera below the horizon on ascent.
@@ -468,6 +532,7 @@ export function shortcutPoint(u: number, out?: THREE.Vector3) {
   return service.getPointAt(u, out).setY(shortcutHeight(u));
 }
 export function padDistances(length: number) {
+  if (trackId === "ice") return [462, 631, 765, 1037, 1337, 1438];
   if (trackId === "press") return [277, 412, 603, 742, 1031, 1379];
   if (trackId === "onsen") return [94, 432, 602, 844, 1005, 1326];
   if (trackId === "yuzu") return [182, 397, 750, 1002, 1312];
@@ -476,6 +541,7 @@ export function padDistances(length: number) {
   return [0.113, 0.24, 0.477, 0.816].map((t) => t * length);
 }
 export const padLanes = {
+  ice: [-2.8, 4.1, 0, -2.4, 3.5, -2.1],
   press: [2.4, -2.8, 4.2, 0, 3.8, -2.4],
   onsen: [-2.6, 3, -2.5, 4.5, 0, -3],
   yuzu: [2.8, 0, -4.5, 4.5, -2],
@@ -484,6 +550,16 @@ export const padLanes = {
   roof: [-4, 4, 0, -3],
 }[trackId];
 export function hazards(length: number) {
+  if (trackId === "ice")
+    return [
+      [428, 4.5],
+      [510, -4.9],
+      [684, 4.6],
+      [686, 6.4],
+      [731, -5.8],
+      [1059, 5.4],
+      [1374, -4.8],
+    ].map(([distance, lane]) => ({ distance, lane }));
   if (trackId === "press")
     return [
       [367, 3.9],
@@ -548,6 +624,8 @@ export function hazards(length: number) {
 }
 
 export const itemRows = {
+  // Keep the first three apexes clear of opening item strikes.
+  ice: [272, 404, 538, 653, 743, 1017, 1304, 1410].map((d) => d / total),
   press: [263, 445, 534, 700, 1061, 1330, 1463].map((d) => d / total),
   onsen: [58, 362, 476, 648, 804, 974, 1260].map((d) => d / total),
   yuzu: [84, 219, 359, 815, 968, 1288].map((d) => d / total),

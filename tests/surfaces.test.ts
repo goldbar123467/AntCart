@@ -8,10 +8,11 @@ import {
   highApproach,
   moveOnSurface,
   landingBounds,
+  mergeRivalLane,
   upperHeight,
 } from "../src/game/simulation/surfaces";
 
-describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press"])("%s surface data", (name) => {
+describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice"])("%s surface data", (name) => {
   const data = JSON.parse(readFileSync("public/assets/maps/" + name + "/track_data.json", "utf8"));
   const plan = readSurfaces(data, name, data.length, data.width);
   const { flight: f, water: w, highLanding: h } = plan;
@@ -57,6 +58,23 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press"])("%s surface 
     }
     expect([s.flights, s.clean, s.landings, s.dips, s.exits, boosts]).toEqual([1, 1, 1, 1, 1, 1]);
     expect(s.mode).toBe("road");
+  });
+  it("lets an overtaking rival rejoin without snapping sideways off either deck", () => {
+    for (const upper of [true, false]) {
+      const s = newTraversal();
+      const dt = 1 / 60;
+      let lane = upper ? h.lane : 0;
+      const target = upper ? -5 : 7;
+      for (let d = h.end - 12; d < h.end + 52; d += 44.2 * dt) {
+        s.d = d;
+        s.upper = upper && d < h.end;
+        const { min, max } = landingBounds(s, plan, data.width / 2 - 1.08);
+        const next = Math.max(min, Math.min(max, mergeRivalLane(lane, target, dt)));
+        expect(Math.abs(next - lane)).toBeLessThanOrEqual(10 * dt + 1e-8);
+        lane = next;
+      }
+      expect(lane).toBeCloseTo(target);
+    }
   });
   it("rejects triggers on another branch, and low approaches clear the overhang", () => {
     const s = newTraversal();

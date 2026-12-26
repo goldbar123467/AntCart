@@ -53,6 +53,14 @@ export const tickets = {
     tip: "Print all three colors on the straight. Cut left into the folded gutter.",
     color: "#ff287e",
   },
+  ice: {
+    length: 1484,
+    start: "M38 66",
+    road: "C52 69 52 62 62 62C70 62 70 71 79 70C90 70 90 56 101 50Q112 40 100 32Q94 28 86 34C77 41 69 34 68 24Q67 5 42 11Q35 13 27 9C9 4 0 22 13 34Q28 40 20 53Q15 68 38 66Z",
+    lane: "M98 49Q105 38 87 35",
+    tip: "Slide twice on the opening ice. Stay left to take the chisel cut.",
+    color: "#ff1961",
+  },
 } as const satisfies Record<
   Track,
   {

@@ -30,6 +30,10 @@ export class TrailRun {
     if (this.track === "press" && mask === 7) this.ready = true;
   }
 
+  serve() {
+    if (this.track === "ice") this.ready = true;
+  }
+
   goldGate(hitsThisDive: number) {
     if (this.track === "onsen" && hitsThisDive === 3) this.ready = true;
   }
