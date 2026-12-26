@@ -22,7 +22,12 @@ function gap(s: StoryState) {
 const role = (name: string) => `<div class="fm-role">${name}</div>`;
 const buildLabel = ({ driver, kart }: Build) => `${drivers[driver].name} · ${chassis[kart].name}`;
 
-export function briefing(s: StoryState, error = ""): Frame {
+export interface FinishIssue {
+  action: "race" | "save" | "reload";
+  text: string;
+}
+
+export function briefing(s: StoryState, issue?: FinishIssue): Frame {
   const { run, active } = s;
   const { route, number, cup } = episode(run);
   const air = broadcast(route.id, drivers[run.driver].name);
@@ -31,22 +36,25 @@ export function briefing(s: StoryState, error = ""): Frame {
   const kit = active?.loadout ?? loadout(s.workshop);
   const setting = kit.ability ? `${kit.ability} ${kit.rank}` : "No ability";
   const badge = s.stamps.includes(route.id) ? "Stamped" : "Optional stamp";
-  const prefix = active ? "Race on hold" : !number ? "Cancellation slip · Seat 08" : `Grid call · ${run.mode}`;
+  const prefix = issue ? { race: "Time out", save: "Finish on hold", reload: "Tape changed" }[issue.action]
+    : active ? "Race on hold" : !number ? "Cancellation slip · Seat 08" : `Grid call · ${run.mode}`;
+  const next = issue ? { race: "Race again", save: "Retry save", reload: "Load latest" }[issue.action]
+    : active ? "Restart race" : !number ? "Race Tokyo" : "Start race";
   const details = active
     ? "Your grid and fitted parts are saved. Restart this race or release the grid to change your setup."
     : air.scene;
   return {
     preview: { item: "cassette" },
-    picture: channel(run.id, number) + preview + signal(air.voice, air.line),
+    picture: channel(run.id, number) + preview + signal(air.voice, air.line, "", s.scratches),
     paper: `${role(prefix)}
       <h1>${route.name}</h1>
       <div class="fm-cut">${gap(s)}${run.finishes.length ? " · " + cut(cup.id) : ""}</div>
-      <p>${details}</p>
+      ${issue ? '<p class="fm-hold" role="alert"></p>' : `<p>${details}</p>`}
       <div class="fm-goal">${ticketMap(route.id)}<div><small>${badge}</small>${goal.goal}</div></div>
       <div class="fm-loadout">${buildLabel(run)} · ${setting}</div>`,
     controls: `${key("tapes", "Tape log")}${run.finishes.length ? key("scores", "Standings") : ""}
-      ${active ? (!error ? key("abandon", "Refit") : "") : editable ? key("build", "Change ride") : ""}
-      ${go("race", error ? "Retry" : active ? "Restart race" : !number ? "Race Tokyo" : "Start race")}`,
+      ${active ? (!issue || issue.action === "race" ? key("abandon", "Refit") : "") : editable ? key("build", "Change ride") : ""}
+      ${go("race", next)}`,
   };
 }
 
@@ -75,7 +83,7 @@ export function results(s: StoryState): Frame {
   return {
     picture: `${channel(run.id, number)}
       <div class="fm-place">${ordinal(r.place)}<small>${lapClock(r.time)} · ${route.name}</small></div>
-      ${signal("Mica", quote, ` · ${ordinal(r.mica)}${won ? " · +1 scratch" : ""}`)}`,
+      ${signal("Mica", quote, ` · ${ordinal(r.mica)}${won ? " · +1 scratch" : ""}`, s.scratches)}`,
     paper: `${role(status)}
       <h1>${ordinal(r.rank)} in cup</h1>
       <div class="fm-cut">${points} ${points === 1 ? "pt" : "pts"} · +${r.rows[r.rank - 1].gained} this race</div>
@@ -139,7 +147,7 @@ export function tapeLog(s: StoryState, track: number): Frame {
       "", unlocked ? `aria-pressed="${track === i}"` : "disabled");
   }).join("");
   return {
-    picture: channel(cup.id, track) + `<p class="fm-story">${air.scene}</p>` + signal(air.voice, air.line),
+    picture: channel(cup.id, track) + `<p class="fm-story">${air.scene}</p>` + signal(air.voice, air.line, "", s.scratches),
     paper: `${role(s.stamps.length + " / 9 stamps · " + s.scratches + " scratches")}
       <h2>Tape log</h2><div class="fm-list">${trackList}</div>`,
     controls: key("home", "Back to tape") + (s.champion && !s.active ? key("replays", "Rematch") : "") + go("air", "Replay scene"),
@@ -153,7 +161,7 @@ export function recording(s: StoryState, track: number): Frame {
   const stamped = s.stamps.includes(route.id);
   return {
     preview: { item: "cassette" },
-    picture: channel(cups[Math.floor(track / 3)].id, track) + preview + signal(air.voice, air.line),
+    picture: channel(cups[Math.floor(track / 3)].id, track) + preview + signal(air.voice, air.line, "", s.scratches),
     paper: `${role("Tape log · Playback")}
       <h1>${route.name}</h1>
       <p>${air.scene}</p>

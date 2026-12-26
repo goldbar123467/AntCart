@@ -11,11 +11,14 @@ export function cupSlate(clock: Element, brief: ReturnType<typeof cupBrief>) {
   card.className = "cup-slate";
   card.style.setProperty("--district", tickets[district].color);
   const name = circuits.find((c) => c.id === district)!.name;
+  const marker = '<span style="color:#ffbc25">◆ Mica</span>';
+  const leads = brief.goal && rival?.name === "Mica";
   const stakes = rival
-    ? "You " + bank + " &nbsp; / &nbsp; " + rival.name + " " + rival.points + " pts"
+    ? "You " + bank + " &nbsp; / &nbsp; " + (leads ? marker : rival.name) + " " + rival.points + " pts"
     : brief.goal ?? "Top 3 wins gear &nbsp; / &nbsp; 1st wins gold";
+  const tracker = brief.goal && !leads ? " &nbsp; " + marker : "";
   card.innerHTML = `<div><small>${series} &nbsp; ${round} / ${rounds}</small>
-    <strong>${name}</strong><b>${stakes}</b></div>`;
+    <strong>${name}</strong><b>${stakes}${tracker}</b></div>`;
   card.hidden = true;
   clock.before(card);
   card.prepend(clock);

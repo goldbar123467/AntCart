@@ -113,6 +113,10 @@ const mica = `
   </g>
   <path fill="#ffca25" d="M25 73 34 80 24 78ZM51 98 64 100 64 106 49 105Z"/>`;
 
-export function portrait(voice: string) {
-  return `<svg viewBox="0 0 120 120" aria-hidden="true">${voice === "Mica" ? mica : tick}</svg>`;
+export function portrait(voice: string, scratches = 0) {
+  // Nine spaces around the receiver. Keep the full count in the tape log.
+  const cuts = voice === "Mica" ? Array.from({ length: Math.min(9, scratches) }, (_, i) =>
+    `<path transform="rotate(${i * 40 - 60} 95 72)" stroke="#150924" stroke-width="4" d="M95 51v11"/>`
+  ).join("") : "";
+  return `<svg viewBox="0 0 120 120" aria-hidden="true">${voice === "Mica" ? mica + cuts : tick}</svg>`;
 }

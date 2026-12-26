@@ -49,8 +49,8 @@ export function channel(id: CupId, n: number) {
   const title = cups.find((c) => c.id === id)!.name;
   return `<div class="fm-channel">${gearArt(id)}<span>${title}<small>Race ${n + 1} / 9 ${trackStrip(n)}</small></span></div>`;
 }
-export function signal(voice: string, line: string, extra = "") {
-  return `<div class="fm-signal">${portrait(voice)}<div><b>${voice}${extra}</b>“${line}”</div></div>`;
+export function signal(voice: string, line: string, extra = "", scratches = 0) {
+  return `<div class="fm-signal">${portrait(voice, scratches)}<div><b>${voice}${extra}</b>“${line}”</div></div>`;
 }
 
 export function cut(id: CupId) {

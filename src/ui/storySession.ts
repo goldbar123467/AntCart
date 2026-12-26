@@ -1,4 +1,5 @@
-import { commitStory, peekStory, readStory, storyKey } from "../game/campaign/save";
+import { commitStory, peekStory, readStory, StaleTape, storyKey } from "../game/campaign/save";
+import type { FinishIssue } from "./campaign/broadcast";
 import {
   newStory, settleStory, startStoryRace, storyAction, storyProgress, storyURL,
   type StoryFinish, type StoryState,
@@ -20,6 +21,7 @@ export function storySession(
   let state: StoryState;
   let deck: Deck | undefined;
   let pending: StoryFinish | undefined;
+  let issue: FinishIssue | undefined;
   let busy = false;
 
   function refreshLabel() {
@@ -44,9 +46,10 @@ export function storySession(
     deck = createCampaign({
       onReturn, kit,
       async onRace() {
+        if (issue?.action === "reload") return location.reload();
         if (pending) {
-          await saveFinish();
-          deck!.update(state, "result");
+          await tryFinish();
+          deck!.update(state, issue);
           return;
         }
         state = await commitStory(state, startStoryRace);
@@ -66,26 +69,33 @@ export function storySession(
     return deck;
   }
 
+  async function tryFinish() {
+    try {
+      await saveFinish();
+      issue = undefined;
+    } catch (e) {
+      issue = e instanceof StaleTape
+        ? { action: "reload", text: "Another tab changed this tape. Load its latest grid and prizes." }
+        : { action: "save", text: message(e) + " Stay here to keep this finish." };
+    }
+  }
+
   async function show(racing?: StoryState, finish?: StoryFinish) {
     if (busy) return;
     busy = true;
     try {
-      let error: string | undefined;
+      issue = undefined;
       state = racing ?? readStory() ?? newStory(build);
       pending = undefined;
       if (finish?.time) {
         pending = finish;
-        try {
-          await saveFinish();
-        } catch (e) {
-          error = message(e);
-        }
+        await tryFinish();
       } else if (finish) {
-        error = "Time's up. No prize this time. Your grid and parts are ready for a retry.";
+        issue = { action: "race", text: "Time’s up. No prize this time. Retry on the same grid or refit your kart." };
       }
       const ui = await mount();
       screens.goto("story");
-      ui.update(state, state.last ? "result" : "brief", error);
+      ui.update(state, issue);
     } catch (e) {
       // This path also works when the lazy UI bundle cannot be fetched.
       window.alert(message(e));

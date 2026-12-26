@@ -372,6 +372,11 @@
 .fm-paper p {
   margin: 0.75em 0;
 }
+.fm-paper .fm-hold {
+  border-left: 4px solid var(--berry);
+  padding-left: 0.5em;
+  color: var(--berry);
+}
 .fm-goal {
   display: flex;
   align-items: center;

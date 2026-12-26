@@ -1,6 +1,7 @@
 import { isStory, type StoryState } from "./state";
 
 export const storyKey = "antcarts:story1";
+export class StaleTape extends Error {}
 const damaged = "This tape is unreadable or from a newer version. Your save has been left intact.";
 const blocked = "Can't read this tape. Allow site storage and try again.";
 
@@ -32,7 +33,7 @@ export async function commitStory(expected: StoryState, change: (s: StoryState) 
   const save = () => {
     const current = readStory();
     if (current ? JSON.stringify(current) !== JSON.stringify(expected) : expected.revision !== 0)
-      throw new Error("Tape advanced in another tab. Return to the menu and continue from the latest save.");
+      throw new StaleTape("Tape advanced in another tab. Return to the menu and continue from the latest save.");
     const before = current ?? expected;
     const after = change(before);
     if (after === before) return before;

@@ -168,10 +168,11 @@ const story = query.has("story") ? currentStory(new URL(location.href), peekStor
 // fall through to a normal race, cup settlement or personal-best attempt.
 const deckOnly = query.has("story") && !story;
 const storyKit = story?.active.loadout;
+const micaIndex = rivals.indexOf("Mica");
 const storyGoal = story && {
-  pirate: "Finish all three to earn your licence",
-  fold: "Top 3 overall to reach Ripjaw",
-  rip: "Win the cup to take the airwaves",
+  pirate: "Finish all three",
+  fold: "Top 3 overall",
+  rip: "Win the cup",
 }[story.run.id];
 // A direct visit (including a return from a championship) only needs the
 // workshop. In-race garage visits can still reuse their current district.
@@ -2010,6 +2011,8 @@ function rivalSpeed(i: number) {
 function makeAiRacers(): AiRacer[] {
   return [0x32d774, 0xffc522, 0x297cff, 0xad4aff, 0x00e5ff, 0xff7821, 0xff54a1].map((color, i) => {
     const group = createRacer(kit, color, entries[i].driver, entries[i].kart);
+    // Keep Mica recognizable across random vehicle pairings and all three cups.
+    if (story && i === micaIndex) equipRacer(group, null, ["#6634ff", "#17eff8", "#ffbc25"]);
     const distance = startOffset(i);
     const laneOffset = gridLane(i);
     const pose = lanePose(distance, laneOffset);
@@ -2311,6 +2314,20 @@ function updateMiniMap(): void {
     ctx.fillStyle = "#ff4c96";
     ctx.beginPath();
     ctx.arc(p.x, p.y, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (story && aiRacers[micaIndex]) {
+    const p = mapToMini(aiRacers[micaIndex].group.position);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 7);
+    ctx.lineTo(p.x + 7, p.y);
+    ctx.lineTo(p.x, p.y + 7);
+    ctx.lineTo(p.x - 7, p.y);
+    ctx.closePath();
+    ctx.strokeStyle = "#180e38";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffbc25";
     ctx.fill();
   }
   if (ghost?.active) {

@@ -5,7 +5,7 @@ import { circuits, chassis, drivers, type Build } from "../../game/simulation/ro
 import { courses } from "../../game/simulation/grandPrix";
 import { tapeIcon } from "../screens/stamps";
 import { art, key, episode, type Frame } from "./deck";
-import { briefing, buildPicker, results, standings, credits, tapeLog, recording, rematches } from "./broadcast";
+import { briefing, buildPicker, results, standings, credits, tapeLog, recording, rematches, type FinishIssue } from "./broadcast";
 import { tabs, bench, archive, catalogue, enamel, parcels, type Equipment, type Tab } from "./counter";
 import { print } from "./print";
 import { mountStoryPreview } from "../../render/storyPreview";
@@ -40,7 +40,7 @@ export function createCampaign({ kit, onRace, onReturn, onAction }: DeckOptions)
   let track = 0;
   let receipt: ParcelReceipt;
   let paint = paints[0];
-  let error = "";
+  let error: FinishIssue | undefined;
   let pending = false;
   let dispose: (() => void) | undefined;
   const paperObserver = new ResizeObserver(hint);
@@ -111,8 +111,8 @@ export function createCampaign({ kit, onRace, onReturn, onAction }: DeckOptions)
       <footer>${f.controls}</footer>
     </div>`;
     const paper = el.querySelector<HTMLElement>(".fm-paper")!;
-    const issue = el.querySelector<HTMLElement>(".fm-error")!;
-    issue.textContent = page === "home" ? error : "";
+    const issue = el.querySelector<HTMLElement>(".fm-hold");
+    if (issue && error) issue.textContent = error.text;
     paper.scrollTop = scroll;
     paper.addEventListener("scroll", hint, { passive: true });
     paperObserver.observe(paper);
@@ -138,7 +138,7 @@ export function createCampaign({ kit, onRace, onReturn, onAction }: DeckOptions)
     if (preferred && paper.contains(preferred)) preferred.scrollIntoView({ block: "nearest" });
   }
 
-  function update(s: StoryState, _view?: "brief" | "result", message = "") {
+  function update(s: StoryState, message?: FinishIssue) {
     state = s;
     page = "home";
     error = message;
