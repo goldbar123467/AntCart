@@ -46,7 +46,7 @@ Road markings are functional. Cyan question marks give items. Yellow C marks pay
 
 ## Above and below
 
-The wings unfold automatically in a quarter second. Fly through the first steam ring just left of center. Bank right, pull up briefly, then let go of pitch and steering while keeping W held. The right-hand landing sits 5.2 m higher. A level touchdown gives 0.62 s of turbo on the regular deck or 1.65 s on the upper deck. A hard landing costs 14% of your speed.
+The wings unfold automatically in a quarter second. Fly through the first steam ring just left of center. Sweep the joystick up and right. The flight display points toward the high deck. Ease off when you see **Level out**. On keyboard use D and the up arrow, then release both while holding W. The right-hand landing sits 5.2 m higher. A level touchdown gives 0.62 s of turbo on the regular deck or 1.65 s on the upper deck. A hard landing costs 14% of your speed.
 
 In water the propeller takes over. Start a drift earlier, use a longer hop to clear trouble, then aim for the exit ramp. It kicks you through the waterline automatically. The depth dial measures the distance from the kart to the surface.
 
@@ -59,6 +59,22 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 - **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.
 
 Swipe the circuit tickets or use the arrows beside them. Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz** and Koi Kiln awards **Koi Flash**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
+
+## Wingtip and hydro trails
+
+Meet a goal in Grand Prix or Time Trial and finish the three laps in the same run. **Banked** means the move counted. Open **Pit Shop → Trails** after the finish to fit the reward. Tap the fitted design again to remove it. Any trail works with any paint and kart.
+
+| Circuit | Move | Trail |
+| --- | --- | --- |
+| Midnight Tokyo | Release two charged drifts. | **Bone Rush** streams neon fish skeletons. |
+| Neon Rooftop | Make one clean landing on the upper deck. | **Beat Skip** trails vinyl records and equalizer bars. |
+| Metro Driftway | Release a charged drift underwater. | **Rail Punch** spits out punched tickets. |
+| Yuzu Breakwater | Tap Trick early in a glide and land level. | **Peel Out** curls citrus peel around spinning wedges. |
+| Koi Kiln Springs | Catch all three gold fins in a single dive. | **Koi Thread** unfurls a pair of carp windsocks. |
+
+Keep using the same browser profile and local address for saved gear. When you run the ZIP again, close any earlier launcher first so the port stays the same.
+
+## Racers and items
 
 Vex is balanced, Bruiser trades speed for weight, Phantom leads on top speed and Rebel turns hardest. Drag the lift to inspect the rig. Bigger weight bars mean stronger contact, with no direct speed bonus. Choose Razor GT for balance, Tape Deck 90 for drift, Flint Trike for speed, Clip Rail for acceleration or Staple Jaw for contact.
 
@@ -134,6 +150,7 @@ $env:ANTCARTS_URL='http://127.0.0.1:4175/'
 node scripts/surface-frames.mjs
 node scripts/device-qa.mjs after
 node scripts/trial-qa.mjs
+node scripts/trail-qa.mjs
 node scripts/touch-qa.mjs
 node scripts/route-memory.mjs
 Remove-Item Env:ANTCARTS_URL

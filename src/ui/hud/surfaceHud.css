@@ -82,3 +82,33 @@ body.no-hud .flight-dial,
     font-size: 0.53em;
   }
 }
+body[data-surface="trail"] .flight-dial {
+  --hue: #ffce32;
+}
+body[data-surface="trail"] .flight-dial small {
+  font-size: max(10px, 0.53em);
+  letter-spacing: 0.055em;
+}
+@media (max-width: 720px) {
+  html.touch-drive body .flight-dial {
+    left: 47.8%;
+  }
+  body[data-surface="trail"] .flight-dial {
+    min-width: 0;
+    width: 29vw;
+    padding-inline: 0.38em;
+  }
+  body[data-surface="trail"] .flight-dial small {
+    white-space: normal;
+    text-wrap: balance;
+  }
+}
+@media (max-width: 635px) {
+  body[data-surface="trail"] .flight-dial svg {
+    display: none;
+  }
+}
+body[data-surface="glider"] .flight-dial small {
+  font-size: max(10px, 0.53em);
+  letter-spacing: 0.07em;
+}

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { FlightState } from "../game/simulation/flight";
 import { toonify } from "./toon";
+import { flightDesign, TrailArt } from "./flightTrails";
 
 // Colors and inverted hulls are baked as a single vertex-color stream per
 // movable panel. Share immutable geometry and toon materials across racers.
@@ -103,6 +104,7 @@ function bubbleGeometry() {
 
 const bubble = bubbleGeometry();
 interface FlightRig {
+  art?: TrailArt;
   wing: boolean;
   prop: boolean;
   pose?: () => void;
@@ -118,6 +120,27 @@ interface FlightRig {
   time: number;
 }
 const rigs = new WeakMap<THREE.Group, FlightRig>();
+
+/** The trail slot belongs to the racer, independent of paint and chassis. */
+export function setFlightTrail(racer: THREE.Group, trail: string | null) {
+  const rig = rigs.get(racer);
+  if (!rig) return;
+  const style = flightDesign(trail);
+  if (!style) {
+    if (rig.art) {
+      rig.art.mesh.removeFromParent();
+      rig.art.mesh.geometry.dispose();
+      rig.art = undefined;
+      rig.spray.visible = true;
+      rig.wind.mesh.visible = true;
+    }
+    return;
+  }
+  if (!rig.art) {
+    rig.art = new TrailArt(style);
+    racer.add(rig.art.mesh);
+  } else rig.art.style = style;
+}
 
 export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex: number): FlightRig {
   const cached = rigs.get(racer);
@@ -148,19 +171,26 @@ function wingPose(rig: FlightRig, state: FlightState, speed: number): void {
   const inner = 1 - THREE.MathUtils.smoothstep(state.wing, 0, 0.69);
   const outer = 1 - THREE.MathUtils.smoothstep(state.wing, 0.21, 1);
   const pressure = Math.min(1, Math.abs(speed) / 33) * THREE.MathUtils.smoothstep(state.wing, 0.64, 1);
-  rig.wind.mesh.visible = pressure > 0.04;
+  const art = rig.art;
+  rig.wind.mesh.visible = !art && pressure > 0.04;
+  if (art) art.begin(false, pressure, state.bank, state.pitch);
   // Retain one white and one cyan ribbon per distant tip at reduced tiers.
   const strips = rig.distantBubbles < bubbleCount && rig.distant?.() ? 2 : 3;
   rig.wind.mesh.geometry.setDrawRange(0, 2 * strips * segments * 6);
   let v = 0;
-  for (const wing of rig.wings) {
+  for (let w = 0; w < rig.wings.length; w++) {
+    const wing = rig.wings[w];
     const sign = wing.side;
     wing.inner.rotation.set(0, -sign * 1.347 * inner, sign * 0.369 * inner, "YXZ");
     wing.outer.rotation.set(0, sign * 2.934 * outer, -sign * 0.294 * outer, "YXZ");
-    if (!rig.wind.mesh.visible) continue;
+    if (pressure <= 0.04) continue;
     const tip = wing.tip.copy(wing.socket)
       .applyQuaternion(wing.outer.quaternion).add(wing.outer.position)
       .applyQuaternion(wing.inner.quaternion).add(wing.inner.position);
+    if (art) {
+      art.paint(rig.time, sign, tip.x, tip.y, tip.z);
+      continue;
+    }
     for (let j = 0; j < strips; j++) {
       const phase = rig.time * 17 + j * 2.1 + sign;
       const sweep = (2.33 - j * 0.54 + 0.23 * Math.sin(phase)) * pressure;
@@ -178,7 +208,8 @@ function wingPose(rig: FlightRig, state: FlightState, speed: number): void {
       }
     }
   }
-  rig.wind.points.needsUpdate = true;
+  if (art) art.finish();
+  else rig.wind.points.needsUpdate = true;
 }
 
 function hydroPose(rig: FlightRig, state: FlightState, dt: number, speed: number): void {
@@ -186,6 +217,15 @@ function hydroPose(rig: FlightRig, state: FlightState, dt: number, speed: number
   rig.fan.position.z = 1.505 - 0.413 * (1 - opening);
   rig.fan.rotation.z = (rig.fan.rotation.z + dt * (11 + Math.abs(speed) * 0.83)) % (Math.PI * 2);
   const pace = Math.min(Math.abs(speed) / 32, 1);
+  const art = rig.art;
+  rig.spray.visible = !art;
+  if (art) {
+    art.begin(true, opening * (0.4 + 0.6 * pace), state.bank, state.pitch);
+    for (let side = -1; side <= 1; side += 2)
+      art.paint(rig.time, side, 0.145 * side, 0.477, rig.fan.position.z + 0.12);
+    art.finish();
+    return;
+  }
   rig.spray.count = rig.distant?.() ? rig.distantBubbles : bubbleCount;
   for (let i = 0; i < rig.spray.count; ++i) {
     const age = (rig.time * (0.97 + 0.73 * pace) + i * 0.618) % 1;
@@ -204,6 +244,7 @@ export function animateFlightRig(racer: THREE.Group, state: FlightState, dt: num
   const rig = rigs.get(racer);
   if (!rig) return;
   rig.time += dt;
+  if (rig.art) rig.art.mesh.visible = false;
   if (!(state.wing || state.prop || rig.wing || rig.prop)) return;
   rig.wing = state.wing > 0;
   rig.prop = state.prop > 0;
@@ -226,6 +267,7 @@ export function animateFlightRig(racer: THREE.Group, state: FlightState, dt: num
 export function disposeFlightRig(racer: THREE.Group) {
   const rig = rigs.get(racer);
   if (!rig) return;
+  setFlightTrail(racer, null);
   rig.wind.mesh.geometry.dispose();
   rig.spray.dispose();
   rigs.delete(racer);

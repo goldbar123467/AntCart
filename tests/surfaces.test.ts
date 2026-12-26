@@ -5,12 +5,13 @@ import {
   readSurfaces,
   newTraversal,
   chooseSurface,
+  highApproach,
   moveOnSurface,
   landingBounds,
   upperHeight,
 } from "../src/game/simulation/surfaces";
 
-describe.each(["tokyo", "roof", "metro"])("%s surface data", (name) => {
+describe.each(["tokyo", "roof", "metro", "yuzu", "onsen"])("%s surface data", (name) => {
   const data = JSON.parse(readFileSync("public/assets/maps/" + name + "/track_data.json", "utf8"));
   const plan = readSurfaces(data, name, data.length, data.width);
   const { flight: f, water: w, highLanding: h } = plan;
@@ -30,6 +31,16 @@ describe.each(["tokyo", "roof", "metro"])("%s surface data", (name) => {
       }
     }
     expect(() => readSurfaces(data, name, data.length + 1, data.width)).toThrow();
+  });
+  it("directs the stick using the same edges and lift as the high deck", () => {
+    const right = h.lane + h.halfWidth;
+    const left = h.lane - h.halfWidth;
+    expect(highApproach(left - 0.01, 5, 1, h)).toBe("right");
+    expect(highApproach(right + 0.01, 5, 1, h)).toBe("left");
+    expect(highApproach(left, 1.1, 1, h)).toBe("climb");
+    expect(highApproach(left, 1.11, 1, h)).toBe("aligned");
+    expect(highApproach(right, 2.54, 0, h)).toBe("climb");
+    expect(highApproach(right, 2.55, 0, h)).toBe("aligned");
   });
   it("has one launch, clean touchdown, splash, exit impulse and emergence per lap", () => {
     const s = newTraversal();

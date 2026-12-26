@@ -527,3 +527,44 @@ body .ac-pause .ac-options-panel__toggles {
     grid-template-columns: 1fr !important;
   }
 }
+
+/* The airborne pad gains a pitch axis without a new interaction target. */
+.pitch-cues {
+  display: none;
+}
+body[data-surface="glider"] .pitch-cues {
+  display: grid;
+  place-items: center;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  font: var(--face);
+  font-size: clamp(12px, 3.3vh, 16px);
+  color: var(--ice);
+}
+.pitch-cues::before,
+.pitch-cues::after {
+  position: absolute;
+  padding: 0.04em 0.4em;
+  background: #130d31ec;
+  transform: skew(-8deg);
+}
+.pitch-cues::before {
+  content: "LIFT";
+  top: 3%;
+  border-top: 2px solid;
+}
+.pitch-cues::after {
+  content: "DIVE";
+  bottom: 3%;
+  border-bottom: 2px solid;
+}
+/* Leave room for the knob as the thumb approaches either stop. */
+.pad-origin .pitch-cues::before {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+.pad-origin .pitch-cues::after {
+  bottom: auto;
+  top: calc(100% + 4px);
+}

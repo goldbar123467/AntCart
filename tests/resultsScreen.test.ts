@@ -1,3 +1,4 @@
+import { trails } from "../src/game/economy/trails";
 import { districtPaint } from "../src/game/economy/districtPaint";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -163,6 +164,36 @@ describe("createResultsScreen", () => {
     }
   });
 
+  it("pairs a trail with its paint award, clears hints on unlock and resets both on retry", () => {
+    const restore = installFakeDocument();
+    try {
+      const screen = createResultsScreen({ onContinue: vi.fn(), onStore: vi.fn(), onRetry: vi.fn() });
+      const get = (cls: string) =>
+        findByClassName(screen as unknown as FakeEl, cls)[0] as FakeEl & { hidden: boolean };
+      const result = { time: 105, score: 1200, placement: 2, laps: 3 };
+      for (const trail of trails) {
+        const paintPrize = districtPaint.find((t) => t.track === trail.track)!.name;
+        screen.setResults({ ...result, trailGoal: trail.goal, paintPrize });
+        expect(get("dispatch-goal").textContent).toBe(trail.goal);
+        expect(get("dispatch-objective").hidden).toBe(false);
+        expect(get("dispatch-trail").hidden).toBe(true);
+        screen.setResults({ ...result, paintPrize, trailPrize: trail.name });
+        expect(get("dispatch-paint").textContent).toBe(paintPrize);
+        expect(get("dispatch-trail-name").textContent).toBe(trail.name);
+        expect(get("dispatch-trail").hidden).toBe(false);
+        expect(get("dispatch-objective").hidden).toBe(true);
+        screen.setResults({ ...result, trialTimes: [33, 34, 38], trailPrize: trail.name });
+        expect(get("dispatch-prize").hidden).toBe(true);
+        expect(get("dispatch-roll").dataset.trailPrize).toBe(trail.name);
+        screen.setResults(result);
+        expect(get("dispatch-roll").dataset.trailPrize).toBe("");
+        expect(get("dispatch-rewards").hidden).toBe(true);
+        expect(get("dispatch-goal").textContent).toBe("");
+      }
+    } finally {
+      restore();
+    }
+  });
   it("exposes the setResults method on the returned overlay", () => {
     const restore = installFakeDocument();
     const screen = createResultsScreen({

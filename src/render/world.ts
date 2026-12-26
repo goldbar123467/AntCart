@@ -1,4 +1,6 @@
 import { yuzuHarbor } from "./yuzuHarbor";
+import { noodleMarket } from "./alleyNoodles";
+import { skyPoster } from "./alleyMoths";
 import { kilnValley } from "./onsenValley";
 import { installDistrict, movingFleet } from "./alleyBatches";
 import { buildRoute } from "./alleyRoutes";
@@ -172,7 +174,11 @@ export async function createWorld(
     installLandmark(scene),
   ]);
   asset.updateMatrixWorld(true);
-  const signs = new Signs();
+  const signs = new Signs(trackId !== "roof");
+  if (trackId === "roof") {
+    // Share the station posters with the tank's glass-side buildings.
+    for (let i = 0; i < 12; i++) signs.signs.push(skyPoster(i % 6, i >= 6));
+  }
   const kit = new Map<string, { geometry: T.BufferGeometry; poses: T.Matrix4[] }>();
   function register(name: string, geometry: T.BufferGeometry) {
     kit.set(name, { geometry, poses: [] });
@@ -189,8 +195,8 @@ export async function createWorld(
       landmark(dt, seconds ?? 0, lap);
     };
   }
-  scene.background = new T.Color(0x292748);
-  scene.fog = new T.Fog(0x292748, 26, 196);
+  scene.background = new T.Color(0x362b61);
+  scene.fog = new T.Fog(0x362b61, 31, 214);
   const rand = mulberry32(2027);
   register("office", highRise(2));
   const heights: number[] = [];
@@ -204,6 +210,7 @@ export async function createWorld(
   const material = ink();
   relayStation(ground, signs);
   const vents: T.Vector3[] = [];
+  const kitchen = noodleMarket(ground, signs, vents);
   const alleys: T.Vector3[] = [];
   const service = Array.from({ length: 115 }, (_, i) => shortcutPoint(i / 114));
   // Signed separation from the two swept ribbons, including the hidden service lane.
@@ -226,6 +233,7 @@ export async function createWorld(
     // Bounding circle includes the entire raised apron and road-facing details.
     if (
       !empty(p, 16.65) ||
+      (Math.abs(p.x + 27) < 17 && Math.abs(p.z) < 40) ||
       Math.abs(p.x - railX) < 19.2 ||
       alleys.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 19.95)
     )
@@ -240,7 +248,10 @@ export async function createWorld(
       signs.add(signs.signs[6 + i], base, -8.62 + 0.405 * side, 15.5, 11.78, 3.15, 11.58, side * halfPi);
       signs.add(signs.halo, base, -8.62 + 0.44 * side, 15.5, 11.78, 9, 18, side * halfPi, neon[i]);
     }
-    signs.add(signs.tags[i % 2], base, 0, 4.4, 7.925, 11.25, 6);
+    if (kind === 1 || (kind === 2 && i % 2 === 0)) {
+      signs.add(kitchen, base, 0, 4.4, 7.925, 12.68, 6);
+      signs.add(signs.halo, base, 0, 4.29, 8.1, 19.41, 12.6, 0, 0xff5931);
+    } else signs.add(signs.tags[i % 2], base, 0, 4.4, 7.925, 11.25, 6);
     signs.add(signs.halo, base, 0, 8.9, 8.9, 14, 6, 0, 0xffb164);
     signs.add(signs.halo, base, 0, 0.026, 11, 19, 12, 0, neon[i], true);
     if (i % 2 === 0) place("Tank", local(base, 1.6, heights[i] + 2, 1));
@@ -344,7 +355,11 @@ export async function createWorld(
     for (let i = 0; i < points.length; i += 14) {
       const { p, yaw } = station(i, side, 14.65);
       const d = (i * routeLength()) / points.length;
-      if ((d > flight.ramp - 18 && d < flight.end + 9) || (d > water.start - 14 && d < water.end + 12)) {
+      if (
+        (d > 52 && d < 113) ||
+        (d > flight.ramp - 18 && d < flight.end + 9) ||
+        (d > water.start - 14 && d < water.end + 12)
+      ) {
         previous = undefined;
         continue;
       }

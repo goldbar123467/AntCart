@@ -1,3 +1,4 @@
+import { flightInk, mothTransit } from "./alleyMoths";
 import { kasumiLanterns } from "./alleyLanterns";
 import { installDistrict, movingFleet } from "./alleyBatches";
 import * as T from "three";
@@ -19,7 +20,7 @@ import {
   highLanding,
 } from "./course";
 import { Batch, ink, model, pose, highRise } from "./alleyGeometry";
-import { Signs, neon } from "./alleySigns";
+import { Signs } from "./alleySigns";
 import { mulberry32 } from "../game/random";
 
 const roof = trackId === "roof";
@@ -114,7 +115,8 @@ function fanGeometry() {
     b.append(
       blade,
       new T.Matrix4().makeRotationZ(a - 0.31).setPosition(-Math.sin(a) * 2.21, Math.cos(a) * 2.21, 0),
-      new T.Color(0x787d9f),
+      new T.Color(i % 3 === 2 ? 0x25eaf2 : 0x455aac),
+      true,
     );
   }
   b.append(
@@ -122,6 +124,12 @@ function fanGeometry() {
     new T.Matrix4().makeRotationX(Math.PI / 2),
     new T.Color(0x2f344c),
   );
+  b.append(new T.CircleGeometry(0.75, 12), pose(0, 0, 0.42), new T.Color(0xffb633), true);
+  for (let j = 0; j < 3; j++) {
+    const m = new T.Matrix4().makeRotationZ((j * 2 * Math.PI) / 3 + 0.21);
+    m.multiply(pose(0, 3.08, 0.21));
+    b.append(new T.BoxGeometry(1.36, 0.35, 0.13), m, new T.Color(0xffed9c), true);
+  }
   return b.finish();
 }
 
@@ -136,16 +144,22 @@ function chiller() {
     b.box(0x242341, -7, 1.6 + j * 0.47, 0, 0.27, 0.19, 7.2);
     b.box(0x3f3557, 7, 1.6 + j * 0.47, 0, 0.27, 0.19, 7.2);
   }
-  const ring = new T.TorusGeometry(4.08, 0.3, 6, 32);
-  b.append(ring, pose(-1.68, 6.16, 4.68), new T.Color(0x5b728c));
+  const ring = new T.TorusGeometry(4.08, 0.19, 4, 32);
+  b.append(ring, pose(-1.68, 6.16, 4.68), new T.Color(0x38efff), true);
   for (const r of [2.32, 3.15, 4.1])
-    b.append(new T.TorusGeometry(r, 0.052, 4, 26), pose(-1.68, 6.16, 5.4), new T.Color(0x8e9fb9));
+    b.append(new T.TorusGeometry(r, 0.052, 4, 26), pose(-1.68, 6.16, 5.4), new T.Color(0x252347));
   for (let i = 0; i < 4; i++)
     b.append(
       new T.BoxGeometry(0.09, 8.1, 0.12),
       new T.Matrix4().makeRotationZ((i * Math.PI) / 4).setPosition(-1.68, 6.16, 5.38),
-      new T.Color(0xb2afbe),
+      new T.Color(0x252347),
     );
+  for (const x of [-7, 7]) {
+    b.box(0x302855, x, 6.1, 4.1, 0.51, 11.6, 0.89);
+    b.box(0xffc555, x, 9.1, 4.59, 0.34, 3.05, 0.21, true);
+    b.box(0xff4869, x, 2.6, 4.59, 0.34, 2.34, 0.21, true);
+    b.box(0x36caff, x, 11.82, 0, 0.32, 0.21, 7.86, true);
+  }
   b.box(0x18dbf8, 4.48, 10.92, 4.77, 3.1, 0.19, 0.18, true);
   return b.finish();
 }
@@ -161,7 +175,7 @@ export function buildRoute(
   const b = new Batch(),
     mat = ink();
   const vents: T.Vector3[] = [];
-  const tint = roof ? 0x252850 : 0x16132a;
+  const tint = roof ? 0x243b78 : 0x16132a;
   scene.fog = new T.Fog(tint, roof ? 22 : 15, roof ? 266 : 158);
   scene.background = new T.Color(tint);
   const center = [...points, ...Array.from({ length: 97 }, (_, i) => shortcutPoint(i / 96))];
@@ -192,6 +206,7 @@ export function buildRoute(
   const cube = new T.BoxGeometry();
   let animate = (time: number, _race: number, _lap: number) => {};
   if (roof) {
+    const moths = mothTransit(scene);
     b.box(0x12112c, 0, -123, 0, 1180, 2, 1080);
     const city = Array.from({ length: 5 }, () => [] as T.Matrix4[]);
     for (let x = -450; x <= 395; x += 37)
@@ -258,10 +273,10 @@ export function buildRoute(
           h = tall ? 25 : 6;
         box(ad, 0x1a132b, 0, h / 2 + 2, 0, w + 0.85, h + 0.85, 1.55);
         signs.add(signs.signs[id + (tall ? 6 : 0)], ad, 0, h / 2 + 2, 0.8, w, h);
-        signs.add(signs.halo, ad, 0, h / 2 + 2, 0.85, w * 1.9, h * 1.68, 0, neon[id]);
+        signs.add(signs.halo, ad, 0, h / 2 + 2, 0.85, w * 1.9, h * 1.68, 0, flightInk[id]);
         for (const side of [-1, 1]) {
           box(ad, 0x242139, w * 0.39 * side, 1.42, 0, 0.69, 3, 0.84);
-          box(ad, neon[id], side * (w * 0.5 + 0.3), h / 2 + 2, 0.81, 0.16, h, 0.21, true);
+          box(ad, flightInk[id], side * (w * 0.5 + 0.3), h / 2 + 2, 0.81, 0.16, h, 0.21, true);
           box(ad, 0xff1259, w * 0.46 * side, h + 2.62, 0, 0.34, 0.62, 0.34, true);
         }
       }
@@ -270,6 +285,7 @@ export function buildRoute(
     const fall = rain(scene);
     animate = (time) => {
       fall(time);
+      moths(time);
       for (let i = 0; i < fans.length; i++)
         rotors.poses[i].makeRotationZ(time * 3.85 + i).premultiply(fans[i]);
     };

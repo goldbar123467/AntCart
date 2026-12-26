@@ -20,6 +20,9 @@ export interface ResultsData {
   tapeBest?: number;
   /** Set only for the race that first unlocks a circuit livery. */
   paintPrize?: string;
+  /** First trail unlock or remaining challenge for this circuit. */
+  trailPrize?: string;
+  trailGoal?: string;
 }
 
 export interface ResultsScreenOptions {

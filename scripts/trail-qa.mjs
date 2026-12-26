@@ -1,0 +1,245 @@
+// Fresh profile. Drive actual races via the floating stick, then equip each
+// earned trail and take it into the following district. The clock steps
+// between gestures, so these are progression checks, not frame benchmarks.
+import assert from "node:assert/strict";
+import { chromium } from "playwright";
+import { mkdir, writeFile } from "node:fs/promises";
+import { joystick } from "./joystick.mjs";
+
+const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
+const out = process.env.TRAILS_OUT ?? "test-results/trails/";
+const browser = await chromium.launch({
+  args: [
+    "--use-angle=d3d11",
+    "--enable-webgl",
+    "--enable-gpu",
+    "--disable-frame-rate-limit",
+    "--disable-gpu-vsync",
+  ],
+});
+const p = await browser.newPage({ viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+const report = { errors: [], races: [] };
+const awards = {
+  tokyo: "Bone Rush",
+  roof: "Beat Skip",
+  metro: "Rail Punch",
+  yuzu: "Peel Out",
+  onsen: "Koi Thread",
+};
+await mkdir(out, { recursive: true });
+p.on("pageerror", (e) => report.errors.push(String(e)));
+p.on("console", (m) => {
+  if (["warning", "error"].includes(m.type())) report.errors.push(m.text());
+});
+p.on("response", (r) => {
+  if (r.status() >= 400) report.errors.push(r.url());
+});
+await p.routeWebSocket(/^wss?:\/\/(?:localhost|127\.0\.0\.1):\d+\/\?token=/, (ws) => {
+  ws.onMessage(() => {});
+  ws.send(JSON.stringify({ type: "connected" }));
+});
+await p.addInitScript(() => {
+  const raf = requestAnimationFrame.bind(window);
+  let now = 0,
+    last = -1,
+    seed = 19;
+  Math.random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  window.stopAt = -5;
+  window.peak = 0;
+  window.requestAnimationFrame = (cb) =>
+    raf((t) => {
+      if (t !== last) {
+        const s = window.antcartsDebug?.();
+        if (s && s.phase === "race") window.peak = Math.max(window.peak, s.calls);
+        if (s && (s.distance >= window.stopAt || s.phase === "results")) window.frozen = true;
+        if (!window.frozen) now = (now || t) + 1000 / 12;
+        last = t;
+      }
+      cb(now);
+    });
+});
+const state = () => p.evaluate(() => window.antcartsDebug());
+const save = () => p.evaluate(() => JSON.parse(localStorage.getItem("antcarts:trails")));
+const snap = (label) => p.screenshot({ path: out + label + ".jpg", quality: 94 });
+async function go(meters) {
+  await p.evaluate((d) => {
+    window.stopAt = d;
+    window.frozen = false;
+  }, meters);
+  await p.waitForFunction(() => window.frozen, null, { timeout: 90000 });
+  return state();
+}
+
+async function drift(stick, at) {
+  const begin = await go(at);
+  await stick.drag(begin.lateral > 0 ? -62 : 62, 0, true);
+  const held = await go(at + 28);
+  await stick.release();
+  const s = await go(at + 33);
+  console.log("drift", at, held.surface, held.drift, s.trail);
+}
+
+const cdp = await p.context().newCDPSession(p);
+const finger = (type, dx = 0, dy = 0) =>
+  cdp.send("Input.dispatchTouchEvent", {
+    type: "touch" + type,
+    touchPoints: type === "End" ? [] : [{ x: 170 + dx, y: 247 + dy, id: 6 }],
+  });
+
+// Follow the guide rings using horizontal deflection and an upward pull.
+async function aim(track, f) {
+  const air = track === "roof";
+  let s = await go(air ? f.start + 4 : 143);
+  const span = f.end - f.start;
+  let prev = s.lateral,
+    clock = s.simTime,
+    dx = 0,
+    dy = 0,
+    seen = false;
+  await finger("Start");
+  while (s.routeMeters < (air ? f.start + 0.69 * span : 282) && (air || s.koi.next < 3)) {
+    const u = (s.routeMeters - f.start) / span;
+    const lane = air ? (u < 0.3 ? -1.4 : u < 0.5 ? 3.6 : 5) : s.koi.stations[s.koi.next].lane;
+    const error = lane - s.lateral - (0.3 * (s.lateral - prev)) / Math.max(0.01, s.simTime - clock);
+    const x =
+      Math.abs(error) < 0.38 ? 0 : Math.round(Math.sign(error) * Math.min(58, 11 + 7.4 * Math.abs(error)));
+    const y = air && u >= 0.32 && u < 0.59 ? -37 : 0;
+    if (dx !== x || dy !== y) {
+      dx = x;
+      dy = y;
+      await finger("Move", x, y);
+    }
+    if (!seen && (air ? u >= 0.41 : s.koi.hits >= 2)) {
+      await snap(track + "-stick");
+      if (air) {
+        assert.match(await p.locator(".flight-dial small").innerText(), /HIGH|LIFT/);
+        assert.ok(await p.locator(".pad-origin .pitch-cues").isVisible());
+      }
+      seen = true;
+    }
+    prev = s.lateral;
+    clock = s.simTime;
+    s = await go(s.routeMeters + 1.3);
+  }
+  await finger("End");
+  console.log(track, s.lateral, s.rings, s.onHighLine, s.koi?.hits);
+}
+
+async function race(track, previous) {
+  const trial = track !== "tokyo" ? "&trial=1" : "";
+  await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
+  await p.waitForFunction(() => window.frozen && !document.querySelector("#loading"));
+  const initial = await state();
+  assert.equal(initial.trail.equipped, previous);
+  assert.equal(initial.trail.ready, false);
+  const f = initial.surfaces.flight,
+    w = initial.surfaces.water;
+  const stick = await joystick(p);
+  for (const [width, height] of [
+    [568, 320],
+    [844, 390],
+  ]) {
+    await p.setViewportSize({ width, height });
+    await p.waitForTimeout(90);
+    const layout = await p.evaluate(() => {
+      const rect = (s) => document.querySelector(s).getBoundingClientRect();
+      const dial = rect(".flight-dial");
+      return {
+        name: document.querySelector(".flight-dial span").textContent,
+        gapLeft: dial.left - rect(".arcade-hud").right,
+        gapRight: rect(".speed-gauge").left - dial.right,
+      };
+    });
+    await snap(track + "-objective-" + width);
+    assert.equal(layout.name, awards[track]);
+    assert.ok(layout.gapLeft > 0 && layout.gapRight > 0, JSON.stringify(layout));
+  }
+  switch (track) {
+    case "tokyo":
+      // An AI hit can cancel a release. Try the next open corner.
+      for (const d of [55, 200, 295, 610, 930, 1090]) {
+        await drift(stick, d);
+        if ((await state()).trail.ready) break;
+      }
+      if ((await state()).surface === "water") await go(w.end + 16);
+      break;
+    case "metro":
+      await drift(stick, w.start + 52);
+      await go(w.end + 12);
+      break;
+    case "roof":
+      await aim(track, f);
+      await go(f.end + 40);
+      break;
+    case "yuzu":
+      await go(f.start + 8);
+      await p.locator("[data-pad=drift]").tap();
+      await go(f.start + 19);
+      await snap(track + "-trick");
+      await go(f.end + 40);
+      break;
+    case "onsen":
+      await aim(track, f);
+      await go(w.end + 10);
+      break;
+  }
+  const banked = await state();
+  console.log(track, banked.trail, banked.koi?.hits, banked.lastLanding, banked.pad.tricks);
+  await snap(track + "-banked");
+  assert.equal(await p.locator(".flight-dial small").textContent(), "FINISH TO CLAIM");
+  assert.ok(banked.trail.ready);
+  assert.ok(!(await save())?.owned.includes(track), "Claim only at finish");
+  if (process.env.PRACTICE) return null;
+  const result = await go(Infinity);
+  assert.equal(result.lap, 3);
+  await p.waitForSelector(".ac-results.is-active");
+  await p.waitForTimeout(180);
+  await snap(track + "-result");
+  const prize = await p.locator(".dispatch-roll[data-trail-prize]").getAttribute("data-trail-prize");
+  assert.equal(prize, awards[track]);
+  assert.ok((await save()).owned.includes(track));
+  await p.tap(".ac-results [data-action=store]");
+  await p.waitForSelector(".ac-store.is-active");
+  if (track === "tokyo") {
+    await p.tap("[data-shelf=parts]");
+    await p.tap("[data-paint=trophy-sushi]");
+  }
+  await p.tap("[data-shelf=trails]");
+  const badge = p.locator("[data-trail=" + track + "]");
+  await badge.tap();
+  assert.equal((await save()).equipped, track);
+  assert.equal(await badge.getAttribute("aria-pressed"), "true");
+  await snap(track + "-shop");
+  await badge.tap();
+  assert.equal((await save()).equipped, null);
+  await badge.tap();
+  await p.tap(".ac-store [data-action=back]");
+  await p.waitForSelector("body[data-phase=menu]");
+  assert.equal((await state()).trail.equipped, track);
+  if ((await save()).owned.includes("tokyo")) {
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.getItem("antcarts:inventory")).equippedCosmetic),
+      "trophy-sushi",
+    );
+  }
+  const peak = await p.evaluate(() => window.peak);
+  assert.ok(peak > 0 && peak < 100);
+  report.races.push({ track, previous, prize, peak, time: result.simTime, saved: await save() });
+  console.log(track, prize, peak, result.simTime);
+  return track;
+}
+
+try {
+  let previous = null;
+  const tracks = process.env.TRACKS?.split(",") ?? Object.keys(awards);
+  for (const track of tracks) previous = await race(track, previous);
+  if (previous) {
+    await p.reload();
+    await p.waitForFunction(() => window.frozen);
+    assert.equal((await state()).trail.equipped, previous);
+  }
+  assert.deepEqual(report.errors, []);
+} finally {
+  await writeFile(out + "trails.json", JSON.stringify(report, null, 2));
+  await browser.close();
+}

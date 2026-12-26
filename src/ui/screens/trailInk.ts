@@ -1,0 +1,59 @@
+import type { trails } from "../../game/economy/trails";
+
+export type Trail = (typeof trails)[number];
+
+// Hand-cut silhouettes. Each one carries the same markings as the stream
+// from the kart: ribs, equalizer, ticket punches, rind or a carp windsock.
+const impressions = {
+  tokyo: `<g transform="rotate(-8 80 35)">
+    <path d="M14 10L50 33 12 53 20 33Z" fill="var(--a)"/>
+    <path d="M24 22 40 33 22 43 32 33Z" fill="var(--c)"/>
+    <path d="M37 33H113M60 19 50 33 59 48M76 13 64 33 75 53M92 12 80 33 93 54M105 16 95 33 107 50" fill="none" stroke="var(--b)" stroke-width="5"/>
+    <path d="M107 11Q134 14 146 32L128 33 141 41Q125 54 104 55Q116 34 107 11Z" fill="var(--a)"/>
+    <circle cx="123" cy="26" r="9" fill="var(--b)"/>
+    <path d="M119 22 127 30M119 30 127 22" stroke="#140c2a" stroke-width="3"/>
+    <path d="M135 48 129 43 124 51 122 46 115 54Z" fill="var(--b)"/>
+  </g>`,
+  roof: `<g transform="skewX(-7)">
+    <path stroke="var(--a)" stroke-width="7" d="M14 31V40M25 22V49M36 12V58M47 27V44M58 16V55M69 6V64M80 14V55M91 24V43"/>
+    <path stroke="var(--b)" stroke-width="7" d="M14 31V34M25 22V27M36 12V19M47 27V32M58 16V21M69 6V12M80 14V20M91 24V28"/>
+    <circle cx="120" cy="35" r="28" stroke="var(--c)" fill="#100b25" stroke-width="3"/>
+    <path d="M100 46A23 23 0 0 1 123 12M140 25A23 23 0 0 1 119 58" fill="none" stroke="var(--a)" stroke-width="4"/>
+    <circle cx="120" cy="35" r="14" fill="var(--b)"/>
+    <path d="M116 28 128 35 116 42Z" fill="#0f0a22"/>
+  </g>`,
+  metro: `<g transform="rotate(-9 80 35)">
+    <path fill="none" stroke="var(--a)" stroke-width="4" d="M9 18H98M23 48H95"/>
+    <path stroke="var(--b)" stroke-width="5" d="M19 14 34 52M36 14 51 52M53 14 68 52"/>
+    <path fill="var(--a)" stroke="#100b2a" stroke-width="3" d="M61 12H143V28Q131 36 143 43V59H61V43Q74 35 61 28Z"/>
+    <path stroke="#110c2a" stroke-width="3" stroke-dasharray="4 4" d="M118 12V59"/>
+    <path d="M74 31H96L91 22H97L110 35 96 49H89L96 39H74Z" fill="#120b27"/>
+    <circle cx="127" cy="36" r="5" fill="#120b27"/>
+  </g>`,
+  yuzu: `<g transform="rotate(-5 80 35)">
+    <path fill="var(--a)" d="M13 23Q72 7 75 28Q75 46 29 43Q14 42 15 54Q16 73 80 58L59 50Q105 41 96 23Q88 3 13 23Z"/>
+    <path fill="var(--b)" d="M25 24Q86 12 81 32Q54 57 24 47Q41 58 67 54L81 58Q34 68 19 54Q14 46 30 44Q91 31 68 25Q51 19 25 24Z"/>
+    <path fill="var(--c)" d="M87 12A35 35 0 1 0 145 49Z"/>
+    <path fill="var(--b)" d="M89 19A29 29 0 1 0 137 50Z"/>
+    <path stroke="var(--c)" stroke-width="3" d="M114 34 84 37M114 34 96 60M114 34 119 64"/>
+    <path fill="var(--b)" d="M120 26Q125 7 147 9Q137 26 120 26Z"/>
+    <circle cx="106" cy="14" r="4" fill="var(--a)"/>
+  </g>`,
+  onsen: `<g transform="rotate(-6 80 35)">
+    <path fill="var(--a)" d="M7 6Q22 9 42 23Q97 0 139 16L140 52Q92 65 42 42Q17 56 3 53L27 33Z"/>
+    <path fill="var(--b)" d="M22 18 45 29Q94 13 123 14L121 22Q76 19 44 35ZM13 50 38 37Q81 49 129 43L129 52Q79 55 39 41Z"/>
+    <path fill="none" stroke="var(--c)" stroke-width="3.5" d="M60 25Q48 33 60 42M75 21Q62 27 75 34Q62 40 75 46M90 19Q77 25 90 33Q77 40 90 48M104 17Q90 24 104 33Q90 40 104 49"/>
+    <circle cx="118" cy="28" r="11" fill="var(--c)"/>
+    <circle cx="120" cy="28" r="7" fill="#11072a"/>
+    <circle cx="122" cy="25" r="2.5" fill="white"/>
+    <ellipse cx="140" cy="34" rx="5" ry="18" fill="#11072a" stroke="var(--c)" stroke-width="3"/>
+  </g>`,
+} satisfies Record<Trail["track"], string>;
+
+export function trailPrint(t: Trail) {
+  const [a, b, c] = t.inks;
+  return `<svg viewBox="0 0 152 70" style="--a:${a};--b:${b};--c:${c}" aria-hidden="true">
+    <path class="wake-dash" fill="none" stroke-width="2" stroke="var(--a)" d="M0 15H83M0 36H143M12 56H80"/>
+    <g class="wake-mark">${impressions[t.track]}</g>
+  </svg>`;
+}

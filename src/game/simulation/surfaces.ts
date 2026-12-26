@@ -61,6 +61,7 @@ export function newTraversal() {
     mode: "road" as FlightMode,
     upper: false,
     decision: false,
+    lane: 0,
     tookRing: false,
     rings: 0,
     exit: false,
@@ -85,6 +86,19 @@ export function newTraversal() {
 }
 export type Traversal = ReturnType<typeof newTraversal>;
 
+// The route selector and live flight director share the same thresholds.
+export function highApproach(
+  lane: number,
+  lift: number,
+  rings: number,
+  deck: SurfacePlan["highLanding"],
+) {
+  if (lane < deck.lane - deck.halfWidth) return "right";
+  if (lane > deck.lane + deck.halfWidth) return "left";
+  if (lift < 2.55 && !(rings > 0 && lift > 1.1)) return "climb";
+  return "aligned";
+}
+
 // Use along-track intervals and local lanes, not world-space AABBs at overpasses.
 // The AABBs enclose curved volumes and would also catch racers on another deck.
 export function chooseSurface(
@@ -99,6 +113,7 @@ export function chooseSurface(
   const prev = s.d,
     was = s.motion.mode;
   s.d = d;
+  s.lane = lane;
   s.mode =
     !service && d >= flight.start && d < flight.end
       ? "air"
@@ -136,9 +151,7 @@ export function chooseSurface(
     // the dedicated corridor rather than snapping five metres on contact.
     if (!s.decision && s.progress >= 0.69) {
       s.decision = true;
-      s.upper =
-        Math.abs(lane - highLanding.lane) <= highLanding.halfWidth &&
-        (s.motion.lift >= 2.55 || (s.rings > 0 && s.motion.lift > 1.1));
+      s.upper = highApproach(lane, s.motion.lift, s.rings, highLanding) === "aligned";
       if (s.upper) s.upperCount++;
     }
   }

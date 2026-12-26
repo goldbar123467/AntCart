@@ -126,3 +126,40 @@ Run scripts/device-qa.mjs with TRACK=onsen and RUN_SECONDS=12. The test recorded
 WebKit reached the resolution floor. Chromium averaged near 60 on this short run, with isolated missed frames on both emulations. Sustained 60 FPS remains unproven.
 
 Sources included [Three.js instance transforms](https://threejs.org/docs/pages/InstancedMesh.html), [buffer geometry](https://threejs.org/docs/pages/BufferGeometry.html), [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), [Meshopt compression](https://gltf-transform.dev/modules/functions/functions/meshopt), [WAI carousel control guidance](https://www.w3.org/WAI/tutorials/carousels/functionality/) and [SVG media type guidance](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/MIME_types/Common_types).
+
+## Pass 6, December 25 at 7:34 p.m. EST
+
+**Five new animated trails** work on any kart with any paint. Each trail changes shape in water. A cue at the start gives the goal. When the cue says **Banked**, finish all three laps in that Grand Prix or Time Trial. Open **Pit Shop → Trails**, select a design to fit it and select it again to take it off. Use the same browser, profile and port to keep your saves.
+
+| Circuit | Challenge | Reward |
+| --- | --- | --- |
+| Midnight Tokyo | Release two charged drifts | Bone Rush fish skeletons |
+| Neon Rooftop | Land clean on the high deck | Beat Skip vinyl and equalizer bars |
+| Metro Driftway | Release a charged drift underwater | Rail Punch ticket stubs |
+| Yuzu Breakwater | Tap Trick early in the glide and land clean | Peel Out citrus spirals |
+| Koi Kiln Springs | Catch all three gold gates in one dive | Koi Thread carp windsocks |
+
+The new Night Noodle stalls bring Tokyo's first dark underpass to life. On the rooftop, watch for moth taxis carrying commuters past the turbines. Their wings came as close as 11.21 m to the center of the glider path during development. Moving the couriers farther out gave a sampled minimum of 16.62 m over 120 poses. The new graphics increased mean mobile triangles by about 6% in Tokyo and 5% on Rooftop. The world report in NightShift/Pass06/world includes the before and after screenshots and clearance probes.
+
+**The joystick now marks Lift and Dive.** After the first ring, the HUD points to the upper deck. Sweep up and right, then release to level out. The indicator and route selection use the same height and lane thresholds. A 568 px test caught a badge touching the speedometer. Moving it left and rechecking all five starting grids left a gap on both sides. The active thumb also covered the Lift label, so both pitch labels now sit outside the active stick.
+
+### Verification
+
+* All 337 tests in 60 files passed, including the trail renders for 25 chassis and trail combinations in air and water. TypeScript, Vite and desktop and mobile visual QA passed. The turn evidence is in test-results/visual-qa-2026-12-26T00-30-54-002Z*. The extracted ZIP completed a lap on all five circuits and passed ten ticket layouts. Peak draws in circuit order were 63, 54, 48, 50 and 49.
+* In a fresh Chromium profile, scripts/trail-qa.mjs earned all five through the floating joystick and touch buttons. Tokyo awarded paint and trail together. Each subsequent time trial wore the previous prize. All five equipped, came off, fitted again and survived reloads. The paint stayed fitted. These tests step the game clock between touch events. The test profile peaked at 60 draws with no console or network failures. Independent Pit Shop checks covered keyboard activation, reduced motion, blocked writes and missed goals.
+* The original memory assertion failed because Chromium counted three documents on the circuit picker. Replacing zero, one and then both SVG ticket responses with PNGs in isolated browser contexts produced 3, 2 and 1 documents with a single frame each time. The revised check requires one frame, one document plus each distinct SVG, stable listeners, stable geometry and texture counts, and less than 1 MiB heap growth. With Koi Thread equipped, three tours of all five grids plus three same-course restarts passed. Each tour returned to 13 geometries, three textures, 106 listeners and one frame. The final post-collection heap was 10,940 bytes above the first return. A finite sample cannot rule out longer-term leaks.
+* Evidence in NightShift/Pass06 includes the final trail runs under trails, the original document assertions and control experiment under performance, release tests under release, and separate art studies under world, rig and pit.
+
+### Rooftop, before and after
+
+Ten seconds of real-time gameplay from the start of each race on Windows Chromium 148, RTX 5070. The previous build used factory trails. The new build included the animated taxis and an equipped Bone Rush. Mobile profiles use viewport, DPR and CPU emulation. These short launch samples end at different positions, from 186 to 224 m, so the timing deltas do not establish a speedup. Draw peaks count actual WebGL submissions. The JS heap excludes GPU memory.
+
+| Profile | Mean FPS | Peak draws | JS heap MiB after collection | Worst frame ms |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 59.80 → 60.00 | 53 → 55 | 25.77 → 25.86 | 49.9 → 16.8 |
+| iPhone viewport, 2× CPU slowdown | 59.70 → 59.80 | 43 → 44 | 25.39 → 25.73 | 66.7 → 50.1 |
+| Android viewport, 4× CPU slowdown | 59.20 → 59.50 | 43 → 44 | 25.40 → 25.73 | 83.3 → 66.7 |
+
+Both mobile profiles still missed individual frames. No physical phone, thermal or iOS Safari result is claimed.
+
+References include [MDN browser storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage), [storage write failures](https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem), [Three.js BufferGeometry](https://threejs.org/docs/pages/BufferGeometry.html), [TubeGeometry](https://threejs.org/docs/pages/TubeGeometry.html), [ShapeGeometry](https://threejs.org/docs/pages/ShapeGeometry.html) and [WAI toggle buttons](https://www.w3.org/WAI/ARIA/apg/patterns/button/).

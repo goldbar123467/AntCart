@@ -1,6 +1,8 @@
 import type { ResultsData } from "./resultsScreen";
 import type { StandingRow } from "./betweenRacesScreen";
 import { lapClock } from "../hud/tapeHud";
+import { trails } from "../../game/economy/trails";
+import { trailPrint } from "./trailInk";
 import "./dispatch.css";
 
 // Wind-up split clock pinched between a pair of mandibles. Static SVG only.
@@ -31,6 +33,11 @@ export function dispatchSlip(card: HTMLElement, headline: HTMLElement, eyebrow: 
   const cover = panel("div", "dispatch-cover");
   const mark = panel("div", "dispatch-seal");
   mark.innerHTML = seal + "<strong>Tab 13</strong><span>Colony timing</span>";
+  const objective = panel("div", "dispatch-objective");
+  const goal = panel("span", "dispatch-goal");
+  objective.hidden = true;
+  objective.appendChild(panel("b", "dispatch-challenge", "Trail goal"));
+  objective.appendChild(goal);
   const route = panel("div", "dispatch-route");
   const summary = panel("div", "dispatch-summary");
   const splits = panel("div", "dispatch-splits");
@@ -44,7 +51,7 @@ export function dispatchSlip(card: HTMLElement, headline: HTMLElement, eyebrow: 
     return { row, v, label };
   });
   const note = panel("div", "dispatch-note");
-  for (const n of [mark, route, headline, eyebrow, summary, splits, note]) cover.appendChild(n);
+  for (const n of [mark, objective, route, headline, eyebrow, summary, splits, note]) cover.appendChild(n);
   const roll = panel("div", "dispatch-roll");
   const prize = panel("div", "dispatch-prize");
   const paint = panel("b", "dispatch-paint");
@@ -54,7 +61,19 @@ export function dispatchSlip(card: HTMLElement, headline: HTMLElement, eyebrow: 
   copy.appendChild(panel("span", "dispatch-award", "Paint unlocked"));
   copy.appendChild(paint);
   prize.appendChild(copy);
-  roll.appendChild(prize);
+  const awards = panel("div", "dispatch-rewards");
+  const trail = panel("div", "dispatch-trail");
+  const stream = panel("b", "dispatch-trail-name");
+  const glyph = panel("div", "dispatch-trail-art");
+  const title = panel("div", "dispatch-trail-title");
+  title.appendChild(panel("span", "dispatch-award", "Trail unlocked"));
+  title.appendChild(stream);
+  trail.appendChild(glyph);
+  trail.appendChild(title);
+  awards.appendChild(prize);
+  awards.appendChild(trail);
+  awards.hidden = trail.hidden = true;
+  roll.appendChild(awards);
   card.appendChild(cover);
   card.appendChild(roll);
 
@@ -62,6 +81,16 @@ export function dispatchSlip(card: HTMLElement, headline: HTMLElement, eyebrow: 
     const trial = !!d.trialTimes;
     const unlocked = d.paintPrize ?? "";
     roll.dataset.prize = unlocked;
+    const name = d.trailPrize ?? "";
+    roll.dataset.trailPrize = name;
+    trail.hidden = !name;
+    awards.hidden = !unlocked && !name;
+    const type = trails.find((t) => t.name === name);
+    glyph.innerHTML = type ? trailPrint(type) : "";
+    stream.textContent = name;
+    goal.textContent = name ? "" : (d.trailGoal ?? "");
+    objective.hidden = goal.hidden = !goal.textContent;
+    mark.hidden = !objective.hidden;
     paint.textContent = unlocked;
     prize.hidden = !unlocked;
     route.textContent = [d.circuit, trial ? d.mode : null].filter(Boolean).join(" / ");

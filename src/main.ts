@@ -1,3 +1,5 @@
+import { TrailRun } from "./game/simulation/trailRun";
+import { loadTrails, settleTrail, trails } from "./game/economy/trails";
 import { KoiCurrent } from "./game/simulation/koiCurrent";
 import { LapTape, tapeKey, hasTape } from "./game/lapTape";
 import { Racecraft } from "./game/simulation/racecraft";
@@ -14,7 +16,7 @@ import {
   ease,
   type Traversal,
 } from "./game/simulation/surfaces";
-import { animateFlightRig } from "./render/flightRig";
+import { animateFlightRig, setFlightTrail } from "./render/flightRig";
 import { installImmersion } from "./render/immersion";
 import { surfaceHud } from "./ui/hud/surfaceHud";
 import * as CANNON from "cannon-es";
@@ -155,6 +157,9 @@ const build = loadBuild(query),
   entries = timeAttack ? [] : grid(build);
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drift = new Drift();
+const trailRun = new TrailRun(trackId);
+const trail = trails.find((entry) => entry.track === trackId);
+let locker = loadTrails();
 const player: Competitor = { distance: gridDistance, finish: null };
 
 let shift = false,
@@ -390,6 +395,7 @@ const boxBatch = timeAttack ? null : instancePickups(scene, mysteryBoxes);
 const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 equipRacer(kart, loadInventory().equippedCosmetic);
+setFlightTrail(kart, locker.equipped);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
 kart.rotation.order = "YXZ";
@@ -546,7 +552,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan,koi);
+const paintDial = surfaceHud(plan, koi, trail);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -684,6 +690,8 @@ screenManager.setOnChange((phase, previous) => {
   if (phase === "menu") {
     checkInventoryAchievements();
     equipRacer(kart, loadInventory().equippedCosmetic);
+    locker = loadTrails();
+    setFlightTrail(kart, locker.equipped);
     startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
     const best = recordFor(circuitKey);
     startScreen.querySelector(".record")!.textContent = best
@@ -809,7 +817,7 @@ renderer.setAnimationLoop((time) => {
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     lensEffects.update(traversal, dt, simTime, boostTimer);
-    paintDial(traversal);
+    paintDial(traversal, simTime, locker.owned.includes(trackId) ? undefined : trailRun);
     updateCamera(dt);
     ghost?.update(dt, kart, racing && !raceFinished);
     for (let index = 0; index < aiRacers.length; index++) {
@@ -1075,6 +1083,7 @@ function updatePowerups(dt: number) {
   entries,
   finalKick,
   koi,
+  trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
   trainHits,
@@ -1425,6 +1434,7 @@ function updateKart(deltaSeconds: number): void {
     driftTurnBonus: vehicleConfig.driftTurnBonus * m.driftScale,
   };
   if (bonus) {
+    if (pilot.spin <= 0) trailRun.release(m.mode);
     if (bonus > 1) panels.punch("SKRR!!", kart.position, 0xccff00);
     boostTimer = Math.max(boostTimer, bonus);
     score += 180;
@@ -1564,6 +1574,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     const t = THREE.MathUtils.smoothstep(simTime - trickAt, 0, 0.6);
     kart.rotation.z += 2 * Math.PI * t;
   }
+  if (m.landed) trailRun.land(m.landing === "clean", traversal.upper, trickDone);
   if (m.landed && trickDone && m.landing === "clean") {
     trickTotal++;
     raceUI.pulse(24);
@@ -1613,6 +1624,7 @@ function catchGoldFins(current: KoiCurrent) {
     traversal.mode === "water" && pilot.spin <= 0 && raceState.speed > 0,
   );
   if (!hit) return;
+  trailRun.goldGate(hit);
   score += hit * 100;
   fx.burst(kart.position, 0xffca28, hit === 1 ? 9 : 18);
   raceUI.pulse(hit === 1 ? 7 : 15);
@@ -2299,6 +2311,8 @@ function resetRaceForNextRace(): void {
   trainSound = trainHits = boxesTaken = 0;
   finalKick = false;
   koi?.reset();
+  trailRun.reset();
+  locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
   score = 0;
@@ -2369,6 +2383,7 @@ function finishRace() {
     tapeBest: lapTape?.best ? lapTape.best.ticks / 60 : undefined,
     lapTimes,
     retired: player.finish === null,
+    ...settleTrail(trackId, player.finish === null ? 0 : raceState.lap, trailRun.ready),
   };
   if (trialHud) {
     resultsScreen.setResults(data);

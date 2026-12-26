@@ -1,5 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { createStoreScreen } from "../src/ui/screens/storeScreen";
+import { trailRack } from "../src/ui/screens/trailRack";
+import { trailPrint } from "../src/ui/screens/trailInk";
+import { trails } from "../src/game/economy/trails";
 import { STORE_CATALOG } from "../src/game/economy/storeCatalog";
 
 /**
@@ -130,6 +133,41 @@ afterEach(() => {
 });
 
 describe("createStoreScreen", () => {
+  it("keeps the trail control reachable alongside the catalog", () => {
+    const restore = installFakeDocument();
+    try {
+      const root = createStoreScreen({ onBack: vi.fn() }) as unknown as FakeEl;
+      const shelves = findByClassName(root, "store-shelf");
+      expect(shelves.map((s) => s.dataset.shelf)).toEqual(["parts", "trails"]);
+      expect(findByClassName(root, "store-shelf__count")[0].textContent).toBe("0 / " + trails.length);
+      expect(findByClassName(root, "ac-store-card")).toHaveLength(STORE_CATALOG.length);
+    } finally {
+      restore();
+    }
+  });
+  it("prints distinct trail stamps, goals and fitted status from the independent locker", () => {
+    const restore = installFakeDocument();
+    try {
+      const shapes = trails.map((t) => trailPrint(t).split('class="wake-mark">')[1]);
+      expect(new Set(shapes).size).toBe(trails.length);
+      for (const shape of shapes) expect(shape).not.toContain("undefined");
+      localStorage.setItem("antcarts:trails", JSON.stringify({ owned: ["metro", "roof"], equipped: "roof" }));
+      const page = trailRack() as unknown as FakeEl;
+      const stamps = findByClassName(page, "trail-tag");
+      expect(stamps).toHaveLength(trails.length);
+      for (const t of trails) {
+        const tag = stamps.find((s) => s.dataset.trail === t.track)! as FakeEl & { disabled: boolean };
+        expect(findByClassName(tag, "trail-tag__name")[0].textContent).toBe(t.name);
+        expect(findByClassName(tag, "trail-tag__goal")[0].textContent).toBe(t.goal);
+        expect(tag.disabled).toBe(!["metro", "roof"].includes(t.track));
+        expect(findByClassName(tag, "trail-tag__action")[0].textContent).toBe(
+          t.track === "roof" ? "Remove" : t.track === "metro" ? "Fit" : "Locked",
+        );
+      }
+    } finally {
+      restore();
+    }
+  });
   it("renders one card per catalog item on initial build", () => {
     const restore = installFakeDocument();
     const screen = createStoreScreen({ onBack: () => {} });
@@ -142,9 +180,7 @@ describe("createStoreScreen", () => {
   it("exposes the catalog count on the overlay", () => {
     const restore = installFakeDocument();
     const screen = createStoreScreen({ onBack: () => {} });
-    expect(
-      (screen as unknown as { catalogCount?: number }).catalogCount,
-    ).toBe(STORE_CATALOG.length);
+    expect((screen as unknown as { catalogCount?: number }).catalogCount).toBe(STORE_CATALOG.length);
     restore();
   });
 

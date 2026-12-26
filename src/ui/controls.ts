@@ -31,8 +31,8 @@ export function installControls(o: Options) {
     <button class="pit" aria-label="Pause">Ⅱ</button>
     <span class="count-in"></span><div class="charge"><i></i><b></b></div>
     <div class="pad">
-     <div data-pad="stick" class="stick-zone" aria-label="Drag to steer and pitch the glider"><div class="ghost-pad" aria-hidden="true"><b>‹‹</b><i>Drag</i><b>››</b></div></div>
-     <div hidden class="pad-origin" aria-hidden="true"><i></i><b></b></div>
+     <div data-pad="stick" class="stick-zone" aria-label="Drag to steer and pitch the glider"><div class="ghost-pad" aria-hidden="true"><b>‹‹</b><i>Drag</i><b>››</b><span class="pitch-cues"></span></div></div>
+     <div hidden class="pad-origin" aria-hidden="true"><i></i><b></b><span class="pitch-cues"></span></div>
      <div class="split"><button data-pad="left" aria-label="Left">◀</button><button data-pad="right" aria-label="Right">▶</button></div>
      <button data-pad="item"><strong>ITEM</strong><span>FIRE</span></button>
      <button data-pad="cycle" aria-label="Next item">SWAP</button>

@@ -12,6 +12,8 @@
 
 import { STORE_CATALOG, getCosmetics, getPowerups, type StoreItem } from "../../game/economy/storeCatalog";
 import { getWallet } from "../../game/economy/currency";
+import { trailRack } from "./trailRack";
+import { loadTrails, trails } from "../../game/economy/trails";
 import { paintRack } from "./paintRack";
 import { loadInventory, buyItem, equipCosmetic, type Inventory } from "../../game/economy/inventory";
 
@@ -66,6 +68,25 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
 
   // --- footer / back ---
   const footer = makeEl<HTMLDivElement>("div", "ac-store__footer");
+  let shelf: "parts" | "trails" = "parts";
+  const parts = makeEl<HTMLButtonElement>("button", "store-shelf", "Parts");
+  const streamers = makeEl<HTMLButtonElement>("button", "store-shelf", "Trails");
+  const count = makeEl<HTMLSpanElement>("span", "store-shelf__count");
+  streamers.appendChild(count);
+  for (const [button, key] of [
+    [parts, "parts"],
+    [streamers, "trails"],
+  ] as const) {
+    button.type = "button";
+    button.dataset.shelf = key;
+    button.addEventListener("click", () => {
+      if (shelf === key) return;
+      shelf = key;
+      gridWrap.scrollTop = 0;
+      refresh();
+    });
+    footer.appendChild(button);
+  }
   const backButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Back");
   backButton.type = "button";
   backButton.dataset.action = "back";
@@ -213,13 +234,24 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     while (gridWrap.firstChild) {
       gridWrap.removeChild(gridWrap.firstChild);
     }
+    parts.setAttribute("aria-pressed", String(shelf === "parts"));
+    streamers.setAttribute("aria-pressed", String(shelf === "trails"));
+    count.textContent = loadTrails().owned.length + " / " + trails.length;
+    if (shelf === "trails") {
+      gridWrap.appendChild(trailRack());
+      return;
+    }
     gridWrap.appendChild(paintRack(inv, refresh));
     gridWrap.appendChild(renderSection("Paint & salvage", getCosmetics(), inv, coins));
     gridWrap.appendChild(renderSection("One-shot contraband", getPowerups(), inv, coins));
   }
 
   const screen = overlay as StoreScreen;
-  screen.refresh = refresh;
+  screen.refresh = () => {
+    shelf = "parts";
+    gridWrap.scrollTop = 0;
+    refresh();
+  };
   // Initial render.
   refresh();
 

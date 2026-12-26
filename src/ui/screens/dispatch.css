@@ -488,3 +488,101 @@ body:is([data-phase="results"], [data-phase="betweenRaces"]) .ac-toast__eyebrow 
 body:is([data-phase="results"], [data-phase="betweenRaces"]) :is(.ac-toast__desc, .ac-toast__icon) {
   display: none;
 }
+.dispatch-seal[hidden] {
+  display: none;
+}
+.dispatch-objective:not([hidden]) {
+  display: flex;
+  gap: 0.7em;
+  align-items: center;
+  color: white;
+  margin-bottom: 0.35em;
+  font:
+    700 max(11px, 0.86em) / 1.13 Barlow,
+    sans-serif;
+}
+.dispatch-challenge {
+  background: var(--ice);
+  color: var(--ink);
+  padding: 0.3em 0.42em;
+  font: var(--face);
+  font-size: 1.15em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transform: skewX(-7deg);
+}
+.dispatch-roll[data-trail-prize]:not([data-trail-prize=""])::before,
+.dispatch-roll[data-trail-prize]:not([data-trail-prize=""])::after {
+  display: none;
+}
+.dispatch-rewards:not([hidden]) {
+  display: flex;
+  gap: 0.24em;
+}
+.dispatch-rewards > * {
+  min-width: 0;
+  flex: 1;
+}
+.dispatch-trail:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.25em 0.38em;
+  margin: -0.15em 0 0.42em;
+  color: white;
+  background: var(--ink);
+  border-left: 0.26em solid var(--ice);
+  transform: rotate(1deg);
+  text-transform: uppercase;
+}
+.dispatch-trail-art {
+  width: 31%;
+}
+.dispatch-trail-art svg {
+  width: 100%;
+  display: block;
+}
+.dispatch-trail .dispatch-award {
+  color: var(--ice);
+}
+.dispatch-trail-name {
+  font: var(--face);
+  font-size: max(15px, 1.4em);
+  line-height: 1;
+}
+.dispatch-roll[data-prize]:not([data-prize=""])[data-trail-prize]:not([data-trail-prize=""])
+  .dispatch-rewards {
+  container: two-prizes/inline-size;
+}
+@container two-prizes (min-width:1px) {
+  .dispatch-rewards .dispatch-prize:not([hidden]) {
+    padding: 0.26em 0.39em;
+  }
+  .dispatch-rewards .dispatch-prize::after {
+    display: none;
+  }
+  .dispatch-rewards .dispatch-prize svg {
+    width: 19%;
+  }
+  .dispatch-rewards .dispatch-trail-art {
+    width: 25%;
+  }
+  .dispatch-rewards :is(.dispatch-paint, .dispatch-trail-name) {
+    font-size: 6.45cqw;
+    white-space: nowrap;
+  }
+  .dispatch-rewards .dispatch-award {
+    font-size: max(9px, 3.1cqw);
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+}
+@container two-prizes (max-width:326px) {
+  .dispatch-rewards .dispatch-prize svg,
+  .dispatch-rewards .dispatch-trail-art {
+    display: none;
+  }
+  .dispatch-rewards :is(.dispatch-paint, .dispatch-trail-name) {
+    font-size: 7.1cqw;
+  }
+}

@@ -13,12 +13,19 @@ const page = await browser.newPage({
 });
 page.setDefaultTimeout(9500);
 const c = await page.context().newCDPSession(page);
-const results = { errors: [], series: [] };
+const tour = (process.env.TRACKS || "tokyo,roof").split(",");
+const trail = process.env.TRAIL;
+const results = { tour, trail, errors: [], series: [] };
 page.on("pageerror", (e) => results.errors.push(String(e)));
 page.on("console", (m) => {
   if (m.type() === "error" || (m.type() === "warning" && !/CONTEXT_LOST/i.test(m.text())))
     results.errors.push(m.text().slice(0, 330));
 });
+if (trail) {
+  await page.addInitScript((id) => {
+    localStorage.setItem("antcarts:trails", JSON.stringify({ owned: [id], equipped: id }));
+  }, trail);
+}
 await page.addInitScript(() => {
   let n = 0x170;
   Math.random = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -48,7 +55,15 @@ async function record(key) {
     dom.documents,
     Math.round(((heap.usedSize + heap.backingStorageSize) / 1048576) * 10) / 10,
   );
-  results.series.push({ key, phase, trackId, calls, resources, heap, dom });
+  // Chromium counts each decoded SVG ticket as a document. A fresh
+  // garage must still have exactly one frame plus its unique SVGs.
+  const svgTickets = await page.evaluate(() => {
+    const photos = Array.from(document.querySelectorAll(".g-routes [data-track]"), (button) =>
+      button.style.getPropertyValue("--photo"),
+    );
+    return new Set(photos.filter((value) => value.includes(".svg"))).size;
+  });
+  results.series.push({ key, phase, trackId, calls, resources, heap, dom, svgTickets, frames: page.frames().length });
   assert.ok(calls < 100);
 }
 async function press(selector) {
@@ -58,6 +73,7 @@ async function enter(track) {
   await press("[data-track=" + track + "]");
   await press("[data-launch]");
   await ready("race", track);
+  if (trail) assert.equal(await page.evaluate(() => window.antcartsDebug().trail.equipped), trail);
   await record("grid");
 }
 async function back() {
@@ -73,12 +89,12 @@ try {
   await ready("trackSelect");
   await record("start");
   for (let i = 0; i < 3; i++) {
-    await enter("tokyo");
-    await back();
-    await enter("roof");
-    await back();
+    for (const track of tour) {
+      await enter(track);
+      await back();
+    }
     await record("returned");
-    await enter("roof");
+    await enter(tour.at(-1));
     await back();
     await record("local");
   }
@@ -88,14 +104,19 @@ try {
     visits.every(
       (x) =>
         x.resources.geometries <= visits[0].resources.geometries &&
-        x.dom.documents === 1 &&
+        x.frames === 1 &&
+        x.dom.documents === 1 + x.svgTickets &&
+        x.dom.documents === visits[0].dom.documents &&
         x.dom.jsEventListeners === visits[0].dom.jsEventListeners &&
         x.resources.textures === visits[0].resources.textures,
     ),
   );
   for (const r of results.series.filter((x) => x.key === "local")) {
     assert.ok(
-      r.resources.textures <= visits[0].resources.textures &&
+      r.frames === 1 &&
+        r.dom.documents === 1 + r.svgTickets &&
+        r.dom.jsEventListeners === visits[0].dom.jsEventListeners &&
+        r.resources.textures <= visits[0].resources.textures &&
         r.resources.geometries <= visits[0].resources.geometries,
     );
   }

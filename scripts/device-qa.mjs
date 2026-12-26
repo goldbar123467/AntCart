@@ -16,6 +16,7 @@ const cases = {
 };
 const track = process.env.TRACK || "tokyo";
 const seconds = Number(process.env.RUN_SECONDS || 7.6);
+const trail = process.env.TRAIL;
 assert.ok(seconds >= 3 && seconds <= 100);
 const results = [];
 for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(",")) {
@@ -70,12 +71,21 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
       let n = 0x170;
       Math.random = () => (n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296;
     });
+    if (trail) {
+      await p.addInitScript((id) => {
+        localStorage.setItem("antcarts:trails", JSON.stringify({ owned: [id], equipped: id }));
+      }, trail);
+    }
     await p.goto(url + "?track=" + encodeURIComponent(track) + "&driver=3&kart=1&start=1");
     await p.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, {
       timeout: 24000,
     });
     r.readyMs = await p.evaluate(() => performance.now());
     assert.equal(await p.evaluate(() => window.antcartsDebug().trackId), track);
+    if (trail) {
+      r.trail = await p.evaluate(() => window.antcartsDebug().trail.equipped);
+      assert.equal(r.trail, trail);
+    }
     if (!mobile) await p.keyboard.down("w");
     await p.waitForFunction(() => window.antcartsDebug().simTime > 0.1);
     Object.assign(
