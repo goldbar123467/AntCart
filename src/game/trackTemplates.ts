@@ -585,7 +585,13 @@ function getMinimumNonAdjacentDistance(
         continue;
       }
 
-      minDistance = Math.min(minDistance, horizontalDistance(points[i], points[j]));
+      // Either axis alone bounds the distance. Skip far pairs without
+      // changing the exact hypot result for the nearest sampled curbs.
+      const dx = points[i].x - points[j].x;
+      if (Math.abs(dx) >= minDistance) continue;
+      const dz = points[i].z - points[j].z;
+      if (Math.abs(dz) >= minDistance) continue;
+      minDistance = Math.min(minDistance, Math.hypot(dx, dz));
     }
   }
 
