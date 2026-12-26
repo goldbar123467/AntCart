@@ -23,6 +23,7 @@ export const circuits = [
   { id: "ice", name: "Syrup Avalanche", tag: "Ice mill", width: 26 },
   { id: "loom", name: "Spindle Riot", tag: "Kite festival", width: 26 },
   { id: "tilt", name: "Riptide Tilt", tag: "Pinball pool", width: 28 },
+  { id: "maki", name: "Maki Switch", tag: "Sushi rail", width: 26 },
 ] as const;
 export type Build = { driver: number; kart: number };
 export function loadBuild(params: URLSearchParams): Build {

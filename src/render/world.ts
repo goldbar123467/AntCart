@@ -23,6 +23,8 @@ export async function loadWorld(id: typeof trackId): Promise<Setup> {
       return (await import("./iceColony")).syrupColony;
     case "loom":
       return (await import("./loomFestival")).canyonFestival;
+    case "maki":
+      return (await import("./makiMarket")).makiMarket;
     case "tilt":
       return (await import("./tiltClub")).riptideClub;
   }

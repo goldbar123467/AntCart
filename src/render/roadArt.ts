@@ -46,6 +46,8 @@ export async function loadRoadArt(id: typeof trackId): Promise<RoadArt> {
       return (await import("./roads/ice")).art;
     case "loom":
       return (await import("./roads/loom")).art;
+    case "maki":
+      return (await import("./roads/maki")).art;
     case "tilt":
       return (await import("./roads/tilt")).art;
     default:

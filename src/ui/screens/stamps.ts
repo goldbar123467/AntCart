@@ -77,6 +77,14 @@ export const tickets = {
     tip: "Graze two pinballs, then stay left out of the water for Drain Cut.",
     color: "#ff621f",
   },
+  maki: {
+    length: 1455,
+    start: "M35 35",
+    road: "H94Q106 35 106 22Q106 8 86 8H25Q4 8 7 35V53Q7 70 26 70H40Q50 70 50 61Q50 52 38 52H28Q20 52 20 44Q20 35 29 35Z",
+    lane: "M97 33Q103 21 92 10",
+    tip: "Switch left, right, left. Hold left for Wasabi Cut.",
+    color: "#ff6145",
+  },
 } as const satisfies Record<
   Track,
   {

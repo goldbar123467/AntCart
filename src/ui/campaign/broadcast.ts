@@ -3,12 +3,12 @@ import { loadout, applyTune } from "../../game/campaign/workshop";
 import type { StoryState } from "../../game/campaign/state";
 import { cups, cupStandings, type CupId } from "../../game/simulation/cups";
 import { courses } from "../../game/simulation/grandPrix";
-import { chassis, drivers, circuits, tune, type Build } from "../../game/simulation/roster";
+import { chassis, drivers, tune, type Build } from "../../game/simulation/roster";
 import { patch, ticketMap, tickets } from "../screens/stamps";
 import { gearArt } from "../screens/cupArt";
 import { lapClock } from "../hud/tapeHud";
 import { broadcast, callBack } from "./voices";
-import { channel, cut, episode, go, key, ordinal, preview, signal, type Frame } from "./deck";
+import { channel, cut, episode, go, key, ordinal, preview, signal, storyCircuits, type Frame } from "./deck";
 
 function gap(s: StoryState) {
   if (!s.run.finishes.length) return cut(s.run.id);
@@ -137,10 +137,10 @@ export function buildPicker(s: StoryState, choice: Build): Frame {
 
 export function tapeLog(s: StoryState, track: number): Frame {
   const here = episode(s.run, !!s.last);
-  const route = circuits[track];
+  const route = storyCircuits[track];
   const cup = cups[Math.floor(track / 3)];
   const air = broadcast(route.id, drivers[s.run.driver].name);
-  const trackList = circuits.map((c, i) => {
+  const trackList = storyCircuits.map((c, i) => {
     const unlocked = s.champion || i <= here.number || s.paid.includes("rookie." + c.id);
     const stamped = s.stamps.includes(c.id);
     return key("play-" + i, `${ticketMap(c.id)} <span>${i + 1}. ${unlocked ? c.name : "Off air"}</span>${stamped ? "<b>Stamped</b>" : ""}`,
@@ -155,7 +155,7 @@ export function tapeLog(s: StoryState, track: number): Frame {
 }
 
 export function recording(s: StoryState, track: number): Frame {
-  const route = circuits[track];
+  const route = storyCircuits[track];
   const air = broadcast(route.id, drivers[s.run.driver].name);
   const goal = trails.find((t) => t.track === route.id)!;
   const stamped = s.stamps.includes(route.id);

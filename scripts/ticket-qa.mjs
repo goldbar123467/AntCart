@@ -41,7 +41,7 @@ try {
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.length >= 9, "Missing a circuit");
+    assert.ok(tracks.length >= 10, "Missing a circuit");
     const destination = tracks.at(-1);
     const last = p.locator(".g-routes [data-track]").last();
     const course = await last.locator("strong").textContent();
@@ -108,8 +108,8 @@ try {
       await p.locator(".route-book").waitFor({ state: "hidden" });
       await p.keyboard.press("g");
       assert.equal(await p.locator(".route-book").getAttribute("data-view"), "goals");
-      await p.keyboard.press("9");
-      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[8]);
+      await p.keyboard.press("0");
+      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), "maki");
       assert.ok("launch" in (await focus()));
       await first.focus();
       await p.keyboard.press("End");

@@ -1,7 +1,7 @@
 import type { StoryResult } from "../../game/campaign/state";
-import type { circuits } from "../../game/simulation/roster";
+import type { cups } from "../../game/simulation/cups";
 
-type Route = (typeof circuits)[number]["id"];
+type Route = (typeof cups)[number]["tracks"][number];
 
 // Each side of a tape carries the recorded line, the delivery note and
 // a memory from the driver's own optional request. Never imply a missed stunt.

@@ -87,6 +87,14 @@ const impressions = {
     <circle cx="68" cy="31" r="12" fill="#1a1843" stroke="var(--a)" stroke-width="3"/>
     <path fill="var(--c)" d="M58 29Q60 19 74 22L66 25 63 30ZM64 39 77 30Q79 39 64 39Z"/>
   </g>`,
+  maki: `<g transform="rotate(-6 76 35)">
+    <path fill="var(--b)" d="M4 22 53 12 105 24 49 19ZM15 65 42 50 113 41 69 55Z"/>
+    <path fill="var(--a)" d="M6 7Q61 9 82 27L111 21 143 3 141 18 128 35 146 48 147 64 103 45 75 46 15 59 38 40 9 33 49 29Z"/>
+    <path fill="var(--c)" d="M34 15 66 30 53 36 28 33 54 29ZM44 45 72 32 67 19 80 28 81 35 64 43ZM87 24 91 31 80 43 96 36 98 30Z"/>
+    <path fill="#1b1036" d="M100 20 112 17 118 27 115 50 101 43 106 30Z"/>
+    <path fill="var(--c)" d="M116 25 139 8 130 21 116 31ZM121 39 142 50 143 58Z"/>
+    <path fill="var(--b)" d="M3 47 17 41 11 48ZM85 9 105 8 94 14ZM83 61 116 54 111 64Z"/>
+  </g>`,
 } satisfies Record<Trail["track"], string>;
 
 export function trailPrint(t: Trail) {

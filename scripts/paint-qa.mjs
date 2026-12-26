@@ -56,6 +56,7 @@ try {
     ["ice", "trophy-spoon", "Spoon Strike"],
     ["loom", "trophy-silk", "Mutiny Silk"],
     ["tilt", "trophy-shark", "Pool Shark"],
+    ["maki", "bento-burn", "Bento Burn"],
   ];
   for (const [track, id, name] of awardsByTrack) {
     await page.goto(url + "?start=1&driver=3&kart=1&track=" + track);

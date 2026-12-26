@@ -42,6 +42,10 @@ export class TrailRun {
     if (this.track === "tilt" && count >= 2) this.ready = true;
   }
 
+  express(lanes: number) {
+    if (this.track === "maki" && lanes === 3) this.ready = true;
+  }
+
   goldGate(hitsThisDive: number) {
     if (this.track === "onsen" && hitsThisDive === 3) this.ready = true;
   }

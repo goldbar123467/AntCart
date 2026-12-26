@@ -59,11 +59,12 @@ describe("Championship field and standings", () => {
         expect(cupCruise(track, rival)).toBeLessThanOrEqual(24.91);
       }
   });
-  it("covers the nine districts exactly once in three three-stop tours", () => {
+  it("keeps the nine campaign districts in order and the Maki bonus race outside cups", () => {
     const routes = cups.flatMap((c) => [...c.tracks]);
     expect(cups).toHaveLength(3);
     expect(cups.every((c) => c.tracks.length === 3)).toBe(true);
-    expect(routes).toEqual(circuits.map((t) => t.id));
+    expect(routes).toEqual(circuits.filter((t) => t.id !== "maki").map((t) => t.id));
+    expect(circuits.some((t) => t.id === "maki")).toBe(true);
     expect(new Set(routes).size).toBe(9);
   });
   it("favours a different rival in the slide, the flight and the pinball lanes", () => {

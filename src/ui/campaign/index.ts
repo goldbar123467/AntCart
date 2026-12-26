@@ -1,10 +1,10 @@
 import type { StoryState, StoryRequest } from "../../game/campaign/state";
 import { parts, abilities, paintFor, paints, type ParcelReceipt } from "../../game/campaign/workshop";
 import { cups, type CupId } from "../../game/simulation/cups";
-import { circuits, chassis, drivers, type Build } from "../../game/simulation/roster";
+import { chassis, drivers, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
 import { tapeIcon } from "../screens/stamps";
-import { art, key, episode, type Frame } from "./deck";
+import { art, key, episode, storyCircuits, type Frame } from "./deck";
 import { briefing, buildPicker, results, standings, credits, tapeLog, recording, rematches, type FinishIssue } from "./broadcast";
 import { tabs, bench, archive, catalogue, enamel, parcels, type Equipment, type Tab } from "./counter";
 import { print } from "./print";
@@ -93,7 +93,7 @@ export function createCampaign({ kit, onRace, onReturn, onAction }: DeckOptions)
     const tab = shopTab(page);
     const f = frame();
     const current = episode(run, !!state.last);
-    const route = page === "tapes" || page === "air" ? circuits[track] : current.route;
+    const route = page === "tapes" || page === "air" ? storyCircuits[track] : current.route;
     const backLabel = page === "home" ? "Menu" : "Back";
     const header = tab ? tabs(w, tab) : `<div class="fm-station">${tapeIcon} Tab 13 <span>Night radio · 2091</span></div>`;
     const wallet = `<span class="fm-balance">${w.rivets} <span>rivets</span></span>`;

@@ -13,6 +13,7 @@ const family = {
   ice: ["iceBurst", "icePrint"],
   loom: ["sailSnatch", "silkPrint"],
   tilt: ["poolPrint", "sharkBall"],
+  maki: ["roads/maki"],
 } satisfies Record<typeof trackId, string[]>;
 
 const modules = new Set(Object.values(family).flat());
@@ -40,9 +41,9 @@ describe("road artwork loading", () => {
       expect(evaluated.sort()).toEqual(family[id]);
       expect(art.launch).toBe(again.launch);
       expect(typeof art.pave).toBe("function");
-      expect(Boolean(art.install)).toBe(!family[id].includes("roads/night"));
+      expect(Boolean(art.install)).toBe(!["roads/night", "roads/maki"].includes(family[id][0]));
       expect(Boolean(art.attachSpoils)).toBe(id === "loom");
-      expect(Boolean(art.tiles)).toBe(["press", "onsen", "tilt", "loom", "ice"].includes(id));
+      expect(Boolean(art.tiles)).toBe(["press", "onsen", "tilt", "loom", "ice", "maki"].includes(id));
       expect(Boolean(art.jump)).toBe(id === "roof");
       expect(Boolean(art.split)).toBe(id === "yuzu");
       for (const [start, , count] of art.turns) {

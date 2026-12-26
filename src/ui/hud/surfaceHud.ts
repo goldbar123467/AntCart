@@ -2,6 +2,7 @@ import { type PrintRun, inkRequired, inkHalfWidth, stripStarts } from "../../gam
 import { type ShaveRun, iceEnd, iceStart } from "../../game/simulation/shaveRun";
 import { type SailRun, sailReach } from "../../game/simulation/sailRun";
 import { type BankShot, strikeRadius, grazeRadius, prize } from "../../game/simulation/bankShot";
+import { type Express, plates as stops, target, offset, radius } from "../../game/simulation/sushiRun";
 import type { TrailRun } from "../../game/simulation/trailRun";
 import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import { highApproach, type SurfacePlan, type Traversal } from "../../game/simulation/surfaces";
@@ -48,6 +49,7 @@ export function surfaceHud(
   shave?: ShaveRun,
   sails?: SailRun,
   balls?: BankShot,
+  sushi?: Express,
 ) {
   const el = document.createElement("div");
   el.className = "flight-dial";
@@ -76,12 +78,15 @@ export function surfaceHud(
     if (!challenge?.ready) shownAt = -1;
     const road = !water && !air && !s.approach && !landed;
     const playing = road && balls && balls.d >= 0 && (balls.next < 3 || balls.cue > 0);
-    if (road && !playing && challenge?.ready && shownAt < 0) shownAt = now;
+    const boarding = road && sushi && sushi.d >= 0 && (sushi.local.next < 3 || sushi.flash > 0);
+    if (road && !playing && !boarding && challenge?.ready && shownAt < 0) shownAt = now;
     const cue = road && trail && challenge && (challenge.ready ? now < shownAt + 2.8 : now < 2.2);
     const printing = road && !cue && press && press.metres >= 0 && press.metres < 241;
     const scooping =
       road && !cue && shave && shave.d >= 0 && shave.d <= iceEnd && (shave.scoops < 2 || shave.wave.life > 0);
-    const next = cue
+    const next = boarding
+      ? "express"
+      : cue
       ? "trail"
       : playing
         ? "pinball"
@@ -101,7 +106,9 @@ export function surfaceHud(
       kind = next;
       el.hidden = next === "road";
       document.body.dataset.surface = kind;
-      icon.innerHTML = cue
+      icon.innerHTML = boarding
+        ? '<path d="M2 10L15 2H34L46 9V15L34 9H13L2 16ZM4 18L15 12H33L44 18L38 25H10Z"/><path fill="#130923" d="M19 1H28V26H19Z"/>'
+        : cue
         ? spool
         : playing
           ? '<path d="M2 8H22L17 13H6ZM9 17H18L15 22H11Z"/><circle cx="32" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="4"/><path d="M26 12L32 7L36 8L29 14Z"/>'
@@ -116,6 +123,24 @@ export function surfaceHud(
       hop.textContent = next === "glider" ? "TAP" : "HOP";
     }
     if (el.hidden) return;
+    if (boarding) {
+      const { mask, next, lap } = sushi.local;
+      const landing = stops[next];
+      const lane = target(next, lap) ||
+        (mask === 1 ? offset : mask === 2 ? -offset : s.lane < 0 ? -offset : offset);
+      const any = lap === 2 && (mask === 0 || mask === 3);
+      const aligned = any ? Math.abs(Math.abs(s.lane) - offset) <= radius : Math.abs(s.lane - lane) <= radius;
+      const aim = aligned ? "HOLD" : any ? "EITHER" : lane < s.lane ? "← LEFT" : "RIGHT →";
+      const label = lap === 2 ? "Twin rail" : "Express";
+      const tally = mask === 3 ? "2/2" : mask ? "1/2" : "0/2";
+      const note = sushi.flash > 0 && mask === 3 ? "PAIR BOOST!" :
+        landing ? aim + " · " + Math.ceil(landing - sushi.d) + " M" : "ROLL!";
+      if (caption.textContent !== label) caption.textContent = label;
+      if (value.textContent !== tally) value.textContent = tally;
+      if (hint.textContent !== note) hint.textContent = note;
+      bar.style.transform = mask === 3 ? "scaleX(1)" : mask ? "scaleX(0.5)" : "scaleX(0)";
+      return;
+    }
     if (!cue && playing) {
       const row = balls.rows[balls.next];
       const jackpot = balls.grazes === 3;

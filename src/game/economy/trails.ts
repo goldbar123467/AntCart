@@ -57,6 +57,12 @@ export const trails = [
     goal: "Graze two pinballs in one lap.",
     inks: ["#ff5118", "#ffda3b", "#c6efff"],
   },
+  {
+    track: "maki",
+    name: "Salmon Tail",
+    goal: "Ride both express lanes in one lap",
+    inks: ["#ff5a43", "#bdfb42", "#fff6d8"],
+  },
 ] as const;
 
 interface TrailLocker {

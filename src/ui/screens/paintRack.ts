@@ -63,6 +63,16 @@ const motifs = {
     <path fill="#fffae7" d="M52 46Q52 33 66 37L58 41 56 46ZM57 54 70 46Q72 54 57 54Z"/>
     <path fill="var(--b)" d="M18 63 35 71 48 69 57 76 74 75 56 80 44 75 29 78Z"/>
   </g>`,
+  maki: `<g transform="rotate(-14 40 45)">
+    <path fill="var(--b)" stroke="#100922" stroke-width="4" d="M5 25 17 17H65L76 25V70L64 78H15L5 69Z"/>
+    <path fill="#fff4d1" d="M11 30H41V64H11ZM46 30H69V45H46Z"/>
+    <path fill="var(--a)" d="M14 35H37L32 46 37 45 21 62 24 50 14 51Z"/>
+    <path fill="var(--c)" d="M46 50H54V64H46ZM58 50H69V64H58Z"/>
+    <circle cx="58" cy="37" r="6" fill="var(--a)"/>
+    <path d="M13 22 64 6M19 25 72 12" stroke="#120927" stroke-width="6"/>
+    <path d="M13 22 64 6M19 25 72 12" stroke="#ffbe69" stroke-width="3"/>
+    <path d="M15 70H64" stroke="var(--a)" stroke-width="4"/>
+  </g>`,
 } satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);

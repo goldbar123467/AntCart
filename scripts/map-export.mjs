@@ -48,6 +48,7 @@ const pose = (t, lane = 0) => {
 };
 const data = {
   name: {
+    maki: "Maki Switch",
     tilt: "Riptide Tilt",
     loom: "Spindle Riot",
     ice: "Syrup Avalanche",

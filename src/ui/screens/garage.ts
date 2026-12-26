@@ -13,6 +13,7 @@ import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
 import onsenArt from "./onsenTicket.svg?no-inline";
 import tiltArt from "./tiltTicket.svg?no-inline";
+import makiArt from "./makiTicket.svg?no-inline";
 import loomArt from "./loomTicket.svg?no-inline";
 import iceArt from "./iceTicket.svg?no-inline";
 import pressArt from "./pressTicket.svg?no-inline";
@@ -23,6 +24,7 @@ const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   ice: iceArt,
   loom: loomArt,
   tilt: tiltArt,
+  maki: makiArt,
 };
 
 import { loadTrophies, wearsGold, type CupId } from "../../game/simulation/cups";
@@ -126,7 +128,7 @@ export function createGarage(
  </button>
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
  <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>G</kbd> Goals <kbd>1–${Math.min(circuits.length, 9)}</kbd> Select</span><div class="g-tracks">
+ <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>G</kbd> Goals <kbd>1–9, 0</kbd> Select</span><div class="g-tracks">
  <button data-all-routes aria-haspopup="dialog" aria-label="All circuits and trail goals" aria-keyshortcuts="I G">
 <svg aria-hidden="true" viewBox="0 0 28 17"><path d="M0 0H8V7H0ZM10 0H18V7H10ZM20 0H28V7H20ZM0 10H8V17H0ZM10 10H18V17H10ZM20 10H28V17H20Z"/></svg>
 All ${circuits.length}</button>

@@ -30,6 +30,7 @@ const awards = {
   ice: "Razor Flake",
   loom: "Kite Bite",
   tilt: "Extra Ball",
+  maki: "Salmon Tail",
 };
 await mkdir(out, { recursive: true });
 p.on("pageerror", (e) => report.errors.push(String(e)));
@@ -163,12 +164,40 @@ async function ink(lap, length) {
 
 const { carve, whiskers, jackpot, tiltRoute } = ripjawLines({ p, go, snap, finger, report });
 
+async function takeExpress(lap, length) {
+  let s = await go(lap * length + 22);
+  let prev = s.lateral, clock = s.simTime;
+  const trace = [];
+  const prefix = "maki-" + lap;
+  const marks = [45, 66, 96, 131, 156, 179, 205];
+  let mark = 0;
+  await finger("Start");
+  while (s.routeMeters < 226) {
+    const index = s.sushi.orders[0].next;
+    const lane = index === 3 ? 0 : (index + lap) % 2 ? 3.6 : -3.6;
+    const error = lane - s.lateral - 0.31 * (s.lateral - prev) / Math.max(0.01, s.simTime - clock);
+    const x = Math.abs(error) < 0.2 ? 0 : Math.round(Math.sign(error) * Math.min(61, 13 + 8 * Math.abs(error)));
+    await finger("Move", x, 0);
+    if (s.routeMeters >= marks[mark]) await snap(prefix + "-" + marks[mark++]);
+    trace.push([s.routeMeters, s.lateral, lane, s.sushi.orders[0].mask, s.boostTimer]);
+    prev = s.lateral;
+    clock = s.simTime;
+    s = await go(s.distance + 1.4);
+  }
+  await finger("End");
+  (report.express ??= []).push({ lap, trace, run: s.sushi });
+  console.log("Belt", lap + 1, s.sushi.orders[0], s.finalKick);
+  assert.equal(s.sushi.orders[0].mask, 3);
+  if (lap === 2) assert.ok(s.finalKick);
+}
+
 async function race(track, previous) {
   const trial =
     track !== "tokyo" &&
     !(track === "ice" && process.env.ICE_GP) &&
     !(track === "loom" && process.env.LOOM_GP) &&
-    !(track === "tilt" && process.env.TILT_GP)
+    !(track === "tilt" && process.env.TILT_GP) &&
+    !(track === "maki" && process.env.MAKI_GP)
       ? "&trial=1"
       : "";
   await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
@@ -199,6 +228,10 @@ async function race(track, previous) {
     assert.ok(layout.gapLeft > 0 && layout.gapRight > 0, JSON.stringify(layout));
   }
   switch (track) {
+    case "maki":
+      await takeExpress(0, initial.lapLengthMeters);
+      await go(269);
+      break;
     case "tilt":
       await jackpot(0, initial.lapLengthMeters);
       await go(380);
@@ -247,6 +280,10 @@ async function race(track, previous) {
   assert.ok(banked.trail.ready);
   assert.ok(!(await save())?.owned.includes(track), "Claim only at finish");
   if (process.env.PRACTICE) return null;
+  if (track === "maki") {
+    await takeExpress(1, initial.lapLengthMeters);
+    await takeExpress(2, initial.lapLengthMeters);
+  }
   if (track === "press") {
     await ink(1, initial.lapLengthMeters);
     await ink(2, initial.lapLengthMeters);
@@ -273,6 +310,10 @@ async function race(track, previous) {
   await snap(track + "-result");
   const prize = await p.locator(".dispatch-roll[data-trail-prize]").getAttribute("data-trail-prize");
   assert.equal(prize, awards[track]);
+  if (track === "maki" && process.env.MAKI_GP) {
+    assert.equal(await p.locator(".ac-results.is-active .dispatch-roll").getAttribute("data-prize"), "Bento Burn");
+    assert.ok(result.sushi.aiHits > 0);
+  }
   if (track === "tilt") {
     assert.ok(result.pinball.total >= 6);
     assert.equal(
@@ -303,7 +344,14 @@ async function race(track, previous) {
   }
   assert.ok((await save()).owned.includes(track));
   await p.tap(".ac-results [data-action=store]");
-  await p.waitForSelector(".ac-store.is-active");
+  await p.waitForSelector(".ac-store.is-active", { timeout: 5000 });
+  if (track === "maki" && process.env.MAKI_GP) {
+    await p.tap("[data-shelf=parts]");
+    await p.tap("[data-paint=bento-burn]");
+    assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem("antcarts:inventory")).equippedCosmetic),
+      "bento-burn");
+    await snap("maki-paint");
+  }
   if (track === "tokyo") {
     await p.tap("[data-shelf=parts]");
     await p.tap("[data-paint=trophy-sushi]");
@@ -320,7 +368,7 @@ async function race(track, previous) {
   await p.tap(".ac-store [data-action=back]");
   await p.waitForSelector("body[data-phase=menu]");
   assert.equal((await state()).trail.equipped, track);
-  if ((await save()).owned.includes("tokyo")) {
+  if ((await save()).owned.includes("tokyo") && !process.env.MAKI_GP) {
     assert.equal(
       await p.evaluate(() => JSON.parse(localStorage.getItem("antcarts:inventory")).equippedCosmetic),
       "trophy-sushi",
@@ -342,9 +390,9 @@ try {
     await p.waitForFunction(() => window.frozen);
     const reloaded = await state();
     assert.equal(reloaded.trail.equipped, previous);
-    if (["press", "ice", "loom", "tilt"].includes(previous)) {
+    if (["press", "ice", "loom", "tilt", "maki"].includes(previous)) {
       const label =
-        previous === "tilt"
+        previous === "maki" ? "salmon-tail" : previous === "tilt"
           ? "extra-ball"
           : previous === "loom"
             ? "kite-bite"

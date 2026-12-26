@@ -2,6 +2,7 @@ import { PrintRun } from "./game/simulation/printRun";
 import { ShaveRun } from "./game/simulation/shaveRun";
 import { SailRun } from "./game/simulation/sailRun";
 import { BankShot, prize } from "./game/simulation/bankShot";
+import { Express, duration as expressDuration } from "./game/simulation/sushiRun";
 import { loadingStage, revealGame } from "./ui/launch";
 import { mulberry32 } from "./game/random";
 import {
@@ -373,7 +374,7 @@ const coinStates: CoinState[] = singleKart || story ? [] : createCoinStates(crea
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice" || trackId === "loom" || trackId === "tilt";
+const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice" || trackId === "loom" || trackId === "tilt" || trackId === "maki";
 const sunset = trackId === "onsen";
 scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
 const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
@@ -443,6 +444,8 @@ const press = trackId === "press" ? new PrintRun() : undefined;
 const shave = trackId === "ice" ? new ShaveRun() : undefined;
 const sailRun = trackId === "loom" ? new SailRun(plan.flight) : undefined;
 const pinball = trackId === "tilt" ? new BankShot() : undefined;
+const sushi = trackId === "maki" ? new Express() : undefined;
+const tickExpress = road && sushi && (await import("./render/sushiRail")).expressRail(scene, sushi);
 const tickRoad = road && await installRoad(scene, road.scene, koi, press, shave, sailRun, pinball, roadArt);
 if (!workshopOnly) installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
@@ -655,7 +658,7 @@ const raceUI = installControls({
   },
 });
 const request = story && trail ? { ...trail, award: "Stamp" } : trail;
-const paintDial = surfaceHud(plan, koi, request, press, shave, sailRun, pinball);
+const paintDial = surfaceHud(plan, koi, request, press, shave, sailRun, pinball, sushi);
 const garage = createGarage(
   kit,
   { ...build, track: trackId, mode: course.id, ghost: timeAttack },
@@ -943,6 +946,7 @@ renderer.setAnimationLoop((time) => {
   if (!paused) {
     tickWorld?.(dt, kart.position, simTime, raceState.lap + 1, score);
     tickRoad?.(simTime, raceState.lap + 1, traversal.d);
+    tickExpress?.(simTime);
     battleFrame(battle, simTime);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     animateRacer(
@@ -1167,6 +1171,21 @@ function updatePowerups(dt: number) {
     trainSound = 4;
   }
   shave?.advance(dt, battle);
+  if (sushi) {
+    const ride = sushi.tick(dt, battle);
+    if (ride) {
+      const pair = ride === 2;
+      const color = pair ? 0xc2f439 : 0xff5035;
+      trailRun.express(sushi.local.mask);
+      score += pair ? 900 : 200;
+      boostTimer = Math.max(boostTimer, expressDuration(pair, sushi.local.lap));
+      if (pair && sushi.local.lap === 2) finalKick = true;
+      panels.punch(pair ? "EXPRESS!!" : "ROLL!!", kart.position, color);
+      fx.burst(kart.position, color, pair ? 28 : 12);
+      sfxAudio.play(pair ? "mysteryBox" : "coin");
+      raceUI.pulse(pair ? 26 : 10);
+    }
+  }
   if (pinball) {
     const grazed = pinball.tick(simTime, raceState.lap, dt, battle);
     if (grazed > 0) {
@@ -1262,6 +1281,7 @@ function updatePowerups(dt: number) {
   shave,
   sailRun,
   pinball,
+  sushi,
   trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
@@ -2590,6 +2610,7 @@ function resetRaceForNextRace(): void {
   shave?.reset();
   sailRun?.reset();
   pinball?.reset();
+  sushi?.reset();
   trailRun.reset();
   loaners = {};
   locker = loadTrails();

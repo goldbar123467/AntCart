@@ -56,8 +56,8 @@ function printTicket() {
   el.height = 148;
   const c = el.getContext("2d")!;
   const metro = trackId === "metro";
-  const label = { tokyo: "SUSHI", roof: "STEREO", metro: "TRANSFER", yuzu: "FIZZ", onsen: "REED", press: "FOLD", ice: "CHISEL", loom: "BOBBIN", tilt: "DRAIN" }[trackId];
-  const number = { tokyo: "01", roof: "02", metro: "03", yuzu: "04", onsen: "05", press: "06", ice: "07", loom: "08", tilt: "09" }[trackId];
+  const label = { tokyo: "SUSHI", roof: "STEREO", metro: "TRANSFER", yuzu: "FIZZ", onsen: "REED", press: "FOLD", ice: "CHISEL", loom: "BOBBIN", tilt: "DRAIN", maki: "WASABI" }[trackId];
+  const number = { tokyo: "01", roof: "02", metro: "03", yuzu: "04", onsen: "05", press: "06", ice: "07", loom: "08", tilt: "09", maki: "10" }[trackId];
   c.fillStyle = metro ? "#ffcd60" : "#181329";
   c.fillRect(0, 0, 608, 148);
   c.fillStyle = metro ? "#332133" : "#3ffbff";
@@ -149,7 +149,7 @@ export function buildExpress(batch: Batch, signs: Signs) {
   // the pool. Its silhouette remains visible when the corner is in shadow.
   const portal = mainFrame(water.start - 3);
   const edge = width * 0.5;
-  const warning = { tokyo: 0xff7543, roof: 0xff2881, metro: 0xffaf43, yuzu: 0xff7622, onsen: 0xff5434, press: 0xff1e79, ice: 0xff276e, loom: 0xffbf1f, tilt: 0xff7b20 }[trackId];
+  const warning = { tokyo: 0xff7543, roof: 0xff2881, metro: 0xffaf43, yuzu: 0xff7622, onsen: 0xff5434, press: 0xff1e79, ice: 0xff276e, loom: 0xffbf1f, tilt: 0xff7b20, maki: 0xc2f439 }[trackId];
   solid(portal, ink, 0, 8.09, 0, width + 2.2, 2.77, 1.88);
   bar(portal, cyan, 0, 6.79, 1, width + 0.83, 0.167, 0.19);
   for (const s of sides) {

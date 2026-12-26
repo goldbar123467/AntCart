@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="150" viewBox="0 0 384 150">
+  <!-- Shrimp shell as the canopy. Tail vanes are the collector rails,
+       and the overhead chopsticks are thrown like a railway switch. -->
+  <defs>
+    <pattern id="porcelain" width="44" height="22" patternUnits="userSpaceOnUse">
+      <path d="M0 22A22 22 0 0 1 44 22M6 22A16 16 0 0 1 38 22M13 22A9 9 0 0 1 31 22" stroke="#3566ce" stroke-width="3" fill="none"/>
+    </pattern>
+    <pattern id="grains" width="17" height="16" patternUnits="userSpaceOnUse" patternTransform="rotate(22)">
+      <rect width="9" height="4" rx="2" fill="#db886b"/><rect x="9" y="8" width="7" height="4" rx="2" fill="white"/>
+    </pattern>
+    <g id="signal">
+      <path d="M-6 0H6V152H-6Z" fill="#100d2b"/>
+      <path d="M-18 3-12-6H12L18 3V47L9 55H-9L-18 47Z" fill="#192a72" stroke="#100d2b" stroke-width="5"/>
+      <circle cy="9" r="9" fill="#ff5036"/><circle cy="36" r="12" fill="#bdfb42"/>
+      <path fill="#071934" d="M0 28H6L0 36 6 44H0L-7 36Z"/>
+    </g>
+  </defs>
+  <path fill="#8ef6ef" d="M0 0H384V150H0Z"/>
+  <circle cx="195" cy="57" r="94" fill="#fff5dc"/>
+  <path fill="#ffb937" d="M191 86 125 0H164ZM200 65 205 0H243ZM203 76 278 0H333ZM177 87 80 0H26ZM190 99 0 62V33Z"/>
+  <path fill="#163188" d="M0 87 133 53 384 18V150H0Z"/>
+  <path fill="url(#porcelain)" d="M0 87 133 53 384 18V150H0Z"/>
+  <path fill="#fffae1" d="M0 147 384 52V79L115 150H69L264 95 0 158Z"/>
+  <path stroke="#121a49" fill="none" stroke-width="8" d="M-12 61 103 35 133-5M71 94 95 17 309-9M123 6 60 112"/>
+  <path stroke="#ff8359" fill="none" stroke-width="4" d="M-12 61 103 35 133-5M71 94 95 17 309-9"/>
+  <use href="#signal" transform="translate(53 36) rotate(9)"/>
+  <use href="#signal" transform="translate(319 14) scale(.76) rotate(-11)"/>
+  <path fill="#c4fc36" d="M46 107 285 63 205 86 349 67 103 134 209 103Z"/>
+  <g transform="translate(193 68) rotate(-14)" stroke="#120929" stroke-width="5" stroke-linejoin="round">
+    <!-- Glazed dish and the rice undercarriage. -->
+    <path fill="#214db7" d="M-120 29H128L104 51H-93Z"/>
+    <path stroke="none" fill="#fff8db" d="M-103 30H121L108 41H-94Z"/>
+    <path fill="#f7cd98" d="M-94 24Q-76-7-25-7H97L122 19Q120 31 86 33H-92Z"/>
+    <path stroke="none" fill="url(#grains)" d="M-95 24-27-5 98-2 119 18 93 31H-92Z"/>
+    <path fill="#fe5a41" d="M78 6 137-29 175-32 132-2 176 16 117 20Z"/>
+    <path fill="none" stroke-width="4" stroke="#fff4c1" d="M114-3 150-23M119 6 153 12"/>
+    <!-- Prawn nose. -->
+    <path fill="#ff5035" d="M-115 16Q-100-6-56-27L-15-39 39-35 90-16 121 4 100 16H-112Z"/>
+    <path fill="#c32848" stroke="none" d="M-104 12-13-3H94L110 4 98 12Z"/>
+    <path fill="#ffedd1" stroke="none" d="M-32-30-16-35 2 7-8 11ZM8-34 20-32 35 7 26 10ZM50-27 64-20 79 5 70 7ZM86-12 93-10 110 4 100 8Z"/>
+    <path d="M-98 3-58-21-36-26-24-1-64 5Z"/>
+    <path fill="#1adbe5" stroke="none" d="M-88 0-58-17-42-20-39-12-51-6Z"/>
+    <path fill="#bfff23" stroke="none" d="M-101 8-76 6-89 11H-104ZM-72 8-38 4-52 10H-72Z"/>
+    <path d="M31-37 49-30 66 31 44 32Z" fill="#16132b"/>
+    <path stroke="none" fill="#78a6ff" d="M38-30 47-27 53-4 44-4Z"/>
+    <path fill="#fff6da" d="M-25-31-7-38 1-15-20-14Z"/>
+    <!-- Rail cap, paired feelers, lime visor. -->
+    <g transform="translate(-18 -39)">
+      <path d="M3-10-5-30-29-41M8-8 25-31 43-30" fill="none"/>
+      <path fill="#203e9f" d="M-18-9-15-20 13-23 22-16 15-8 19 4 4 16-13 12-21 1Z"/>
+      <path fill="#0d0922" d="M-28-7 20-15 15-9Z"/>
+      <path fill="#ccff28" stroke="none" d="M-18-1 11-6-3 3-14 5Z"/>
+      <path fill="#ffebaa" stroke="none" d="M-6-18 1-18 0-13-7-12Z"/>
+    </g>
+  </g>
+  <path fill="#fffbed" d="M12 124 95 94 56 114 164 97 72 124 102 112ZM205 135 384 84V92ZM248 43 319 26 288 39 322 35 242 55Z"/>
+  <path fill="#beff23" d="M35 145 170 110 134 124 234 110 97 149Z"/>
+</svg>

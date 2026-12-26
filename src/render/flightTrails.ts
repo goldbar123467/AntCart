@@ -21,9 +21,12 @@ const gold = new T.Color(0xffde29);
 const pearl = new T.Color(0xfff2b2);
 const red = new T.Color(0xff382d);
 const teal = new T.Color(0x0586a3);
+const salmon = new T.Color(0xff5a43);
+const wasabi = new T.Color(0xbdfb42);
 const styles = {
   tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel,
   onsen: carp, press: panels, ice: shavings, loom: kiteBite, tilt: extraBall,
+  maki: tail,
 };
 type Style = (brush: TrailArt) => void;
 export function flightDesign(id: string | null): Style | undefined {
@@ -146,6 +149,28 @@ export class TrailArt {
       this.arc(c, u, v, r * 0.81, r * 0.53, 0, tau, 8);
       this.arc(white, u, v, r * 0.77, r * 0.29, 2.9, 4.35, 2);
     }
+  }
+}
+
+// Marbled salmon sashimi unwinds behind each fin. Its two cut tips
+// flutter out of phase while alternating lime roe ride the wake.
+function tail(b: TrailArt) {
+  if (b.water) b.bubbles(wasabi);
+  const flap = 0.17 * Math.sin(10 * b.phase);
+  b.quad(ink, 0,-0.22, 1.55,-0.34, 1.9,0.14, 0,0.29);
+  b.quad(salmon, 0,-0.16, 1.5,-0.27, 1.82,0.1, 0,0.24);
+  for (let i=0; i<5; i++) {
+    const u = 0.14 + i * 0.293;
+    b.quad(white, u,-0.162-i*0.02, u+0.09,-0.17-i*0.02,
+      u+0.32,0.2-i*0.025, u+0.21,0.2-i*0.025);
+  }
+  for (let i=-1; i<=1; i+=2) {
+    const tip = 0.48*i + flap;
+    b.quad(ink, 1.4,-0.07, 2.62,tip, 2.35,tip*0.38, 1.73,0);
+    b.quad(salmon, 1.6,-0.05, 2.51,tip*0.87, 2.3,tip*0.48, 1.78,-0.02);
+    const y = 0.37*i + flap*0.55;
+    b.arc(ink, 1.99,y,0.126,0,0,tau,7);
+    b.arc(wasabi, 1.99,y,0.096,0,0,tau,7);
   }
 }
 

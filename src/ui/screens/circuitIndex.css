@@ -30,18 +30,18 @@
 }
 .route-book {
   --index-gap: clamp(4px, 1.2dvh, 12px);
-  --columns: 3;
-  --rows: 3;
+  --columns: 5;
+  --rows: 2;
   --heading: clamp(48px, 11dvh, 68px);
   --tile: clamp(
     65px,
     (100dvh - var(--tt) - var(--tb) - var(--heading) - 2px) / var(--rows) - var(--index-gap),
-    162px
+    196px
   );
   position: fixed;
   inset: var(--tt) var(--tr) var(--tb) var(--tl);
   margin: auto;
-  width: min(1080px, 100vw - var(--tl) - var(--tr));
+  width: min(1220px, 100vw - var(--tl) - var(--tr));
   max-width: none;
   max-height: calc(100dvh - var(--tt) - var(--tb));
   color: white;
@@ -111,7 +111,8 @@
   gap: var(--index-gap);
 }
 .hangar .route-book__sheets button {
-  --title: clamp(15px, 2.6vw, 28px);
+  --title: clamp(15px, 1.85vw, 25px);
+  container: route / inline-size;
   height: var(--tile);
   display: grid;
   grid-template-rows: 1fr clamp(23px, var(--tile) * 0.26, 38px);
@@ -134,7 +135,7 @@
   padding: clamp(4px, 1.15dvh, 12px) 0.54em;
   font-size: var(--title);
   background:
-    linear-gradient(10deg, #0b041a 12%, #0b0a2666 45%, transparent 72%),
+    linear-gradient(6deg, #0b041a 13%, #0b0a2655 42%, transparent 60%),
     var(--photo) center / cover;
 }
 .route-book__scene small {
@@ -203,27 +204,71 @@
 .route-book[data-view="goals"] .route-book__scene small {
   color: #fff3b0;
 }
-@media (max-width: 620px) and (orientation: portrait) {
+@media (orientation: portrait) {
   .route-book {
     --columns: 2;
     --rows: 5;
+    max-width: 800px;
   }
   .hangar .route-book__sheets button {
     --title: clamp(15px, 4.15vw, 23px);
   }
-  .hangar .route-book__sheets [data-pick]:last-child:nth-child(odd) {
-    grid-column: span 2;
-    grid-template-columns: 56% 44%;
-    grid-template-rows: 1fr;
+  .route-book__scene small {
+    letter-spacing: 0;
   }
-  .hangar .route-book__sheets [data-pick]:last-child:nth-child(odd) .route-book__prize {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    text-wrap: balance;
+}
+/* At five across on a phone, use the extra height for the brief. Keep
+   the route art clear between the printed number and the circuit name. */
+@container route (max-width: 175px) {
+  .route-book__scene {
+    padding-inline: 6px;
+    line-height: 1;
   }
   .route-book__scene small {
     letter-spacing: 0;
+  }
+  .route-book__prize,
+  .route-book[data-view="goals"] .route-book__prize {
+    gap: 5px;
+    padding-inline: 7px;
+  }
+}
+@container route (min-width: 139px) and (max-width: 210px) {
+  .route-book[data-view="goals"] .route-book__prize {
+    font-size: clamp(11px, 7cqw, 13px);
+    gap: 5px;
+    padding-inline: 7px;
+  }
+}
+@container route (max-width: 138px) {
+  .route-book__scene .ticket-map {
+    display: none;
+  }
+  .route-book__scene strong {
+    font-size: clamp(14px, 13cqw, 16px);
+    text-wrap: balance;
+  }
+  .route-book__prize,
+  .route-book[data-view="goals"] .route-book__prize {
+    padding-inline: 5px;
+  }
+  .route-book__prize i {
+    width: 1em;
+  }
+  .route-book[data-view="paint"] .route-book__prize {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .route-book[data-view="goals"] .route-book__prize i {
+    position: absolute;
+    top: 24px;
+    left: 10px;
+    width: 1.6em;
+  }
+}
+@media (max-width: 775px) and (orientation: landscape) {
+  .hangar .route-book[data-view="goals"] .route-book__sheets button {
+    grid-template-rows: 1fr 41px;
   }
 }
 @media (max-width: 515px) {

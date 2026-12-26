@@ -170,6 +170,33 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   retryButton.addEventListener("click", options.onRetry);
   storeButton.addEventListener("click", options.onStore);
 
+  // Some touch browsers deliver a complete pointer pair after a long
+  // steering gesture but suppress the compatibility click. Prefer native
+  // activation. Recover only a short, stationary tap on the same button.
+  for (const button of [nextButton, retryButton, storeButton]) {
+    let tap: PointerEvent | undefined;
+    let sequence = 0;
+    button.addEventListener("pointerdown", e => {
+      sequence++;
+      tap = e.isPrimary && e.pointerType === "touch" ? e : undefined;
+    });
+    button.addEventListener("pointermove", e => {
+      if (tap && Math.hypot(e.clientX - tap.clientX, e.clientY - tap.clientY) > 10) tap = undefined;
+    });
+    button.addEventListener("pointercancel", () => { tap = undefined; });
+    button.addEventListener("click", () => { sequence++; });
+    button.addEventListener("pointerup", e => {
+      const start = tap;
+      tap = undefined;
+      if (!start || start.pointerId !== e.pointerId || e.timeStamp - start.timeStamp > 500 ||
+          !button.contains(document.elementFromPoint(e.clientX, e.clientY))) return;
+      const token = sequence;
+      window.setTimeout(() => {
+        if (sequence === token && overlay.classList.contains("is-active") && button.isConnected) button.click();
+      }, 100);
+    });
+  }
+
   // --- assemble ---
 
   const slip = dispatchSlip(card, title, eyebrow);

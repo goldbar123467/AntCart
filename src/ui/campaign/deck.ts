@@ -12,6 +12,11 @@ import loom from "../screens/loomTicket.svg?no-inline";
 import tilt from "../screens/tiltTicket.svg?no-inline";
 
 export const art: Record<string, string> = { yuzu, onsen, press, ice, loom, tilt };
+// Broadcast order follows the championship tapes. Free-play bonus districts
+// have no dialogue, crew stamp or playback slot.
+export const storyCircuits = cups.flatMap((cup) =>
+  cup.tracks.map((id) => ({ ...circuits.find((route) => route.id === id)!, id })),
+);
 export type Preview = {
   item: "cassette" | "box" | "badge" | "kart" | Part;
   opened?: boolean;
@@ -29,7 +34,7 @@ export function episode(run: CupRun, result = false) {
   const cup = cups.findIndex((c) => c.id === run.id);
   const track = Math.min(2, Math.max(0, run.finishes.length - Number(result)));
   const number = cup * 3 + track;
-  const route = circuits.find((d) => d.id === cups[cup].tracks[track])!;
+  const route = storyCircuits[number];
   return { route, number, cup: cups[cup] };
 }
 
@@ -41,13 +46,13 @@ export function key(action: string, label: string, cls = "", attrs = "") {
 export const go = (action: string, label: string, disabled = false) =>
   key(action, label, "fm-go", disabled ? "disabled" : "");
 export function trackStrip(n: number) {
-  return `<span class="fm-meter" aria-hidden="true">${circuits
+  return `<span class="fm-meter" aria-hidden="true">${storyCircuits
     .map((_, j) => `<i class="${j === n ? "now" : j < n ? "past" : ""}"></i>`)
     .join("")}</span>`;
 }
 export function channel(id: CupId, n: number) {
   const title = cups.find((c) => c.id === id)!.name;
-  return `<div class="fm-channel">${gearArt(id)}<span>${title}<small>Race ${n + 1} / 9 ${trackStrip(n)}</small></span></div>`;
+  return `<div class="fm-channel">${gearArt(id)}<span>${title}<small>Race ${n + 1} / ${storyCircuits.length} ${trackStrip(n)}</small></span></div>`;
 }
 export function signal(voice: string, line: string, extra = "", scratches = 0) {
   return `<div class="fm-signal">${portrait(voice, scratches)}<div><b>${voice}${extra}</b>“${line}”</div></div>`;

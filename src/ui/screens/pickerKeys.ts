@@ -3,7 +3,7 @@ import "./pickerKeys.css";
 const horizontal = new Set(["ArrowLeft", "ArrowRight"]);
 const arrows = new Set([...horizontal, "ArrowUp", "ArrowDown"]);
 
-// Measure only on a key press. The same route grid can have two or three
+// Measure only on a key press. The same route grid can have two or five
 // columns after rotation and some chassis are hidden behind the small tabs.
 function neighbor(buttons: HTMLButtonElement[], active: HTMLButtonElement, key: string) {
   const side = horizontal.has(key);
@@ -37,13 +37,20 @@ export function mountPickerKeys(garage: HTMLElement, choose: (index: number) => 
   const book = garage.querySelector<HTMLDialogElement>(".route-book")!;
   const catalog = garage.querySelector<HTMLButtonElement>("[data-all-routes]")!;
   const goals = book.querySelector<HTMLButtonElement>("button[data-view=goals]")!;
+  // The top number row is 1 through 9 followed by 0. Both surfaces expose
+  // the same shortcuts, while a modal outside the index owns its own keys.
+  for (const group of [".g-routes [data-track]", ".route-book [data-pick]"]) {
+    garage.querySelectorAll(group).forEach((card, index) => {
+      if (index < 10) card.setAttribute("aria-keyshortcuts", String((index + 1) % 10));
+    });
+  }
   // Capture allows arrows inside native dialogs while their own Escape
   // handlers still shield the garage and the main menu.
   window.addEventListener(
     "keydown",
     (event) => {
       const key = event.key;
-      const digit = /^[1-9]$/.test(key);
+      const digit = /^[0-9]$/.test(key);
       const indexKey = event.code === "KeyI" || event.code === "KeyG";
       if (!arrows.has(key) && !digit && key !== "Home" && key !== "End" && !indexKey) return;
       if (
@@ -62,11 +69,12 @@ export function mountPickerKeys(garage: HTMLElement, choose: (index: number) => 
       const active = document.activeElement;
       if (active?.matches("input,select,textarea,[contenteditable]")) return;
       if (inGarage && (!modal || modal === book)) {
-        if (digit && Number(key) <= total) {
+        const number = key === "0" ? 10 : Number(key);
+        if (digit && number <= total) {
           event.preventDefault();
           if (event.repeat) return;
           if (book.open) book.close();
-          choose(Number(key) - 1);
+          choose(number - 1);
           launch.focus({ preventScroll: true });
           return;
         }

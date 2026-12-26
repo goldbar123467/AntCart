@@ -24,7 +24,8 @@ def build(root: Path, out: Path, key: str):
     ice = key == "ice"
     loom = key == "loom"
     tilt = key == "tilt"
-    open_tank = roof or harbor or bath or press or ice or loom or tilt
+    maki = key == "maki"
+    open_tank = roof or harbor or bath or press or ice or loom or tilt or maki
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -298,7 +299,7 @@ def build(root: Path, out: Path, key: str):
                     clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
                 if press and service:
                     clear = 0.06 < t < 0.92 if s < 0 else 0.17 < t < 0.80
-                if (loom or tilt) and service:
+                if (loom or tilt or maki) and service:
                     clear = 0.08 < t < 0.92 if s < 0 else 0.23 < t < 0.76
                 if ice:
                     # Leave a clean merge before fitting the chiselled rails.
@@ -331,6 +332,36 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if maki and service:
+                    # Two tapered lacquer chopsticks fence the Wasabi Cut.
+                    # Ribbed grip bands change to bone-white tips at the merge.
+                    grip = 1 - t
+                    radius = 0.19 + 0.27 * grip
+                    dx = 0.6
+                    tint = "MakiRed" if s < 0 else "MakiBlue"
+                    if t > 0.69:
+                        tint = "MakiRice"
+                    elif i in (25, 27, 29, 60, 62):
+                        tint = "MakiLime"
+                    line("Girders", (s, "stick-base"), at(edge, -0.5),
+                         at(edge + 0.41 * s, 1.16), clear)
+                    for j in range(8):
+                        a, b = j * math.pi / 4, (j + 1) * math.pi / 4
+                        dye = "Girders" if j >= 5 else "MakiRice" if j == 2 else tint
+                        line(dye, (s, j, "stick"),
+                             at(edge + s * (dx + radius * math.cos(a)), 1.13 + radius * math.sin(a)),
+                             at(edge + s * (dx + radius * math.cos(b)), 1.13 + radius * math.sin(b)), clear)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
+                if maki and ramp:
+                    # Layered wasabi teeth lift clear of the outside of the launch.
+                    tip = ((i - launch["ramp"]) % 3) * 0.64 + 0.45
+                    p = at(edge + 1.4 * s, 0.25)
+                    a = at(edge + s * (1.6 + tip), 0.45 + tip)
+                    b = p - tangent * 2.4
+                    strip("MakiLime", p, a, b, p + side * 0.15 * s)
+                    beam("Girders", a, b, 0.10, 5)
+                    beam("MakiRice", p, a, 0.10, 5)
                 if tilt and service:
                     # Two chrome return wires held by brass crimp collars.
                     # Straight strips keep the wire smooth over the bend.
@@ -620,6 +651,38 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if maki:
+            # A flying cut of futomaki. The six fillings face the driver.
+            # Carry the rice all the way round the bore and tuck the
+            # leading nori flap over the joint. Stay inside the hoop culler.
+            front = right.cross(Vector((0, 1, 0)))
+            dyes = ("MakiRed", "MakiLime", "Gold", "MakiRed", "MakiBlue", "Gold")
+            roll = 0.0 if marker["id"].endswith("_0") else math.pi / 5
+
+            def wedge(dye, start, end, r0, r1, z0, z1, f=front, h=hoop):
+                strip(dye, h(start, r0) + f * z0, h(start, r1) + f * z1,
+                      h(end, r1) + f * z1, h(end, r0) + f * z0)
+
+            for j in range(72):
+                a, b = roll + j * math.tau / 72, roll + (j + 1) * math.tau / 72
+                wrap = 7.09 + (0.22 if 29 <= j <= 33 else 0)
+                wedge("Girders", a, b, 4.64, 4.64, -0.82, 0.84)
+                wedge("MakiLime", a, b, 4.64, 4.85, 0.84, 0.96)
+                wedge("Girders", a, b, 4.85, 5.0, 0.96, 1.0)
+                wedge("MakiRice", a, b, 5.0, 6.63, 1.0, 1.0)
+                wedge("Girders", a, b, 6.63, wrap, 1.0, 0.89)
+                wedge("MakiBlue" if j % 18 < 2 else "Girders", a, b, wrap, wrap, 0.89, -0.82)
+                wedge("MakiRice", a, b, 4.64, wrap, -0.82, -0.82)
+                if 1 <= j % 12 <= 9:
+                    rim = 5.89 - 0.025 * (j % 12 - 5) ** 2
+                    wedge("Girders", a, b, 5.0, rim + 0.12, 1.04, 1.05)
+                    wedge(dyes[j // 12], a, b, 5.03, rim, 1.1, 1.1)
+                if j % 3 == 0:
+                    r = 6.24 + (0.12 if j % 2 else 0)
+                    beam("MakiRice", hoop(a, r) + front * 1.05,
+                         hoop(a + 0.042, r - 0.06) + front * 1.05, 0.106, 6)
+                    wedge("MakiBlue", a, a + 0.036, 6.37, 6.51, 1.05, 1.06)
+            continue
         if tilt:
             # Twin mechanical score reels count each spring-launched gate.
             # Restrict all four drums to the nine-metre culling radius.
@@ -941,6 +1004,10 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "MakiLime": "c2f439",
+        "MakiBlue": "1742ad",
+        "MakiRed": "ff5035",
+        "MakiRice": "fff5cd",
         "TiltOrange": "ff6223",
         "TiltBlue": "1937a7",
         "TiltIvory": "fff4cb",
@@ -1025,7 +1092,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice", "loom", "tilt"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice", "loom", "tilt", "maki"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )
