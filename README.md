@@ -12,7 +12,7 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 
 | Input | Action |
 | --- | --- |
-| W / Up | Accelerate. Use W for level flight. |
+| W / Up | Accelerate. Use W for level flight. Press it while the start count shows 1 for a launch boost. |
 | A, D / Left, Right | Steer or bank the glider |
 | S / Down | Brake, reverse or dive in flight |
 | Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
@@ -78,7 +78,13 @@ Follow a fast rival about 4 to 14 metres behind until the slipstream bar reads *
 
 Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Release when the meter turns lime, or hold for a full charge before releasing for a longer boost.
 
+Press the throttle while the start count shows **1**, or Drift on a touch screen, for a launch boost. The later you press, the longer it lasts. Holding it from earlier in the count gives an ordinary start.
+
+The whole road is clean up to the painted edge strip. Only the strip slows you, and it rattles and throws grit when it does. Running into the back of a rival shoves that kart forward instead of stopping yours. In single races the leaders ease off a little when they get far ahead, by up to 15% in Rookie, 9% in Pro and 4% in Elite, and rivals far behind gain up to 5%. Cups, Story and Time Trial never adjust to you.
+
 ## Controls and graphics
+
+The race runs at 60 steps a second and is drawn between steps, so motion stays even on 120, 144 and 240 Hz displays. **Auto** aims for the display's own refresh rate up to 144 Hz. It opens a 4K screen at 81% resolution, sharpens it once there is room, and gives up an effect tier if lowering the resolution does not help. High, Medium and Low keep the tier you pick. If the title screen says your graphics card is not being used, turn on hardware acceleration in the browser's system settings and restart it. No graphics setting makes up for that.
 
 Pause or open Settings for Graphics, Live stats, Auto-accelerate, Split arrows and Haptics. The stick has a 13.5% deadzone and 65 to 80 CSS pixels of travel. With arrows, drag vertically on a direction to adjust glider pitch. Turning a touch display upright during a race suspends the race clock. Rotate back to continue. Unsupported vibration or audio is skipped.
 
@@ -189,6 +195,14 @@ npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level 
 The final packing step uses Basis Universal 1.16.3 and the Sharp dependency of the glTF tooling. It expects a fresh Meshopt export with six 512 px PNGs, and moves their artwork to two external KTX2 atlases for the runtime racer shader. The standalone legacy roadster can also be packed by placing its original Meshopt export next to the foundry. Dynamic signs and event surfaces are painted in the browser. Basis transcoder files come from the installed Three.js package. The server should serve `.wasm` as `application/wasm` and `.ktx2` as `image/ktx2`.
 
 ## Quality checks
+
+Three scripts replay races on an exact clock against `npm run preview`. They work without a graphics card because they count work instead of timing it. Set `ANTCARTS_CHROMIUM` to use an installed browser.
+
+```sh
+TRACK=tokyo HZ=144 node scripts/perf-qa.mjs      # repeated frames, judder and GPU uploads
+node scripts/cull-qa.mjs                         # holes left by street culling, all circuits
+TRACK=tokyo STYLE=steady,drifter LAPS=3 node scripts/drive-lab.mjs   # lap times by driving style
+```
 
 Run `npm run check`, install the browsers once with `npx playwright install chromium webkit`, and start the dev server. In a second terminal run the following. Use `ANTCARTS_URL` to override the local address. The browser scripts use Chromium with D3D11 on Windows.
 

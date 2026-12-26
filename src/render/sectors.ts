@@ -1,16 +1,42 @@
 import * as T from "three";
 
-// Keep one draw per solid material, but skip distant streets. Each triangle
-// belongs to one cell. The full vertex bounds of the cell, including triangles
-// crossing the grid, are tested against the view before Three uploads indices.
-function sectors(g: T.BufferGeometry, shadowCaster: boolean) {
+const CELL = 28;
+// A visible cell is drawn as a range of one index buffer that never changes.
+// Drawing a few hidden triangles costs less than another call, so near ranges
+// merge and only the widest hidden gaps split a batch.
+const RUNS = 5;
+const GAP = 900;
+
+interface Tile {
+  box: T.Box3;
+  start: number;
+  end: number;
+}
+
+// Neighbours on this curve are neighbours in the street, which keeps a view
+// to a handful of long ranges.
+function curve(x: number, z: number) {
+  let key = 0;
+  for (let bit = 0; bit < 10; bit++) key += (((x >> bit) & 1) * 2 + ((z >> bit) & 1)) * 4 ** bit;
+  return key;
+}
+
+// Keep one material, but skip distant streets. Each triangle belongs to one
+// cell. The full vertex bounds of the cell, including triangles crossing the
+// grid, are what the view is tested against.
+//
+// This used to rewrite and upload the visible indices whenever the view
+// changed: up to 590 KB in one frame, in the middle of a corner. Now the order
+// is settled once at load and a frame only picks ranges.
+function sectors(mesh: T.Mesh) {
+  const g = mesh.geometry as T.BufferGeometry;
   const index = g.index!,
     pos = g.getAttribute("position");
   const cells = new Map<number, { box: T.Box3; indices: number[] }>();
   const p = new T.Vector3();
   for (let i = 0; i < index.count; i += 3) {
     const v = index.getX(i);
-    const key = Math.floor(pos.getX(v) / 28) * 1024 + Math.floor(pos.getZ(v) / 28);
+    const key = curve(Math.floor(pos.getX(v) / CELL) + 512, Math.floor(pos.getZ(v) / CELL) + 512);
     let c = cells.get(key);
     if (!c) {
       c = { box: new T.Box3(), indices: [] };
@@ -22,66 +48,58 @@ function sectors(g: T.BufferGeometry, shadowCaster: boolean) {
       c.indices.push(id);
     }
   }
-  const tiles = Array.from(cells.values(), ({ indices, box }) => ({
-    indices: index.array instanceof Uint16Array ? new Uint16Array(indices) : new Uint32Array(indices),
-    box,
-    offset: -1,
-  }));
-  index.setUsage(T.DynamicDrawUsage);
-  // Keep one staging allocation and update only the changed span. Even with
-  // an unchanged visible prefix the old path recopied the entire district.
-  const range = { start: 0, count: 0 };
-  let full = true;
-  const original = shadowCaster ? index.array.slice() : null;
-  return (f: T.Frustum, camera: T.Vector3, limit: number, shadows: boolean) => {
-    if (original && shadows) {
-      if (full) return;
-      index.array.set(original);
-      index.clearUpdateRanges();
-      index.needsUpdate = true;
-      g.setDrawRange(0, original.length);
-      full = true;
-      return;
-    }
-    let first = index.count,
-      last = 0,
-      count = 0;
-    for (let i = 0; i < tiles.length; i++) {
-      const tile = tiles[i];
-      if (!f.intersectsBox(tile.box) || tile.box.distanceToPoint(camera) >= limit) {
-        tile.offset = -1;
-        continue;
+  const tiles: Tile[] = [];
+  let at = 0;
+  for (const [, { box, indices }] of Array.from(cells).sort((a, b) => a[0] - b[0])) {
+    index.array.set(indices, at);
+    tiles.push({ box, start: at, end: at + indices.length });
+    at += indices.length;
+  }
+  index.needsUpdate = true;
+  // Three draws a mesh with a material list once per group. The pool keeps a
+  // moving camera from allocating.
+  const pool = Array.from({ length: RUNS }, () => ({ start: 0, count: 0, materialIndex: 0 }));
+  pool[0].count = index.count;
+  g.groups = [pool[0]];
+  mesh.material = [mesh.material as T.Material];
+  const starts = new Uint32Array(tiles.length),
+    ends = new Uint32Array(tiles.length);
+  return (seen: (box: T.Box3) => boolean) => {
+    let runs = 0;
+    for (const tile of tiles) {
+      if (!seen(tile.box)) continue;
+      if (runs && tile.start - ends[runs - 1] < GAP) ends[runs - 1] = tile.end;
+      else {
+        starts[runs] = tile.start;
+        ends[runs++] = tile.end;
       }
-      if (full || tile.offset !== count) {
-        tile.offset = count;
-        index.array.set(tile.indices, count);
-        first = Math.min(first, count);
-        last = count + tile.indices.length;
-      }
-      count += tile.indices.length;
     }
-    full = false;
-    g.setDrawRange(0, count);
-    if (last <= first) return;
-    // WebGL consumes the queue after upload. Preserve pending edits when
-    // Three skipped a whole batch during a camera transition.
-    if (index.updateRanges.length) {
-      first = Math.min(first, range.start);
-      last = Math.max(last, range.start + range.count);
-      index.clearUpdateRanges();
+    while (runs > RUNS) {
+      let near = 1;
+      for (let i = 2; i < runs; i++)
+        if (starts[i] - ends[i - 1] < starts[near] - ends[near - 1]) near = i;
+      ends[near - 1] = ends[near];
+      starts.copyWithin(near, near + 1, runs);
+      ends.copyWithin(near, near + 1, runs);
+      runs--;
     }
-    range.start = first;
-    range.count = last - first;
-    index.updateRanges.push(range);
-    index.needsUpdate = true;
+    g.groups.length = runs;
+    for (let i = 0; i < runs; i++) {
+      pool[i].start = starts[i];
+      pool[i].count = ends[i] - starts[i];
+      g.groups[i] = pool[i];
+    }
   };
 }
 export function installSectors(scene: T.Scene) {
   scene.updateMatrixWorld();
-  const sets: ReturnType<typeof sectors>[] = [];
+  const sets: ReturnType<typeof sectors>[] = [],
+    casters: ReturnType<typeof sectors>[] = [];
   const identity = new T.Matrix4();
   const consumed = new Set<T.BufferGeometry>();
+  let sun: T.DirectionalLight | undefined;
   scene.traverse((m) => {
+    if (m instanceof T.DirectionalLight && m.castShadow) sun = m;
     if (
       !(m instanceof T.Mesh) ||
       m instanceof T.InstancedMesh ||
@@ -94,23 +112,38 @@ export function installSectors(scene: T.Scene) {
       !g.index ||
       g.index.count < 6000 ||
       consumed.has(g) ||
+      g.groups.length ||
       g.drawRange.start !== 0 ||
       g.drawRange.count !== Infinity
     )
       return;
-    if (m.material.transparent || m.material.isShaderMaterial) return;
-    sets.push(sectors(g, m.castShadow));
+    if (Array.isArray(m.material) || m.material.transparent || m.material.isShaderMaterial) return;
+    (m.castShadow ? casters : sets).push(sectors(m));
     consumed.add(g);
   });
   const before = scene.onBeforeRender,
     frustum = new T.Frustum(),
-    clip = new T.Matrix4();
+    clip = new T.Matrix4(),
+    eye = new T.Vector3();
+  let limit = Infinity,
+    shade: T.Frustum | null = null;
+  const inView = (box: T.Box3) => frustum.intersectsBox(box) && box.distanceToPoint(eye) < limit;
+  // The depth pass draws the same ranges, so a caster also needs whatever can
+  // throw a shadow into view from behind the camera.
+  const inLight = (box: T.Box3) => inView(box) || (!!shade && shade.intersectsBox(box));
   scene.onBeforeRender = function (renderer, root, camera, geometry, material, group) {
     before.call(this, renderer, root, camera, geometry, material, group);
     frustum.setFromProjectionMatrix(
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    const limit = scene.fog instanceof T.Fog ? scene.fog.far + 8 : Infinity;
-    for (const update of sets) update(frustum, camera.position, limit, renderer.shadowMap.enabled);
+    eye.setFromMatrixPosition(camera.matrixWorld);
+    limit = scene.fog instanceof T.Fog ? scene.fog.far + 8 : Infinity;
+    shade = null;
+    if (sun && renderer.shadowMap.enabled) {
+      sun.shadow.updateMatrices(sun);
+      shade = sun.shadow.getFrustum();
+    }
+    for (const update of sets) update(inView);
+    for (const update of casters) update(inLight);
   };
 }

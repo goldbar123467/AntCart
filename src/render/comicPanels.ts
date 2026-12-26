@@ -23,6 +23,9 @@ export function comicPanels(
   sprite.visible = false;
   scene.add(sprite);
   const view = new T.Vector3();
+  let gauges: NodeListOf<HTMLElement> | undefined;
+  let roll = "",
+    squash = "";
   let personal = false;
   let ticks = 0,
     life = 0,
@@ -70,9 +73,21 @@ export function comicPanels(
       return;
     }
     kick = T.MathUtils.damp(kick, steer * Math.min(1, speed / 24) * -6, 12, dt);
-    const b = document.body.style;
-    b.setProperty("--roll", kick.toFixed(1) + "deg");
-    b.setProperty("--squash", (1 - impact * 0.22 + Math.min(0.08, boost * 0.08)).toFixed(2));
+    // Custom properties inherit. On the body they restyled the whole page at
+    // the display's refresh rate, so give them to the four gauges that lean.
+    gauges ??= document.querySelectorAll<HTMLElement>(
+      ".speed-gauge, .arcade-hud, .coin-hud, .item-badge",
+    );
+    const lean = Math.abs(kick) < 0.05 ? "0deg" : kick.toFixed(1) + "deg",
+      press = (1 - impact * 0.22 + Math.min(0.08, boost * 0.08)).toFixed(2);
+    if (lean !== roll || press !== squash) {
+      roll = lean;
+      squash = press;
+      for (const { style } of gauges) {
+        style.setProperty("--roll", roll);
+        style.setProperty("--squash", squash);
+      }
+    }
     page.classList.toggle("stamp", ticks > 0);
 
     if (ticks > 0) ticks--;

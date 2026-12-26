@@ -1,3 +1,70 @@
+# Smooth running verification
+
+26 December 2026. Baseline `c72f68f`. The report was heavy lag on a fast PC. An earlier RTX 5070 repeat below averaged 60 FPS at 60 Hz, so raw GPU speed was not the likely cause. Two faults were: motion that ignored any refresh rate above 60 Hz, and GPU uploads in the middle of a race.
+
+## Before and after
+
+Counted with `scripts/perf-qa.mjs` in Chromium on an exact clock, High preset, throttle held. The same script ran against both builds.
+
+| Measure | Tokyo 144 Hz | Riptide Tilt 240 Hz | Metro 60 Hz |
+| --- | ---: | ---: | ---: |
+| Frames that repeat the last position | 58.6% → 0.5% | 75.0% → 0% | 0.3% → 0.3% |
+| Camera to kart jitter per frame | 175 → 1.8 mm | 144 → 0.4 mm | 6.5 → 5.1 mm |
+| Largest index upload in one frame | 439 → 0 KB | 590 → 0 KB | 88 → 0 KB |
+| Buffers first created during the race | 82 → 0 | 35 → 0 | 106 → 0 |
+| Shaders compiled during the race | 0 → 0 | 0 → 0 | 1 → 0 |
+| Mean triangles | 474k → 423k | 323k → 294k | 289k → 262k |
+| Mean draws | 55 → 68 | 40 → 50 | 44 → 59 |
+
+The few remaining repeated frames match the 44 ms hit stops, which are part of the game. Draws rise because one street batch is now drawn as up to five ranges.
+
+## What changed
+
+- The race still steps at 60 Hz. `src/render/smoothing.ts` draws karts and camera between the last two steps and puts the simulated poses back afterwards. Shots, waves, scenery and the ghost follow the same clock. The picture trails the simulation by up to one step, 16.7 ms.
+- `src/render/sectors.ts` sorts each street batch once at load and picks ranges per frame. It used to rewrite and upload the visible indices when the view changed.
+- `src/render/warmup.ts` draws the whole scene once into a single pixel behind the loading screen. `compileAsync` builds programs but uploads nothing.
+- Three r176 keeps the last material's precision for every program built after it. One `mediump` lens shader made part of the scene compile twice. The lens shaders now state precision in their own source.
+- Every circuit shared a material between instanced and plain meshes, so Three rebuilt its shader key on every switch. Instanced meshes now have a twin.
+- Changing the internal resolution moves a viewport instead of reallocating the buffers.
+
+## Driving
+
+Scripted drivers from `scripts/drive-lab.mjs`. They are crude and items are random, so read them only as a comparison between builds.
+
+| Tokyo, one lap | Lap | Time below 21 m/s |
+| --- | ---: | ---: |
+| Never steers | 54.8 → 52.0 s | 34% → 7% |
+| Keeps the middle | 53.1 → 51.7 s | 14% → 5% |
+| Outer third of the road | 71.4 → 53.7 s | 58% → 8% |
+| Drifts through bends | 49.1 → 51.1 s | 3% → 12% |
+
+| Three laps, drifting through bends | Race | Place |
+| --- | ---: | ---: |
+| Tokyo, two runs | 151.1, 152.7 → 136.9, 137.5 s | 6, 7 → 3, 4 |
+| Neon Rooftop, one run before and two after | 140.2 → 127.2, 129.3 s | 3 → 1, 3 |
+| Yuzu Breakwater | 154.9 → 149.6 s | 3 → 1 |
+| Koi Kiln Springs | 163.3 → 139.5 s | 4 → 1 |
+| Riptide Tilt | 163.0 → 145.6 s | 6 → 2 |
+
+The single drifting lap was slower on the new build. The three lap races were faster on all five circuits tried, so that lap is probably noise, but it was not repeated.
+
+A driver who keeps the middle and never drifts gains less. In Tokyo that driver went from 151.7 s and seventh to 141.6 s and fifth. After two laps on Riptide Tilt the mean fell from 110.7 to 104.6 s over three runs each. Metro was level at 112.9 and 112.6 s over two runs each. Single runs differ by up to 9 s, and one earlier Tilt race on the final build was 7 s slower than its baseline.
+
+Drag used to begin 5.5 m from the centre with nothing painted there. Boosts ended by dropping from 42 to 28 m/s in one step.
+
+## Checks and limits
+
+- `npm run check` passes 570 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- `scripts/cull-qa.mjs` drew 70 frozen frames across all ten circuits with street culling on and off. No pixel differed visibly (limit 24 of 765 summed over RGB), and no page error appeared.
+- All of this ran in a container with software rendering. Real FPS, real GPU frame times, G-Sync and FreeSync, Safari and Firefox are untested. Use **F3** on the target PC, where MAX shows the worst frame.
+
+## Implementation references
+
+- [Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/) and [fixed timestep notes](https://jakubtomsu.github.io/posts/fixed_timestep_without_interpolation) for drawing between steps.
+- [MDN WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) and [Firefox bug 984783](https://bugzilla.mozilla.org/show_bug.cgi?id=984783) on the cost of changing index buffers.
+- Three.js forum on [first render lag](https://discourse.threejs.org/t/reduce-first-render-lag-renderer-compileasync-is-not-doing-anything/86191) and [stalls when an object comes into view](https://discourse.threejs.org/t/framedrop-when-object-appears-in-view/6177). The precision and shared material behaviour was read in the installed r176 source, `WebGLPrograms.js` and `WebGLRenderer.js`.
+- web.dev on [style recalculation](https://web.dev/articles/reduce-the-scope-and-complexity-of-style-calculations).
+
 # AntCarts | Pocket edition verification
 
 25 December 2026. Baseline `dc537a0`. The release adds simultaneous steering, drifting and item use, glider pitch and launch tricks, automatic gas on touch, split arrows, vibration where supported, tiered rendering and a live performance meter. Use **Pause → Graphics** for quality. **Live stats** or **F3** shows FPS, frame time, draw calls, triangles, current tier and internal scale.

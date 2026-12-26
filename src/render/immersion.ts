@@ -2,15 +2,24 @@ import * as T from "three";
 import type { Traversal, SurfacePlan } from "../game/simulation/surfaces";
 import { ease } from "../game/simulation/surfaces";
 import type { Tier } from "./quality";
+import { revealAll } from "./warmup";
 
+// The picture fills the lower left of its buffers. Changing the resolution then
+// costs a viewport, not a reallocation in the middle of a race. `extent` is the
+// used share of the full and the half size buffer.
 const vertexShader = `varying vec2 coord;
 void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}`;
+// Declare the cheap default here, not as the material's precision. Three r176
+// keeps the last material precision for every program it builds afterwards, so
+// the world's shaders compiled a second time, in mediump, during the race.
 const bright = `
+precision mediump float;
 uniform sampler2D source;
 uniform vec2 pixel;
-varying vec2 coord;
-vec3 extract(vec2 p){
- vec3 c=texture2D(source,p).rgb;
+uniform highp vec4 extent;
+varying highp vec2 coord;
+vec3 extract(highp vec2 p){
+ vec3 c=texture2D(source,min(p*extent.xy,extent.xy-.5*pixel*extent.xy)).rgb;
  float peak=max(c.r,max(c.g,c.b));
  return c*smoothstep(.60,.98,peak)*(.15+.85*(peak-min(c.r,min(c.g,c.b))));
 }
@@ -21,21 +30,23 @@ void main(){
 // One composite pass. World position reconstructed from a single depth fetch
 // keeps caustics anchored to the bank, with no transparent sheet per surface.
 const composite = `
+precision mediump float;
 uniform sampler2D source,glow;
 uniform highp sampler2D depthMap;
 uniform highp mat4 inverseView;
 uniform vec2 pixel;
+uniform highp vec4 extent;
 uniform float wet,clock,boost,power,line;
-varying vec2 coord;
+varying highp vec2 coord;
+vec3 bloom(highp vec2 p){return texture2D(glow,min(p*extent.zw,extent.zw-pixel*extent.zw)).rgb;}
 void main(){
- vec2 p=coord;
- vec3 c=texture2D(source,p).rgb;
+ highp vec2 p=coord;
+ vec3 c=texture2D(source,min(p*extent.xy,extent.xy-.5*pixel*extent.xy)).rgb;
  vec2 blur=pixel*3.15;
- vec3 halo=texture2D(glow,p+blur).rgb+texture2D(glow,p-blur).rgb+
-   texture2D(glow,p+vec2(blur.x,-blur.y)).rgb+texture2D(glow,p+vec2(-blur.x,blur.y)).rgb;
+ vec3 halo=bloom(p+blur)+bloom(p-blur)+bloom(p+vec2(blur.x,-blur.y))+bloom(p+vec2(-blur.x,blur.y));
  c+=halo*power;
  if(wet>.001){
-   highp float z=texture2D(depthMap,p).x;
+   highp float z=texture2D(depthMap,p*extent.xy).x;
    highp vec4 hit=inverseView*vec4(p*2.-1.,z*2.-1.,1.);
    highp vec3 w=hit.xyz/max(hit.w,.00001);
    float fade=(1.-smoothstep(26.,80.,1./max(hit.w,.00001)))*smoothstep(.1,1.65,line-w.y);
@@ -80,11 +91,11 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
     line: { value: plan.water.surface },
     power: { value: 0.08 },
     pixel: { value: new T.Vector2() },
+    extent: { value: new T.Vector4(1, 1, 1, 1) },
     inverseView: { value: new T.Matrix4() },
   };
   function shader(fragmentShader: string) {
     return new T.ShaderMaterial({
-      precision: "mediump",
       depthTest: false,
       depthWrite: false,
       toneMapped: false,
@@ -101,9 +112,15 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
   const fog = scene.fog instanceof T.Fog ? scene.fog : null,
     original = fog?.clone(),
     blue = new T.Color(0x104366);
-  function resize(w: number, h: number, tier: Tier) {
-    input.setSize(w, h);
-    glow.setSize(Math.max(1, w >> 1), Math.max(1, h >> 1));
+  function resize(width: number, height: number, scale: number, tier: Tier) {
+    const half = (n: number) => Math.max(1, n >> 1);
+    const w = Math.max(1, Math.floor(width * scale)),
+      h = Math.max(1, Math.floor(height * scale));
+    input.setSize(width, height);
+    glow.setSize(half(width), half(height));
+    input.viewport.set(0, 0, w, h);
+    glow.viewport.set(0, 0, half(w), half(h));
+    uniforms.extent.value.set(w / width, h / height, half(w) / half(width), half(h) / half(height));
     uniforms.pixel.value.set(1 / w, 1 / h);
     uniforms.power.value = tier === "low" ? 0.057 : 0.08;
   }
@@ -126,7 +143,23 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
     try {
       renderer.setRenderTarget(input);
       await renderer.compileAsync(scene, camera);
+      input.scissor.set(0, 0, 1, 1);
+      input.scissorTest = true;
+      renderer.setRenderTarget(input);
+      const restore = revealAll(scene);
+      try {
+        renderer.render(scene, camera);
+      } finally {
+        restore();
+      }
+      quad.material = brightPass;
+      renderer.setRenderTarget(glow);
+      renderer.render(quad, lens);
+      quad.material = finish;
+      renderer.setRenderTarget(null);
+      renderer.compile(quad, lens);
     } finally {
+      input.scissorTest = false;
       renderer.setRenderTarget(previous);
     }
   }

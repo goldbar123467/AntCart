@@ -38,12 +38,17 @@ export class BankShot {
     this.pose(0, 0, 0);
   }
 
+  // A cam strokes each captive ball towards the lane and back. The cabinet
+  // draws from the same clock, so a ball is where the picture says it is.
+  laneAt(i: number, time: number, lap: number) {
+    const side = (i === 1 ? -1 : 1) * (lap === 1 ? -1 : 1);
+    return side * (8.3 + 1.15 * Math.sin(time * (lap === 2 ? 4.2 : 2.85) + i * 2.09));
+  }
+
   private pose(time: number, lap: number, dt: number) {
     for (let i = 0; i < 3; ++i) {
       const row = this.rows[i];
-      const side = (i === 1 ? -1 : 1) * (lap === 1 ? -1 : 1);
-      // A cam strokes each captive ball towards the lane and back.
-      row.lane = side * (8.3 + 1.15 * Math.sin(time * (lap === 2 ? 4.2 : 2.85) + i * 2.09));
+      row.lane = this.laneAt(i, time, lap);
       row.twin = lap === 2;
       row.flash = Math.max(0, row.flash - dt);
     }

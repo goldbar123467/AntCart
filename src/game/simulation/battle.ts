@@ -70,9 +70,16 @@ export function fighter(mass: number) {
   };
 }
 export type Fighter = ReturnType<typeof fighter>;
-export type Missile = Location & { kind: 1 | 2 | 3; life: number; owner: number; target: number };
+export type Missile = Location & {
+  kind: 1 | 2 | 3;
+  life: number;
+  owner: number;
+  target: number;
+  /** Where this shot was one step ago, for drawing between steps. */
+  was?: { distance: number; lane: number; lift: number; service: boolean };
+};
 export type Event = {
-  type: "fire" | "block" | "hit" | "break";
+  type: "fire" | "block" | "hit" | "break" | "rub";
   who: number;
   by: number;
   kind: number;
@@ -242,10 +249,16 @@ export class Battle {
         } else if (Math.abs(r.push) + Math.abs(b.push) < 2) {
           r.push = (sign * 4 * b.mass) / r.mass;
           b.push = (-sign * 4 * r.mass) / b.mass;
+          this.event({ type: "rub", who: i, by: j, kind: -1, at: r });
         }
       }
     });
     for (const s of this.shots) {
+      const was = (s.was ??= { distance: 0, lane: 0, lift: 0, service: false });
+      was.distance = s.distance;
+      was.lane = s.lane;
+      was.lift = s.lift ?? 0;
+      was.service = s.service;
       s.life -= dt;
       if (s.kind !== 3) continue;
       const radius = Math.min(18, 48 * (0.48 - s.life));

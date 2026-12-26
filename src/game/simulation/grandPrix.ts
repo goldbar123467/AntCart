@@ -1,9 +1,9 @@
 export const laps = 3;
 export const raceLimit = 215;
 export const courses = [
-  { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0 },
-  { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5 },
-  { id: "elite", name: "Elite", track: "tokyo", seed: 1, pace: 3.2 },
+  { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0, ease: 0.15 },
+  { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5, ease: 0.09 },
+  { id: "elite", name: "Elite", track: "tokyo", seed: 1, pace: 3.2, ease: 0.04 },
 ] as const;
 export const rivals = ["Mica", "Jet", "Rin", "Ash", "Toro", "Zero", "Rook"];
 export const gridDistance = -17;

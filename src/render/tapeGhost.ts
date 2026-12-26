@@ -129,7 +129,7 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
     current = null;
     active = false;
   }
-  function update(dt: number, player: T.Group, playing: boolean) {
+  function update(dt: number, player: T.Group, playing: boolean, lag = 0) {
     const tape = lap.best;
     leaders.mesh.visible = false;
     active = !!(playing && tape && lap.ticks >= 0 && lap.ticks < tape.ticks);
@@ -146,10 +146,12 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
       active = true;
     }
     current = tape;
-    const i = Math.floor(lap.ticks / PERIOD) * STRIDE,
+    // Follow the same in-between clock as the live kart.
+    const now = Math.max(0, lap.ticks - lag);
+    const i = Math.floor(now / PERIOD) * STRIDE,
       j = i + STRIDE,
       f = tape.frames;
-    const u = (lap.ticks % PERIOD) / Math.min(PERIOD, tape.ticks - (i / STRIDE) * PERIOD);
+    const u = (now % PERIOD) / Math.min(PERIOD, tape.ticks - (i / STRIDE) * PERIOD);
     position
       .set(
         f[i + 1] + (f[j + 1] - f[i + 1]) * u,
@@ -173,7 +175,7 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
     motion.prop = (f[i + 11] + (f[j + 11] - f[i + 11]) * u) * 0.001;
     animateRacer(racer, dt, speed, steer, 0, 0, false);
     animateFlightRig(racer, motion, dt, speed);
-    if (Math.abs(speed) > 12) leaders.trace(tape, lap.ticks, racer, d);
+    if (Math.abs(speed) > 12) leaders.trace(tape, now, racer, d);
   }
   return {
     update,
