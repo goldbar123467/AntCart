@@ -1,19 +1,10 @@
+import { loadRoadArt, type RoadArt } from "./roadArt";
 import type { PrintRun } from "../game/simulation/printRun";
 import type { ShaveRun } from "../game/simulation/shaveRun";
 import type { SailRun } from "../game/simulation/sailRun";
-import { silkBanner, silkRoad } from "./silkPrint";
-import { installWhiskers } from "./sailSnatch";
-import { installCabinet } from "./sharkBall";
-import { enamel, poolBanner } from "./poolPrint";
 import type { BankShot } from "../game/simulation/bankShot";
-import { iceBanner, iceRoad } from "./icePrint";
-import { installShavings } from "./iceBurst";
-import { installPress, pressRoad, pressBanner } from "./pressInk";
 import { flightHoops } from "./flightHoops";
-import { springRoad, springsBanner } from "./onsenPrint";
-import { installSprings } from "./onsenWorks";
 import type { KoiCurrent } from "../game/simulation/koiCurrent";
-import { dockAsphalt, installYuzuWorks, yuzuTape } from "./yuzuWorks";
 import * as T from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import {
@@ -24,7 +15,6 @@ import {
   width,
   jumps,
   flight,
-  water,
   highLanding,
   cutIn,
   routeLength,
@@ -36,6 +26,8 @@ import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
 import { bakeRoad } from "./alleyBatches";
 import { inkPaint } from "./toon";
+
+export { loadRoadArt };
 
 function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2D) => void) {
   const el = document.createElement("canvas");
@@ -49,113 +41,12 @@ function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2
 }
 
 // One 80 m print, with interrupted paint, reflected tubes and sealed joints.
-function tarmac(narrow: boolean, glazed = false) {
+function tarmac(art: RoadArt, narrow: boolean, glazed = false) {
   const rand = mulberry32(507);
   const res = narrow ? 512 : 1024;
   const texture = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
-    if (trackId === "tilt") return enamel(c, narrow, rand);
-    if (trackId === "loom") return silkRoad(c, narrow, rand);
-    if (trackId === "ice") return iceRoad(c, narrow, rand, glazed);
-    if (trackId === "press") return pressRoad(c, narrow, rand);
-    if (trackId === "onsen") return springRoad(c, narrow, rand);
-    if (trackId === "yuzu") return dockAsphalt(c, narrow, rand);
-    const metro = trackId === "metro",
-      roof = trackId === "roof";
-    c.fillStyle = metro ? "#48465a" : roof ? "#181735" : narrow ? "#393344" : "#302e47";
-    c.fillRect(0, 0, 1536, 3072);
-    for (let i = 0; i < 34; i++) {
-      c.fillStyle = i % 3 ? "#27293d" : "#38364c";
-      c.globalAlpha = 0.39;
-      const x = rand() * 1600 - 130,
-        y = rand() * 3072;
-      c.fillRect(x, y, rand() * 440 + 30, rand() * 190);
-      c.fillStyle = "#11172a";
-      c.fillRect(x, y, 110, 3);
-    }
-    c.globalAlpha = 1;
-    for (let i = 0; i < 73000; i++) {
-      c.fillStyle = rand() < 0.5 ? "#10102440" : "#ece4ff25";
-      c.fillRect(rand() * 1536, rand() * 3072, 1 + rand() * 4, rand() * 2.7);
-    }
-    for (let s = 0; s < 2; s++) {
-      c.save();
-      if (s) {
-        c.translate(1536, 0);
-        c.scale(-1, 1);
-      }
-      c.fillStyle = "#131530";
-      c.fillRect(0, 0, 78, 3072);
-      c.fillStyle = "#6b6a7c";
-      c.fillRect(12, 0, 45, 3072);
-      for (let y = 0; y < 3072; y += 12) {
-        c.fillStyle = y % 768 < 124 ? "#14152e" : "#53526b";
-        c.fillRect(15, y, 40, y % 768 < 124 ? 7 : 1);
-      }
-      const neon = metro ? (s ? "#ff9b21" : "#00d8ac") : s ? "#ff357f" : "#17dbed";
-      const wet = c.createLinearGradient(69, 0, 488, 0);
-      wet.addColorStop(0, neon + "5a");
-      wet.addColorStop(1, neon + "00");
-      c.fillStyle = wet;
-      c.fillRect(69, 0, 430, 3072);
-      for (let i = 0; i < 860; i++) {
-        c.fillStyle = rand() < 0.55 ? neon + "22" : "#16132a47";
-        c.fillRect(65 + rand() ** 3 * 302, rand() * 3072, rand() * 135 + 12, rand() * 5 + 1);
-      }
-      c.fillStyle = "#e7dce4";
-      c.fillRect(103, 0, 7, 3072);
-      for (let y = 0; y < 3072; y += 256) {
-        c.fillStyle = y % 512 === 0 ? "#c9c7c4" : "#b6b9cb";
-        if (!narrow) c.fillRect(407, y, 9, 117);
-        c.fillStyle = neon;
-        c.fillRect(74, y, 16, 224);
-      }
-      for (let i = 0; i < 6; i++) {
-        const x = 270 + rand() * 465,
-          y = rand() * 3072;
-        c.beginPath();
-        c.moveTo(x, y);
-        for (let k = 0; k < 10; k++) c.lineTo(x + rand() * 43 - 20 + k * 7, y + k * 14);
-        c.lineWidth = 2;
-        c.strokeStyle = "#111327";
-        c.stroke();
-      }
-      c.restore();
-    }
-    if (roof) {
-      for (let i = 0; i < 36; i++) {
-        const x = rand() * 1460,
-          y = rand() * 3072,
-          tint = ["#3afaff", "#fe399f", "#877eff", "#a9cbdf"][i % 4];
-        const w = 45 + rand() * 150;
-        for (let k = 0; k < 85; k++) {
-          c.fillStyle = tint + (k < 15 ? "34" : "17");
-          c.fillRect(x + rand() * w * 0.4, y + k * 3.9, w * (1 - k / 95) * rand(), 1 + rand() * 3.5);
-        }
-      }
-      if (narrow) {
-        c.fillStyle = "#38384b";
-        c.fillRect(224, 0, 1090, 3072);
-        for (let y = 0; y < 3072; y += 23) {
-          c.fillStyle = "#15152d";
-          c.fillRect(226, y, 1084, 8);
-        }
-      }
-    }
-    if (metro) {
-      for (let y = 0; y < 3072; y += 192) {
-        c.fillStyle = "#14172c60";
-        c.fillRect(0, y, 1536, 4);
-        c.fillStyle = "#9e93a550";
-        c.fillRect(0, y + 4, 1536, 3);
-      }
-    }
-    c.fillStyle = "#cf9b54";
-    if (!narrow) for (const x of [754, 775]) c.fillRect(x, 0, 6, 3072);
-    for (let i = 0; i < 5200; i++) {
-      c.fillStyle = "#22213555";
-      c.fillRect(rand() * 1536, rand() * 3072, rand() * 16, rand() * 5);
-    }
+    art.pave(c, narrow, rand, glazed);
   });
   texture.wrapT = T.RepeatWrapping;
   return texture;
@@ -196,10 +87,19 @@ function plate(text: string, accent: string, flag = false) {
 }
 
 export async function installRoad(
-  scene: T.Scene, road: T.Group, koi?: KoiCurrent, print?: PrintRun, shave?: ShaveRun, sails?: SailRun,
+  scene: T.Scene,
+  road: T.Group,
+  koi?: KoiCurrent,
+  print?: PrintRun,
+  shave?: ShaveRun,
+  sails?: SailRun,
   balls?: BankShot,
+  loadedArt?: RoadArt,
 ) {
-  await document.fonts.load('italic 900 48px "Barlow Condensed"');
+  const [art] = await Promise.all([
+    loadedArt ?? loadRoadArt(trackId),
+    document.fonts.load('italic 900 48px "Barlow Condensed"'),
+  ]);
   const palette: Record<string, number> = {
     Gold: 0xffdb27,
     LitWhite: 0xe4ffff,
@@ -214,87 +114,8 @@ export async function installRoad(
     Edge: 0x8b8099,
     Girders: 0x121329,
     Apron: 0x39374d,
+    ...art.palette,
   };
-  if (trackId === "metro")
-    Object.assign(palette, {
-      Fluoro: 0xdcfffd,
-      Tunnel: 0x19162a,
-      Platform: 0x726875,
-      Rose: 0xff9715,
-      Cyan: 0x1be6aa,
-      Concrete: 0x413c4f,
-      Edge: 0x696075,
-      Girders: 0x0e0e1f,
-    });
-  if (trackId === "tilt")
-    Object.assign(palette, {
-      TiltOrange: 0xff6223, TiltBlue: 0x1937a7, TiltIvory: 0xfff4cb, TiltChrome: 0xbce8f2,
-      Gold: 0xffd21e, Rose: 0xff5324, Cyan: 0x48ffdb, Concrete: 0x546bba,
-      Edge: 0xfff6c2, Apron: 0x255ac0, Girders: 0x150934,
-    });
-  if (trackId === "loom")
-    Object.assign(palette, {
-      LoomRed: 0xff3c24,
-      LoomBlue: 0x343ab1,
-      LoomSilk: 0xfff4c2,
-      Gold: 0xffc51e,
-      Rose: 0xff4727,
-      Cyan: 0x38ecfa,
-      Concrete: 0x6259a3,
-      Edge: 0xffcf40,
-      Apron: 0x622b57,
-      Girders: 0x160e3d,
-    });
-  if (trackId === "ice")
-    Object.assign(palette, {
-      IceBlue: 0x28d6ff,
-      IceJam: 0xf2256b,
-      IceMilk: 0xfff5c9,
-      Rose: 0xff326b,
-      Cyan: 0x17d3fe,
-      Concrete: 0x648dd5,
-      Edge: 0xe8ffff,
-      Apron: 0x554798,
-      Girders: 0x22194c,
-    });
-  if (trackId === "press")
-    Object.assign(palette, {
-      PressPink: 0xff0980,
-      PressBlue: 0x009ee8,
-      Stock: 0xfff1b9,
-      Rose: 0xff227a,
-      Cyan: 0x0bf0fe,
-      Concrete: 0x8d83af,
-      Edge: 0xfff6da,
-      Apron: 0x43377e,
-      Girders: 0x191031,
-    });
-  if (trackId === "yuzu")
-    Object.assign(palette, {
-      Rind: 0xff670f,
-      Juice: 0xffc11a,
-      Pith: 0xfffacf,
-      Rose: 0xff5a24,
-      Cyan: 0x1cdcf9,
-      Concrete: 0x6999aa,
-      Edge: 0xffefca,
-      Apron: 0x366074,
-      Girders: 0x172741,
-    });
-  if (trackId === "onsen")
-    Object.assign(palette, {
-      KoiRed: 0xff4b32,
-      KoiBlue: 0x067792,
-      Pith: 0xfff9d9,
-      Bamboo: 0x98b93e,
-      BambooGold: 0xeeb64b,
-      Rose: 0xff573b,
-      Cyan: 0xffdc77,
-      Concrete: 0x7b5064,
-      Edge: 0xffefd4,
-      Girders: 0x311938,
-      Apron: 0x512f48,
-    });
   road.traverse((o) => {
     if (!(o instanceof T.Mesh)) return;
     const id = o.userData.channel ?? o.name;
@@ -302,7 +123,7 @@ export async function installRoad(
       o.visible = false;
       return;
     }
-    const custom = specialMaterial(id, o);
+    const custom = specialMaterial(id, o, art.tiles);
     if (custom) {
       o.material = custom;
       return;
@@ -344,7 +165,7 @@ export async function installRoad(
     } else if (id === "Asphalt" || id === "Service" || id === "Glaze") {
       const mat = inkPaint(0xffffff);
       mat.side = T.DoubleSide;
-      mat.map = tarmac(id === "Service", id === "Glaze");
+      mat.map = tarmac(art, id === "Service", id === "Glaze");
       o.material = mat;
       o.receiveShadow = true;
     } else {
@@ -389,47 +210,17 @@ export async function installRoad(
     assembly.rotation.y = Math.atan2(-tan.x, -tan.z);
     furniture.add(assembly);
   }
-  sign(
-    0,
-    0,
-    9.2,
-    width + 2.6,
-    balls ? canvas(1536, 256, poolBanner) :
-    sails ? canvas(1536, 256, silkBanner) : trackId === "ice" ? canvas(1536, 256, iceBanner) : trackId === "press"
-      ? canvas(1536, 256, pressBanner)
-      : trackId === "onsen"
-        ? canvas(1536, 256, springsBanner)
-        : trackId === "yuzu"
-          ? canvas(1536, 256, yuzuTape)
-          : plate(
-              trackId === "roof"
-                ? "SKYLINE  //  02"
-                : trackId === "metro"
-                  ? "METRO  //  03"
-                  : "ANTCARTS  //  07",
-              "#ceff11",
-              true,
-            ),
-  );
-  sign(
-    cutIn - 0.019,
-    0,
-    8.1,
-    width + 2.8,
-    balls ? canvas(1536, 256, (c) => poolBanner(c, true)) :
-    sails ? canvas(1536, 256, (c) => silkBanner(c, true)) :
-    trackId === "ice" ? canvas(1536, 256, (c) => iceBanner(c, true)) : trackId === "press"
-      ? canvas(1536, 256, (c) => pressBanner(c, true))
-      : trackId === "onsen"
-        ? canvas(1536, 256, (c) => springsBanner(c, true))
-        : trackId === "yuzu"
-          ? plate("↖  FIZZ CUT      /      MAIN  ↗", "#ff8217")
-          : plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e"),
-  );
-  if (trackId === "roof")
-    for (const j of jumps) sign((j - 17) / 512, 0, 8.4, 28.6, plate("↑    SKY JUMP    ↑", "#18eeff"));
+  const start = art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true);
+  const fork = art.split
+    ? plate(...art.split)
+    : art.banner
+      ? canvas(1536, 256, (c) => art.banner(c, true))
+      : plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e");
+  sign(0, 0, 9.2, width + 2.6, start);
+  sign(cutIn - 0.019, 0, 8.1, width + 2.8, fork);
+  if (art.jump) for (const j of jumps) sign((j - 17) / 512, 0, 8.4, 28.6, plate(...art.jump));
 
-  sign((flight.ramp - 3) / routeLength(), 0, 10.1, width + 2.8, sail());
+  sign((flight.ramp - 3) / routeLength(), 0, 10.1, width + 2.8, sail(art.launch));
   // Batch rubber lines, the grid boxes and brake markers by paint colour.
   const buffers = new Map<number, number[]>();
   function stripe(t: number, u: number, x: number, x2: number, w: number, col: number) {
@@ -442,19 +233,7 @@ export async function installRoad(
       d = base(u, x2 - w, 0.112);
     for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
   }
-  for (const bend of balls ? [0.297, 0.422, 0.474, 0.557, 0.646, 0.852, 0.923] :
-    sails ? [0.065, 0.332, 0.493, 0.593, 0.698, 0.764, 0.837, 0.906] :
-    trackId === "ice" ? [0.309, 0.44, 0.7, 0.868, 0.939] : trackId === "press"
-    ? [0.244, 0.345, 0.441, 0.747, 0.816, 0.877]
-    : trackId === "onsen"
-      ? [0.247, 0.299, 0.415, 0.445, 0.568, 0.621, 0.912]
-      : trackId === "yuzu"
-        ? [0.19, 0.22, 0.5, 0.78, 0.81, 0.94]
-        : trackId === "roof"
-          ? [0.19, 0.255, 0.794]
-          : trackId === "metro"
-            ? [0.23, 0.295, 0.749]
-            : [0.226, 0.252, 0.402, 0.625, 0.853]) {
+  for (const bend of art.bends) {
     for (const lane of [-5.4, -3.85, 2.1, 3.75]) {
       const arc = (i: number) => lane + Math.sin(i * 0.096 + lane * 0.061) * 2.78;
       for (let i = 0; i < 36; i++) {
@@ -537,64 +316,7 @@ export async function installRoad(
     }),
   );
   const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of balls ? [
-    [0.264,-1,12], [0.400,1,5], [0.448,-1,4], [0.512,-1,12],
-    [0.632,1,5], [0.840,-1,3], [0.872,1,3], [0.896,-1,9],
-  ] : sails ? [
-    [0.038, 1, 6], [0.297, -1, 8], [0.475, 1, 4], [0.546, -1, 9],
-    [0.675, 1, 3], [0.733, -1, 7], [0.820, 1, 4], [0.864, -1, 11],
-  ] : trackId === "ice"
-    ? [
-        [0.028, -1, 3], [0.071, 1, 5], [0.134, -1, 5], [0.21, 1, 4],
-        [0.289, -1, 10], [0.405, 1, 8], [0.501, -1, 3], [0.686, -1, 7],
-        [0.85, 1, 6], [0.908, -1, 6],
-      ]
-    : trackId === "press"
-    ? [
-        [0.211, -1, 8],
-        [0.319, 1, 8],
-        [0.42, -1, 8],
-        [0.716, -1, 8],
-        [0.793, 1, 7],
-        [0.853, -1, 8],
-      ]
-    : trackId === "onsen"
-      ? [
-          [0.105, 1, 3],
-          [0.238, 1, 13],
-          [0.384, -1, 14],
-          [0.525, 1, 15],
-          [0.685, 1, 6],
-          [0.881, 1, 9],
-        ]
-      : trackId === "yuzu"
-        ? [
-            [0.069, 1, 7],
-            [0.145, -1, 16],
-            [0.445, -1, 13],
-            [0.615, 1, 8],
-            [0.714, -1, 18],
-            [0.879, 1, 6],
-            [0.937, -1, 6],
-          ]
-        : trackId === "roof"
-          ? [
-              [0.16, -1, 14],
-              [0.387, 1, 5],
-              [0.713, -1, 14],
-            ]
-          : trackId === "metro"
-            ? [
-                [0.153, 1, 21],
-                [0.665, 1, 12],
-                [0.84, -1, 9],
-              ]
-            : [
-                [0.176, 1, 15],
-                [0.377, 1, 7],
-                [0.566, -1, 11],
-                [0.804, -1, 14],
-              ]) {
+  for (const [t, dir, n] of art.turns) {
     for (let i = 0; i < n; i++) {
       const angle = t + 0.008 * i;
       if (angle * length > flight.ramp && angle * length < highLanding.end) continue;
@@ -619,33 +341,11 @@ export async function installRoad(
     geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
     furniture.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide, toneMapped: false })));
   }
-  if (print) {
-    const post = new T.MeshBasicMaterial({ color: 0x191031, toneMapped: false });
-    const platen = new T.MeshBasicMaterial({ color: 0xffc91d, toneMapped: false });
-    for (const side of [-1, 1]) {
-      for (const [bar, x, h] of [
-        [post, 13.45, 18],
-        [platen, 13.45, 7],
-      ] as const) {
-        const trim = bar === platen;
-        const mesh = new T.Mesh(new T.BoxGeometry(trim ? 0.67 : 1.72, h, trim ? 1.9 : 1.6), bar);
-        mesh.applyMatrix4(frame(236 / length, side * x, trim ? 4.6 : 5.2));
-        mesh.translateZ(trim ? -0.91 : -1.1);
-        furniture.add(mesh);
-      }
-    }
-  }
+  art.decorate?.(furniture, frame, length);
   furniture.updateMatrixWorld(true);
   bakeRoad(road, furniture);
   const updateHoops = flightHoops(road);
-  const feature = balls ? installCabinet(scene, balls) :
-    sails ? installWhiskers(scene, sails) : shave ? installShavings(scene, shave) : print
-    ? installPress(scene, print)
-    : koi
-      ? installSprings(scene, koi)
-      : trackId === "yuzu"
-        ? installYuzuWorks(scene)
-        : undefined;
+  const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   return (time: number, lap: number, d: number) => {
     updateHoops(d);
     feature?.(time, lap, d);

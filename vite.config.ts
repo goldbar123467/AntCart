@@ -20,7 +20,7 @@ export default defineConfig({
     chunkSizeWarningLimit: 650,
     rollupOptions: {
       output: {
-        manualChunks(id) {
+        manualChunks(id, { getModuleInfo }) {
           if(id.includes("three/examples/"))return "addons";
           if (id.includes("node_modules/three")) {
             return "three";
@@ -28,6 +28,12 @@ export default defineConfig({
 
           if (id.includes("node_modules/cannon-es")) {
             return "physics";
+          }
+          // main.ts awaits the selected district at module scope. A district
+          // importing course data from that waiting entry would deadlock.
+          // Keep shared engine exports and their static dependencies separate.
+          if (getModuleInfo(id)?.importers.some((parent) => parent.endsWith("/src/main.ts"))) {
+            return "engine";
           }
         },
       },

@@ -3,13 +3,458 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#090619" />
     <title>AntCarts | Night Run</title>
-    <link rel="icon" href="data:,">
-    <style>html,body{margin:0;background:#090718}#loading{position:fixed;inset:0;z-index:90;display:grid;place-content:center;text-align:center;background:#0b071d;color:#dbff0c;letter-spacing:.23em;font:bold 13px monospace}#loading img{width:min(60vw,510px);margin-bottom:20px}</style>
+    <link rel="icon" href="data:," />
+    <!-- Critical path only. The engine can take several seconds to arrive on a phone. -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        background: #090619;
+      }
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 10000;
+        isolation: isolate;
+        overflow: hidden;
+        display: flex;
+        align-items: center;
+        box-sizing: border-box;
+        background: #090619;
+        color: #fff;
+        padding: max(20px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+          max(20px, env(safe-area-inset-bottom)) max(6vw, 20px, env(safe-area-inset-left));
+        font:
+          800 clamp(13px, 1.45vw, 26px)/1.1 Arial,
+          sans-serif;
+        font-synthesis: weight style;
+        text-transform: uppercase;
+        user-select: none;
+        touch-action: none;
+      }
+      #loading:before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -2;
+        background: repeating-linear-gradient(
+          152deg,
+          transparent 0 20px,
+          #20123e 21px 24px,
+          transparent 25px 42px
+        );
+        clip-path: polygon(0 0, 50% 0, 0 31%, 0 89%, 100% 31%, 100% 100%, 0 100%);
+      }
+      #loading .boot-rider {
+        position: absolute;
+        z-index: -1;
+        height: max(100%, 50vw);
+        width: auto;
+        left: 45%;
+        top: 50%;
+        transform: translateY(-50%);
+      }
+      #loading .boot-slip {
+        width: 40vw;
+      }
+      #loading img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 3.7;
+        object-fit: contain;
+      }
+      #loading [data-destination] {
+        display: table;
+        color: #080518;
+        background: #16ebfa;
+        padding: 0.17em 0.65em;
+        transform: skew(-13deg) rotate(-3deg);
+        font-size: clamp(13px, 2.55vw, 44px);
+        font-weight: 1000;
+        font-family: "Arial Black", Arial, sans-serif;
+        letter-spacing: -0.04em;
+        margin: -0.2em 0 0 9%;
+        white-space: nowrap;
+      }
+      #loading [role="status"] {
+        margin: clamp(20px, 8vh, 112px) 0 0 4%;
+        letter-spacing: 0.08em;
+      }
+      #loading .boot-count {
+        display: flex;
+        gap: 0.26em;
+        height: 0.5em;
+        transform: skewX(-24deg);
+        margin-top: 0.55em;
+        width: 80%;
+      }
+      #loading i {
+        flex: 1;
+        background: #41345e;
+      }
+      #loading i:first-child,
+      #loading:not([data-stage="engine"]) i:nth-child(2),
+      #loading:is([data-stage="grid"], [data-stage="shaders"], [data-stage="preview"]) i:nth-child(3),
+      #loading[data-stage="shaders"] i:nth-child(4) {
+        background: #cdff00;
+      }
+      #loading[data-workshop] i:nth-child(4) {
+        display: none;
+      }
+      #loading [data-status]::after {
+        content: " ›››";
+        color: #ceff00;
+        display: inline-block;
+        letter-spacing: 0.04em;
+        white-space: pre;
+        margin-left: 0.3em;
+      }
+      #loading .boot-tip {
+        display: flex;
+        align-items: center;
+        gap: 0.75em;
+        margin: clamp(18px, 6vh, 96px) 0 0 4%;
+        font-size: clamp(13px, 1.37vw, 26px);
+        text-transform: none;
+        line-height: 1.35;
+      }
+      #loading .boot-tip b {
+        display: block;
+        color: #16ebfa;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+      }
+      #loading .boot-tip svg {
+        display: none;
+        width: 5em;
+        flex: none;
+      }
+      #loading[data-stick] .boot-tip svg {
+        display: block;
+      }
+      #loading [data-retry] {
+        display: none;
+      }
+      #loading[data-failed] .boot-tip,
+      #loading[data-failed] [role="status"] {
+        display: none;
+      }
+      #loading[data-failed] [data-retry] {
+        display: block;
+        margin: clamp(18px, 6vh, 86px) 0 0 4%;
+        text-transform: none;
+        line-height: 1.4;
+      }
+      #loading [data-retry] button {
+        display: block;
+        font: inherit;
+        text-transform: uppercase;
+        min-height: 48px;
+        min-width: 126px;
+        border: none;
+        margin-top: 12px;
+        background: #ceff00;
+        color: #090619;
+        cursor: pointer;
+        padding-inline: 1em;
+      }
+      @keyframes pit-feed {
+        to {
+          transform: translateX(7px);
+        }
+      }
+      @keyframes pit-slide {
+        0%,
+        12% {
+          transform: translateX(-11px);
+        }
+        88%,
+        100% {
+          transform: translateX(11px);
+        }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #loading [data-status]::after {
+          animation: pit-feed 0.48s steps(3) infinite;
+        }
+        #loading .boot-stick {
+          animation: pit-slide 0.78s ease-in-out infinite alternate;
+        }
+      }
+      @media (max-aspect-ratio: 19/20) {
+        #loading {
+          align-items: flex-end;
+          padding-left: max(8vw, 20px, env(safe-area-inset-left));
+          padding-bottom: max(6vh, 20px, env(safe-area-inset-bottom));
+          font-size: clamp(13px, 2.5vw, 24px);
+        }
+        #loading .boot-rider {
+          height: auto;
+          width: max(104%, 69vh);
+          left: 49%;
+          top: 0;
+          transform: translateX(-46%);
+          clip-path: polygon(0 0, 100% 0, 100% 97%, 0 71%);
+        }
+        #loading .boot-slip {
+          width: min(80vw, 66vh);
+          position: relative;
+        }
+        #loading [data-destination] {
+          font-size: min(5vw, 4vh);
+        }
+        #loading [role="status"],
+        #loading .boot-tip,
+        #loading[data-failed] [data-retry] {
+          margin-top: 3.8vh;
+        }
+        #loading .boot-tip {
+          font-size: inherit;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-aspect-ratio: 17/11) {
+        #loading .boot-rider {
+          left: 44%;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-width: 700px) {
+        #loading .boot-tip {
+          gap: 0.4em;
+        }
+        #loading .boot-tip svg {
+          width: 4em;
+        }
+      }
+      @media (max-height: 350px) and (orientation: landscape) {
+        #loading [role="status"],
+        #loading .boot-tip,
+        #loading[data-failed] [data-retry] {
+          margin-top: 16px;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-aspect-ratio: 6/5) {
+        #loading .boot-rider {
+          height: 83vw;
+          left: 45%;
+          clip-path: polygon(0 6%, 100% 0, 100% 100%, 0 88%);
+        }
+        #loading .boot-tip {
+          gap: 0.45em;
+        }
+        #loading .boot-tip svg {
+          width: 4em;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-width: 620px) {
+        #loading .boot-tip,
+        #loading {
+          font-size: 12px;
+        }
+        #loading [role="status"] {
+          letter-spacing: 0.03em;
+        }
+        #loading .boot-tip svg {
+          width: 3.6em;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-width: 490px) {
+        #loading [data-status]::after {
+          display: none;
+        }
+        #loading .boot-tip {
+          padding-right: 1em;
+        }
+        #loading .boot-tip b {
+          letter-spacing: 0;
+        }
+      }
+      @media (min-aspect-ratio: 19/20) and (max-width: 400px) {
+        #loading .boot-rider {
+          left: 57%;
+        }
+        #loading .boot-slip {
+          width: 49vw;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="loading"><img src="/assets/logo.webp" alt="AntCarts">LOADING CIRCUIT</div>
+    <div id="loading" data-stage="engine">
+      <!-- Original racing silkscreen, embedded to paint with the document. -->
+      <svg class="boot-rider" viewBox="0 0 560 500" aria-hidden="true" fill="#090619">
+        <defs>
+          <pattern
+            id="boot-dots"
+            width="8"
+            height="8"
+            patternUnits="userSpaceOnUse"
+            patternTransform="rotate(17)"
+          >
+            <circle cx="4" cy="4" r="2.4" />
+          </pattern>
+        </defs>
+        <!-- Tailwind, screen tones and shattered flash -->
+        <path
+          fill="#ceff00"
+          d="M157 0H560V500H-20L118 416L-17 453L128 360L42 392L126 273L19 314L101 237L-3 275L127 161L48 202L173 68L109 128Z"
+        />
+        <path fill="url(#boot-dots)" d="M246 0H560V500H159L435 179L175 300L355 101L121 166Z" opacity=".68" />
+        <path
+          d="M560 24L320 118L560 46ZM560 60L430 115L560 75ZM558 110L394 184L560 147ZM560 270L399 292L560 282ZM28 489L72 427L41 489ZM59 309L130 271L21 354ZM177 0L96 125L192 0Z"
+        />
+        <!-- Pierced, swept antennae -->
+        <path d="M162 217L124 82L202 -35L237 -45L154 90L197 206Z" />
+        <path fill="#7d55cd" d="M136 88L216 -29L146 93L166 165Z" />
+        <path d="M229 176L325 66L478 -15L517 -11L345 99L282 208Z" />
+        <path fill="#15e8ff" d="M240 179L333 69L480 -7L335 81Z" />
+        <path d="M344 77L393 56L340 91L280 166Z" fill="#65439f" />
+        <path fill="none" stroke="#090619" stroke-width="17" d="M358 64Q364 90 381 90M373 57Q378 80 397 83" />
+        <path fill="none" stroke="white" stroke-width="7" d="M358 64Q364 90 381 90M373 57Q378 80 397 83" />
+        <!-- High collar and wind torn scarf -->
+        <path
+          d="M140 500L181 374L301 239L599 165L548 216L615 212L462 320L620 296L600 381L411 349L540 418L578 523Z"
+        />
+        <path
+          fill="#ff2b68"
+          d="M229 333L366 254L571 184L467 252L583 224L439 293L469 292L411 326L565 308L502 333L557 359L382 345L353 399Z"
+        />
+        <path fill="#901250" d="M329 339L471 273L401 323L514 319L373 341L422 352L348 374Z" />
+        <path fill="white" d="M388 263L519 210L441 250L463 236Z" />
+        <path fill="#503274" d="M252 451L331 360L454 392L578 488L490 449L523 514H212Z" />
+        <path fill="#1c1438" d="M328 359L392 429L420 500H282L243 398Z" />
+        <path fill="#1fe8ff" d="M365 391L423 393L511 448L434 422Z" />
+        <!-- Faceted carapace and breaking jaw -->
+        <path
+          d="M117 391L80 326L96 225L136 166L241 123L329 129L400 188L402 264L334 357L300 376L258 452L148 438Z"
+        />
+        <path
+          fill="#31224f"
+          d="M94 296L114 214L161 171L247 135L328 141L386 194L390 264L320 350L270 349L223 396L146 403L109 365Z"
+        />
+        <path fill="#634592" d="M114 212L147 173L239 134L323 141L366 180L268 160L199 186L309 174L172 219Z" />
+        <path fill="#15e8ff" d="M108 233L142 177L230 136L168 171L151 176Z" />
+        <path fill="url(#boot-dots)" d="M315 140L387 192L384 271L344 311L314 293L343 166Z" />
+        <path d="M291 314L360 213L331 291L365 274L308 340L246 351L202 403L160 390L108 326Z" />
+        <path d="M98 317L69 360L102 425L147 446L113 408L117 350Z" />
+        <path fill="#844eb7" d="M95 340L79 360L94 382L99 357Z" />
+        <path d="M244 325L229 407L143 445L102 429L144 417L125 406L161 408L149 391L181 391L189 351Z" />
+        <path fill="#604398" d="M225 343L219 394L149 430L193 391L197 361Z" />
+        <path fill="#1fe8ff" d="M216 389L213 398L149 430Z" />
+        <path fill="#f1edff" d="M110 358L179 352L136 370L125 367Z" />
+        <!-- Punched visor and hinge -->
+        <path d="M44 204L99 221L156 276L357 177L340 253L262 305L168 354L104 333Z" />
+        <path fill="#19eaff" d="M56 216L93 228L156 281L351 185L333 232L272 249L217 319L165 345L108 328Z" />
+        <path d="M75 234L153 291L308 216L252 294L166 338L114 320Z" />
+        <path fill="#cfff00" d="M87 255L154 305L288 238L251 282L168 333L119 315Z" />
+        <path
+          fill="#fff"
+          d="M112 283L152 315L143 319L124 309ZM178 299L261 260L219 292L208 286L204 304L185 311Z"
+        />
+        <path d="M155 295L167 333L181 295L171 264Z" />
+        <path fill="#fff" d="M231 235L304 204L271 222L259 237L269 222Z" />
+        <path fill="#15e8ff" d="M303 259L347 219L334 269L280 309Z" />
+        <path fill="#31224f" d="M305 267L337 234L328 262L293 294Z" />
+        <path fill="#fff" d="M202 317L211 301L216 317L239 321L216 325L211 348L205 326L187 321Z" />
+        <!-- Jacket folds and buckle -->
+        <path d="M104 465L119 428L178 434L325 338L382 368L307 511L83 510Z" />
+        <path fill="#ff2b68" d="M122 437L187 447L318 359L279 421L301 413L239 470L178 493L110 480Z" />
+        <path fill="#931255" d="M112 472L162 477L259 420L168 461Z" />
+        <path fill="url(#boot-dots)" d="M300 374L290 405L203 457Z" />
+        <path
+          fill="#ceff00"
+          d="M303 445L328 418L354 434L334 464ZM427 443L466 458L513 500H420L450 483L395 478Z"
+        />
+        <path d="M316 443L328 428L341 436L332 452ZM435 459L466 481L457 461Z" />
+        <path fill="white" d="M20 380L84 317L6 369L27 346L5 354L96 280L58 329L116 302Z" />
+      </svg>
+      <div class="boot-slip">
+        <img src="/assets/logo.webp" alt="AntCarts" />
+        <div data-destination>Night Run</div>
+        <div role="status" aria-atomic="true">
+          <span data-status>Ignition</span>
+          <div class="boot-count" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="boot-tip">
+          <svg viewBox="0 0 96 54" aria-hidden="true" fill="none" stroke="#16ebfa" stroke-width="4">
+            <circle cx="48" cy="27" r="25" stroke="#4c3d75" />
+            <path d="M14 16L4 27L14 38M82 16L92 27L82 38" />
+            <circle class="boot-stick" fill="#ceff00" stroke="none" cx="48" cy="27" r="12" />
+          </svg>
+          <div><b>WASD · Drive</b><span>Hold Shift to drift</span></div>
+        </div>
+        <div data-retry>
+          <span role="alert"></span>
+          <button type="button">Retry ››</button>
+        </div>
+        <noscript>Enable JavaScript to play AntCarts.</noscript>
+      </div>
+    </div>
     <div id="app"></div>
+    <script>
+      // Run before the module graph is available, including when its download fails.
+      (() => {
+        const panel = document.getElementById("loading");
+        const search = new URLSearchParams(location.search);
+        if (search.has("garage") && search.get("start") !== "1") {
+          panel.dataset.workshop = "";
+          panel.querySelector("[data-destination]").textContent = "Tab 13 Garage";
+        } else if (search.get("trial") === "1")
+          panel.querySelector("[data-destination]").textContent = "Time trial";
+
+        const coarse = matchMedia("(pointer:coarse)").matches;
+        let touch = coarse,
+          arrows = false;
+        try {
+          const source = sessionStorage.getItem("antcarts:input");
+          if (source && matchMedia("(any-pointer:fine)").matches) touch = source === "touch";
+          arrows = localStorage.getItem("antcarts:arrows") === "on";
+        } catch {
+          /* No storage available. Use the default input. */
+        }
+        if (touch) {
+          if (!arrows) panel.dataset.stick = "";
+          panel.querySelector(".boot-tip b").textContent = arrows ? "Split arrows" : "Left thumb";
+          panel.querySelector(".boot-tip span").textContent = arrows
+            ? "Hold an arrow to steer"
+            : "Drag sideways to steer";
+        }
+
+        const retry = panel.querySelector("button");
+        retry.onclick = () => location.reload();
+        function fail(event) {
+          if (panel.dataset.failed) return;
+          // Ignore noncritical images, fonts and media.
+          if (
+            event.type === "error" &&
+            event.target !== window &&
+            !(event.target instanceof HTMLScriptElement)
+          )
+            return;
+          const message = event.message || event.reason?.message || "";
+          panel.dataset.failed = "true";
+          panel.querySelector("[role=alert]").textContent = /webgl/i.test(message)
+            ? "WebGL 2 unavailable. Check graphics settings."
+            : panel.dataset.stage === "engine"
+              ? "Game unavailable. Check your connection."
+              : "Couldn’t load this run. Check your connection.";
+          retry.focus({ preventScroll: true });
+        }
+        addEventListener("error", fail, true);
+        addEventListener("unhandledrejection", fail);
+        addEventListener("vite:preloadError", fail);
+        panel.addEventListener(
+          "ready",
+          () => {
+            removeEventListener("error", fail, true);
+            removeEventListener("unhandledrejection", fail);
+            removeEventListener("vite:preloadError", fail);
+          },
+          { once: true },
+        );
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

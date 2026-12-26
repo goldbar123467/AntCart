@@ -1,12 +1,8 @@
-import { bathTiles } from "./onsenPrint";
-import { slushTray } from "./icePrint";
-import { dyeVat } from "./silkPrint";
-import { coinPool } from "./poolPrint";
+import type { RoadArt } from "./roadArt";
 import * as T from "three";
-import { trackId } from "./course";
 import { mulberry32 } from "../game/random";
 
-function paint(channel: string) {
+function paint(channel: string, tiles: RoadArt["tiles"]) {
   const el = document.createElement("canvas");
   el.width = 1024;
   el.height = 2048;
@@ -81,28 +77,7 @@ function paint(channel: string) {
       c.fillRect(rand() * 1024, rand() * 2048, rand() * 46, rand() * 2.6);
     }
   }
-  if (trackId === "onsen" && channel === "Tiles") bathTiles(c);
-  if (trackId === "ice" && channel === "Tiles") slushTray(c);
-  if (trackId === "loom" && channel === "Tiles") dyeVat(c);
-  if (trackId === "tilt" && channel === "Tiles") coinPool(c);
-  if (trackId === "press" && channel === "Tiles") {
-    // A calibration chart submerged in the turquoise roller bath.
-    c.fillStyle = "#283965";
-    c.fillRect(0, 0, 1024, 2048);
-    for (let j = 0; j < 16; j++) {
-      for (let i = 0; i < 8; i++) {
-        const edge = Math.min(i, 7 - i);
-        const bright = ["#07dfff", "#fe4883", "#ffff4c", "#271f49"][j % 4];
-        c.fillStyle = !edge ? bright : edge === 1 ? "#3c8c93" : (i + j) % 2 ? "#38788c" : "#285c7b";
-        c.fillRect(128 * i + 2, 128 * j + 2, 124, 124);
-        if (edge === 1 && j % 2 === 0) {
-          c.fillStyle = "#d4ffff";
-          c.fillRect(i * 128 + 28, j * 128 + 60, 72, 8);
-          c.fillRect(i * 128 + 60, j * 128 + 28, 8, 72);
-        }
-      }
-    }
-  }
+  if (channel === "Tiles") tiles?.(c);
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -189,17 +164,17 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
   return mat;
 }
 
-export function specialMaterial(id: string, mesh: T.Mesh) {
+export function specialMaterial(id: string, mesh: T.Mesh, tiles?: RoadArt["tiles"]) {
   if (id === "Waterline" || id === "Tank") return waterMaterial(mesh, id === "Tank");
   if (["Launch", "Upper", "Tiles", "Escape", "Eject"].includes(id)) {
     mesh.receiveShadow = true;
-    return new T.MeshBasicMaterial({ map: paint(id), side: T.DoubleSide, toneMapped: false });
+    return new T.MeshBasicMaterial({ map: paint(id, tiles), side: T.DoubleSide, toneMapped: false });
   }
   return null;
 }
 
 /** Thin overhead pennant marking the wing deployment gate. */
-export function sail() {
+export function sail(label: string) {
   const el = document.createElement("canvas");
   el.width = 1536;
   el.height = 256;
@@ -228,22 +203,7 @@ export function sail() {
   c.fillStyle = "#fffcec";
   c.font = 'italic 900 181px "Barlow Condensed", sans-serif';
   c.textAlign = "center";
-  c.fillText(
-    trackId === "tilt" ? "PLUNGER" : trackId === "loom" ? "↑ SILK RAID" : trackId === "ice" ? "SHAVE OFF" : trackId === "press"
-      ? "PAGE FLIP"
-      : trackId === "onsen"
-        ? "KITE RISE"
-        : trackId === "yuzu"
-          ? "JUICE LIFT"
-          : trackId === "metro"
-            ? "VENT LAUNCH"
-            : trackId === "roof"
-              ? "SKY GLIDE"
-              : "WING OUT",
-    768,
-    190,
-    676,
-  );
+  c.fillText(label, 768, 190, 676);
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;

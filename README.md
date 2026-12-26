@@ -8,6 +8,8 @@ Use Node.js 22.18+ and npm. Run `npm ci` and `npm run dev`, then open [the local
 
 The separate Windows release ZIP includes the compiled game. Extract it, run `Play.cmd` and keep the console open. It needs Node.js and a WebGL 2 browser. No npm install, account, or external service is required to race.
 
+For a quicker start on the lift, append `?garage=1` to the local game address. This opens Tab 13 without downloading a circuit mesh. Choosing a race or returning to the title from that link loads the selected scene. The local launcher rechecks cached assets against the current release. The opening panel shows the loading stage and offers **Retry** if an asset fails.
+
 | Input | Action |
 | --- | --- |
 | W / Up | Accelerate. Use W for level flight. |
@@ -125,7 +127,7 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 
 - `src/render/course.ts` holds the route, banking, marks and shortcut. `src/game/simulation/deck.ts` projects positions onto the selected route.
 - `src/game/simulation/grandPrix.ts` owns drift, ranking and records. The active item simulation is in `src/game/simulation/battle.ts` and the grid and tuning live in `roster.ts`. `src/main.ts` coordinates screens, input, physics, sound and rendering. `window.antcartsDebug()` reports live metrics.
-- `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. `world.ts` assembles the city. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
+- `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. Add a district’s scenery to `world.ts` and its pavement to `roadArt.ts` with literal dynamic imports. Keep course-specific art out of the shared imports. `tokyoRadio.ts` drives the FM 88.8 stage, fans and reporter. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
 - Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=onsen&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof`, `metro`, `yuzu`, `onsen`, `press`, `ice`, `loom` and `tilt`. Driver and kart indices start at zero.
 - The editable Foundry and Maps files accompany the release. Blender holds the meshes, printed textures and variable ink hulls. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
 
@@ -181,6 +183,9 @@ Remove-Item Env:MOBILE
 $env:ANTCARTS_URL='http://127.0.0.1:4175/'
 node scripts/surface-frames.mjs
 node scripts/device-qa.mjs after
+node scripts/startup-qa.mjs
+node scripts/cup-qa.mjs
+node scripts/cup-grid-qa.mjs
 node scripts/trial-qa.mjs
 node scripts/trail-qa.mjs
 node scripts/touch-qa.mjs
@@ -201,5 +206,7 @@ node scripts/frame-qa.mjs
 ```
 
 Screenshots and raw reports are in `test-results/`. The frame and device tests measure real time. Set CHANNEL to chrome to repeat the Chromium tests with an installed Chrome. The device harness measures browser animation callbacks, JS heap, backing storage and independent WebGL draws with desktop hardware. The Overdrive, surface screenshot, track and finish scripts accelerate the animation clock and use normal game controls. The garage inventory, procedural effects and item drops can vary across runs.
+
+For packaged builds, pass the extracted release directory to `node scripts/workshop-qa.mjs` to check cache revalidation, the garage, touch steering and both title exits. Pass one or two release directories to `node scripts/startup-qa.mjs` for cache-disabled startup comparisons. Set REPEAT to the number of paired runs and SPLIT to 1 to check that the newer build only requests the selected district’s modules.
 
 Read [Production direction](PRODUCTION_BIBLE.md) and [verification notes](QA.md) for design decisions and evidence.

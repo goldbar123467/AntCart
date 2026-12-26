@@ -1,5 +1,6 @@
 // Offline launcher for an extracted Night Run build. No dependencies.
 import { createServer } from "node:http";
+import { hash } from "node:crypto";
 import { readFileSync, readdirSync } from "node:fs";
 import { extname, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -45,7 +46,18 @@ const server = createServer((req, res) => {
   }
   try {
     const data = readFileSync(file);
+    // Successive races reuse the same atlas, decoder and kart geometry.
+    // Revalidate by content so a replacement ZIP on this port can't leave
+    // old unversioned GLBs or a stale entry document in the browser.
+    const tag = '"' + hash("sha256", data) + '"';
+    const headers = { ETag: tag, "Cache-Control": "private, no-cache" };
+    if (req.headers["if-none-match"] === tag) {
+      res.writeHead(304, headers);
+      res.end();
+      return;
+    }
     res.writeHead(200, {
+      ...headers,
       "Content-Type": mime[extname(file)] || "application/octet-stream",
       "Content-Length": data.length,
     });

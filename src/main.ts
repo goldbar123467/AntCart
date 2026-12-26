@@ -2,7 +2,7 @@ import { PrintRun } from "./game/simulation/printRun";
 import { ShaveRun } from "./game/simulation/shaveRun";
 import { SailRun } from "./game/simulation/sailRun";
 import { BankShot, prize } from "./game/simulation/bankShot";
-import { attachSpoils } from "./render/sailSnatch";
+import { loadingStage, revealGame } from "./ui/launch";
 import { mulberry32 } from "./game/random";
 import {
   currentCup, cupURL, enterCup, cupBrief, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup, wearsGold,
@@ -96,7 +96,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { releaseGraph, capPrintedTextures } from "./render/dispose";
 import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, setRacerTier } from "./render/karts";
-import { createWorld } from "./render/world";
+import { loadWorld } from "./render/world";
+import { yieldAtBoot } from "./render/yieldAtBoot";
 import {
   bank as tiltAt,
   trackId,
@@ -118,7 +119,7 @@ import {
   shortcutHeight,
 } from "./render/course";
 import { installSectors } from "./render/sectors";
-import { installRoad, paintPickup } from "./render/underpass";
+import { installRoad, loadRoadArt, paintPickup } from "./render/underpass";
 import {
   projection,
   locate,
@@ -158,7 +159,11 @@ import { graphics, renderRatio } from "./render/quality";
 import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
 
 const query = new URLSearchParams(location.search);
+// A direct visit (including a return from a championship) only needs the
+// workshop. In-race garage visits can still reuse their current district.
+const workshopOnly = query.has("garage") && !shouldAutoStartRace();
 const timeAttack = query.get("trial") === "1";
+const singleKart = timeAttack || workshopOnly;
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
 let shortcut = false,
   pullUp = false;
@@ -168,7 +173,7 @@ const build = loadBuild(query),
   cup = currentCup(new URL(location.href), build, trackId, course.id),
   brief = cup && cupBrief(cup.run),
   projected = cup && liveCupRank(cup.run),
-  entries = timeAttack ? [] : cup ? cupGrid(cup.run) : grid(build);
+  entries = singleKart ? [] : cup ? cupGrid(cup.run) : grid(build);
 // Rendering (including Three.js UUID creation) consumes the global RNG.
 // Race items have their own stream, restartable for this field and stage.
 const itemSeed = cup
@@ -257,6 +262,10 @@ if (!app) {
   throw new Error("Missing #app root.");
 }
 
+const circuit = circuits.find((c) => c.id === trackId)!;
+loadingStage(workshopOnly ? "garage" : "district", circuit.name);
+const worldReady = workshopOnly ? undefined : loadWorld(trackId);
+const roadArtReady = workshopOnly ? undefined : loadRoadArt(trackId);
 const scene = new THREE.Scene();
 
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
@@ -341,7 +350,7 @@ interface CoinMesh {
   base: THREE.Vector3;
   pull: number;
 }
-const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPlacements());
+const coinStates: CoinState[] = singleKart ? [] : createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
@@ -396,31 +405,41 @@ function lanePose(distance: number, lane = 0, out = aiPose) {
 const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
 const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position.clone());
 const fx = createFx(scene);
-const [tickWorld, road, plan] = await Promise.all([
-  createWorld(scene, centerline(), roadWidth, seed, false),
-  new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/assets/maps/${trackId}.glb`),
+const [tickWorld, road, plan, roadArt] = await Promise.all([
+  worldReady?.then(async (createWorld) => {
+    await yieldAtBoot();
+    return createWorld(scene, centerline(), roadWidth);
+  }),
+  workshopOnly ? undefined : new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(`/assets/maps/${trackId}.glb`),
   fetch(`/assets/maps/${trackId}/track_data.json`).then(async (res) =>
     readSurfaces(await res.json(), trackId, lapLengthMeters, roadWidth),
   ),
+  roadArtReady,
 ]);
+if (!workshopOnly) {
+  loadingStage("grid");
+  await yieldAtBoot();
+}
 const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
 const press = trackId === "press" ? new PrintRun() : undefined;
 const shave = trackId === "ice" ? new ShaveRun() : undefined;
 const sailRun = trackId === "loom" ? new SailRun(plan.flight) : undefined;
 const pinball = trackId === "tilt" ? new BankShot() : undefined;
-const tickRoad = await installRoad(scene, road.scene, koi, press, shave, sailRun, pinball);
-installSectors(scene);
+const tickRoad = road && await installRoad(scene, road.scene, koi, press, shave, sailRun, pinball, roadArt);
+if (!workshopOnly) installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
+if (workshopOnly) loadingStage("preview");
+await yieldAtBoot();
 const points = trackSamples;
-scene.add(finishGrid(createFinishLineGroup(points[0], points[1], roadWidth)));
+if (!workshopOnly) scene.add(finishGrid(createFinishLineGroup(points[0], points[1], roadWidth)));
 const checkpoints = makeCheckpoints(checkpointPoints);
-const aiRacers = timeAttack ? [] : makeAiRacers();
-makeTrackPickups();
-const boxBatch = timeAttack ? null : instancePickups(scene, mysteryBoxes);
-const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
+const aiRacers = singleKart ? [] : makeAiRacers();
+if (!workshopOnly) makeTrackPickups();
+const boxBatch = singleKart ? null : instancePickups(scene, mysteryBoxes);
+const coinBatch = singleKart ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
-const sailTails = sailRun ? attachSpoils(kart, sailRun) : undefined;
+const sailTails = sailRun ? roadArt?.attachSpoils?.(kart, sailRun) : undefined;
 equipRacer(kart, loadInventory().equippedCosmetic);
 setCupGear(kart, trophies.equipped, wearsGold(trophies));
 setFlightTrail(kart, locker.equipped);
@@ -593,7 +612,6 @@ const raceUI = installControls({
   },
 });
 const paintDial = surfaceHud(plan, koi, trail, press, shave, sailRun, pinball);
-const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
   { ...build, track: trackId, mode: course.id, ghost: timeAttack },
@@ -614,6 +632,7 @@ const garage = createGarage(
     }).toString();
     if (choice.ghost) url.searchParams.set("trial", "1");
     if (
+      workshopOnly ||
       choice.track !== trackId ||
       choice.kart !== build.kart ||
       choice.driver !== build.driver ||
@@ -629,7 +648,7 @@ const garage = createGarage(
     resetRaceForNextRace();
     screenManager.goto("race");
   },
-  () => screenManager.goto("menu"),
+  () => workshopOnly ? location.replace(exitCup(false)) : screenManager.goto("menu"),
   () => {
     void startEngineAudio().then(() => sfxAudio.play("powerup"));
   },
@@ -783,14 +802,17 @@ screenManager.setOnChange((phase, previous) => {
 // Deployed parts normally sit outside the scene graph. Link their shader variants
 // while the loading cover is still up, before the first opponent reaches a ramp.
 const printLimit = capPrintedTextures(scene, touchDevice ? 1024 : 2048);
-const gridBodies = [kart, ...aiRacers.map((r) => r.group)];
-const deployed = { ...traversal.motion, wing: 1, prop: 1 };
-for (const body of gridBodies) animateFlightRig(body, deployed, 0, 31);
-await lensEffects.prepare(renderer, camera);
-for (const body of gridBodies) animateFlightRig(body, traversal.motion, 0, 0);
+if (!workshopOnly) {
+  const deployed = { ...traversal.motion, wing: 1, prop: 1 };
+  for (const body of cars) animateFlightRig(body, deployed, 0, 31);
+  loadingStage("shaders");
+  await yieldAtBoot();
+  await lensEffects.prepare(renderer, camera);
+  for (const body of cars) animateFlightRig(body, traversal.motion, 0, 0);
+}
 lastTime = performance.now();
 
-screenManager.goto(shouldAutoStartRace() ? "race" : query.has("garage") ? "trackSelect" : "menu");
+screenManager.goto(shouldAutoStartRace() ? "race" : workshopOnly ? "trackSelect" : "menu");
 
 addEventListener(
   "pagehide",
@@ -837,14 +859,14 @@ renderer.setAnimationLoop((time) => {
   if (document.hidden) return;
   resumeFrame = false;
   if (screenManager.current === "race" && raceUI.portrait()) {
-    document.querySelector("#loading")?.remove();
+    revealGame();
     return;
   }
   renderer.info.reset();
   if (screenManager.current === "trackSelect") {
     garage.render(renderer, dt);
     graphicsManager.frame(frameDuration, true, renderer.info.render.calls, renderer.info.render.triangles);
-    document.querySelector("#loading")?.remove();
+    revealGame();
     return;
   }
   const racing = screenManager.current === "race";
@@ -937,7 +959,7 @@ renderer.setAnimationLoop((time) => {
     renderer.info.render.triangles,
   );
   if (firstFrame) {
-    document.querySelector("#loading")?.remove();
+    revealGame();
     firstFrame = false;
   }
 });
@@ -1385,7 +1407,7 @@ function handleKeyDown(event: KeyboardEvent) {
   if (event.code === "Escape") {
     event.preventDefault();
     if (screenManager.current === "trackSelect" || screenManager.current === "store") {
-      if (cup) return location.replace(exitCup(false));
+      if (cup || workshopOnly) return location.replace(exitCup(false));
       resetRaceForNextRace();
       screenManager.goto("menu");
     } else togglePause();
