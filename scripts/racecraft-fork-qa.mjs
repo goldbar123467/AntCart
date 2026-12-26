@@ -127,7 +127,7 @@ async function run(track) {
   }
 }
 try {
-  for (const track of tracks.length ? tracks : ["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice"]) await run(track);
+  for (const track of tracks.length ? tracks : ["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"]) await run(track);
 } finally {
   await browser.close();
 }

@@ -21,7 +21,10 @@ const gold = new T.Color(0xffde29);
 const pearl = new T.Color(0xfff2b2);
 const red = new T.Color(0xff382d);
 const teal = new T.Color(0x0586a3);
-const styles = { tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel, onsen: carp, press: panels, ice: shavings };
+const styles = {
+  tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel,
+  onsen: carp, press: panels, ice: shavings, loom: kiteBite,
+};
 type Style = (brush: TrailArt) => void;
 export function flightDesign(id: string | null): Style | undefined {
   if (id && Object.hasOwn(styles, id)) return styles[id as keyof typeof styles];
@@ -293,6 +296,33 @@ function panels(b: TrailArt) {
       }
     }
   }
+}
+
+// Twin sashes split from the pirate's diamond mask. The dark edge and
+// painted folds follow the same moving centreline as the two streamers.
+function kiteBite(b: TrailArt) {
+  if (b.water) b.bubbles(pearl);
+  for (let side = -1; side <= 1; side += 2) {
+    let x = 0.47, y = 0.12 * side;
+    for (let i = 1; i <= 16; i++) {
+      const u = 0.47 + i * (side < 0 ? 0.128 : 0.115);
+      const v = side * (0.144 + 0.084 * Math.sin(i * 0.64 - b.phase * 9)) +
+        0.013 * i * Math.cos(b.phase * 8 - i * 0.49);
+      const w = i === 16 ? 0 : 0.062;
+      b.quad(ink,x,y-0.084,u,v-w-0.019,u,v+w+0.019,x,y+0.084);
+      b.quad(i%5 === 1 ? white : side < 0 ? gold : red,x,y-0.057,u,v-w,u,v+w,x,y+0.057);
+      x=u; y=v;
+    }
+    const k = 0.076 * Math.sin(9 * b.phase);
+    b.quad(ink,0.4,0,0.83,side*0.55+k,0.72,0,0.58,0);
+    b.quad(pearl,0.46,0,0.75,side*0.42+k,0.67,0,0.58,0);
+  }
+  b.quad(ink,0,0,0.49,-0.5,0.99,0,0.49,0.5);
+  b.quad(red,0.066,0,0.49,-0.41,0.92,0,0.49,0.41);
+  b.quad(ink,0.24,-0.078,0.56,-0.324,0.5,-0.093,0.29,-0.021);
+  b.quad(white,0.32,-0.08,0.49,-0.237,0.44,-0.11,0.33,-0.06);
+  b.quad(ink,0.25,0.045,0.77,0.118,0.47,0.309,0.281,0.14);
+  b.quad(gold,0.46,0,0.64,-0.101,0.86,0,0.64,0.102);
 }
 
 // Razor Flake. Three curled strips cut from one piece of blue ice. The

@@ -1,3 +1,4 @@
+import { canyonFestival } from "./loomFestival";
 import { syrupColony } from "./iceColony";
 import { clockworkStation } from "./metroClock";
 import { yuzuHarbor } from "./yuzuHarbor";
@@ -165,6 +166,7 @@ export async function createWorld(
   _seed: number,
   _sunset: boolean,
 ) {
+  if (trackId === "loom") return canyonFestival(scene, points, width);
   if (trackId === "ice") return syrupColony(scene, points, width);
   if (trackId === "yuzu") return yuzuHarbor(scene, points, width);
   if (trackId === "onsen") return kilnValley(scene, points, width);

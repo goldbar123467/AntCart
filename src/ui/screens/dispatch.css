@@ -201,6 +201,11 @@ body .dispatch-cover .ac-between__title {
   color: #fff8de;
   box-shadow: inset 0 -0.19em #18cbee;
 }
+.dispatch-roll[data-prize="Mutiny Silk"] .dispatch-prize {
+  --paint: #2631ab;
+  color: #ffc52e;
+  border-left-color: #ff4328;
+}
 .dispatch-roll[data-prize="Last Transfer"] .dispatch-prize {
   --paint: #1ce9ce;
 }

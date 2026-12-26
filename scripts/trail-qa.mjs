@@ -27,6 +27,7 @@ const awards = {
   onsen: "Koi Thread",
   press: "Panel Riot",
   ice: "Razor Flake",
+  loom: "Kite Bite",
 };
 await mkdir(out, { recursive: true });
 p.on("pageerror", (e) => report.errors.push(String(e)));
@@ -187,8 +188,60 @@ async function carve(stick, lap, length) {
   }
 }
 
+async function whiskers(f, lap, length) {
+  const start = lap * length;
+  let s = await go(start + f.start - 16);
+  const a = s.sailRun.targets,
+    trace = [],
+    prefix = "loom-" + lap;
+  let prev = s.lateral,
+    clock = s.simTime,
+    next = 0;
+  const marks = [f.start - 11, a[0].d - 20, a[0].d - 7, a[1].d - 29, a[1].d - 8, a[1].d + 9];
+  await finger("Start");
+  while (s.routeMeters < f.start + (f.end - f.start) * 0.68) {
+    const goal = s.routeMeters < a[0].d + 1 ? a[0].lane : s.routeMeters < a[1].d + 1 ? a[1].lane : 5;
+    const dx = goal - s.lateral - (0.31 * (s.lateral - prev)) / Math.max(0.01, s.simTime - clock);
+    const x = Math.abs(dx) < 0.33 ? 0 : Math.round(Math.sign(dx) * Math.min(49, 12 + 7.6 * Math.abs(dx)));
+    const y = s.routeMeters < a[1].d + 1 ? -57 : 0;
+    await finger("Move", x, y);
+    if (s.routeMeters >= marks[next]) {
+      if (next === 1 || next === 3)
+        assert.equal(await p.locator(".pad-origin").getAttribute("data-pitch"), "lift");
+      await snap(prefix + "-silk-" + next++);
+    }
+    trace.push([
+      s.routeMeters,
+      s.lateral,
+      s.flight.lift,
+      s.flight.pitch,
+      s.rings,
+      s.sailRun.hits,
+      s.pad.pitch,
+    ]);
+    prev = s.lateral;
+    clock = s.simTime;
+    s = await go(s.distance + 1.2);
+  }
+  await finger("End");
+  s = await go(start + f.end + 12);
+  assert.equal(s.pad.pitch, 0);
+  assert.equal(await p.locator(".pad-origin").isHidden(), true);
+  await snap(prefix + "-bank");
+  (report.silk ??= []).push({ lap, trace, run: s.sailRun, landing: s.lastLanding });
+  console.log("sail", lap, s.sailRun.hits, s.sailRun.banks, s.lastLanding, s.sailRun.boost);
+  assert.equal(s.sailRun.hits, 2);
+  assert.equal(s.sailRun.banks, lap + 1);
+  return go(start + f.end + 46);
+}
+
 async function race(track, previous) {
-  const trial = track !== "tokyo" && !(track === "ice" && process.env.ICE_GP) ? "&trial=1" : "";
+  const trial =
+    track !== "tokyo" &&
+    !(track === "ice" && process.env.ICE_GP) &&
+    !(track === "loom" && process.env.LOOM_GP)
+      ? "&trial=1"
+      : "";
   await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
   await p.waitForFunction(() => window.frozen && !document.querySelector("#loading"));
   const initial = await state();
@@ -217,6 +270,9 @@ async function race(track, previous) {
     assert.ok(layout.gapLeft > 0 && layout.gapRight > 0, JSON.stringify(layout));
   }
   switch (track) {
+    case "loom":
+      await whiskers(f, 0, initial.lapLengthMeters);
+      break;
     case "tokyo":
       // An AI hit can cancel a release. Try the next open corner.
       for (const d of [55, 200, 295, 610, 930, 1090]) {
@@ -266,6 +322,10 @@ async function race(track, previous) {
     await carve(stick, 1, initial.lapLengthMeters);
     await carve(stick, 2, initial.lapLengthMeters);
   }
+  if (track === "loom") {
+    await whiskers(f, 1, initial.lapLengthMeters);
+    await whiskers(f, 2, initial.lapLengthMeters);
+  }
   const result = await go(Infinity);
   assert.equal(result.lap, 3);
   await p.waitForSelector(".ac-results.is-active");
@@ -273,6 +333,11 @@ async function race(track, previous) {
   await snap(track + "-result");
   const prize = await p.locator(".dispatch-roll[data-trail-prize]").getAttribute("data-trail-prize");
   assert.equal(prize, awards[track]);
+  if (track === "loom" && process.env.LOOM_GP)
+    assert.equal(
+      await p.locator(".ac-results.is-active .dispatch-roll").getAttribute("data-prize"),
+      "Mutiny Silk",
+    );
   if (track === "ice" && process.env.ICE_GP) {
     report.shave = result.shave;
     assert.equal(result.shave.launches, 3);
@@ -322,8 +387,8 @@ try {
     await p.waitForFunction(() => window.frozen);
     const reloaded = await state();
     assert.equal(reloaded.trail.equipped, previous);
-    if (previous === "press" || previous === "ice") {
-      const label = previous === "press" ? "panel-riot" : "razor-flake";
+    if (["press", "ice", "loom"].includes(previous)) {
+      const label = previous === "loom" ? "kite-bite" : previous === "press" ? "panel-riot" : "razor-flake";
       const air = reloaded.surfaces.flight;
       const wing = await go(air.start + 0.38 * (air.end - air.start));
       assert.equal(wing.flight.wing, 1);

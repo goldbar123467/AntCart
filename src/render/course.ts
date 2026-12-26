@@ -7,11 +7,43 @@ const requested =
     ? (globalThis as { process?: { env?: { ANTCARTS_TRACK?: string } } }).process?.env?.ANTCARTS_TRACK
     : new URLSearchParams(window.location.search).get("track");
 export const trackId =
-  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press" || requested === "ice"
+  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press" ||
+  requested === "ice" || requested === "loom"
     ? requested
     : "tokyo";
-export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24, ice: 26 }[trackId],
+export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24, ice: 26, loom: 26 }[trackId],
   divisions = 512;
+// A free end unwinds from a narrow spindle. Follow the taut warp to
+// the south ridge, turn around the vat and wrap the eastern bobbin.
+const loom = [
+  [-93, 0],
+  [-44, 0],
+  [1, 14],
+  [25, 60],
+  [25, 100],
+  [25, 155],
+  [25, 220],
+  [25, 270],
+  [43, 319],
+  [93, 339],
+  [145, 317],
+  [167, 266],
+  [152, 211],
+  [138, 164],
+  [165, 124],
+  [203, 90],
+  [205, 43],
+  [170, 8],
+  [116, -12],
+  [77, -59],
+  [39, -96],
+  [-16, -95],
+  [-71, -78],
+  [-117, -92],
+  [-159, -76],
+  [-169, -32],
+  [-137, 0],
+];
 // Broken ice-saw teeth. The first slalom runs up the spine. The east
 // hairpin feeds a left-hand cut along a shaved edge below the summit.
 const ice = [
@@ -223,7 +255,7 @@ class Circuit extends THREE.CatmullRomCurve3 {
   }
 }
 export const curve = new Circuit(
-  { roof, metro, tokyo, yuzu, onsen, press, ice }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  { roof, metro, tokyo, yuzu, onsen, press, ice, loom }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
 );
@@ -235,6 +267,7 @@ const bridge = at(12);
 // Entry and exit use control-point indices. The handles are world-space
 // XZ coordinates, and the rise is in meters relative to the road mouths.
 const fork = {
+  loom: { entry: 14.31, exit: 17.91, a: [202, 66], b: [143, 38], rise: 7 },
   ice: { entry: 7.4, exit: 11.51, a: [266, -130], b: [204, -177], rise: 12 },
   press: { entry: 5.48, exit: 9.23, a: [233, -37], b: [218, -76], rise: 14 },
   tokyo: { entry: 13, exit: 18.72, a: [-15, -114], b: [-99, -74], rise: 5 },
@@ -251,6 +284,7 @@ const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t
 // and trigger distances are local lap metres. All heights are absolute world Y.
 const snap = (metres: number) => (Math.round((metres * divisions) / total) * total) / divisions;
 const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
+  loom: [161, 190, 346, 422, 501, 663, 8, 25, 30],
   ice: [789, 817, 938, 1004, 1089, 1249, -3, 36, 16],
   press: [764, 792, 915, 981, 1080, 1269, 2, 26, 15],
   onsen: [1026, 1053, 1174, 1241, 134, 318, 1, 26, 12],
@@ -322,6 +356,19 @@ export function jumpAt(t: number) {
 }
 function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "loom") {
+    const d = t * total;
+    return (
+      19 * step(d, 22, 155) +
+      11 * step(d, 188, 339) -
+      22 * step(d, 374, 495) +
+      4 * step(d, 675, 727) +
+      7 * step(d, 797, 892) -
+      16 * step(d, 953, 1090) +
+      9 * sweep(t, 20.85, 22.43, 23.19, 24.99) -
+      3 * step(d, 1307, 1370)
+    );
+  }
   if (trackId === "ice") {
     const d = t * total;
     return (
@@ -397,6 +444,17 @@ export function bank(t: number) {
 }
 function baseBank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "loom")
+    return THREE.MathUtils.degToRad(
+      -18 * sweep(t, 0.57, 1.87, 2.6, 3.43) +
+      15 * sweep(t, 7.66, 8.59, 8.77, 9.64) -
+      14 * sweep(t, 12.34, 13, 13.28, 14.09) +
+      23 * sweep(t, 14.92, 15.83, 16.48, 17.26) -
+      13 * sweep(t, 18.13, 18.75, 19.02, 19.72) +
+      18 * sweep(t, 19.36, 20.21, 20.92, 21.72) -
+      14 * sweep(t, 21.61, 22.1, 22.35, 23.07) +
+      22 * sweep(t, 22.89, 24.14, 25.15, 26.42),
+    );
   if (trackId === "ice")
     return THREE.MathUtils.degToRad(
       14 * sweep(t, 0.24, 0.97, 1.09, 1.8) -
@@ -498,6 +556,10 @@ const service = new THREE.CubicBezierCurve3(
 );
 export const cutLength = service.getLength();
 export function shortcutHeight(u: number) {
+  if (trackId === "loom") {
+    // Climb the spindle's first turn and then drop gently onto the backstretch.
+    return 12 + (fork.rise + 2) * step(u, 0.20, 0.65) - 2 * step(u, 0.65, 0.79);
+  }
   if (trackId === "ice") {
     // Leave both mouths level until the two ribbons have peeled apart.
     return 6 + fork.rise * step(u, 0.21, 0.79);
@@ -532,6 +594,7 @@ export function shortcutPoint(u: number, out?: THREE.Vector3) {
   return service.getPointAt(u, out).setY(shortcutHeight(u));
 }
 export function padDistances(length: number) {
+  if (trackId === "loom") return [140, 445, 713, 837, 1005, 1158, 1340];
   if (trackId === "ice") return [462, 631, 765, 1037, 1337, 1438];
   if (trackId === "press") return [277, 412, 603, 742, 1031, 1379];
   if (trackId === "onsen") return [94, 432, 602, 844, 1005, 1326];
@@ -541,6 +604,7 @@ export function padDistances(length: number) {
   return [0.113, 0.24, 0.477, 0.816].map((t) => t * length);
 }
 export const padLanes = {
+  loom: [0, -2.7, 3.5, 1.6, -3.8, 4.3, -2.4],
   ice: [-2.8, 4.1, 0, -2.4, 3.5, -2.1],
   press: [2.4, -2.8, 4.2, 0, 3.8, -2.4],
   onsen: [-2.6, 3, -2.5, 4.5, 0, -3],
@@ -550,6 +614,17 @@ export const padLanes = {
   roof: [-4, 4, 0, -3],
 }[trackId];
 export function hazards(length: number) {
+  if (trackId === "loom")
+    return [
+      [476, 5.2],
+      [806, -4.3],
+      [883, 5.5],
+      [885, 3.8],
+      [1032, 4.8],
+      [1114, -4.4],
+      [1266, 4.5],
+      [1269, 6.2],
+    ].map(([distance, lane]) => ({ distance, lane }));
   if (trackId === "ice")
     return [
       [428, 4.5],
@@ -624,6 +699,7 @@ export function hazards(length: number) {
 }
 
 export const itemRows = {
+  loom: [86, 426, 693, 858, 972, 1182, 1314].map((d) => d / total),
   // Keep the first three apexes clear of opening item strikes.
   ice: [272, 404, 538, 653, 743, 1017, 1304, 1410].map((d) => d / total),
   press: [263, 445, 534, 700, 1061, 1330, 1463].map((d) => d / total),

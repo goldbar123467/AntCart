@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = process.env.TICKETS_OUT ?? "test-results/pass09-pit/";
+const dir = process.env.TICKETS_OUT ?? "test-results/pass10-pit/";
 const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const b = await chromium.launch({ args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"] });
 await mkdir(dir, { recursive: true });
@@ -26,11 +26,19 @@ try {
     await p.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"));
     await p.evaluate(() => document.fonts.ready);
     const action = mobile ? "tap" : "click";
-    await p.locator("[data-action=circuit]").first()[action]();
+    if (mobile) {
+      await p.locator("[data-action=circuit]").first().tap();
+    } else {
+      await p.keyboard.press("Home");
+      await p.keyboard.press("ArrowDown");
+      assert.equal(await p.evaluate(() => document.activeElement.dataset.action), "circuit");
+      await p.keyboard.press("Enter");
+      await p.locator(".hangar.is-active").waitFor();
+    }
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.length >= 7, "Missing a circuit");
+    assert.ok(tracks.length >= 8, "Missing a circuit");
     const destination = tracks.at(-1);
     const last = p.locator(".g-routes [data-track]").last();
     const course = await last.locator("strong").textContent();
@@ -75,6 +83,26 @@ try {
       }
     } else {
       const first = p.locator(".g-routes [data-track]").first();
+      const focus = () => p.evaluate(() => ({ ...document.activeElement.dataset }));
+      await p.locator('[data-driver="0"]').focus();
+      await p.keyboard.press("ArrowDown");
+      assert.equal((await focus()).driver, "1");
+      await p.keyboard.press("i");
+      assert.equal((await focus()).pick, tracks[0]);
+      await p.keyboard.press("ArrowDown");
+      assert.equal((await focus()).pick, tracks[4]);
+      await p.keyboard.press("ArrowRight");
+      assert.equal((await focus()).pick, tracks[5]);
+      await p.screenshot({ path: dir + "index-keyboard.jpg", quality: 95, scale: "css" });
+      await p.keyboard.press("Enter");
+      assert.equal((await focus()).track, tracks[5]);
+      await p.keyboard.press("i");
+      assert.equal((await focus()).pick, tracks[5]);
+      await p.keyboard.press("Escape");
+      await p.locator(".route-book").waitFor({ state: "hidden" });
+      await p.keyboard.press("8");
+      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[7]);
+      assert.ok("launch" in (await focus()));
       await first.focus();
       await p.keyboard.press("End");
       assert.equal(

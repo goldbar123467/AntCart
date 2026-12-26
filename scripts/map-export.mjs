@@ -48,6 +48,7 @@ const pose = (t, lane = 0) => {
 };
 const data = {
   name: {
+    loom: "Spindle Riot",
     ice: "Syrup Avalanche",
     press: "Misprint Mile",
     onsen: "Koi Kiln Springs",

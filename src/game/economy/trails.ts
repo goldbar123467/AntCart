@@ -45,6 +45,12 @@ export const trails = [
     goal: "Release two drifts on the ice",
     inks: ["#72f7ff", "#ff276e", "#fff2b9"],
   },
+  {
+    track: "loom",
+    name: "Kite Bite",
+    goal: "Snag both sail ribbons on one glide.",
+    inks: ["#ff4328", "#ffd024", "#71e9ff"],
+  },
 ] as const;
 
 interface TrailLocker {

@@ -61,6 +61,14 @@ export const tickets = {
     tip: "Slide twice on the opening ice. Stay left to take the chisel cut.",
     color: "#ff1961",
   },
+  loom: {
+    length: 1406,
+    start: "M39 21",
+    road: "H48Q57 21 57 32V61Q57 72 67 72Q79 71 78 60C78 52 70 46 79 39Q94 25 73 20C65 19 66 4 53 6Q45 10 36 7C25 5 25 22 35 21Z",
+    lane: "M79 37Q82 29 71 21",
+    tip: "Pitch up through the kites. Hook left after the indigo bath.",
+    color: "#ffc52e",
+  },
 } as const satisfies Record<
   Track,
   {

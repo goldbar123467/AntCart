@@ -121,6 +121,11 @@ interface FlightRig {
 }
 const rigs = new WeakMap<THREE.Group, FlightRig>();
 
+// The wing attachment owns this point. Read after the current pose.
+export function wingtipPosition(racer: THREE.Group, index: number) {
+  return rigs.get(racer)?.wings[index]?.tip;
+}
+
 /** The trail slot belongs to the racer, independent of paint and chassis. */
 export function setFlightTrail(racer: THREE.Group, trail: string | null) {
   const rig = rigs.get(racer);

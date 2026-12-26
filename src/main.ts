@@ -1,5 +1,7 @@
 import { PrintRun } from "./game/simulation/printRun";
 import { ShaveRun } from "./game/simulation/shaveRun";
+import { SailRun } from "./game/simulation/sailRun";
+import { attachSpoils } from "./render/sailSnatch";
 import { mulberry32 } from "./game/random";
 import {
   currentCup, cupURL, enterCup, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup,
@@ -341,7 +343,7 @@ const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPla
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice";
+const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice" || trackId === "loom";
 const sunset = trackId === "onsen";
 scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
 const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
@@ -402,7 +404,8 @@ const [tickWorld, road, plan] = await Promise.all([
 const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
 const press = trackId === "press" ? new PrintRun() : undefined;
 const shave = trackId === "ice" ? new ShaveRun() : undefined;
-const tickRoad = await installRoad(scene, road.scene, koi, press, shave);
+const sailRun = trackId === "loom" ? new SailRun(plan.flight) : undefined;
+const tickRoad = await installRoad(scene, road.scene, koi, press, shave, sailRun);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -414,6 +417,7 @@ makeTrackPickups();
 const boxBatch = timeAttack ? null : instancePickups(scene, mysteryBoxes);
 const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
+const sailTails = sailRun ? attachSpoils(kart, sailRun) : undefined;
 equipRacer(kart, loadInventory().equippedCosmetic);
 setCupGear(kart, gear);
 setFlightTrail(kart, locker.equipped);
@@ -584,7 +588,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan, koi, trail, press, shave);
+const paintDial = surfaceHud(plan, koi, trail, press, shave, sailRun);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -865,6 +869,7 @@ renderer.setAnimationLoop((time) => {
       raceFinished && player.finish !== null && place(player, aiRacers) === 1,
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
+    sailTails?.(traversal.motion, simTime);
     lensEffects.update(traversal, dt, simTime, boostTimer);
     paintDial(traversal, simTime, locker.owned.includes(trackId) ? undefined : trailRun, drift.charge);
     updateCamera(dt);
@@ -1143,6 +1148,7 @@ function updatePowerups(dt: number) {
   koi,
   press,
   shave,
+  sailRun,
   trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
@@ -1650,6 +1656,24 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     kart.rotation.z += 2 * Math.PI * t;
   }
   if (m.landed) trailRun.land(m.landing === "clean", traversal.upper, trickDone);
+  if (sailRun) {
+    const snag = sailRun.update(raceState.lap, traversal, raceState.speed > 0);
+    if (snag === 3) {
+      boostTimer = Math.max(boostTimer, sailRun.boost);
+      if (!timeAttack) pilot.shield = Math.max(pilot.shield, sailRun.guard);
+      score += 450;
+      panels.punch("MUTINY!!", kart.position, 0xffbf1d);
+      raceUI.pulse(26);
+      if (raceState.lap === 2) finalKick = true;
+    } else if (snag) {
+      trailRun.snag(snag);
+      score += 175;
+      sfxAudio.play("updraft");
+      raceUI.pulse(12);
+      fx.burst(kart.position, snag === 1 ? 0xff4027 : 0xffdd29, 20);
+      panels.punch(snag === 1 ? "SNIP!" : "SAIL!!", kart.position, 0xffd235);
+    }
+  }
   if (m.landed && trickDone && m.landing === "clean") {
     trickTotal++;
     raceUI.pulse(24);
@@ -2423,6 +2447,7 @@ function resetRaceForNextRace(): void {
   koi?.reset();
   press?.reset();
   shave?.reset();
+  sailRun?.reset();
   trailRun.reset();
   locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();

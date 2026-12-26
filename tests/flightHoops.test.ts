@@ -10,7 +10,7 @@ describe("Flying through a ring", () => {
     vi.unstubAllEnvs();
     vi.resetModules();
   });
-  it.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice"])(
+  it.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"])(
     "preserves the road and clears the camera on %s",
     async (id) => {
       vi.resetModules();

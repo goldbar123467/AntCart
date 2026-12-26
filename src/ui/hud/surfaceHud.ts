@@ -1,5 +1,6 @@
 import { type PrintRun, inkRequired, inkHalfWidth, stripStarts } from "../../game/simulation/printRun";
 import { type ShaveRun, iceEnd, iceStart } from "../../game/simulation/shaveRun";
+import { type SailRun, sailReach } from "../../game/simulation/sailRun";
 import type { TrailRun } from "../../game/simulation/trailRun";
 import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import { highApproach, type SurfacePlan, type Traversal } from "../../game/simulation/surfaces";
@@ -44,6 +45,7 @@ export function surfaceHud(
   trail?: { name: string; goal: string },
   press?: PrintRun,
   shave?: ShaveRun,
+  sails?: SailRun,
 ) {
   const el = document.createElement("div");
   el.className = "flight-dial";
@@ -159,6 +161,26 @@ export function surfaceHud(
       if (value.textContent !== trail.name) value.textContent = trail.name;
       if (hint.textContent !== task) hint.textContent = task;
       bar.style.transform = challenge.ready ? "scaleX(1)" : "scaleX(0)";
+      return;
+    }
+    if (sails && (s.approach || air || (landed && sails.boost))) {
+      const target = sails.targets[sails.passed];
+      const delta = target ? target.lane - s.lane : 0;
+      const ready = target && Math.abs(delta) <= sailReach && s.motion.lift >= target.lift && s.motion.pitch >= 0.095;
+      const guide = Math.abs(delta) > sailReach - 0.65 ? (delta < 0 ? "← LEFT" : "RIGHT →") : ready ? "SET" : "HOLD";
+      const label = landed ? "Mutiny" : "Silk";
+      const tally = landed ? "+" + sails.boost.toFixed(1) + " S" : sails.hits + "/2";
+      const note = landed
+        ? "SILK TURBO"
+        : target
+          ? "↑ LIFT · " + guide + " " + Math.max(0, Math.ceil(target.d - s.d)) + " M"
+          : !s.decision && sails.hits === 2 ? "LEVEL · DECK →" : "LEVEL OUT";
+      const armed = !!ready || sails.hits === 2;
+      if (el.classList.contains("tension") !== armed) el.classList.toggle("tension", armed);
+      if (caption.textContent !== label) caption.textContent = label;
+      if (value.textContent !== tally) value.textContent = tally;
+      if (hint.textContent !== note) hint.textContent = note;
+      bar.style.transform = "scaleX(" + (landed ? 1 : s.progress).toFixed(3) + ")";
       return;
     }
     const status = water

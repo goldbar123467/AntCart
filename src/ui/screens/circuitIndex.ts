@@ -1,6 +1,7 @@
 import { circuits } from "../../game/simulation/roster";
 import { districtPaint } from "../../game/economy/districtPaint";
-import { trails } from "../../game/economy/trails";
+import { loadInventory } from "../../game/economy/inventory";
+import { loadTrails, trails } from "../../game/economy/trails";
 import { tickets, ticketMap } from "./stamps";
 import "./circuitIndex.css";
 
@@ -40,22 +41,37 @@ export function mountCircuitIndex(
     const label = pick.querySelector(".route-book__prize span")!;
     const ink = districtPaint.find((p) => p.track === id)!;
     const ribbon = trails.find((t) => t.track === id)!;
-    pick.addEventListener("click", () => {
+    pick.addEventListener("click", (event) => {
       sheet.close();
       choose(index);
+      if (event.detail === 0 || !toggle.offsetWidth) cards[index].focus({ preventScroll: true });
     });
-    return function paint(trial: boolean) {
+    return function paint(trial: boolean, owned: readonly string[], equipped: string | null) {
       pick.setAttribute("aria-pressed", card.getAttribute("aria-pressed")!);
       const prize = trial ? ribbon : ink;
       const [a, b, c] = prize.inks;
       pick.style.setProperty("--sample", `linear-gradient(90deg,${a} 0 42%, ${b} 42% 70%, ${c} 70%)`);
+      const key = trial ? id : ink.id;
+      const state = equipped === key ? "fitted" : owned.includes(key) ? "earned" : "locked";
+      pick.dataset.reward = state;
+      const distance = (tickets[id].length / 1000).toFixed(2);
+      pick.setAttribute(
+        "aria-label",
+        `${index + 1} ${circuits[index].name}, ${distance} km, ${prize.name} ${state}`,
+      );
       label.textContent = prize.name;
     };
   });
   toggle.addEventListener("click", () => {
     const trial = owner.querySelector("[data-trial]")!.getAttribute("aria-pressed") === "true";
     title.textContent = trial ? "Time Trial / Trails" : "Race / Paint";
-    for (const pick of picks) pick(trial);
+    if (trial) {
+      const { owned, equipped } = loadTrails();
+      for (const pick of picks) pick(trial, owned, equipped);
+    } else {
+      const { ownedCosmetics, equippedCosmetic } = loadInventory();
+      for (const pick of picks) pick(trial, ownedCosmetics, equippedCosmetic);
+    }
     sheet.showModal();
     sheet.querySelector<HTMLButtonElement>("[aria-pressed=true]")!.focus();
   });

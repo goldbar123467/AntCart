@@ -104,6 +104,7 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
       radius = Math.min(80, Math.max(65, innerHeight * 0.18));
       pivotX = e.clientX;
       pivotY = e.clientY;
+      grip.dataset.pitch = "level";
       grip.style.cssText =
         "--travel:" +
         radius +
@@ -122,6 +123,8 @@ export function installPad(layer: HTMLElement, onAction: (kind: PadAction) => vo
   layer.addEventListener("pointermove", (e) => {
     const c = pad.move(e.pointerId, e.clientX, e.clientY, radius);
     if (c?.kind !== "stick") return;
+    const pitch = c.dy < -0.24 ? "lift" : c.dy > 0.24 ? "dive" : "level";
+    if (pitch !== grip.dataset.pitch) grip.dataset.pitch = pitch;
     if (pivotX !== c.x || pivotY !== c.y) {
       pivotX = c.x;
       pivotY = c.y;

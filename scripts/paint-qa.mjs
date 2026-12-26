@@ -54,6 +54,7 @@ try {
     ["onsen", "trophy-koi", "Koi Flash"],
     ["press", "trophy-proof", "Proof Zero"],
     ["ice", "trophy-spoon", "Spoon Strike"],
+    ["loom", "trophy-silk", "Mutiny Silk"],
   ];
   for (const [track, id, name] of awardsByTrack) {
     await page.goto(url + "?start=1&driver=3&kart=1&track=" + track);

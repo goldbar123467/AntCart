@@ -46,6 +46,14 @@ const motifs = {
     <path d="M12 50H70L66 56H16ZM37 55 33 67H40L46 55Z" fill="var(--a)"/>
     <path d="M26 74H54V80H26Z" fill="#10132e"/>
   </g>`,
+  loom: `<g transform="rotate(13 40 46)">
+    <path stroke="#11092e" stroke-width="3" fill="var(--b)" d="M12 18H65V30L58 32V63L65 66V76H12V66L19 63V34L12 30Z"/>
+    <path fill="var(--c)" d="M18 31H58V64H18Z"/>
+    <path stroke="#3e1a71" stroke-width="3" d="M18 37 58 52M18 48 58 63M18 53 58 43M18 41 58 34"/>
+    <path stroke="#120c32" stroke-width="3" fill="#fffada" d="M1 53 36 36 36 31 73 11 57 46 50 44 12 62 3 60Z"/>
+    <path fill="#111435" d="M12 55 59 28 49 40Z"/>
+    <path d="M51 38Q67 35 72 66T46 74" stroke="var(--c)" stroke-width="6" fill="none"/>
+  </g>`,
 } satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);

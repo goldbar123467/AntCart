@@ -1,0 +1,46 @@
+.picker-guide {
+  display: none;
+}
+@media (pointer: fine) and (min-width: 1060px) and (min-height: 560px) {
+  .picker-guide {
+    position: absolute;
+    top: 0.38em;
+    right: 4vw;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    font:
+      700 clamp(12px, 1.65vh, 17px)/1 Barlow,
+      sans-serif;
+
+    color: var(--ice);
+  }
+  .picker-guide kbd {
+    display: inline-block;
+    font: inherit;
+    color: white;
+    padding: 0.1em 0.42em 0.16em;
+    border: 1px solid currentColor;
+    border-bottom-width: 2px;
+    border-radius: 0.2em;
+    margin-left: 0.5em;
+  }
+}
+:is(.hangar, .ac-start).is-active button:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -4px;
+  filter: drop-shadow(0 1px 1px #0c0820);
+}
+.hangar .route-book [data-pick]:focus-visible::before {
+  border-color: var(--ice);
+  box-shadow:
+    0 0 0 2px #10051f,
+    inset 0 0 0 2px #10051f;
+  inset: 4px;
+}
+.hangar .route-book [data-pick]:focus-visible {
+  outline: none;
+}
+.hangar .route-book:has([data-pick]:focus-visible) [data-pick]:hover:not(:focus-visible)::before {
+  display: none;
+}

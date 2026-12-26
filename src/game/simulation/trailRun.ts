@@ -34,6 +34,10 @@ export class TrailRun {
     if (this.track === "ice") this.ready = true;
   }
 
+  snag(hits: number) {
+    if (this.track === "loom" && hits === 2) this.ready = true;
+  }
+
   goldGate(hitsThisDive: number) {
     if (this.track === "onsen" && hitsThisDive === 3) this.ready = true;
   }

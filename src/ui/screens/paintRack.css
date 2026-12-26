@@ -155,7 +155,7 @@
   }
 }
 
-.ac-store [data-paint="trophy-stereo"] .ink-ticket__text {
+.ac-store :is([data-paint="trophy-stereo"], [data-paint="trophy-silk"]) .ink-ticket__text {
   color: #fffaf0;
   text-shadow: 1px 2px #230832;
 }
@@ -243,6 +243,9 @@
   .ink-ticket__text small {
     font-size: clamp(11px, 1.51cqw, 14px);
   }
+}
+.ac-store .ink-ticket[data-paint="trophy-silk"] .ink-ticket__label {
+  background: #6154db;
 }
 .ac-store .ink-ticket[data-paint="trophy-spoon"] .ink-ticket__label {
   background: #4aedff;

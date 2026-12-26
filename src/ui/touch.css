@@ -568,3 +568,31 @@ body[data-surface="glider"] .pitch-cues {
   bottom: auto;
   top: calc(100% + 4px);
 }
+/* At full travel the thumb covers the knob. Move the active pitch label
+   across the circle and keep the opposite stroke visible at the rim. */
+body[data-surface="glider"] .pad-origin[data-pitch="lift"] .pitch-cues::before,
+body[data-surface="glider"] .pad-origin[data-pitch="dive"] .pitch-cues::after {
+  bottom: auto;
+  transform: translateY(-50%) skew(-9deg);
+  border: 2px solid #130d31;
+  background: var(--acid);
+  color: var(--ink);
+}
+body[data-surface="glider"] .pad-origin[data-pitch="lift"] .pitch-cues::before {
+  content: "↑ LIFT";
+  top: 78%;
+}
+body[data-surface="glider"] .pad-origin[data-pitch="dive"] .pitch-cues::after {
+  content: "↓ DIVE";
+  top: 22%;
+}
+body[data-surface="glider"] .pad-origin[data-pitch="lift"] .pitch-cues::after,
+body[data-surface="glider"] .pad-origin[data-pitch="dive"] .pitch-cues::before {
+  display: none;
+}
+body[data-surface="glider"] .pad-origin[data-pitch="lift"] {
+  border-top-color: var(--acid);
+}
+body[data-surface="glider"] .pad-origin[data-pitch="dive"] {
+  border-bottom-color: var(--acid);
+}

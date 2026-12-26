@@ -112,6 +112,13 @@ body[data-surface="glider"] .flight-dial small {
   font-size: max(10px, 0.53em);
   letter-spacing: 0.07em;
 }
+body[data-surface="glider"] .flight-dial.tension small {
+  background: #ffcc28;
+  color: #140d35;
+  margin-inline: -0.3em;
+  padding: 0.18em 0.24em;
+  font-weight: 900;
+}
 body[data-surface="ink"] .flight-dial {
   --hue: var(--plate);
 }

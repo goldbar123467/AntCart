@@ -1,5 +1,8 @@
 import type { PrintRun } from "../game/simulation/printRun";
 import type { ShaveRun } from "../game/simulation/shaveRun";
+import type { SailRun } from "../game/simulation/sailRun";
+import { silkBanner, silkRoad } from "./silkPrint";
+import { installWhiskers } from "./sailSnatch";
 import { iceBanner, iceRoad } from "./icePrint";
 import { installShavings } from "./iceBurst";
 import { installPress, pressRoad, pressBanner } from "./pressInk";
@@ -48,6 +51,7 @@ function tarmac(narrow: boolean, glazed = false) {
   const res = narrow ? 512 : 1024;
   const texture = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
+    if (trackId === "loom") return silkRoad(c, narrow, rand);
     if (trackId === "ice") return iceRoad(c, narrow, rand, glazed);
     if (trackId === "press") return pressRoad(c, narrow, rand);
     if (trackId === "onsen") return springRoad(c, narrow, rand);
@@ -187,7 +191,9 @@ function plate(text: string, accent: string, flag = false) {
   });
 }
 
-export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurrent, print?: PrintRun, shave?: ShaveRun) {
+export async function installRoad(
+  scene: T.Scene, road: T.Group, koi?: KoiCurrent, print?: PrintRun, shave?: ShaveRun, sails?: SailRun,
+) {
   await document.fonts.load('italic 900 48px "Barlow Condensed"');
   const palette: Record<string, number> = {
     Gold: 0xffdb27,
@@ -214,6 +220,19 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
       Concrete: 0x413c4f,
       Edge: 0x696075,
       Girders: 0x0e0e1f,
+    });
+  if (trackId === "loom")
+    Object.assign(palette, {
+      LoomRed: 0xff3c24,
+      LoomBlue: 0x343ab1,
+      LoomSilk: 0xfff4c2,
+      Gold: 0xffc51e,
+      Rose: 0xff4727,
+      Cyan: 0x38ecfa,
+      Concrete: 0x6259a3,
+      Edge: 0xffcf40,
+      Apron: 0x622b57,
+      Girders: 0x160e3d,
     });
   if (trackId === "ice")
     Object.assign(palette, {
@@ -364,7 +383,7 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
     0,
     9.2,
     width + 2.6,
-    trackId === "ice" ? canvas(1536, 256, iceBanner) : trackId === "press"
+    sails ? canvas(1536, 256, silkBanner) : trackId === "ice" ? canvas(1536, 256, iceBanner) : trackId === "press"
       ? canvas(1536, 256, pressBanner)
       : trackId === "onsen"
         ? canvas(1536, 256, springsBanner)
@@ -385,6 +404,7 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
     0,
     8.1,
     width + 2.8,
+    sails ? canvas(1536, 256, (c) => silkBanner(c, true)) :
     trackId === "ice" ? canvas(1536, 256, (c) => iceBanner(c, true)) : trackId === "press"
       ? canvas(1536, 256, (c) => pressBanner(c, true))
       : trackId === "onsen"
@@ -409,7 +429,8 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
       d = base(u, x2 - w, 0.112);
     for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
   }
-  for (const bend of trackId === "ice" ? [0.309, 0.44, 0.7, 0.868, 0.939] : trackId === "press"
+  for (const bend of sails ? [0.065, 0.332, 0.493, 0.593, 0.698, 0.764, 0.837, 0.906] :
+    trackId === "ice" ? [0.309, 0.44, 0.7, 0.868, 0.939] : trackId === "press"
     ? [0.244, 0.345, 0.441, 0.747, 0.816, 0.877]
     : trackId === "onsen"
       ? [0.247, 0.299, 0.415, 0.445, 0.568, 0.621, 0.912]
@@ -502,7 +523,10 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
     }),
   );
   const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of trackId === "ice"
+  for (const [t, dir, n] of sails ? [
+    [0.038, 1, 6], [0.297, -1, 8], [0.475, 1, 4], [0.546, -1, 9],
+    [0.675, 1, 3], [0.733, -1, 7], [0.820, 1, 4], [0.864, -1, 11],
+  ] : trackId === "ice"
     ? [
         [0.028, -1, 3], [0.071, 1, 5], [0.134, -1, 5], [0.21, 1, 4],
         [0.289, -1, 10], [0.405, 1, 8], [0.501, -1, 3], [0.686, -1, 7],
@@ -597,7 +621,7 @@ export async function installRoad(scene: T.Scene, road: T.Group, koi?: KoiCurren
   furniture.updateMatrixWorld(true);
   bakeRoad(road, furniture);
   const updateHoops = flightHoops(road);
-  const feature = shave ? installShavings(scene, shave) : print
+  const feature = sails ? installWhiskers(scene, sails) : shave ? installShavings(scene, shave) : print
     ? installPress(scene, print)
     : koi
       ? installSprings(scene, koi)

@@ -1070,7 +1070,7 @@
   display: none;
 }
 @media (pointer: coarse) and (orientation: landscape) and (max-height: 669px),
-  (pointer: coarse) and (max-aspect-ratio: 4/5) and (min-height: 660px) and (max-height: 824px),
+  (pointer: coarse) and (max-aspect-ratio: 4/5) and (min-height: 568px),
   (pointer: fine) and (orientation: landscape) and (min-width: 900px) and (min-height: 620px) {
   .g-left .g-reward:not([hidden]) {
     display: flex;
@@ -1191,13 +1191,28 @@
 body[data-phase="trackSelect"] .ac-toast {
   visibility: hidden;
 }
-@media (pointer: coarse) and (max-aspect-ratio: 4/5) and (min-height: 660px) and (max-height: 824px) {
+@media (pointer: coarse) and (max-aspect-ratio: 4/5) and (min-height: 568px) and (max-height: 824px) {
   .hangar .g-left .g-reward:not([hidden]) {
-    display: flex;
     margin: 0;
     font-size: 17px;
   }
   .hangar .g-reward small {
     font-size: 11px;
+  }
+}
+/* Four drivers opposite five chassis leave one open cell for the prize. */
+@media (pointer: coarse) and (max-aspect-ratio: 4/5) and (min-height: 825px) {
+  .hangar .g-left .g-reward:not([hidden]) {
+    grid-area: 6 / 1;
+    margin: 0;
+    gap: 6px;
+    font-size: clamp(14px, 4.2vw, 21px);
+  }
+  .hangar .g-left .g-reward i {
+    width: 2em;
+    flex: none;
+  }
+  .hangar .g-reward small {
+    font-size: clamp(10px, 2.5vw, 12px);
   }
 }

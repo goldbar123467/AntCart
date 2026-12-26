@@ -22,7 +22,8 @@ def build(root: Path, out: Path, key: str):
     bath = key == "onsen"
     press = key == "press"
     ice = key == "ice"
-    open_tank = roof or harbor or bath or press or ice
+    loom = key == "loom"
+    open_tank = roof or harbor or bath or press or ice or loom
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -118,7 +119,9 @@ def build(root: Path, out: Path, key: str):
                 surface = "Glaze"
             # Break the twist across the width of banked turns into four
             # smaller triangles per side to follow the physical lane plane.
-            sections = 1 if service else 12 if metro else 4 if harbor or bath or press or ice else 1
+            sections = (
+                1 if service else 12 if metro else 4 if open_tank and not roof else 1
+            )
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
@@ -294,6 +297,8 @@ def build(root: Path, out: Path, key: str):
                     clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
                 if press and service:
                     clear = 0.06 < t < 0.92 if s < 0 else 0.17 < t < 0.80
+                if loom and service:
+                    clear = 0.08 < t < 0.92 if s < 0 else 0.23 < t < 0.76
                 if ice:
                     # Leave a clean merge before fitting the chiselled rails.
                     if service:
@@ -325,6 +330,29 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if loom and service:
+                    # Warp and weft swap places around the bobbin posts.
+                    # The clear corridor is 8.3 m wide through the braid.
+                    cross = math.cos(i * math.pi / 4)
+                    line("Girders", (s, "silk"), at(edge, 0.04),
+                         at(edge + s * 0.6, 1.16), clear)
+                    line("Gold", (s, "seam"), at(edge, 0.07),
+                         at(edge + s * 0.05, 0.2), clear)
+                    line("LoomSilk", (s, "selvedge"), at(edge + s * 0.48, 0.99),
+                         at(edge + s * 0.67, 1.23), clear)
+                    for side_id, dye in [(-1, "LoomRed"), (1, "LoomBlue")]:
+                        y = 0.61 + 0.19 * cross * side_id
+                        x = edge + s * (0.14 + side_id * 0.06 * math.sin(i * math.pi / 4))
+                        line(dye, (s, "weave", side_id), at(x, y - 0.13),
+                             at(x + s * 0.02, y + 0.13), clear)
+                    if clear and i % 6 == 0:
+                        x = edge + s * 0.49
+                        beam("Girders", at(x, -0.35), at(x, 1.93), 0.37, 6)
+                        beam("LoomRed", at(x, 0.31), at(x, 1.48), 0.43, 6)
+                        for y in [0.12, 1.48]:
+                            beam("Gold", at(x, y), at(x, y + 0.18), 0.51, 6)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
                 if ice and service:
                     # Broken blue facets with a ribbon of frozen red syrup.
                     # All peaks face out of the drive corridor.
@@ -558,6 +586,66 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if loom:
+            # Cut a round aperture out of a taut diamond. Four silk faces
+            # wrap around the bamboo spars and turn down into flying tails.
+            front = right.cross(Vector((0, 1, 0)))
+            vertical = Vector((0, 1, 0))
+            first = marker["id"].endswith("_0")
+            dye, shadow = ("LoomRed", "LoomBlue") if first else ("LoomBlue", "LoomRed")
+
+            def silk(a, r, z, hoop=hoop, front=front):
+                return hoop(a, r) + z * front
+
+            def face(x, y, z, c=center, u=right, v=vertical, w=front):
+                return c + x * u + y * v + z * w
+
+            def diamond(theta, paint):
+                # Taper the outer piping before it crosses the inner trim.
+                edge = 1 / (abs(math.cos(theta)) / 8.8 + abs(math.sin(theta)) / 8.4)
+                piping = min(0.46, 0.78 * (edge - 5.81))
+                return [
+                    (4.70, -0.67, "Girders"),
+                    (4.70, 0.32, "LoomSilk"),
+                    (4.94, 0.5, "Girders"),
+                    (5.11, 0.5, paint),
+                    (5.62, 0.41, "Gold"),
+                    (5.81, 0.3, paint),
+                    (edge - piping, 0.04, "LoomSilk"),
+                    (edge - piping * 0.52, 0.0, "Girders"),
+                    (edge, -0.04, "Girders"),
+                    (edge, -0.33, "LoomSilk"),
+                    (4.70, -0.67, ""),
+                ]
+
+            for j in range(48):
+                a, b = j * math.tau / 48, (j + 1) * math.tau / 48
+                paint = dye if j // 12 in (0, 2) else shadow
+                left, end = diamond(a, paint), diamond(b, paint)
+                for k, ((r0, z0, name), (r1, z1, _)) in enumerate(itertools.pairwise(left)):
+                    if k == 5 and j % 12 in (0, 11):
+                        name = "Gold"
+                    r2, z2, _ = end[k + 1]
+                    r3, z3, _ = end[k]
+                    strip(name, silk(a, r0, z0), silk(a, r1, z1),
+                          silk(b, r2, z2), silk(b, r3, z3))
+            for s in [-1, 1]:
+                # Angled, swallow-tailed streamers. Every vertex belongs
+                # inside a nine-metre radius for clean camera culling.
+                for shade, width, depth in [("Girders", 0.5, 0.0), (dye, 0.31, 0.12)]:
+                    for j, (x, y, u, v) in enumerate([
+                        (7.1, -1.2, 7.78, -2.75),
+                        (7.78, -2.75, 6.32, -3.77),
+                        (6.32, -3.77, 6.63, -5.13),
+                    ]):
+                        z = depth + 0.5 * j
+                        strip(shade, face(s * (x - width), y, z),
+                              face(s * (x + width), y, z),
+                              face(s * (u + width), v, z + 0.5),
+                              face(s * (u - width), v, z + 0.5))
+                strip("Gold", face(s * 6.86, -2.35, 0.68), face(s * 8.18, -2.50, 0.68),
+                      face(s * 8.08, -3.10, 0.78), face(s * 6.78, -2.89, 0.78))
+            continue
         if ice:
             # Opposing shaving wheels. Radial teeth point away from the
             # 4.6 m trigger, with thick ink around their trailing edges.
@@ -763,6 +851,9 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "LoomRed": "ff3c24",
+        "LoomBlue": "343ab1",
+        "LoomSilk": "fff4c2",
         "Glaze": "5bbbdd",
         "IceMilk": "fff5c9",
         "IceJam": "f2256b",
@@ -840,7 +931,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice", "loom"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

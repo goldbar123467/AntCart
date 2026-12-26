@@ -191,3 +191,31 @@
     width: 22%;
   }
 }
+.route-book__prize i {
+  position: relative;
+}
+.route-book [data-reward]:not([data-reward="locked"]) .route-book__prize i::before {
+  content: "";
+  position: absolute;
+  right: -0.25em;
+  top: -0.07em;
+  width: 1em;
+  height: 1em;
+  background: var(--ink);
+  border-radius: 50%;
+  transform: skewX(16deg);
+}
+.route-book [data-reward]:not([data-reward="locked"]) .route-book__prize i::after {
+  content: "";
+  position: absolute;
+  right: -0.08em;
+  top: 0.22em;
+  width: 0.54em;
+  height: 0.3em;
+  border: solid white;
+  border-width: 0 0 0.16em 0.16em;
+  transform: skewX(16deg) rotate(-45deg);
+}
+.route-book [data-reward="fitted"] .route-book__prize i::after {
+  border-color: var(--acid);
+}
