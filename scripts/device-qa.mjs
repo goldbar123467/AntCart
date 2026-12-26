@@ -17,6 +17,7 @@ const cases = {
 const track = process.env.TRACK || "tokyo";
 const seconds = Number(process.env.RUN_SECONDS || 7.6);
 const trail = process.env.TRAIL;
+const gear = process.env.GEAR;
 assert.ok(seconds >= 3 && seconds <= 100);
 const results = [];
 for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(",")) {
@@ -76,12 +77,21 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
         localStorage.setItem("antcarts:trails", JSON.stringify({ owned: [id], equipped: id }));
       }, trail);
     }
+    if (gear) {
+      await p.addInitScript((id) => {
+        localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], equipped: id, active: {} }));
+      }, gear);
+    }
     await p.goto(url + "?track=" + encodeURIComponent(track) + "&driver=3&kart=1&start=1");
     await p.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, {
       timeout: 24000,
     });
     r.readyMs = await p.evaluate(() => performance.now());
     assert.equal(await p.evaluate(() => window.antcartsDebug().trackId), track);
+    if (gear) {
+      r.gear = await p.evaluate(() => window.antcartsDebug().gear);
+      assert.equal(r.gear, gear);
+    }
     if (trail) {
       r.trail = await p.evaluate(() => window.antcartsDebug().trail.equipped);
       assert.equal(r.trail, trail);

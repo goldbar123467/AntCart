@@ -17,10 +17,10 @@ export function raceMeters(hud: HTMLElement, gauge: HTMLElement, laps: number) {
   let lastSpeed = "",
     lastFill = -1;
   return {
-    updateHud(rank: number, lap: number, seconds: number, score: number) {
+    updateHud(rank: number, lap: number, seconds: number, score: number, cupRank?: number) {
       const current = Math.min(laps, lap + 1);
       const remaining = Math.ceil(seconds);
-      const points = Math.floor(score);
+      const points = cupRank ?? Math.floor(score);
       if (rank !== lastPlace) {
         place.textContent = formatPlacement(rank);
         lastPlace = rank;
@@ -30,7 +30,9 @@ export function raceMeters(hud: HTMLElement, gauge: HTMLElement, laps: number) {
         lastLap = current;
       }
       if (remaining !== lastSeconds || points !== lastScore) {
-        clock.textContent = formatRaceTime(remaining) + " \u00a0·\u00a0 " + points + " PTS";
+        const standing = cupRank ? "CUP " + formatPlacement(cupRank) : points + " PTS";
+        clock.textContent = formatRaceTime(remaining) + " \u00a0·\u00a0 " + standing;
+        if (cupRank) clock.style.color = cupRank <= 3 ? "#d4ff1b" : "#ff95bd";
         lastSeconds = remaining;
         lastScore = points;
       }

@@ -24,6 +24,19 @@ The separate Windows release ZIP includes the compiled game. Extract it, run `Pl
 | Touch flight | Move your left thumb vertically to pitch. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
 
+## Championship
+
+Pick your driver, chassis and class at **Tab 13 → Cups**. The same seven rivals follow you through three races. Watch the small **CUP** rank next to the timer. It predicts your overall finish if the current order holds. Lime means you’re on the podium. Pink means you need another pass.
+
+| Cup | Three-race schedule | Top-three trophy |
+| --- | --- | --- |
+| Midnight Pirate | Midnight Tokyo → Neon Rooftop → Metro Driftway | Reel Reaper, a skull with a spinning cassette eye |
+| Paper Sun | Yuzu Breakwater → Koi Kiln Springs → Misprint Mile | Dawn Ray, a folded manta kite |
+
+Each race pays 12, 9, 7, 5, 4, 3, 2 or 1 championship points in finishing order. A tie goes to whoever placed higher in the latest race. Rivals have different strengths. A nimble build can take the hot springs while a heavy rail brawler has an advantage in the flooded canal.
+
+Finish a race to save that cup’s next start in your browser. **Resume** brings back the original class, driver and chassis. A timeout leaves the round open for another try. Tap **Race details** for the splits, paint and trail rewards. Tap **Cups → Equip** to fit a trophy alongside your paint and trail. If storage fails, you can still follow **Next race** through the remaining stages, but this run won't save gear.
+
 ## Tape duel
 
 Select **Tab 13 → Time Trial** to run three solo laps. The stopwatch begins at the stripe. Your fastest completed lap returns as a scanline racer on the next lap, complete with its original body, chassis, stunts, wings and prop. A negative split means you reached this point sooner. Take the same cut or try a faster line. **Race tape** restarts the trial. The main menu's **Quick race** always starts a Grand Prix.
@@ -54,7 +67,7 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 
 - **Midnight Tokyo** runs 1,279 m on a 24 m road. Climb the fire escape to a market awning, glide over the night stalls and dive through the flooded vending-machine culvert near the finish. Enter the elevated express shortcut on the left near 660 m. On the last lap FM 88.8 flips the tape. Run over the pink strip left of center for an extra kick.
 - **Neon Rooftop Overpass** runs 1,234 m on a 26 m road. Cross the tower gap through steam rings. Take the right-hand steel landing or try the separate left beam later. Dive into the glass tank and boost up the submerged ramp. On lap three the umbrella tips. Aim for the middle under the spill to boost toward the glass ramp.
-- **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive through the flooded platforms, then launch through the broken vent over a passing train. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
+- **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive past the watch-case inspection pods. Avoid the express in the center tunnel or take the left branch. Look for the pocket-watch stationmaster at the merge, then launch through the broken vent over the train and spinning brass gears. On the last lap the train takes the right lane.
 - **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
 - **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.
 - **Misprint Mile** runs 1,502 m on a 24 m road through an underground manga printworks. Drive along 9 m of each cyan, magenta and yellow strip to print the cover on the overhead sign. The first lap goes left, right, left. Lap two mirrors it. The last lap goes center, right, left and extends the **Full Bleed** boost from 2.45 to 3.5 seconds. Steer left at the Fold sign for a shortcut over the presses. Glide through the spools at 792 m and dive into the roller wash at 1,079 m. Complete the Grand Prix for **Proof Zero** paint.

@@ -1,4 +1,9 @@
 import { PrintRun } from "./game/simulation/printRun";
+import { mulberry32 } from "./game/random";
+import {
+  currentCup, cupURL, enterCup, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup,
+} from "./game/simulation/cups";
+import { setCupGear } from "./render/karts";
 import { TrailRun } from "./game/simulation/trailRun";
 import { loadTrails, settleTrail, trails } from "./game/economy/trails";
 import { KoiCurrent } from "./game/simulation/koiCurrent";
@@ -155,7 +160,17 @@ let shortcut = false,
 const heldKeys = new Set<string>();
 const traversal = newTraversal();
 const build = loadBuild(query),
-  entries = timeAttack ? [] : grid(build);
+  cup = currentCup(new URL(location.href), build, trackId, course.id),
+  projected = cup && liveCupRank(cup.run),
+  entries = timeAttack ? [] : cup ? cupGrid(cup.run) : grid(build);
+// Rendering (including Three.js UUID creation) consumes the global RNG.
+// Race items have their own stream, restartable for this field and stage.
+const itemSeed = cup
+  ? cup.run.seed ^ Math.imul(cup.run.finishes.length + 1, 0x9e3779b1)
+  : Math.floor(Math.random() * 2 ** 32);
+let rollItem = mulberry32(itemSeed);
+let cupFinish: ReturnType<typeof settleCup>;
+let gear = loadTrophies().equipped;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drift = new Drift();
 const trailRun = new TrailRun(trackId);
@@ -397,6 +412,7 @@ const boxBatch = timeAttack ? null : instancePickups(scene, mysteryBoxes);
 const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 equipRacer(kart, loadInventory().equippedCosmetic);
+setCupGear(kart, gear);
 setFlightTrail(kart, locker.equipped);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
@@ -492,6 +508,16 @@ let lastTime = performance.now();
 // The race loop (physics, AI, timer) is gated on phase === "race" below, but
 // the renderer keeps drawing so the scene is visible behind the menu.
 const screenManager = createScreenManager();
+// Leaving a series must not leak its starting grid or points into Quick Race.
+function exitCup(garage: boolean) {
+  const url = new URL(location.href);
+  url.hash = "";
+  url.search = new URLSearchParams({
+    track: trackId, course: course.id, driver: String(build.driver), kart: String(build.kart),
+  }).toString();
+  if (garage) url.searchParams.set("garage", "1");
+  return url;
+}
 let phaseBeforePause: GamePhase = "menu";
 const pauseScreen: PauseScreen = createPauseScreen({
   onResume: () => {
@@ -502,6 +528,7 @@ const pauseScreen: PauseScreen = createPauseScreen({
     screenManager.goto("race");
   },
   onQuit: () => {
+    if (cup) return location.replace(exitCup(false));
     resetRaceForNextRace();
     screenManager.goto("menu");
   },
@@ -560,7 +587,13 @@ const garage = createGarage(
   kit,
   { ...build, track: trackId, mode: course.id, ghost: timeAttack },
   (choice) => {
+    if (choice.cup) {
+      const series = enterCup(choice.cup, choice, choice.mode, choice.resume);
+      location.assign(cupURL(location.href, series));
+      return;
+    }
     const url = new URL(location.href);
+    url.hash = "";
     url.search = new URLSearchParams({
       track: choice.track,
       course: choice.mode,
@@ -627,6 +660,12 @@ screenManager.register("menu", startScreen);
 
 const resultsScreen = createResultsScreen({
   onContinue: () => {
+    if (cup) {
+      location.replace(cupFinish?.next
+        ? cupURL(location.href, cupFinish.next, cupFinish.result.saved)
+        : exitCup(true));
+      return;
+    }
     if (timeAttack) {
       resetRaceForNextRace();
       garage.update();
@@ -665,10 +704,13 @@ const betweenRacesScreen = createBetweenRacesScreen({
 document.body.appendChild(betweenRacesScreen);
 screenManager.register("betweenRaces", betweenRacesScreen);
 betweenRacesScreen.querySelector(".ac-between__eyebrow")!.textContent = circuit.name;
-pauseScreen.querySelector(".ac-pause__eyebrow")!.textContent = circuit.name;
+pauseScreen.querySelector(".ac-pause__eyebrow")!.textContent = cup
+  ? "Cup " + (cup.run.finishes.length + 1) + "/3 · " + circuit.name
+  : circuit.name;
 
 const storeScreen = createStoreScreen({
   onBack: () => {
+    if (cup) return location.replace(exitCup(false));
     resetRaceForNextRace();
     screenManager.goto("menu");
   },
@@ -692,6 +734,8 @@ screenManager.setOnChange((phase, previous) => {
   if (phase === "menu") {
     checkInventoryAchievements();
     equipRacer(kart, loadInventory().equippedCosmetic);
+    gear = loadTrophies().equipped;
+    setCupGear(kart, gear);
     locker = loadTrails();
     setFlightTrail(kart, locker.equipped);
     startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
@@ -1084,6 +1128,13 @@ function updatePowerups(dt: number) {
   botSurfaces: aiRacers.map((r) => r.surface.mode),
   build,
   entries,
+  gear,
+  cup: cup && {
+    id: cup.run.id,
+    round: cup.run.finishes.length + 1,
+    projected: projected?.(player, aiRacers, place(player, aiRacers)),
+    result: cupFinish?.result,
+  },
   finalKick,
   koi,
   press,
@@ -1227,11 +1278,11 @@ function handleMysteryBoxes(deltaSeconds: number): void {
       m.visible = false;
       r.collected++;
       boxesTaken++;
-      const kind = Math.floor(Math.random() * items.length);
+      const kind = Math.floor(rollItem() * items.length);
       if (!i) grantMysteryBoxPowerup(kind);
       else {
         r.held = kind;
-        r.delay = 0.76 + Math.random() * 1.9;
+        r.delay = 0.76 + rollItem() * 1.9;
       }
       if (close) {
         fx.burst(p, 0x36ebff, 15);
@@ -1294,6 +1345,7 @@ function handleKeyDown(event: KeyboardEvent) {
   if (event.code === "Escape") {
     event.preventDefault();
     if (screenManager.current === "trackSelect" || screenManager.current === "store") {
+      if (cup) return location.replace(exitCup(false));
       resetRaceForNextRace();
       screenManager.goto("menu");
     } else togglePause();
@@ -1792,6 +1844,7 @@ function pickupDistance(a: THREE.Vector3, b: THREE.Vector3) {
 }
 
 function rivalSpeed(i: number) {
+  if (cup) return cupCruise(cup.run, entries[i]) + course.pace;
   return 25.15 + course.pace - i * 0.62 + (aiConfigs[i].maxSpeed - 28) * 0.44;
 }
 function makeAiRacers(): AiRacer[] {
@@ -2063,7 +2116,8 @@ function updateHud() {
     return;
   }
   drawWake(tactics.wake);
-  meters.updateHud(place(player, aiRacers), raceState.lap, raceTimeSeconds, score);
+  const rank = place(player, aiRacers);
+  meters.updateHud(rank, raceState.lap, raceTimeSeconds, score, projected?.(player, aiRacers, rank));
 }
 
 function updateMiniMap(): void {
@@ -2313,6 +2367,10 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
  * mesh — it only resets gameplay state + transform.
  */
 function resetRaceForNextRace(): void {
+  cupFinish = undefined;
+  rollItem = mulberry32(itemSeed);
+  gear = loadTrophies().equipped;
+  setCupGear(kart, gear);
   lapTape?.reset();
   lapTimes.length = 0;
   trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;
@@ -2437,7 +2495,21 @@ function finishRace() {
     if (data.placement === 1) unlockAchievement("mandible");
   }
   checkInventoryAchievements();
+  if (cup) {
+    cupFinish = settleCup(cup, player, aiRacers);
+    if (cupFinish) {
+      data.cup = cupFinish.result;
+      // A reload at results should resume the next race, never re-score this finish.
+      history.replaceState(null, "", cupFinish.next
+        ? cupURL(location.href, cupFinish.next, cupFinish.result.saved)
+        : exitCup(true));
+    }
+  }
   resultsScreen.setResults(data);
+  if (cupFinish) {
+    screenManager.goto("results");
+    return;
+  }
   resultsScreen.querySelector(".ac-results__title")!.textContent = data.retired
     ? "TIME OUT"
     : data.placement === 1
@@ -2447,6 +2519,6 @@ function finishRace() {
         : "FINISH";
   resultsScreen.querySelector(".ac-results__eyebrow")!.textContent =
     course.name + (isFinite(bestLap) ? "  /  BEST LAP " + bestLap.toFixed(2) + " S" : "");
-  resultsScreen.querySelector("[data-action=continue]")!.textContent = "Standings";
+  resultsScreen.querySelector("[data-action=continue]")!.textContent = cup ? "Garage" : "Standings";
   screenManager.goto("results");
 }

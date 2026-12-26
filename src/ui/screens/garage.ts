@@ -6,7 +6,7 @@ import { districtPaint } from "../../game/economy/districtPaint";
 import { loadTrails, trails } from "../../game/economy/trails";
 import { trailPrint } from "./trailInk";
 import { loadInventory } from "../../game/economy/inventory";
-import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../render/karts";
+import { disposeRacer, createRacer, animateRacer, equipRacer, setCupGear } from "../../render/karts";
 import { getSpeedGaugeState } from "../../game/speedGauge";
 import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
@@ -19,7 +19,17 @@ const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   press: pressArt,
 };
 
-export type Setup = Build & { track: string; mode: string; ghost?: boolean };
+import { loadTrophies, type CupId } from "../../game/simulation/cups";
+import { tabCup } from "./cupArt";
+import { mountCupGarage } from "./cupGarage";
+
+export type Setup = Build & {
+  track: string;
+  mode: string;
+  ghost?: boolean;
+  cup?: CupId;
+  resume?: boolean;
+};
 
 import { tab13 } from "../../render/tab13";
 function podium() {
@@ -102,6 +112,7 @@ export function createGarage(
  <div class="g-spin" aria-label="Drag to rotate the preview"></div>
  <div class="g-talk" hidden></div>
  <div class="g-class" role="group" aria-label="Race class and mode">
+ <button data-cups aria-haspopup="dialog">${tabCup}<span>Cups<small></small></span></button>
  <button data-trial aria-pressed="false" aria-label="Time Trial" aria-describedby="trial-status">
    ${tapeIcon}<span>Time Trial<small id="trial-status"></small></span><b aria-hidden="true"></b>
  </button>
@@ -123,7 +134,7 @@ export function createGarage(
    <button data-step="1" aria-label="Next circuit"><i aria-hidden="true">›</i></button>
    <button data-launch><span>Race</span> <i>››</i><small aria-live="polite"></small></button>
  </div></footer>`;
-  const setup = { ...initial };
+  const setup: Setup = { ...initial, cup: undefined, resume: undefined };
   const trial = el.querySelector<HTMLButtonElement>("[data-trial]")!;
   const status = el.querySelector("#trial-status")!;
   const launch = el.querySelector("[data-launch] span")!;
@@ -157,7 +168,10 @@ export function createGarage(
     trackBar.classList.toggle("paged", paged);
     visible = paged ? Math.max(1, Math.floor((strip.clientWidth + gap) / (142 + gap))) : cards.length;
     strip.style.setProperty("--visible", String(visible));
-    cards[indexOfTrack()].scrollIntoView({ block: "nearest", inline: "nearest" });
+    cards[indexOfTrack()].scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
   }
   // Native horizontal swipes keep their momentum. If the active ticket slides
   // away, select the nearest remaining ticket so Race always matches the view.
@@ -225,6 +239,7 @@ export function createGarage(
     drag = 0,
     hold = 0;
   let currentId = -1;
+  let gear: CupId | null = null;
   const left = el.querySelector<HTMLElement>(".g-left")!;
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
   let inventory = loadInventory(),
@@ -250,6 +265,10 @@ export function createGarage(
       hold = 1;
     }
     equipRacer(model, inventory.equippedCosmetic);
+    const nextGear = loadTrophies().equipped;
+    if (gear !== nextGear) viewportHeight = 0;
+    gear = nextGear;
+    setCupGear(model, gear);
   }
   function printRoute() {
     cards.forEach((card, index) =>
@@ -313,10 +332,12 @@ export function createGarage(
         : "Three solo laps. Your fastest lap becomes the ghost."
       : tickets[picked.id].tip;
   }
+  const championship = mountCupGarage(el, setup, start, update);
   el.addEventListener("click", (ev) => {
     const button = (ev.target as Element).closest("button");
     if (!button) return;
     const d = button.dataset;
+    if ("cups" in d) return;
     if (d.pagepick) {
       left.dataset.page = d.pagepick;
       pageBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pagepick === d.pagepick)));
@@ -361,7 +382,8 @@ export function createGarage(
   const talk = el.querySelector<HTMLElement>(".g-talk")!;
   const spin = el.querySelector<HTMLElement>(".g-spin")!;
   window.addEventListener("keydown", (e) => {
-    if (!e.repeat && e.code === "KeyH" && el.classList.contains("is-active")) hub?.tap();
+    if (!championship.open && !e.repeat && e.code === "KeyH" && el.classList.contains("is-active"))
+      hub?.tap();
   });
   let dragging = false;
   spin.onlostpointercapture = () => {
@@ -410,8 +432,11 @@ export function createGarage(
         ((compact ? 4.0 : 5.2) * h) / box.height,
         ((w / h < 1.45 ? 7.32 : 6.2) * h) / box.width,
       );
-      lens.position.set(-0.52, 0.73 + dist * 0.225, -dist);
-      lens.lookAt(-0.52, 0.73, 0);
+      // A flying trophy sits above the antennae. Leave it clear of the class controls.
+      const target = gear ? 0.91 : 0.73;
+      const reach = gear ? dist * (compact ? 1.12 : 1.06) : dist;
+      lens.position.set(-0.52, target + reach * 0.225, -reach);
+      lens.lookAt(-0.52, target, 0);
       lens.setViewOffset(w, h, (w - box.width) / 2 - box.x, (h - box.height) / 2 - box.y, w, h);
       viewportWidth = w;
       viewportHeight = h;
@@ -419,6 +444,7 @@ export function createGarage(
     renderer.render(stage, lens);
   }
   function release() {
+    if (championship.open) championship.close();
     if (model) disposeRacer(model);
     releaseGraph(stage, kit.userData.racerAtlas);
     stand.clear();

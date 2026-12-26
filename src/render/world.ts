@@ -1,3 +1,4 @@
+import { clockworkStation } from "./metroClock";
 import { yuzuHarbor } from "./yuzuHarbor";
 import { printWorks } from "./misprintWorld";
 import { noodleMarket } from "./alleyNoodles";
@@ -190,11 +191,13 @@ export async function createWorld(
       register(name, model(asset.getObjectByName(name)!));
   const animateLegs = installRouteScenery(scene, asset, signs, place);
   if (trackId !== "tokyo") {
+    const station = trackId === "metro" ? clockworkStation(scene, signs) : null;
     const animate = buildRoute(scene, points, asset, signs, ventPlumes);
     return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
       animate(dt, p, seconds, lap);
       animateLegs(dt, seconds);
       landmark(dt, seconds ?? 0, lap);
+      station?.(dt, seconds);
     };
   }
   scene.background = new T.Color(0x362b61);

@@ -7,8 +7,10 @@ import type { Tier } from "./quality";
 import { districtPaint } from "../game/economy/districtPaint";
 import { loadAtlas } from "./atlas";
 import { batchRacer, mergeItem } from "./racerBatch";
+import { makeCupGear } from "./cupGear";
 
 interface RacerRig {
+  gear?: ReturnType<typeof makeCupGear>;
   wheels: THREE.Object3D[];
   feelers: THREE.Group[];
   steering: THREE.Object3D;
@@ -36,6 +38,19 @@ interface RacerRig {
 // Animation belongs to the renderer. None of these values affects physics.
 const rigs = new WeakMap<THREE.Group, RacerRig>();
 const steeringAxis = new THREE.Vector3(0, Math.cos(1.02), Math.sin(1.02));
+
+/** Wear a single cup prize alongside the current paint and trail. */
+export function setCupGear(group: THREE.Group, id: string | null): void {
+  const rig = rigs.get(group);
+  if (!rig || rig.gear?.id === id) return;
+  rig.gear?.dispose();
+  rig.gear = undefined;
+  if (id !== "pirate" && id !== "fold") return;
+  rig.gear = makeCupGear(id, rig.head);
+  group.add(rig.gear.mesh);
+  const pace = Math.min(1, Math.abs(rig.speed) / 26);
+  rig.gear.pose(rig.time, pace, rig.steer * pace);
+}
 
 function node(root: THREE.Object3D, name: string): THREE.Object3D {
   const part = root.getObjectByName(name);
@@ -171,6 +186,7 @@ export function disposeRacer(group: THREE.Group): void {
   const rig = rigs.get(group);
   if (!rig) return;
   group.removeFromParent();
+  rig.gear?.dispose();
   rig.batch.dispose();
   rig.glow.geometry.dispose();
   (rig.glow.material as THREE.Material).dispose();
@@ -284,6 +300,7 @@ function poseDriver(rig: RacerRig) {
       0, Math.sin(t * 5 + i * 2.5) * 0.082 - corner * 0.18);
   }
   rig.batch.pose();
+  rig.gear?.pose(t, pace, corner);
 }
 
 interface MechanicRig {

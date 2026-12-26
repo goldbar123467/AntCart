@@ -1,0 +1,184 @@
+body .ac-screen.ac-results .ac-results__card:not([data-board="true"]) :is(.series-print, .series-score),
+body .ac-screen.ac-results .ac-results__card[data-board="true"] :is(.dispatch-cover, .dispatch-roll),
+body
+  .ac-screen.ac-results
+  .ac-results__card:is([data-series=""], :not([data-series]))
+  [data-action="flip-slip"],
+body
+  .ac-screen.ac-results
+  .ac-results__card[data-series]:not([data-series=""])
+  :is([data-action="store"], [data-action="retry"]) {
+  display: none;
+}
+body .ac-screen.ac-results .ac-results__card[data-series]:not([data-series=""]) .ac-results__buttons {
+  grid-template-columns: 1.4fr 1fr;
+}
+.ac-results__card[data-series="pirate"] {
+  --tint: #44f4ff;
+  --burst: #fd275e;
+}
+.ac-results__card[data-series="fold"] {
+  --tint: #ffdf41;
+  --burst: #ff6d13;
+}
+.series-print {
+  display: flex;
+  flex-direction: column;
+  background: var(--ink);
+  font: 700 1em/1.1 Barlow;
+  text-transform: uppercase;
+  border-top: 0.36em solid var(--tint);
+}
+.series-mast {
+  position: relative;
+  padding: 1em 1.05em 0.7em;
+  overflow: hidden;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  isolation: isolate;
+  background:
+    linear-gradient(112deg, #251235 49%, transparent 49%),
+    radial-gradient(#0c021d8c 21%, transparent 23%) 0 0/6px 6px,
+    var(--burst);
+}
+.series-mast .cup-gear {
+  position: absolute;
+  width: 53%;
+  height: 92%;
+  top: 9%;
+  right: 0;
+  z-index: -1;
+  transform: rotate(-6deg);
+}
+.series-print span,
+.series-next {
+  font: 700 max(0.8em, 10px)/1.2 Barlow;
+  letter-spacing: 0.04em;
+}
+.series-mast span {
+  align-self: flex-start;
+  background: var(--ink);
+  padding: 0.25em 0.54em;
+  color: white;
+}
+.series-mast strong {
+  font: var(--face);
+  font-size: 4.74em;
+  line-height: 0.8;
+  transform: rotate(-4deg);
+  transform-origin: left;
+  color: var(--tint);
+  margin: 0.14em 0 0;
+  text-shadow: 0.035em 0.035em 0 #650d4d;
+}
+.series-mast i {
+  display: block;
+  color: white;
+  font-size: 0.38em;
+  margin-top: 0.26em;
+}
+.series-summary {
+  display: grid;
+  gap: 0.35em;
+  padding: 0.75em 1.05em;
+}
+.series-summary strong {
+  color: var(--tint);
+  font: var(--face);
+  font-size: 1.72em;
+}
+.series-summary .series-prizes {
+  color: var(--acid);
+}
+.series-next {
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  margin: 0 1.32em 1em;
+  padding: 0.78em 0 0;
+  border-top: 1px dashed white;
+}
+.series-next b {
+  font: var(--face);
+  font-size: 1.6em;
+}
+.series-score {
+  background: var(--pulp);
+  color: var(--ink);
+  padding: 0.76em 1em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.44em;
+}
+.series-score table {
+  width: 100%;
+  border-collapse: collapse;
+  flex: auto;
+  color: var(--ink);
+  text-transform: uppercase;
+  text-align: right;
+}
+.series-score thead th,
+.series-score small {
+  font:
+    700 max(0.7em, 10px)/1.08 Barlow,
+    sans-serif;
+  letter-spacing: 0.04em;
+}
+.series-score :is(th, td) {
+  padding: 0.17em 0.5em;
+}
+.series-score :is(th, td):nth-child(-n + 2) {
+  text-align: left;
+}
+.series-score tbody tr {
+  border-top: 1px dashed #918997;
+}
+.series-score tbody tr:first-child {
+  border-top: 2px solid;
+}
+.series-score tbody tr:nth-child(3) {
+  border-bottom: 2px solid;
+}
+.series-score tbody tr[data-player="true"] {
+  background: var(--tint);
+  box-shadow: -0.27em 0 var(--ink);
+}
+.series-score tbody {
+  font: var(--face);
+  font-size: 1.19em;
+}
+.series-score tbody :is(td, th) {
+  font-weight: 900;
+}
+.series-score tbody td:nth-child(3) {
+  color: #533a61;
+}
+.series-score tbody td:first-child {
+  width: 23%;
+}
+.series-score small {
+  color: #4e425a;
+}
+@media (max-height: 430px), (max-aspect-ratio: 9/10) {
+  .series-score table :is(th, td) {
+    padding-block: 0.15em;
+  }
+}
+@media (max-aspect-ratio: 9/10) {
+  .series-mast strong {
+    font-size: 4.1em;
+  }
+  .series-mast .cup-gear {
+    width: 45%;
+  }
+  .series-summary {
+    gap: 0.22em;
+  }
+  .series-score tbody {
+    font-size: 1.22em;
+  }
+}

@@ -194,3 +194,34 @@ The 95th percentile was 16.8 ms across all six samples, hiding some severe stall
 A further run with Chrome 159 averaged 52.95, 56.34 and 53.79 FPS in the same profile order. Its worst intervals were 423, 69 and 526 ms. NightShift/Pass07/performance includes raw runs, control scripts and captures. Files named press07 precede the final sky fix. The table uses press-final07, press-repeat07 and press-mobile-repeat07.
 
 Implementation references include [Three.js CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html), [BufferGeometry](https://threejs.org/docs/pages/BufferGeometry.html), [BufferAttribute](https://threejs.org/docs/pages/BufferAttribute.html), [MDN dashed strokes](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setLineDash) and [Meshopt](https://gltf-transform.dev/modules/functions/functions/meshopt).
+
+## Pass 8, December 25 at 8:07 p.m. EST
+
+### Championship and wearable trophies
+
+Tab 13 now has two three-race cups. Midnight Pirate runs Tokyo, Rooftop and Metro. Paper Sun runs Yuzu, Koi Kiln and Misprint Mile. Complete three laps in each race. Your seven opponents keep their names, drivers and chassis between races. Each class and cup uses the build you started with. The current race position appears in large type. The smaller CUP position next to the clock projects your place in the full series as the running order changes. Lime means a podium finish. Ties go to the higher place in the latest race.
+
+* The first two tours exposed a fixed grid advantage. Mica won all six races. The cup now calculates each rival's cruising pace from the district and vehicle stats. Acceleration and turn rate matter in the alleys, mass helps in the canal, and a light, fast kart favors the rooftops. Mystery box choices and rival firing delays now draw from a separate random stream from visual effects, reset on restart.
+* Placing third or better overall earns Reel Reaper or Dawn Ray. The first has a spinning cassette eye. The second is a folded paper manta. Equip either on a helmet alongside any paint and trail. They use original indexed Three.js geometry with hand-colored facets and add one draw per equipped player. Their shapes are generated at runtime. No new Blender model was exported for this pass.
+* A race finish records one finish order and the seed that reconstructs the seven rivals. Each cup has a separate resume slot. Timeouts leave the round open. Unsaved races carry the standings through Next race with no permanent award. Tests covered stale tabs, bad saves, blocked storage and 512 live rank comparisons.
+* At Metro the stationmaster's watch hand follows the ten-second train cycle. Look between the trains for the moving brass gears. The final placement cleared all 103,360 sampled rays across five animation poses. A mobile route sample went from 44 to 49 peak draws. The recorded 240-view road and scenery sweep peaked at 35 calls. See NightShift/Pass08/world/results.md for the three-dimensional checks and sight lines.
+
+### Verification
+
+* The full check passed 379 tests across 66 files plus TypeScript and Vite. Gear tests covered 40 driver, chassis and trophy combinations and 128 poses for antenna clearance. The selection and score panels had 11 viewport checks including 568 × 320 and 320 × 568. The fixture-based panel checks are separate from live races.
+* On the production build, scripts/cup-qa.mjs earned 33 points and first place in each cup on a single fresh profile. The script resumed both championships from the garage, ran the floating joystick and drift together, used items, flipped the six scorecards, equipped and removed both prizes, and checked them after reloads. Reel Reaper stayed visible during Paper Sun. The earlier test used fewer items and a different field, so placement changes cannot be attributed to pace changes alone. On that first run fourth in Paper Sun correctly left Dawn Ray locked.
+* The separate six-trail regression passed, including all nine CMY strips. The extracted ZIP passed all six laps and ten ticket layouts. Peak calls in order were 60, 53, 50, 46, 55 and 47. Desktop and touch visual checks passed. See the turn captures under NightShift/Pass08 beginning visual-qa-2026-12-26T01-06-18-870Z. The cup, course and reward scripts use accelerated clocks and recorded no browser errors.
+
+### Frame pacing
+
+Measured at the start of Misprint Mile on Windows with Chromium 148 and an RTX 5070. Both 9 s samples use Panel Riot, and the new build also wears Reel Reaper. Final samples ran separately from other game tests. The earlier development session had concurrent work. A dash indicates a profile that was only run after integration. Draw peaks use instrumented WebGL submissions. Heap is post-collection JS memory, excluding GPU buffers.
+
+| Profile | Mean FPS before → after | Peak draws | JS heap MiB | Worst interval ms |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 49.59 → 60.00 | 41 → 42 | 27.25 → 27.44 | 583 → 16.8 |
+| Android viewport, 4× CPU slowdown | 36.94 → 59.66 | 32 → 33 | 27.12 → 27.31 | 1,367 → 66.6 |
+| iPhone viewport, 2× CPU slowdown | – → 59.44 | – → 33 | – → 27.28 | – → 50.1 |
+
+The apparent FPS change cannot be attributed to this update. In a separate sequential 10 s WebGL control experiment, the archived pass 6 Tokyo build stalled for 450 ms, pass 7 for 67 ms and the initial pass 8 build for 33 ms. The initial pass 8 Misprint Mile run had three gaps over 65 ms, the largest 167 ms. Disabling WebGL draw calls in a temporary diagnostic browser context eliminated those gaps in one repeat. An animated clear alone also dropped a frame. The problem occurs on builds that predate Misprint Mile. Further tests are needed to separate browser and system load from scene cost. These samples do not establish sustained 60 FPS. No physical phone or Safari test was performed.
+
+See NightShift/Pass08/performance for the measurements, versioned bundle URLs and diagnostic script. The progress folder covers final cup play. The first folder records the earlier fourth-place miss and the fixed-grid issue. References include [MDN storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage), [URL query parameters](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), [animation timestamps](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [long tasks](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongTaskTiming), [modal dialogs](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal) and the [WAI modal keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).

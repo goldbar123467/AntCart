@@ -1,3 +1,5 @@
+import { type CupResult } from "../../game/simulation/cups";
+import { cupSlip } from "./cupResults";
 import { dispatchSlip, finishClock } from "./dispatch";
 import { getWallet } from "../../game/economy/currency";
 
@@ -11,6 +13,7 @@ export interface ResultsData {
   /** Laps completed. */
   laps: number;
   retired?: boolean;
+  cup?: CupResult;
   circuit?: string;
   mode?: string;
   /** Prior full race time, or a single best lap in Time Trial. */
@@ -172,6 +175,7 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   const slip = dispatchSlip(card, title, eyebrow);
   slip.roll.appendChild(stats);
   slip.roll.appendChild(walletRow);
+  const setCup = cupSlip(card, buttons, nextButton);
   card.appendChild(buttons);
   overlay.appendChild(backdrop);
   overlay.appendChild(card);
@@ -180,6 +184,11 @@ export function createResultsScreen(options: ResultsScreenOptions): ResultsScree
   screen.setResults = (data: ResultsData): void => {
     const earned = computeCoinsEarned(data);
     slip.setRace(data);
+    setCup(data, formatPlacement);
+    if (data.cup) {
+      title.textContent = data.placement === 1 ? "Victory" : data.placement <= 3 ? "Podium" : "Finish";
+      eyebrow.textContent = "Championship / Race " + data.cup.round;
+    }
     timeRow.value.textContent = finishClock(data.time);
     lapsRow.value.textContent = `${Math.max(0, Math.floor(data.laps))}`;
     scoreRow.value.textContent = `${Math.max(0, Math.floor(data.score))}`;
