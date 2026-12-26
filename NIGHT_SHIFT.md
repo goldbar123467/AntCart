@@ -360,3 +360,30 @@ A separate [26-second run with gold Tidebreaker and Rail Punch](NightShift/Pass1
 The full check passed 470 tests in 73 files and the production build. All nine surface laps from the freshly extracted playable ZIP landed cleanly, with peaks of 65, 58, 50, 47, 49, 44, 40, 47 and 42 draws in selection order. The desktop and mobile steering suite passed, including reversals of the floating joystick. Screenshots cover the [smallest landscape grid](NightShift/Pass12/grid/568.jpg), [Cups at 568 px](NightShift/Pass12/pit/champ-568.jpg) and the [mobile steering run](NightShift/Pass12/visual/visual-qa-2026-12-26T02-08-05-373Z-mobile-left-turn.jpg). The poster and standings review covered 36 seeded cases at nine sizes. The grid test checked for overlap with gameplay controls and instruments at six sizes. Old saves resumed on both desktop and touch.
 
 UI references include the W3C guidance on [dialog focus](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) and [tables with two headers](https://www.w3.org/WAI/tutorials/tables/two-headers/).
+
+## Pass 13 | FM 88.8 and the fast workshop
+
+Tokyo's launch straight now has a pirate radio crew. A DJ leans over a deck while 18 fans on nine balconies wave to the cars. A second broadcaster calls the turn into the giant cassette. Compare the [blank wall](NightShift/Pass13/world/control-mobile-tokyo-12.jpg) with [the new crew](NightShift/Pass13/world/after-mobile-tokyo-12.jpg), [watch the drive](NightShift/Pass13/world/pirate-radio.webm) or see the [live joystick turn](NightShift/Pass13/visual/visual-qa-2026-12-26T02-26-10-740Z-mobile-left-turn.jpg). The [geometry sweep](NightShift/Pass13/world/results.md) measured at least 2.57 m from the asphalt edge for static objects and 4.14 m for the moving crew. The video uses a synthetic clock. No timing measurements rely on playback.
+
+### What loads
+
+Each race imports its own scenery and one road family. [Road parity](NightShift/Pass13/road/REPORT.md) covered the visible geometry of 90 meshes and all 38 mapped textures across nine races. A direct [workshop visit](NightShift/Pass13/workshop/launch-shop.jpg) now skips district scenery, map GLB, opponents and track shader preparation. Entering a race from that route loads the chosen district. The local launcher answers unchanged file requests with an ETag. [Eight navigation checks](NightShift/Pass13/workshop/report.json) covered the same district, a switch to Tilt, Escape and touch Back. The launcher recorded 146 responses with status 304. All seven opponents joined on race entry. The [launch panel](NightShift/Pass13/pit/mobile-district.jpg) reports actual startup stages. A [retry test](NightShift/Pass13/pit/README.md) recovered after three deliberately broken resource loads.
+
+### Measurements
+
+[Alternating paired launches](NightShift/Pass13/paired/samples.json) compared the previous and current local packages with HTTP cache disabled, Chromium at 800 × 360, 4× CPU throttling, three launches per build and route. Times are medians in milliseconds from navigation to removal of the loading panel after first render. KiB counts cover encoded JavaScript subresources requested before that marker. The [ten-entry sweep](NightShift/Pass13/all/samples.json) checked district selection separately.
+
+| Entry | Ready before → after | Longest task before → after | JS KiB before → after |
+| --- | ---: | ---: | ---: |
+| Direct workshop | 4,036 → 1,373 | 865 → 435 | 1,355 → 1,119 |
+| Tokyo | 3,951 → 3,954 | 822 → 723 | 1,355 → 1,182 |
+| Metro | 3,799 → 3,721 | 849 → 706 | 1,355 → 1,192 |
+| Tilt | 2,557 → 2,599 | 827 → 741 | 1,355 → 1,164 |
+
+The workshop opened 66% sooner. Race entries load less JavaScript but show no consistent improvement in total ready time. Static scene construction and shader preparation still need profiling. One separate Tokyo device run took 4.89 s to start.
+
+[Previous](NightShift/Pass13/timings/tokyo-before13.json) and [new](NightShift/Pass13/timings/tokyo-after13.json) 16 s Tokyo runs on the extracted releases used the same Android emulation, Tidebreaker foil and Tokyo trail. Peak draws went from 52 to 55 and collected JS heap from 26.26 to 29.66 MiB. FPS measured 59.50 and 59.69 with 16.8 ms p95 for both. Runs covered 301 and 307 m. The extra art costs memory and the small FPS difference is inconclusive. [Three workshop returns](NightShift/Pass13/timings/radio-return13.json) through Tokyo, Metro and Tilt held at 14 geometries, 3 textures, 9 programs and 143 listeners. JS heap after collection was 22.95, 22.94 and 22.94 MiB. This short test cannot exclude slower leaks.
+
+[Desktop, Android and iPhone layouts](NightShift/Pass13/timings/radio13.json) measured 60.00, 59.69 and 59.88 FPS on the same RTX 5070 Windows host. Android peaked at 66.6 ms per frame. These are Chromium emulations. Physical phone GPU, heat, battery and iOS Safari remain unmeasured. The full check passed 485 tests in 76 files and built production. Desktop and touch steering passed. [Nine extracted ZIP races](NightShift/Pass13/release/race.json) landed cleanly with peak draw counts of 63, 55, 50, 49, 49, 42, 42, 51 and 42 in district order.
+
+The loading work follows [Vite's dynamic chunk preloading](https://vite.dev/guide/features.html#async-chunk-loading-optimization), [Rollup's shared chunk controls](https://rollupjs.org/configuration-options/#output-manualchunks), [cache revalidation](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Caching), [cooperative yielding](https://developer.mozilla.org/en-US/docs/Web/API/Scheduler/yield) and [Resource Timing](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceResourceTiming). The [story plan](AntCart/CAMPAIGN_PLAN.md) is a design handoff. This release contains the three existing cups and the radio world art. Campaign implementation is in a separate checkout pending integration.
