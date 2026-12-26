@@ -38,7 +38,7 @@ type Cabinet = {
 const points = [12, 9, 7, 5, 4, 3, 2, 1] as const;
 const key = "antcarts:cups1";
 const names = ["You", ...rivals];
-const validOrder = (s: unknown): s is string =>
+export const validOrder = (s: unknown): s is string =>
   typeof s === "string" && s.length === points.length && s.split("").sort().join("") === "01234567";
 const index = (i: number, n: number) => Number.isInteger(i) && i >= 0 && i < n;
 const definition = (id: CupId) => cups.find((c) => c.id === id)!;
@@ -237,7 +237,7 @@ function total(run: CupRun, i: number) {
 
 // The starting grid is never used to break a tie in points already earned.
 // Show the strongest rival over the completed rounds, including on resume.
-export function cupBrief(run: CupRun) {
+export function cupBrief(run: CupRun, goal?: string) {
   const cup = definition(run.id);
   const leg = run.finishes.length;
   let leader = 1;
@@ -250,6 +250,7 @@ export function cupBrief(run: CupRun) {
   }
   return {
     series: cup.name,
+    goal,
     round: leg + 1,
     rounds: cup.tracks.length,
     district: cupTrack(run),
@@ -288,18 +289,22 @@ export function liveCupRank(run: CupRun) {
   };
 }
 
+export function cupStandings(run: CupRun): CupResult["rows"] {
+  const line = run.finishes.at(-1);
+  return names
+    .map((name, i) => {
+      const gained = line ? points[line.indexOf(String(i))] : 0;
+      return { name, player: i === 0, points: total(run, i), gained };
+    })
+    .sort((a, b) => b.points - a.points || b.gained - a.gained);
+}
+
 export function settleCup(active: { run: CupRun; saved: boolean }, player: Competitor, bots: Competitor[]) {
   const { run } = active;
   if (player.finish === null || bots.length !== rivals.length || !cupTrack(run)) return;
-  const line = cupOrder(player, bots);
-  const finishes = [...run.finishes, line];
+  const finishes = [...run.finishes, cupOrder(player, bots)];
   const round = finishes.length;
-  const rows = names
-    .map((name, i) => {
-      const gained = points[line.indexOf(String(i))];
-      return { name, player: i === 0, points: total(run, i) + gained, gained };
-    })
-    .sort((a, b) => b.points - a.points || b.gained - a.gained);
+  const rows = cupStandings({ ...run, finishes });
   const result: CupResult = { id: run.id, round, rows, saved: false };
   const spec = definition(run.id);
   const next = round < spec.tracks.length ? { ...run, finishes } : undefined;

@@ -52,6 +52,7 @@ describe("ScreenManager", () => {
     const manager = createScreenManager();
     const overlays: Record<GamePhase, ReturnType<typeof makeOverlay>> = {
       menu: makeOverlay(),
+      story: makeOverlay(),
       race: makeOverlay(),
       results: makeOverlay(),
       betweenRaces: makeOverlay(),

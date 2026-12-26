@@ -43,7 +43,7 @@ const spool =
 export function surfaceHud(
   plan: SurfacePlan,
   current?: KoiCurrent,
-  trail?: { name: string; goal: string },
+  trail?: { name: string; goal: string; award?: string },
   press?: PrintRun,
   shave?: ShaveRun,
   sails?: SailRun,
@@ -184,7 +184,7 @@ export function surfaceHud(
       return;
     }
     if (cue) {
-      const label = challenge.ready ? "Banked" : "Trail";
+      const label = challenge.ready ? "Banked" : trail.award ?? "Trail";
       const task = challenge.ready ? "FINISH TO CLAIM" : trail.goal;
       if (caption.textContent !== label) caption.textContent = label;
       if (value.textContent !== trail.name) value.textContent = trail.name;

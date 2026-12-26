@@ -14,19 +14,26 @@ function icon(content: string) {
 
 export interface StartScreenOptions {
   onStart: () => void;
+  onStory?: () => void;
   onStore: () => void;
   onOptions: () => void;
   onCourse: () => void;
   name: string;
 }
 
+export function setStoryProgress(start: HTMLElement, race?: number) {
+  const label = start.querySelector("[data-action=story] span");
+  if (label) label.textContent = !race ? "Story" : race > 9 ? "Champion" : `Continue · Race ${race}/9`;
+}
+
 export function createStartScreen(opts: StartScreenOptions) {
   const el = document.createElement("div");
-  el.className = "ac-screen ac-start";
+  el.className = "ac-screen ac-start" + (opts.onStory ? " has-story" : "");
   const circuit = circuits.find((c) => c.name === opts.name);
   el.innerHTML = `<div class="launch">
     <div class="wordmark"><img src="/assets/logo.webp" alt="AntCarts"><span>NIGHT RUN</span></div>
     <nav aria-label="Main menu">
+      ${opts.onStory ? `<button class="story-entry" data-action="story">${tapeIcon}<span>Story</span><i>››</i></button>` : ""}
       <button class="go" data-action="start">${icon(flag)}Quick race <i>››</i></button>
       <button data-action="circuit">${icon(spanner)}Tab 13 · Garage <small>${tapeIcon} Trial</small><i>›</i></button>
       <button data-action="store">${icon(shop)}Pit shop <i>›</i></button>
@@ -36,8 +43,10 @@ export function createStartScreen(opts: StartScreenOptions) {
   <div class="race-tag">${circuit ? ticketMap(circuit.id) : ""}<span>GRID 08 &nbsp; // &nbsp; 03 LAPS</span><b></b><em class="record"></em></div>
   <div class="controls"><kbd>WASD</kbd> Drive &nbsp; <kbd>Shift</kbd> Drift &nbsp; <kbd>Space</kbd> Item &nbsp; <kbd>Esc</kbd> Pause</div>`;
   el.querySelector(".race-tag b")!.textContent = opts.name;
-  [opts.onStart, opts.onCourse, opts.onStore, opts.onOptions].forEach((action, i) => {
-    el.querySelectorAll("button")[i].addEventListener("click", action);
-  });
+  if (opts.onStory) el.querySelector("[data-action=story]")!.addEventListener("click", opts.onStory);
+  el.querySelector("[data-action=start]")!.addEventListener("click", opts.onStart);
+  el.querySelector("[data-action=circuit]")!.addEventListener("click", opts.onCourse);
+  el.querySelector("[data-action=store]")!.addEventListener("click", opts.onStore);
+  el.querySelector("[data-action=options]")!.addEventListener("click", opts.onOptions);
   return el;
 }

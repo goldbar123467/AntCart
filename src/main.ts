@@ -5,8 +5,12 @@ import { BankShot, prize } from "./game/simulation/bankShot";
 import { loadingStage, revealGame } from "./ui/launch";
 import { mulberry32 } from "./game/random";
 import {
-  currentCup, cupURL, enterCup, cupBrief, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup, wearsGold,
+  currentCup, cupURL, enterCup, cupBrief, cupCruise, cupGrid, cupOrder, liveCupRank, loadTrophies, settleCup, wearsGold,
 } from "./game/simulation/cups";
+import { currentStory } from "./game/campaign/state";
+import { peekStory } from "./game/campaign/save";
+import { applyTune, paintFor } from "./game/campaign/workshop";
+import { storySession } from "./ui/storySession";
 import { setCupGear } from "./render/karts";
 import { TrailRun } from "./game/simulation/trailRun";
 import { loadTrails, settleTrail, trails } from "./game/economy/trails";
@@ -159,10 +163,21 @@ import { graphics, renderRatio } from "./render/quality";
 import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
 
 const query = new URLSearchParams(location.search);
+const story = query.has("story") ? currentStory(new URL(location.href), peekStory(), trackId) : undefined;
+// Stale, incomplete or edited links can only open the deck. Never silently
+// fall through to a normal race, cup settlement or personal-best attempt.
+const deckOnly = query.has("story") && !story;
+const storyKit = story?.active.loadout;
+const micaIndex = rivals.indexOf("Mica");
+const storyGoal = story && {
+  pirate: "Finish all three",
+  fold: "Top 3 overall",
+  rip: "Win the cup",
+}[story.run.id];
 // A direct visit (including a return from a championship) only needs the
 // workshop. In-race garage visits can still reuse their current district.
-const workshopOnly = query.has("garage") && !shouldAutoStartRace();
-const timeAttack = query.get("trial") === "1";
+const workshopOnly = deckOnly || (query.has("garage") && !shouldAutoStartRace());
+const timeAttack = !deckOnly && query.get("trial") === "1";
 const singleKart = timeAttack || workshopOnly;
 let course = courses.find((c) => c.id === query.get("course")) ?? courses[0];
 let shortcut = false,
@@ -170,8 +185,9 @@ let shortcut = false,
 const heldKeys = new Set<string>();
 const traversal = newTraversal();
 const build = loadBuild(query),
-  cup = currentCup(new URL(location.href), build, trackId, course.id),
-  brief = cup && cupBrief(cup.run),
+  cup = story ? { run: story.run, saved: true } :
+    deckOnly ? undefined : currentCup(new URL(location.href), build, trackId, course.id),
+  brief = cup && cupBrief(cup.run, storyGoal),
   projected = cup && liveCupRank(cup.run),
   entries = singleKart ? [] : cup ? cupGrid(cup.run) : grid(build);
 // Rendering (including Three.js UUID creation) consumes the global RNG.
@@ -183,7 +199,8 @@ let rollItem = mulberry32(itemSeed);
 let cupFinish: ReturnType<typeof settleCup>;
 let trophies = loadTrophies();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const drift = new Drift();
+const vehicleConfig = applyTune(tune(build), storyKit);
+const drift = new Drift(vehicleConfig.grace);
 const trailRun = new TrailRun(trackId);
 const trail = trails.find((entry) => entry.track === trackId);
 let locker = loadTrails();
@@ -202,8 +219,10 @@ let driftVisual = 0,
 let bestLap = Infinity;
 const lapTimes: number[] = [];
 const drive = driveAudio();
-upgradeArmory();
-restoreFinishPaint();
+if (!story && !deckOnly) {
+  upgradeArmory();
+  restoreFinishPaint();
+}
 
 type SfxKind =
   | "winglock"
@@ -350,7 +369,7 @@ interface CoinMesh {
   base: THREE.Vector3;
   pull: number;
 }
-const coinStates: CoinState[] = singleKart ? [] : createCoinStates(createCoinPlacements());
+const coinStates: CoinState[] = singleKart || story ? [] : createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
@@ -377,7 +396,6 @@ const input: InputState = {
   left: false,
   right: false,
 };
-const vehicleConfig = tune(build);
 const aiConfigs = entries.map(tune);
 const raceState = createRaceState();
 
@@ -437,11 +455,24 @@ const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = singleKart ? [] : makeAiRacers();
 if (!workshopOnly) makeTrackPickups();
 const boxBatch = singleKart ? null : instancePickups(scene, mysteryBoxes);
-const coinBatch = singleKart ? null : instancePickups(scene, coinMeshes);
+const coinBatch = singleKart || story ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 const sailTails = sailRun ? roadArt?.attachSpoils?.(kart, sailRun) : undefined;
-equipRacer(kart, loadInventory().equippedCosmetic);
+const storyPaint = paintFor(storyKit?.paint ?? null);
+equipRacer(kart, storyPaint ? null : loadInventory().equippedCosmetic, storyPaint?.inks);
 setCupGear(kart, trophies.equipped, wearsGold(trophies));
+let removeStoryGear: (() => void) | undefined;
+if (story && storyKit && (storyKit.motor || storyKit.patch || storyKit.spring || story.champion)) {
+  try {
+    const { attachStoryGear } = await import("./render/storyGear");
+    removeStoryGear = await attachStoryGear(kart, {
+      ...storyKit, kart: build.kart, champion: story.champion,
+      color: storyPaint && parseInt(storyPaint.inks[0].slice(1), 16),
+    });
+  } catch (e) {
+    console.warn("Workshop models unavailable. Keeping fitted stats.", e);
+  }
+}
 setFlightTrail(kart, locker.equipped);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
@@ -492,18 +523,30 @@ const ghost = lapTape ? createTapeGhost(scene, kit, lapTape, reduced) : null;
 const trialHud = lapTape ? tapeHud(hud, lapTape) : null;
 const battleFrame = createBattleFx(scene, kit, cars, lanePose);
 const powerupHud = battleHud();
+// Story pickups last one leg. Neither restarting nor using an item can
+// farm the ordinary Pit Shop or spend the player's persistent stock.
+let loaners: Record<string, number> = {};
+function raceStock() {
+  return story ? loaners : getPowerupStock();
+}
+function spendItem(id: string) {
+  if (!story) return consumePowerup(id);
+  if (!loaners[id]) return false;
+  loaners[id]--;
+  return true;
+}
 let selectedPowerupId = pickDefaultSelectedPowerup();
 let trainSound = 0,
   trainHits = 0,
   boxesTaken = 0;
 function pickDefaultSelectedPowerup() {
   if (timeAttack) return -1;
-  const stock = getPowerupStock();
+  const stock = raceStock();
   return items.findIndex((item) => stock[item.id] > 0);
 }
 function refreshPowerupHud() {
   const id = selectedPowerupId;
-  powerupHud.select(id, id < 0 ? 0 : (getPowerupStock()[items[id].id] ?? 0));
+  powerupHud.select(id, id < 0 ? 0 : (raceStock()[items[id].id] ?? 0));
 }
 refreshPowerupHud();
 
@@ -611,7 +654,8 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan, koi, trail, press, shave, sailRun, pinball);
+const request = story && trail ? { ...trail, award: "Stamp" } : trail;
+const paintDial = surfaceHud(plan, koi, request, press, shave, sailRun, pinball);
 const garage = createGarage(
   kit,
   { ...build, track: trackId, mode: course.id, ghost: timeAttack },
@@ -659,6 +703,7 @@ screenManager.register("trackSelect", garage.el);
 
 const startScreen = createStartScreen({
   name: circuit.name,
+  onStory: () => void campaign.show(),
   onCourse: () => {
     garage.update();
     screenManager.goto("trackSelect");
@@ -687,6 +732,11 @@ const startScreen = createStartScreen({
 });
 document.body.appendChild(startScreen);
 screenManager.register("menu", startScreen);
+const campaign = storySession(screenManager, startScreen, build, () => {
+  if (story || deckOnly) return location.replace(exitCup(false));
+  screenManager.goto("menu");
+  startScreen.querySelector<HTMLButtonElement>("[data-action=story]")?.focus();
+}, kit);
 
 const resultsScreen = createResultsScreen({
   onContinue: () => {
@@ -749,6 +799,8 @@ document.body.appendChild(storeScreen);
 screenManager.register("store", storeScreen);
 
 screenManager.setOnChange((phase, previous) => {
+  if (previous === "story" && phase !== "story") campaign.release();
+  if (phase === "story") drive.update(0, false, false, raceState.lap, traversal.mode);
   if (previous === "trackSelect" && phase !== "trackSelect") {
     garage.release();
     renderer.renderLists.dispose();
@@ -762,6 +814,7 @@ screenManager.setOnChange((phase, previous) => {
   document.body.dataset.phase = phase;
   document.body.dataset.from = phaseBeforePause;
   if (phase === "menu") {
+    campaign.refreshLabel();
     checkInventoryAchievements();
     equipRacer(kart, loadInventory().equippedCosmetic);
     trophies = loadTrophies();
@@ -786,7 +839,7 @@ screenManager.setOnChange((phase, previous) => {
     updateCoinHud();
     if (gameSettings.showHud) {
       powerupHud.show();
-      coinHud.hidden = false;
+      coinHud.hidden = !!story;
     } else {
       powerupHud.hide();
       coinHud.hidden = true;
@@ -812,7 +865,8 @@ if (!workshopOnly) {
 }
 lastTime = performance.now();
 
-screenManager.goto(shouldAutoStartRace() ? "race" : workshopOnly ? "trackSelect" : "menu");
+if (deckOnly) await campaign.show();
+else screenManager.goto(shouldAutoStartRace() ? "race" : workshopOnly ? "trackSelect" : "menu");
 
 addEventListener(
   "pagehide",
@@ -821,6 +875,8 @@ addEventListener(
     drive.dispose();
     void sharedAudioContext?.close();
     garage.release();
+    campaign.release();
+    removeStoryGear?.();
     lensEffects.dispose();
     ghost?.dispose();
     for (const racer of cars) disposeRacer(racer);
@@ -863,6 +919,10 @@ renderer.setAnimationLoop((time) => {
     return;
   }
   renderer.info.reset();
+  if (screenManager.current === "story") {
+    revealGame();
+    return;
+  }
   if (screenManager.current === "trackSelect") {
     garage.render(renderer, dt);
     graphicsManager.frame(frameDuration, true, renderer.info.render.calls, renderer.info.render.triangles);
@@ -898,7 +958,8 @@ renderer.setAnimationLoop((time) => {
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     sailTails?.(traversal.motion, simTime);
     lensEffects.update(traversal, dt, simTime, boostTimer);
-    paintDial(traversal, simTime, locker.owned.includes(trackId) ? undefined : trailRun, drift.charge);
+    const stamped = (story?.stamps ?? locker.owned).includes(trackId);
+    paintDial(traversal, simTime, stamped ? undefined : trailRun, drift.charge);
     updateCamera(dt);
     ghost?.update(dt, kart, racing && !raceFinished);
     for (let index = 0; index < aiRacers.length; index++) {
@@ -1112,7 +1173,7 @@ function updatePowerups(dt: number) {
       trailRun.graze(grazed);
       const jackpot = grazed === 3;
       const color = jackpot ? 0xffcf1a : 0x4fffd6;
-      if (jackpot && !timeAttack) {
+      if (jackpot && !timeAttack && !story) {
         const coins = prize(pinball.lap);
         pinball.paid += coins;
         addCoins(coins);
@@ -1187,6 +1248,7 @@ function updatePowerups(dt: number) {
   build,
   entries,
   gear: trophies.equipped,
+  story: story && { event: story.active.id, kit: storyKit, tune: vehicleConfig },
   foil: wearsGold(trophies),
   cup: cup && {
     id: cup.run.id,
@@ -1357,7 +1419,9 @@ function handleMysteryBoxes(deltaSeconds: number): void {
 
 function grantMysteryBoxPowerup(kind: number) {
   selectedPowerupId = kind;
-  addPowerup(items[kind].id, 1);
+  const id = items[kind].id;
+  if (story) loaners[id] = (loaners[id] ?? 0) + 1;
+  else addPowerup(id, 1);
   sfxAudio.play("mysteryBox");
   score += 150;
   refreshPowerupHud();
@@ -1406,6 +1470,7 @@ function handleKeyDown(event: KeyboardEvent) {
   if (event.repeat && ["Escape", "Space", "KeyQ", "KeyR", "KeyE", "Enter"].includes(event.code)) return;
   if (event.code === "Escape") {
     event.preventDefault();
+    if (screenManager.current === "story") return campaign.back();
     if (screenManager.current === "trackSelect" || screenManager.current === "store") {
       if (cup || workshopOnly) return location.replace(exitCup(false));
       resetRaceForNextRace();
@@ -1450,17 +1515,17 @@ function activateSelectedPowerup() {
   const kind = selectedPowerupId;
   if (kind < 0 || countdown > 0 || screenManager.current !== "race" || pilot.spin > 0 || raceFinished) return;
   if (kind === 2 && pilot.airborne) return;
-  if (consumePowerup(items[kind].id)) {
+  if (spendItem(items[kind].id)) {
     battle.fire(0, kind);
-    if (kind === 0) unlockAchievement("sugar-rush");
-    if (kind === 4) unlockAchievement("formic-defender");
+    if (!story && kind === 0) unlockAchievement("sugar-rush");
+    if (!story && kind === 4) unlockAchievement("formic-defender");
   }
-  if (!getPowerupStock()[items[kind].id]) selectedPowerupId = pickDefaultSelectedPowerup();
+  if (!raceStock()[items[kind].id]) selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
 }
 function cycleSelectedPowerup() {
   if (timeAttack) return;
-  const stock = getPowerupStock();
+  const stock = raceStock();
   for (let i = 1; i <= items.length; i++) {
     const k = (selectedPowerupId + i) % items.length;
     if (stock[items[k].id]) {
@@ -1729,7 +1794,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     trickTotal++;
     raceUI.pulse(24);
     score += 275;
-    boostTimer = Math.max(boostTimer, 1.25);
+    boostTimer = Math.max(boostTimer, 1.25 + vehicleConfig.trick);
     panels.punch("STUCK!!", kart.position, 0xcaff1b);
   }
   if (traversal.splash) sfxAudio.play("submerge");
@@ -1739,7 +1804,9 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     fx.burst(kart.position, 0x95ffff, 12);
   }
   if (traversal.exit || m.landed) {
-    boostTimer = Math.max(boostTimer, traversal.boost);
+    const extra = traversal.exit ? vehicleConfig.resurface :
+      m.landing !== "clean" ? 0 : trickDone ? vehicleConfig.trick : vehicleConfig.landing;
+    boostTimer = Math.max(boostTimer, traversal.boost + extra);
     if (m.landed) sfxAudio.play("winglock");
     if (traversal.exit || m.boost > 0) {
       sfxAudio.play("turbo");
@@ -1944,6 +2011,8 @@ function rivalSpeed(i: number) {
 function makeAiRacers(): AiRacer[] {
   return [0x32d774, 0xffc522, 0x297cff, 0xad4aff, 0x00e5ff, 0xff7821, 0xff54a1].map((color, i) => {
     const group = createRacer(kit, color, entries[i].driver, entries[i].kart);
+    // Keep Mica recognizable across random vehicle pairings and all three cups.
+    if (story && i === micaIndex) equipRacer(group, null, ["#6634ff", "#17eff8", "#ffbc25"]);
     const distance = startOffset(i);
     const laneOffset = gridLane(i);
     const pose = lanePose(distance, laneOffset);
@@ -2247,6 +2316,20 @@ function updateMiniMap(): void {
     ctx.arc(p.x, p.y, 2.7, 0, Math.PI * 2);
     ctx.fill();
   }
+  if (story && aiRacers[micaIndex]) {
+    const p = mapToMini(aiRacers[micaIndex].group.position);
+    ctx.beginPath();
+    ctx.moveTo(p.x, p.y - 7);
+    ctx.lineTo(p.x + 7, p.y);
+    ctx.lineTo(p.x, p.y + 7);
+    ctx.lineTo(p.x - 7, p.y);
+    ctx.closePath();
+    ctx.strokeStyle = "#180e38";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#ffbc25";
+    ctx.fill();
+  }
   if (ghost?.active) {
     const point = mapToMini(ghost.position);
     ctx.strokeStyle = "#ff40a7";
@@ -2404,6 +2487,10 @@ async function startEngineAudio() {
 document.addEventListener(
   "click",
   (e) => {
+    // A direct resume can leave this document on its very first gesture.
+    // Avoid kicking off an audio download just before the district load.
+    if (screenManager.current === "story" &&
+        (e.target as HTMLElement)?.closest("[data-do=race], [data-do=rewind]")) return;
     if ((e.target as HTMLElement)?.closest("button")) sfxAudio.play("tap");
     if (!drive.isRunning()) void startEngineAudio();
   },
@@ -2504,6 +2591,7 @@ function resetRaceForNextRace(): void {
   sailRun?.reset();
   pinball?.reset();
   trailRun.reset();
+  loaners = {};
   locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();
   refreshPowerupHud();
@@ -2563,6 +2651,13 @@ function buildStandings(): StandingRow[] {
 function finishRace() {
   if (raceFinished) return;
   raceFinished = true;
+  if (story) {
+    screenManager.goto("story");
+    void campaign.show(story, {
+      id: story.active.id, time: player.finish, line: cupOrder(player, aiRacers), mastery: trailRun.ready,
+    });
+    return;
+  }
   const data: ResultsData = {
     time: Math.min(raceLimit, simTime),
     score,

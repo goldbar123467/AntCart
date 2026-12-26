@@ -151,13 +151,14 @@ function assemble(
 export function batchRacer(
   kit: T.Group, racer: T.Group, body: T.Object3D, distant: T.Group | undefined,
   actor: T.Object3D[], parts: FoldableParts, key: string,
+  atlas: T.Texture = kit.userData.racerAtlas,
 ) {
   const bones = [body, ...actor, parts.fan, ...parts.wings.flatMap(w => [w.inner, w.outer])];
   if (bones.length > MAX_JOINTS) throw new Error("Racer hinge count exceeds uniform budget");
   const parents = bones.map(b => b.parent ? bones.indexOf(b.parent) : -1);
   const matrices = Array.from({ length: MAX_JOINTS }, () => new T.Matrix4());
   const paints = Array.from({ length: MAX_PAINTS }, () => new T.Vector4(1, 1, 1, 0));
-  const palette = { matrices, paints, atlas: kit.userData.racerAtlas as T.Texture };
+  const palette = { matrices, paints, atlas };
   const baked = assemble(body, distant, bones, parts);
 
   const material = inkPaint(0xffffff, true, palette);

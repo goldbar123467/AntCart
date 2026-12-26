@@ -178,3 +178,96 @@
     transition: none;
   }
 }
+
+/* Keep the original four rows. The two utility switches share the bottom one. */
+.ac-start.has-story .launch nav {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(86%, max(66%, 46vh));
+}
+.ac-start.has-story .launch button {
+  min-height: 48px;
+  grid-column: span 2;
+}
+.ac-start.has-story .launch :is([data-action="store"], [data-action="options"]) {
+  grid-column: auto;
+  justify-content: center;
+  padding-inline: 0.45em;
+  font-size: clamp(15px, min(1.88vw, 3.3vh), 36px);
+}
+.ac-start.has-story .launch :is([data-action="store"], [data-action="options"]) i {
+  display: none;
+}
+.ac-start.has-story .launch .go {
+  width: 100%;
+  font-size: clamp(18px, min(2.48vw, 3.8vh), 46px);
+  background: #100c2df5;
+  color: white;
+  border-left: 0.19em solid var(--acid);
+  box-shadow: 4px 4px #050314;
+}
+.ac-start.has-story .go :is(.menu-print, i) {
+  color: var(--acid);
+}
+.ac-start.has-story .go .menu-print path + path {
+  fill: var(--ink);
+}
+.ac-start.has-story .launch .story-entry {
+  width: 114%;
+  font-size: clamp(21px, min(2.92vw, 4.7vh), 56px);
+  padding-inline: 0.52em;
+  background: var(--acid);
+  border: none;
+  color: var(--ink);
+  box-shadow: 5px 5px var(--ink), -5px -3px var(--ink);
+}
+.ac-start .story-entry .tape {
+  color: var(--ink);
+  width: 1.19em;
+  flex: none;
+}
+.ac-start.has-story .story-entry i {
+  color: var(--ink);
+}
+.ac-start.has-story .launch :is(.go, .story-entry):is(:focus-visible, :hover) {
+  color: var(--ink);
+  background: white;
+}
+.ac-start.has-story .go:is(:focus-visible, :hover) :is(.menu-print, i) {
+  color: var(--ink);
+}
+.ac-start.has-story .go:is(:focus-visible, :hover) .menu-print path + path {
+  fill: white;
+}
+@media (orientation: landscape) and (max-height: 530px) {
+  .ac-start.has-story .launch nav {
+    width: max(94%, 216px);
+  }
+  .ac-start.has-story .launch button {
+    padding-inline: 0.47em;
+  }
+}
+@media (orientation: landscape) and (max-height: 345px) {
+  .ac-start.has-story .launch {
+    width: min(40vw, 63vh);
+    top: 48%;
+  }
+  .ac-start.has-story .launch .wordmark {
+    margin-bottom: 7px;
+  }
+}
+@media (max-aspect-ratio: 91/100) {
+  .ac-start.has-story .launch nav {
+    width: min(80vw, calc(100vw - var(--tl) - var(--tr) - 16px));
+  }
+  .ac-start.has-story .launch .story-entry {
+    width: 100%;
+    font-size: clamp(19px, 5vw, 37px);
+  }
+  .ac-start.has-story .launch :is([data-action="store"], [data-action="options"]) {
+    font-size: clamp(15px, 4.2vw, 32px);
+  }
+  .ac-start.has-story .race-tag {
+    top: auto;
+    bottom: max(36vh, calc(30px + var(--tb) + 218px));
+  }
+}
