@@ -386,3 +386,29 @@
     }
   }
 }
+/* Reserve the full second line for long unlock goals at desktop widths. */
+@container ribbons (min-width:800px) {
+  .trail-rack {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trail-rack .trail-tag {
+    grid-template-columns: 23% minmax(0, 1fr) 23%;
+    grid-template-rows: auto auto;
+    min-height: 92px;
+    font-size: clamp(19px, 2.5cqw, 24px);
+  }
+  .trail-tag__action {
+    grid-row: 1;
+    align-self: end;
+    font-size: 0.7em;
+  }
+  .trail-tag__goal {
+    grid-row: 2;
+    grid-column: 2/4;
+    font-size: 13px;
+    padding-block: 4px 7px;
+  }
+  .trail-tag__course {
+    font-size: 11px;
+  }
+}

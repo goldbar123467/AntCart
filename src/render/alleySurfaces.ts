@@ -1,6 +1,7 @@
 import { bathTiles } from "./onsenPrint";
 import { slushTray } from "./icePrint";
 import { dyeVat } from "./silkPrint";
+import { coinPool } from "./poolPrint";
 import * as T from "three";
 import { trackId } from "./course";
 import { mulberry32 } from "../game/random";
@@ -83,6 +84,7 @@ function paint(channel: string) {
   if (trackId === "onsen" && channel === "Tiles") bathTiles(c);
   if (trackId === "ice" && channel === "Tiles") slushTray(c);
   if (trackId === "loom" && channel === "Tiles") dyeVat(c);
+  if (trackId === "tilt" && channel === "Tiles") coinPool(c);
   if (trackId === "press" && channel === "Tiles") {
     // A calibration chart submerged in the turquoise roller bath.
     c.fillStyle = "#283965";
@@ -227,7 +229,7 @@ export function sail() {
   c.font = 'italic 900 181px "Barlow Condensed", sans-serif';
   c.textAlign = "center";
   c.fillText(
-    trackId === "loom" ? "↑ SILK RAID" : trackId === "ice" ? "SHAVE OFF" : trackId === "press"
+    trackId === "tilt" ? "PLUNGER" : trackId === "loom" ? "↑ SILK RAID" : trackId === "ice" ? "SHAVE OFF" : trackId === "press"
       ? "PAGE FLIP"
       : trackId === "onsen"
         ? "KITE RISE"

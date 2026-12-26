@@ -275,3 +275,33 @@ Blender MCP did not connect. An isolated Blender 5.3.1 process exported the road
 The iPhone-size run still had a 133 ms pause. CPU-throttled Chromium does not establish performance in Safari or on a phone. On the build before the final pitch label change, three Tokyo → Syrup → Spindle → selector returns stabilized at 14 geometries, 3 textures, 9 programs and 135 event listeners. Used JS heap ranged from 31,289,968 to 31,334,916 bytes. This does not measure GPU memory or rule out long-session leaks.
 
 See NightShift/Pass10 for road/REPORT.md, world/results.md, pit/index-844.jpg, input/trick.jpg, input/low-dive.jpg, race/loom-0-silk-3.jpg, race/loom-result.jpg and performance/loom10.json. References include [Three.js BufferAttribute](https://threejs.org/docs/pages/BufferAttribute.html), [CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html), [MDN multi-touch](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Multi-touch_interaction) and [WAI keyboard interaction](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/).
+
+## Pass 11 | Riptide Tilt
+
+**Pick the ninth ticket.** A sunlit swimming stadium runs on a repurposed pinball cabinet. Six mechanical five-digit counters track your score. A lifeguard with a brass whistle watches over springboard divers, flippers and a swimming race below your glider. The new **Trail goals** tab under **All 9** shows every challenge without changing race modes. Keyboard players can press **G** to see goals and **9** to choose this district.
+
+**Scoring.** Keep to the mint chevrons on the inside of a moving steel shark. Red marks the danger zone. The first three graze boosts last 0.54, 1.18 and 2.6 seconds. The route mirrors on lap two and opens a pair of lanes at each of the three stations on lap three. A sweep pays 30, 30 and 60 credits respectively in races. Trials pay no credits. Earn the Pool Shark paint by finishing a race and the Extra Ball trail by grazing twice in one lap and completing the run.
+
+**Practice and fixes.** A first joystick pass scored once. The next two approaches missed by roughly half a metre as the kart moved back toward center. I extended the outer edge of the scoring band from 5.95 to 6.45 m, kept the 3.12 m strike radius and adjusted the test driver's thumb input. These changes were tested together. The center lane stays clear. A deliberate collision spun out the kart, which regained 28 m/s near 161 m. One shield absorbs one ball. Rolling backward can't repeat the award. The same scoring windows grant boosts or strikes to rivals.
+
+The first digital capture had blank scoreboards. Moving the drums in front of their surrounds fixed the digits. They settle within 362 ms. A culling fix also closed a gap at the edge of the sky here and at Spindle Riot. I folded a dark reversed shell into the chrome mesh to separate the sky reflection from the water without adding an outline draw.
+
+**Export.** Blender MCP was unavailable. Isolated Blender 5.3.1 and Meshopt produced a 545,200-byte GLB. The hand-drawn graphics and moving stadium use runtime meshes. All 4,706 sampled collision rays hit within 7.76 cm of the expected deck. All 53 direction signs agreed with local bend direction, and the separate scenery test found no obstruction in 82,688 sampled rays. The 28 m wide circuit banks to 23°. The Drain Cut saves 53.47 m.
+
+**Race checks.** On a fresh profile, scripted Chromium touch events drove a three-lap race from an 844 × 390 floating stick. The kart took the Drain Cut three times, caught six rings, landed cleanly on the upper deck three times and scored nine grazes without a hit. The production run finished first in 2:22.02 simulated time with 38,940 points and 120 sweep credits. An earlier development run finished fourth. Both prizes unlocked. The trail survived fitting, removal, refitting and a reload. A separate sequence earned all nine trails. No browser errors were recorded in these runs.
+
+On a second touch run, all 643 surface samples cleared the deck. Minimum sampled camera clearance was 2.21 m. The mobile run peaked at 35 calls. Seven AI racers entered the water and five flew. Each circuit in the extracted playable ZIP completed a surface lap with a clean landing. In selection order the peaks were 65, 58, 50, 47, 49, 44, 40, 47 and 42 calls. All 11 ticket layouts passed, along with the standard desktop and touch visual suite. The full check passed 453 tests in 72 files, type checking and production packaging.
+
+**Performance.** Fourteen seconds from the Riptide Tilt grid with Dawn Ray and Extra Ball covered about 345 m. These are real-time samples in Chromium 148 on an RTX 5070 with ANGLE D3D11. The mobile profiles emulate screens and CPU throttling on that same GPU.
+
+| Profile | Tier | FPS | p95 ms | Worst ms | Peak draws | JS heap MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop 1600 × 900 | High | 60.00 | 16.7 | 16.8 | 43 | 23.36 |
+| Android 800 × 360 at 4× | Medium | 58.63 | 16.8 | 83.3 | 35 | 23.19 |
+| iPhone 844 × 390 at 2× | Medium | 59.14 | 16.8 | 83.3 | 35 | 23.11 |
+
+Three trips from the garage through Tokyo, Spindle Riot and Riptide Tilt returned to 14 geometries, 3 textures, 9 programs and 138 listeners each time. Collected JS heap went from 24,037,324 to 24,040,820 bytes. That small sample does not measure GPU memory or exclude slow leaks. The long mobile frames rule out a locked 60 claim. Physical phones, Safari and sustained thermals remain untested.
+
+**Evidence.** See [the final pass](NightShift/Pass11/race/tilt-2-95.jpg), [results](NightShift/Pass11/race/tilt-result.jpg), [trail goals](NightShift/Pass11/pit/earned-goals-844.jpg), [road tests](NightShift/Pass11/road/REPORT.md), [scene tests](NightShift/Pass11/world/results.md), [timings](NightShift/Pass11/performance/tilt11.json) and [return samples](NightShift/Pass11/performance/tilt-return11.json) beside the verification report.
+
+Implementation references include Three.js [instancing](https://threejs.org/docs/pages/InstancedMesh.html), [geometry](https://threejs.org/docs/pages/BufferGeometry.html) and [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), plus [keyboard navigation for grids](https://www.w3.org/WAI/ARIA/apg/patterns/grid/).

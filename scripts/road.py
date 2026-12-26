@@ -23,7 +23,8 @@ def build(root: Path, out: Path, key: str):
     press = key == "press"
     ice = key == "ice"
     loom = key == "loom"
-    open_tank = roof or harbor or bath or press or ice or loom
+    tilt = key == "tilt"
+    open_tank = roof or harbor or bath or press or ice or loom or tilt
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -297,7 +298,7 @@ def build(root: Path, out: Path, key: str):
                     clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
                 if press and service:
                     clear = 0.06 < t < 0.92 if s < 0 else 0.17 < t < 0.80
-                if loom and service:
+                if (loom or tilt) and service:
                     clear = 0.08 < t < 0.92 if s < 0 else 0.23 < t < 0.76
                 if ice:
                     # Leave a clean merge before fitting the chiselled rails.
@@ -330,6 +331,39 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if tilt and service:
+                    # Two chrome return wires held by brass crimp collars.
+                    # Straight strips keep the wire smooth over the bend.
+                    line("Girders", (s, "rail"), at(edge, 0.04),
+                         at(edge + s * 0.3, 1.25), clear)
+                    for j, y in enumerate((0.38, 1.09)):
+                        x = edge + s * 0.05 * j
+                        line("TiltChrome", (s, j, "wire"), at(x, y - 0.10),
+                             at(x, y + 0.08), clear)
+                        line("TiltIvory", (s, j, "shine"), at(x, y + 0.08),
+                             at(x + s * 0.17, y + 0.14), clear)
+                    if clear and i % 6 == 0:
+                        x = edge + s * 0.2
+                        beam("Gold", at(x, -0.13), at(x, 1.41), 0.29, 5)
+                        beam("TiltOrange", at(x, 0.47), at(x, 0.92), 0.34, 5)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
+                if tilt and ramp:
+                    # The plunger's return spring tracks the incline.
+                    # Seven links per turn, kept beyond the crash rail.
+                    x = edge + s * 2.1
+                    shaft = at(x, 0.85)
+                    if i > launch["ramp"] + 1:
+                        p = previous[(s, "shaft")]
+                        beam("TiltBlue", p, shaft, 0.68, 8)
+                        coil = []
+                        for j in range(8):
+                            angle = j * math.tau / 7
+                            point = p.lerp(shaft, j / 7) + Vector((0, math.cos(angle), 0))
+                            coil.append(point + side * (s * math.sin(angle)))
+                        for a, b in itertools.pairwise(coil):
+                            beam("TiltChrome", a, b, 0.18, 5)
+                    previous[(s, "shaft")] = shaft
                 if loom and service:
                     # Warp and weft swap places around the bobbin posts.
                     # The clear corridor is 8.3 m wide through the braid.
@@ -586,6 +620,62 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if tilt:
+            # Twin mechanical score reels count each spring-launched gate.
+            # Restrict all four drums to the nine-metre culling radius.
+            front = right.cross(Vector((0, 1, 0)))
+            first = marker["id"].endswith("_0")
+            dye = "TiltOrange" if first else "TiltBlue"
+
+            def bezel(a, r, depth, hoop=hoop, front=front):
+                return hoop(a, r) + depth * front
+
+            profile = [
+                (4.72, -0.61, "Girders"),
+                (4.72, 0.40, "TiltIvory"),
+                (4.94, 0.61, "Girders"),
+                (5.03, 0.61, dye),
+                (5.82, 0.46, "Gold"),
+                (6.04, 0.36, "TiltChrome"),
+                (6.28, 0.07, "Girders"),
+                (6.28, -0.57, dye),
+                (6.00, -0.61, "Girders"),
+                (4.72, -0.61, ""),
+            ]
+            for j in range(48):
+                a, b = j * math.tau / 48, (j + 1) * math.tau / 48
+                for (r0, z0, name), (r1, z1, _) in itertools.pairwise(profile):
+                    strip(name, bezel(a, r0, z0), bezel(a, r1, z1),
+                          bezel(b, r1, z1), bezel(b, r0, z0))
+                if j % 2:
+                    strip("TiltIvory", bezel(a, 5.43, 0.59), bezel(a, 5.81, 0.53),
+                          bezel(b, 5.81, 0.53), bezel(b, 5.43, 0.59))
+
+            def rect(name, x, y, rx, ry, z, c=center, u=right, w=front):
+                p = c + x * u + Vector((0, y, 0)) + z * w
+                a, b = rx * u, Vector((0, ry, 0))
+                strip(name, p - a - b, p + a - b, p + a + b, p - a + b)
+
+            for s in (-1, 1):
+                x = 6.83 * s
+                # Mechanical frame, chrome lip, white number drum and die-cut digits.
+                rect("Girders", x, 0, 1.55, 2.32, 0.64)
+                rect("TiltChrome", x, 0, 1.43, 2.14, 0.71)
+                rect("Girders", x, 0, 1.24, 2.05, 0.74)
+                rect("TiltIvory", x, 0, 1.09, 1.76, 0.78)
+                if first:
+                    rect("TiltBlue", x + 0.08, 0, 0.25, 1.26, 0.83)
+                    rect("TiltBlue", x - 0.34, 1.0, 0.18, 0.25, 0.83)
+                    rect("TiltBlue", x + 0.08, -1.22, 0.66, 0.20, 0.86)
+                else:
+                    for y in (-1.17, 0, 1.17):
+                        rect("TiltOrange", x, y, 0.73, 0.23, 0.83)
+                    for j in (-1, 1):
+                        rect("TiltOrange", x + j * 0.49, j * 0.585, 0.24, 0.37, 0.83)
+                for j in (-1, 1):
+                    a = center + right * (x + 1.32 * j) - front * 0.28
+                    beam("Gold", a + Vector((0, -2.10, 0)), a + Vector((0, 2.10, 0)), 0.27, 6)
+            continue
         if loom:
             # Cut a round aperture out of a taut diamond. Four silk faces
             # wrap around the bamboo spars and turn down into flying tails.
@@ -851,6 +941,10 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "TiltOrange": "ff6223",
+        "TiltBlue": "1937a7",
+        "TiltIvory": "fff4cb",
+        "TiltChrome": "bce8f2",
         "LoomRed": "ff3c24",
         "LoomBlue": "343ab1",
         "LoomSilk": "fff4c2",
@@ -931,7 +1025,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice", "loom"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press", "ice", "loom", "tilt"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

@@ -28,6 +28,7 @@ const awards = {
   press: "Panel Riot",
   ice: "Razor Flake",
   loom: "Kite Bite",
+  tilt: "Extra Ball",
 };
 await mkdir(out, { recursive: true });
 p.on("pageerror", (e) => report.errors.push(String(e)));
@@ -235,11 +236,71 @@ async function whiskers(f, lap, length) {
   return go(start + f.end + 46);
 }
 
+async function jackpot(lap, length) {
+  const start = lap * length;
+  let s = await go(start + 25);
+  const trace = [],
+    prefix = "tilt-" + lap;
+  let prev = s.lateral,
+    clock = s.simTime,
+    next = 0;
+  const marks = [31, 73, 95, 101, 119, 172, 196, 223, 291, 318];
+  await finger("Start");
+  while (s.routeMeters < 328) {
+    const row = s.pinball.rows[s.pinball.next];
+    const goal = row ? (row.twin ? 1 : Math.sign(row.lane)) * 4.1 : 0;
+    const dx = goal - s.lateral - (0.31 * (s.lateral - prev)) / Math.max(0.01, s.simTime - clock);
+    const x = Math.abs(dx) < 0.2 ? 0 : Math.round(Math.sign(dx) * Math.min(48, 12 + 7.7 * Math.abs(dx)));
+    await finger("Move", x, 0);
+    if (s.routeMeters >= marks[next]) await snap(prefix + "-" + marks[next++]);
+    trace.push([s.routeMeters, s.lateral, row?.lane, s.pinball.grazes, s.pinball.hits, s.pad.axis]);
+    prev = s.lateral;
+    clock = s.simTime;
+    s = await go(s.distance + 1.3);
+  }
+  await finger("End");
+  (report.tilt ??= []).push({ lap, trace, bank: s.pinball });
+  console.log("graze", lap, s.pinball.grazes, s.pinball.hits, s.pinball.total, s.pinball.paid);
+  assert.ok(s.pinball.grazes >= 2);
+}
+
+async function tiltRoute(lap, length) {
+  const offset = lap * length,
+    prefix = "tilt-" + lap;
+  let s = await go(offset + 642);
+  await finger("Start");
+  await finger("Move", -64, 0);
+  while (s.lateral > -8.3 && s.routeMeters < 672) s = await go(s.distance + 1.45);
+  await finger("End");
+  s = await go(offset + 731);
+  await snap(prefix + "-drain");
+  assert.ok(s.shortcut);
+  await go(offset + 960);
+  await finger("Start");
+  await finger("Move", 0, -55);
+  s = await go(offset + 1010);
+  await finger("Move", 64, -46);
+  while (s.lateral < 4.6 && s.routeMeters < 1039) s = await go(s.distance + 1.45);
+  await finger("End");
+  s = await go(offset + 1090);
+  await snap(prefix + "-upper");
+  console.log("Drain + deck", lap, s.rank, s.rings, s.onHighLine, s.lastLanding);
+  (report.routes ??= []).push({
+    lap,
+    rank: s.rank,
+    rings: s.rings,
+    upper: s.onHighLine,
+    landing: s.lastLanding,
+  });
+  assert.ok(s.onHighLine && s.lastLanding === "clean");
+}
+
 async function race(track, previous) {
   const trial =
     track !== "tokyo" &&
     !(track === "ice" && process.env.ICE_GP) &&
-    !(track === "loom" && process.env.LOOM_GP)
+    !(track === "loom" && process.env.LOOM_GP) &&
+    !(track === "tilt" && process.env.TILT_GP)
       ? "&trial=1"
       : "";
   await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
@@ -270,6 +331,10 @@ async function race(track, previous) {
     assert.ok(layout.gapLeft > 0 && layout.gapRight > 0, JSON.stringify(layout));
   }
   switch (track) {
+    case "tilt":
+      await jackpot(0, initial.lapLengthMeters);
+      await go(380);
+      break;
     case "loom":
       await whiskers(f, 0, initial.lapLengthMeters);
       break;
@@ -326,6 +391,13 @@ async function race(track, previous) {
     await whiskers(f, 1, initial.lapLengthMeters);
     await whiskers(f, 2, initial.lapLengthMeters);
   }
+  if (track === "tilt") {
+    if (process.env.TILT_COMBO) await tiltRoute(0, initial.lapLengthMeters);
+    await jackpot(1, initial.lapLengthMeters);
+    if (process.env.TILT_COMBO) await tiltRoute(1, initial.lapLengthMeters);
+    await jackpot(2, initial.lapLengthMeters);
+    if (process.env.TILT_COMBO) await tiltRoute(2, initial.lapLengthMeters);
+  }
   const result = await go(Infinity);
   assert.equal(result.lap, 3);
   await p.waitForSelector(".ac-results.is-active");
@@ -333,6 +405,21 @@ async function race(track, previous) {
   await snap(track + "-result");
   const prize = await p.locator(".dispatch-roll[data-trail-prize]").getAttribute("data-trail-prize");
   assert.equal(prize, awards[track]);
+  if (track === "tilt") {
+    assert.ok(result.pinball.total >= 6);
+    assert.equal(
+      result.pinball.paid,
+      process.env.TILT_GP
+        ? report.tilt.reduce((n, t) => n + (t.bank.grazes === 3 ? (t.lap === 2 ? 60 : 30) : 0), 0)
+        : 0,
+    );
+    if (process.env.TILT_GP)
+      assert.equal(
+        await p.locator(".ac-results.is-active .dispatch-roll").getAttribute("data-prize"),
+        "Pool Shark",
+      );
+    else assert.equal(result.pinball.paid, 0);
+  }
   if (track === "loom" && process.env.LOOM_GP)
     assert.equal(
       await p.locator(".ac-results.is-active .dispatch-roll").getAttribute("data-prize"),
@@ -387,15 +474,28 @@ try {
     await p.waitForFunction(() => window.frozen);
     const reloaded = await state();
     assert.equal(reloaded.trail.equipped, previous);
-    if (["press", "ice", "loom"].includes(previous)) {
-      const label = previous === "loom" ? "kite-bite" : previous === "press" ? "panel-riot" : "razor-flake";
+    if (["press", "ice", "loom", "tilt"].includes(previous)) {
+      const label =
+        previous === "tilt"
+          ? "extra-ball"
+          : previous === "loom"
+            ? "kite-bite"
+            : previous === "press"
+              ? "panel-riot"
+              : "razor-flake";
       const air = reloaded.surfaces.flight;
+      if (previous === "tilt") {
+        assert.equal((await go(reloaded.surfaces.water.start + 94)).flight.prop, 1);
+        await snap(label + "-hydro");
+      }
       const wing = await go(air.start + 0.38 * (air.end - air.start));
       assert.equal(wing.flight.wing, 1);
       await snap(label + "-wings");
-      const wet = await go(reloaded.surfaces.water.start + 94);
-      assert.equal(wet.flight.prop, 1);
-      await snap(label + "-hydro");
+      if (previous !== "tilt") {
+        const wet = await go(reloaded.surfaces.water.start + 94);
+        assert.equal(wet.flight.prop, 1);
+        await snap(label + "-hydro");
+      }
     }
   }
   assert.deepEqual(report.errors, []);

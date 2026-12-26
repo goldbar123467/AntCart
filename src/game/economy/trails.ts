@@ -51,6 +51,12 @@ export const trails = [
     goal: "Snag both sail ribbons on one glide.",
     inks: ["#ff4328", "#ffd024", "#71e9ff"],
   },
+  {
+    track: "tilt",
+    name: "Extra Ball",
+    goal: "Graze two pinballs in one lap.",
+    inks: ["#ff5118", "#ffda3b", "#c6efff"],
+  },
 ] as const;
 
 interface TrailLocker {

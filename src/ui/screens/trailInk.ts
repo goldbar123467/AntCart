@@ -76,6 +76,17 @@ const impressions = {
     <path fill="#fffada" d="M79 24 94 29 91 33 86 31ZM111 30 125 23 119 31 113 33Z"/>
     <path fill="var(--c)" d="M78 39 89 42 86 49ZM115 42 126 38 119 48ZM97 20 101 15 106 20 101 25Z"/>
   </g>`,
+  tilt: `<g transform="rotate(-8 76 35)">
+    <path fill="var(--a)" d="M3 6 85 13 59 21 121 13 107 32 148 39 132 55 82 57 103 50 17 45 70 34 26 24 50 24Z"/>
+    <path fill="var(--b)" d="M42 15 119 24 127 50 60 43 80 36 35 29 76 28ZM7 59 78 46 59 54Z"/>
+    <g transform="translate(119 34)">
+      <circle r="26" fill="#15114a" stroke="var(--a)" stroke-width="4"/>
+      <path fill="var(--c)" d="M-24-1Q-19-27 5-23L-9-16-17 3ZM-19 12Q11 6 20-10L24 4Q13 22-10 20Z"/>
+      <path fill="#fffdee" d="M-19-10-3-21 11-21-4-15-10-6ZM-9 13 22-3 18 10 9 16ZM9-33 12-23 25-19 13-15 10-2 6-15-7-19 6-23Z"/>
+    </g>
+    <circle cx="68" cy="31" r="12" fill="#1a1843" stroke="var(--a)" stroke-width="3"/>
+    <path fill="var(--c)" d="M58 29Q60 19 74 22L66 25 63 30ZM64 39 77 30Q79 39 64 39Z"/>
+  </g>`,
 } satisfies Record<Trail["track"], string>;
 
 export function trailPrint(t: Trail) {

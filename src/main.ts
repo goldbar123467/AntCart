@@ -1,6 +1,7 @@
 import { PrintRun } from "./game/simulation/printRun";
 import { ShaveRun } from "./game/simulation/shaveRun";
 import { SailRun } from "./game/simulation/sailRun";
+import { BankShot, prize } from "./game/simulation/bankShot";
 import { attachSpoils } from "./render/sailSnatch";
 import { mulberry32 } from "./game/random";
 import {
@@ -343,7 +344,7 @@ const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPla
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice" || trackId === "loom";
+const daylight = trackId === "yuzu" || trackId === "press" || trackId === "ice" || trackId === "loom" || trackId === "tilt";
 const sunset = trackId === "onsen";
 scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
 const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
@@ -405,7 +406,8 @@ const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
 const press = trackId === "press" ? new PrintRun() : undefined;
 const shave = trackId === "ice" ? new ShaveRun() : undefined;
 const sailRun = trackId === "loom" ? new SailRun(plan.flight) : undefined;
-const tickRoad = await installRoad(scene, road.scene, koi, press, shave, sailRun);
+const pinball = trackId === "tilt" ? new BankShot() : undefined;
+const tickRoad = await installRoad(scene, road.scene, koi, press, shave, sailRun, pinball);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -588,7 +590,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan, koi, trail, press, shave, sailRun);
+const paintDial = surfaceHud(plan, koi, trail, press, shave, sailRun, pinball);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -855,7 +857,7 @@ renderer.setAnimationLoop((time) => {
     }
   }
   if (!paused) {
-    tickWorld?.(dt, kart.position, simTime, raceState.lap + 1);
+    tickWorld?.(dt, kart.position, simTime, raceState.lap + 1, score);
     tickRoad?.(simTime, raceState.lap + 1, traversal.d);
     battleFrame(battle, simTime);
     const display = screenManager.current === "menu" || screenManager.current === "store";
@@ -1023,7 +1025,8 @@ function combatEvent(e: CombatEvent) {
       raceState.speed *= 0.21;
       drift.charge = 0;
     } else if (e.by === 0) score += 350;
-    if (e.who === 0 || e.by === 0) panels.punch(e.kind === 6 ? "KLANG!!" : e.kind === 8 ? "SLUSH!!" : "CRUSH!!", p, e.kind === 8 ? 0x7dfbff : 0xff3056);
+    if (e.who === 0 || e.by === 0)
+      panels.punch(e.kind === 6 ? "KLANG!!" : e.kind === 8 ? "SLUSH!!" : e.kind === 9 ? "TILT!!" : "CRUSH!!", p, e.kind === 8 ? 0x7dfbff : 0xff3056);
   }
   if (audible) {
     fx.burst(
@@ -1078,6 +1081,27 @@ function updatePowerups(dt: number) {
     trainSound = 4;
   }
   shave?.advance(dt, battle);
+  if (pinball) {
+    const grazed = pinball.tick(simTime, raceState.lap, dt, battle);
+    if (grazed > 0) {
+      trailRun.graze(grazed);
+      const jackpot = grazed === 3;
+      const color = jackpot ? 0xffcf1a : 0x4fffd6;
+      if (jackpot && !timeAttack) {
+        const coins = prize(pinball.lap);
+        pinball.paid += coins;
+        addCoins(coins);
+        updateCoinHud();
+      }
+      score += jackpot ? 1200 : 300 * grazed;
+      boostTimer = Math.max(boostTimer, jackpot ? 2.6 : grazed === 2 ? 1.18 : 0.54);
+      if (jackpot && pinball.lap === 2) finalKick = true;
+      panels.punch(jackpot ? "JACKPOT!!" : grazed === 2 ? "DOUBLE!!" : "GRAZE!!", kart.position, color);
+      fx.burst(kart.position, color, jackpot ? 32 : 16);
+      sfxAudio.play(jackpot ? "mysteryBox" : "coin");
+      raceUI.pulse(jackpot ? 28 : 12);
+    }
+  }
   battle.tick(dt);
   if (pilot.nitro > 0) boostTimer = Math.max(boostTimer, pilot.nitro);
   powerupHud.frame(pilot, warn, raceState.lap >= 2);
@@ -1149,6 +1173,7 @@ function updatePowerups(dt: number) {
   press,
   shave,
   sailRun,
+  pinball,
   trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
@@ -2448,6 +2473,7 @@ function resetRaceForNextRace(): void {
   press?.reset();
   shave?.reset();
   sailRun?.reset();
+  pinball?.reset();
   trailRun.reset();
   locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();

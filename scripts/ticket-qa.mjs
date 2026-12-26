@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = process.env.TICKETS_OUT ?? "test-results/pass10-pit/";
+const dir = process.env.TICKETS_OUT ?? "test-results/pass11-pit/";
 const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const b = await chromium.launch({ args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"] });
 await mkdir(dir, { recursive: true });
@@ -38,7 +38,7 @@ try {
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.length >= 8, "Missing a circuit");
+    assert.ok(tracks.length >= 9, "Missing a circuit");
     const destination = tracks.at(-1);
     const last = p.locator(".g-routes [data-track]").last();
     const course = await last.locator("strong").textContent();
@@ -90,18 +90,23 @@ try {
       await p.keyboard.press("i");
       assert.equal((await focus()).pick, tracks[0]);
       await p.keyboard.press("ArrowDown");
-      assert.equal((await focus()).pick, tracks[4]);
+      const columns = await p
+        .locator(".route-book__sheets")
+        .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+      assert.equal((await focus()).pick, tracks[columns]);
       await p.keyboard.press("ArrowRight");
-      assert.equal((await focus()).pick, tracks[5]);
+      assert.equal((await focus()).pick, tracks[columns + 1]);
       await p.screenshot({ path: dir + "index-keyboard.jpg", quality: 95, scale: "css" });
       await p.keyboard.press("Enter");
-      assert.equal((await focus()).track, tracks[5]);
+      assert.equal((await focus()).track, tracks[columns + 1]);
       await p.keyboard.press("i");
-      assert.equal((await focus()).pick, tracks[5]);
+      assert.equal((await focus()).pick, tracks[columns + 1]);
       await p.keyboard.press("Escape");
       await p.locator(".route-book").waitFor({ state: "hidden" });
-      await p.keyboard.press("8");
-      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[7]);
+      await p.keyboard.press("g");
+      assert.equal(await p.locator(".route-book").getAttribute("data-view"), "goals");
+      await p.keyboard.press("9");
+      assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[8]);
       assert.ok("launch" in (await focus()));
       await first.focus();
       await p.keyboard.press("End");
@@ -156,6 +161,7 @@ try {
           [1180, 820],
         ]
       : [
+          [1920, 1080],
           [1440, 810],
           [980, 720],
         ]) {
@@ -166,24 +172,44 @@ try {
         await all[action]();
         const grid = p.locator(".route-book");
         assert.equal(await grid.locator("button[data-pick]").count(), tracks.length);
-        const issues = await grid.evaluate((sheet) => {
-          const issues = [];
-          for (const btn of sheet.querySelectorAll("button")) {
-            const name = btn.dataset.pick ?? "back";
-            const t = btn.getBoundingClientRect();
-            if (t.width < 47.95 || t.height < 47.95) issues.push("small " + name);
-            if (Math.min(t.left, t.top, innerWidth - t.right, innerHeight - t.bottom) < 19.95)
-              issues.push("edge " + name);
-            if (!btn.contains(document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)))
-              issues.push("covered " + name);
-            if (btn.scrollWidth > btn.clientWidth + 1) issues.push("clip " + name);
-          }
-          return issues;
-        });
+        const inspect = () =>
+          grid.evaluate((sheet) => {
+            const issues = [];
+            for (const btn of sheet.querySelectorAll("button")) {
+              const name = btn.dataset.pick ?? "back";
+              const t = btn.getBoundingClientRect();
+              if (t.width < 47.95 || t.height < 47.95) issues.push("small " + name);
+              if (Math.min(t.left, t.top, innerWidth - t.right, innerHeight - t.bottom) < 19.95)
+                issues.push("edge " + name);
+              if (!btn.contains(document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2)))
+                issues.push("covered " + name);
+              if (btn.scrollWidth > btn.clientWidth + 1 || btn.scrollHeight > btn.clientHeight + 1)
+                issues.push("clip " + name);
+              for (const el of btn.querySelectorAll(".route-book__scene, .route-book__prize")) {
+                if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+                  issues.push("text " + name);
+              }
+            }
+            return issues;
+          });
+        const issues = await inspect();
         console.log("index", width, issues);
         await p.screenshot({ path: dir + "index-" + width + ".jpg", quality: 95, scale: "css" });
         assert.deepEqual(issues, []);
+        await grid.locator("button[data-view=goals]")[action]();
+        assert.equal(await grid.getAttribute("data-view"), "goals");
+        const goals = await inspect();
+        console.log("goals", width, goals);
+        await p.screenshot({ path: dir + "goals-" + width + ".jpg", quality: 95, scale: "css" });
+        assert.deepEqual(goals, []);
+        assert.equal(
+          await grid
+            .locator(".route-book__prize span")
+            .evaluateAll((nodes) => new Set(nodes.map((n) => n.textContent)).size),
+          tracks.length,
+        );
         await grid.locator("[data-pick]").first()[action]();
+        assert.equal(await trial.getAttribute("aria-pressed"), "false");
         assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[0]);
         await all[action]();
         await grid.locator("[data-pick]").last()[action]();

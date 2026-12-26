@@ -12,6 +12,7 @@ import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
 import onsenArt from "./onsenTicket.svg?no-inline";
+import tiltArt from "./tiltTicket.svg?no-inline";
 import loomArt from "./loomTicket.svg?no-inline";
 import iceArt from "./iceTicket.svg?no-inline";
 import pressArt from "./pressTicket.svg?no-inline";
@@ -21,6 +22,7 @@ const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   press: pressArt,
   ice: iceArt,
   loom: loomArt,
+  tilt: tiltArt,
 };
 
 import { loadTrophies, type CupId } from "../../game/simulation/cups";
@@ -124,8 +126,8 @@ export function createGarage(
  </button>
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
  <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>1–${Math.min(circuits.length, 9)}</kbd> Select</span><div class="g-tracks">
- <button data-all-routes aria-haspopup="dialog" aria-label="All circuits">
+ <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>G</kbd> Goals <kbd>1–${Math.min(circuits.length, 9)}</kbd> Select</span><div class="g-tracks">
+ <button data-all-routes aria-haspopup="dialog" aria-label="All circuits and trail goals" aria-keyshortcuts="I G">
 <svg aria-hidden="true" viewBox="0 0 28 17"><path d="M0 0H8V7H0ZM10 0H18V7H10ZM20 0H28V7H20ZM0 10H8V17H0ZM10 10H18V17H10ZM20 10H28V17H20Z"/></svg>
 All ${circuits.length}</button>
  <button data-step="-1" aria-label="Previous circuit"><i aria-hidden="true">‹</i></button>
@@ -153,6 +155,7 @@ All ${circuits.length}</button>
   const thread = el.querySelector<HTMLElement>(".g-thread")!;
   const trackBar = el.querySelector<HTMLElement>(".g-tracks")!;
   const launchButton = el.querySelector<HTMLElement>("[data-launch]")!;
+  const allButton = el.querySelector<HTMLElement>("[data-all-routes]")!;
   const receipt = launchButton.querySelector("small")!;
   const strip = el.querySelector<HTMLElement>(".g-routes")!;
   const cards = Array.from(strip.querySelectorAll<HTMLButtonElement>("[data-track]"));
@@ -172,9 +175,9 @@ All ${circuits.length}</button>
   function fitTickets() {
     const gap = parseFloat(getComputedStyle(trackBar).columnGap);
     const stacked = getComputedStyle(trackBar).display === "grid";
-    const room = trackBar.clientWidth - (stacked ? 0 : launchButton.offsetWidth + gap);
+    const room = trackBar.clientWidth - launchButton.offsetWidth - allButton.offsetWidth - 2 * gap;
     const ticketWidth = 130;
-    const paged = room + gap < (ticketWidth + gap) * cards.length;
+    const paged = stacked || room + gap < (ticketWidth + gap) * cards.length;
     trackBar.classList.toggle("paged", paged);
     visible = paged ? Math.max(1, Math.floor((strip.clientWidth + gap) / (ticketWidth + gap))) : cards.length;
     strip.style.setProperty("--visible", String(visible));

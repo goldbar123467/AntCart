@@ -48,6 +48,7 @@ const pose = (t, lane = 0) => {
 };
 const data = {
   name: {
+    tilt: "Riptide Tilt",
     loom: "Spindle Riot",
     ice: "Syrup Avalanche",
     press: "Misprint Mile",

@@ -3,7 +3,7 @@ import "./pickerKeys.css";
 const horizontal = new Set(["ArrowLeft", "ArrowRight"]);
 const arrows = new Set([...horizontal, "ArrowUp", "ArrowDown"]);
 
-// Measure only on a key press. The same route grid can have two or four
+// Measure only on a key press. The same route grid can have two or three
 // columns after rotation and some chassis are hidden behind the small tabs.
 function neighbor(buttons: HTMLButtonElement[], active: HTMLButtonElement, key: string) {
   const side = horizontal.has(key);
@@ -36,6 +36,7 @@ export function mountPickerKeys(garage: HTMLElement, choose: (index: number) => 
   const launch = garage.querySelector<HTMLButtonElement>("[data-launch]")!;
   const book = garage.querySelector<HTMLDialogElement>(".route-book")!;
   const catalog = garage.querySelector<HTMLButtonElement>("[data-all-routes]")!;
+  const goals = book.querySelector<HTMLButtonElement>("button[data-view=goals]")!;
   // Capture allows arrows inside native dialogs while their own Escape
   // handlers still shield the garage and the main menu.
   window.addEventListener(
@@ -43,7 +44,8 @@ export function mountPickerKeys(garage: HTMLElement, choose: (index: number) => 
     (event) => {
       const key = event.key;
       const digit = /^[1-9]$/.test(key);
-      if (!arrows.has(key) && !digit && key !== "Home" && key !== "End" && event.code !== "KeyI") return;
+      const indexKey = event.code === "KeyI" || event.code === "KeyG";
+      if (!arrows.has(key) && !digit && key !== "Home" && key !== "End" && !indexKey) return;
       if (
         event.defaultPrevented ||
         event.altKey ||
@@ -68,9 +70,12 @@ export function mountPickerKeys(garage: HTMLElement, choose: (index: number) => 
           launch.focus({ preventScroll: true });
           return;
         }
-        if (event.code === "KeyI" && !event.repeat) {
+        if (indexKey && !event.repeat) {
           event.preventDefault();
-          if (book.open) book.close();
+          if (event.code === "KeyG") {
+            if (!book.open) catalog.click();
+            goals.click();
+          } else if (book.open) book.close();
           else catalog.click();
           return;
         }

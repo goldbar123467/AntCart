@@ -23,7 +23,7 @@ const red = new T.Color(0xff382d);
 const teal = new T.Color(0x0586a3);
 const styles = {
   tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel,
-  onsen: carp, press: panels, ice: shavings, loom: kiteBite,
+  onsen: carp, press: panels, ice: shavings, loom: kiteBite, tilt: extraBall,
 };
 type Style = (brush: TrailArt) => void;
 export function flightDesign(id: string | null): Style | undefined {
@@ -295,6 +295,32 @@ function panels(b: TrailArt) {
         }
       }
     }
+  }
+}
+
+// Extra Ball. The lead ball skips twice as its smaller echo ricochets
+// between the printed rails. The same score lamps shine through the dye.
+function extraBall(b: TrailArt) {
+  if (b.water) b.bubbles(ice);
+  for (let side=-1; side<=1; side+=2) {
+    const y=side*0.24;
+    for (let i=0;i<7;i++) b.block((i+(side+1)/2)%2? gold : red,0.1+i*0.35,y,0.19,0.036);
+  }
+  for(let i=0;i<2;i++) {
+    const spin = b.phase*7.7+i*Math.PI;
+    const x=0.44+i*1.03+0.18*Math.sin(spin);
+    const y=0.16*Math.sin(spin*2+i);
+    const r=i?0.243:0.325;
+    b.quad(ink,x-0.12,y-r,x+1.01,y+0.09,x-0.08,y+r,x-0.04,y);
+    b.quad(red,x,y-r*0.84,x+1.11,y+0.086,x,y+r*0.78,x,y);
+    b.quad(gold,x,y-r*0.67,x+0.83,y+0.02,x,y+r*0.59,x,y);
+    b.arc(ink,x,y,r,0,0,tau,12);
+    b.arc(blue,x,y,r*0.82,0,0,tau,12);
+    b.arc(ice,x,y,r*0.84,r*0.28,2.88,6.25,7);
+    b.arc(white,x,y,r*0.79,r*0.55,3.45,4.95,5);
+    b.arc(ink,x,y,r*0.88,r*0.32,-0.13,2.32,6);
+    b.quad(white,x-0.09,y+0.05,x-0.015,y+0.068,x-0.061,y+0.15,x-0.082,y+0.11);
+    b.quad(white,x+0.025,y+0.065,x+0.118,y+0.025,x+0.093,y+0.13,x+0.055,y+0.15);
   }
 }
 

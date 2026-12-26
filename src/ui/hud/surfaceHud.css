@@ -136,3 +136,19 @@ body[data-surface="shave"] .flight-dial small {
   font-size: max(9px, 0.52em);
   letter-spacing: .055em;
 }
+body[data-surface="pinball"] .flight-dial {
+  --hue: #ffcb27;
+  min-width: 8em;
+}
+body[data-surface="pinball"] .flight-dial[data-bank="lined"] {
+  --hue: #4bffd8;
+}
+body[data-surface="pinball"] .flight-dial[data-bank="strike"] {
+  --hue: #ff575a;
+}
+body[data-surface="pinball"] .flight-dial small {
+  color: var(--hue);
+  font-size: max(10px, 0.54em);
+  font-weight: 900;
+  letter-spacing: 0.055em;
+}

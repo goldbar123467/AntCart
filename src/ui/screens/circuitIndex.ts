@@ -18,8 +18,11 @@ export function mountCircuitIndex(
   sheet.setAttribute("aria-labelledby", "book-title");
   sheet.innerHTML = `
     <header><button aria-label="Back to garage" data-close-book>‹</button>
-      <strong id="book-title">All circuits</strong>
-      <span></span>
+      <strong id="book-title"><span>All </span>circuits<small aria-live="polite"></small></strong>
+      <div class="route-book__rewards" role="group" aria-label="View unlocks">
+        <button data-view="paint" aria-label="Race paint. Finish a race to unlock.">Race paint</button>
+        <button data-view="goals" aria-label="Trail goals. Complete a challenge and finish all three laps.">Trail goals</button>
+      </div>
     </header>
     <div class="route-book__sheets">
       ${circuits
@@ -33,12 +36,16 @@ export function mountCircuitIndex(
         .join("")}
     </div>`;
   owner.appendChild(sheet);
-  const title = sheet.querySelector("header span")!;
+  const status = sheet.querySelector("header small")!;
+  const tabs = sheet.querySelectorAll<HTMLButtonElement>("[data-view]");
   const picks = circuits.map(({ id }, index) => {
     const card = cards[index];
     const pick = sheet.querySelector<HTMLButtonElement>('[data-pick="' + id + '"]')!;
     pick.style.setProperty("--photo", card.style.getPropertyValue("--photo"));
     const label = pick.querySelector(".route-book__prize span")!;
+    const number = pick.querySelector("small")!;
+    const stamp = number.textContent!;
+    const distance = (tickets[id].length / 1000).toFixed(2);
     const ink = districtPaint.find((p) => p.track === id)!;
     const ribbon = trails.find((t) => t.track === id)!;
     pick.addEventListener("click", (event) => {
@@ -46,34 +53,41 @@ export function mountCircuitIndex(
       choose(index);
       if (event.detail === 0 || !toggle.offsetWidth) cards[index].focus({ preventScroll: true });
     });
-    return function paint(trial: boolean, owned: readonly string[], equipped: string | null) {
+    return function paint(goals: boolean, owned: readonly string[], equipped: string | null) {
       pick.setAttribute("aria-pressed", card.getAttribute("aria-pressed")!);
-      const prize = trial ? ribbon : ink;
+      const prize = goals ? ribbon : ink;
       const [a, b, c] = prize.inks;
       pick.style.setProperty("--sample", `linear-gradient(90deg,${a} 0 42%, ${b} 42% 70%, ${c} 70%)`);
-      const key = trial ? id : ink.id;
+      const key = goals ? id : ink.id;
       const state = equipped === key ? "fitted" : owned.includes(key) ? "earned" : "locked";
       pick.dataset.reward = state;
-      const distance = (tickets[id].length / 1000).toFixed(2);
+      number.textContent = goals ? `${String(index + 1).padStart(2, "0")} / ${ribbon.name}` : stamp;
       pick.setAttribute(
         "aria-label",
-        `${index + 1} ${circuits[index].name}, ${distance} km, ${prize.name} ${state}`,
+        `${index + 1} ${circuits[index].name}, ${distance} km, ${prize.name} ${state}${goals ? ". " + ribbon.goal : ""}`,
       );
-      label.textContent = prize.name;
+      label.textContent = goals ? ribbon.goal : prize.name;
+      return state !== "locked";
     };
   });
+  // Browsing both sets of rewards never changes the selected race mode.
+  function showRewards(goals: boolean) {
+    const view = goals ? "goals" : "paint";
+    sheet.dataset.view = view;
+    for (const tab of tabs) tab.setAttribute("aria-pressed", String(tab.dataset.view === view));
+    const paints = loadInventory();
+    const locker = loadTrails();
+    const owned = goals ? locker.owned : paints.ownedCosmetics;
+    const equipped = goals ? locker.equipped : paints.equippedCosmetic;
+    const count = picks.filter((pick) => pick(goals, owned, equipped)).length;
+    status.textContent =
+      count + " / " + picks.length + " earned · " + (goals ? "Finish 3 laps" : "Finish a race");
+  }
+  for (const tab of tabs) tab.addEventListener("click", () => showRewards(tab.dataset.view === "goals"));
   toggle.addEventListener("click", () => {
-    const trial = owner.querySelector("[data-trial]")!.getAttribute("aria-pressed") === "true";
-    title.textContent = trial ? "Time Trial / Trails" : "Race / Paint";
-    if (trial) {
-      const { owned, equipped } = loadTrails();
-      for (const pick of picks) pick(trial, owned, equipped);
-    } else {
-      const { ownedCosmetics, equippedCosmetic } = loadInventory();
-      for (const pick of picks) pick(trial, ownedCosmetics, equippedCosmetic);
-    }
+    showRewards(owner.querySelector("[data-trial]")!.getAttribute("aria-pressed") === "true");
     sheet.showModal();
-    sheet.querySelector<HTMLButtonElement>("[aria-pressed=true]")!.focus();
+    sheet.querySelector<HTMLButtonElement>("[data-pick][aria-pressed=true]")!.focus();
   });
   sheet.addEventListener("keydown", (event) => event.stopPropagation());
   sheet.addEventListener("click", (event) => event.stopPropagation());

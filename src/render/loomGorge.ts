@@ -217,6 +217,8 @@ export function sunset(scene: T.Scene) {
   sky.name = "Silk sunset";
   sky.renderOrder = -9;
   sky.frustumCulled = false;
+  // This shader follows the camera, so static sector culling is invalid.
+  sky.geometry.setDrawRange(0, sky.geometry.index!.count);
   sky.material.onBeforeCompile = (p) => {
     p.vertexShader = p.vertexShader.replace(
       "#include <project_vertex>",

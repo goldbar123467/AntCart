@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="150" viewBox="0 0 384 150">
+  <!-- The two broken pinball bats form the jaws of a chrome-ball shark.
+       The bleachers are the machine's score reels, rolled over to 009. -->
+  <defs>
+    <g id="zero">
+      <rect width="33" height="51" rx="3" fill="#ffeec1"/>
+      <path fill="#13245c" fill-rule="evenodd" d="M6 11 11 6H22L27 11V40L22 45H11L6 40ZM13 13V38H20V13Z"/>
+      <path fill="#fe8e25" d="M0 0H33V5H0ZM0 47H33V51H0Z"/>
+    </g>
+    <pattern id="tiles" width="23" height="23" patternUnits="userSpaceOnUse" patternTransform="rotate(-14)">
+      <path fill="none" stroke="#3bbda4" stroke-width="3" d="M0 23V0H23"/>
+    </pattern>
+    <pattern id="bulbs" width="10" height="8" patternUnits="userSpaceOnUse">
+      <circle cx="4" cy="4" r="3" fill="#ffed94"/>
+    </pattern>
+  </defs>
+  <path fill="#51f2c4" d="M0 0H384V150H0Z"/>
+  <path fill="url(#tiles)" d="M0 0H384V150H0Z"/>
+  <path fill="#fff5cd" d="M196 31 231 0H258L206 43 258 37 206 69 249 59 216 92 329 60 243 118H47L13 93 88 82 117 47 155 42 96 0H146Z"/>
+  <g transform="translate(7 15) skewY(-9)">
+    <rect x="-7" y="-8" width="128" height="68" rx="4" fill="#102457" stroke="#fc5d15" stroke-width="6"/>
+    <use href="#zero"/><use href="#zero" x="40"/><use href="#zero" x="80"/>
+    <path fill="#fff0bf" d="M85 29H93V47H84Z"/>
+    <path fill="#17275b" d="M89 23H105V29H89Z"/>
+    <path fill="url(#bulbs)" d="M0 62H116V70H0Z"/>
+  </g>
+  <g transform="translate(284 35) rotate(25)">
+    <circle r="52" fill="#253172" stroke="#f9a11d" stroke-width="6"/>
+    <circle r="40" fill="#fff6d3" stroke="#ff5322" stroke-width="9"/>
+    <path fill="#eb4514" d="M0-31 6-9 27-16 15 0 30 13 7 9 0 30-7 9-30 13-13 0-26-16-6-9Z"/>
+    <circle r="8" fill="#1b3479"/>
+  </g>
+  <path fill="#1b478e" d="M0 80 92 64 58 81 115 82 154 119 233 81 284 68 337 39 310 62 384 46V150H0Z"/>
+  <path fill="#fff7dd" d="M76 100 107 56 125 69 125 34 152 67 237 78 291 45 307 70 384 50V71L301 95 283 84 236 121 87 113Z"/>
+  <g transform="translate(174 66) rotate(-12)">
+    <path fill="#192762" stroke="#0d1538" stroke-width="5" d="M-84 20-113-29-55-5-22-29-45-65Q-8-67 28-33L107-38Q110-14 64-9L19 0 80 31Q94 43 69 49L-13 47-73 30-119 51Z"/>
+    <path fill="#2982dc" d="M-95-15-58 0-11-26-32-57 21-29 43-23-25 5-2 8-61 14Z"/>
+    <path fill="#fff4cd" d="M-71 21 2-1 76 31Q86 41 69 43L-9 41Z"/>
+    <path fill="#ff5715" stroke="#10133d" stroke-width="4" d="M12-25 89-47Q110-54 114-40T101-20L16-6Q-3-5 12-25Z"/>
+    <path fill="#fffadf" d="M29-18 84-36 82-30ZM35-10 42 1 50-13 58-4 64-16 72-5 80-17 87-10 97-20Z"/>
+    <circle cx="99" cy="-34" r="8" fill="#152665"/><circle cx="96" cy="-37" r="3" fill="#ffe27c"/>
+    <path fill="#ff5726" stroke="#10143e" stroke-width="4" d="M27 15 97 39Q120 45 113 60T92 70L20 30Z"/>
+    <circle cx="99" cy="54" r="9" fill="#1b2954"/>
+    <path fill="#fffadd" d="M29 14 47 8 46 20 63 14 62 25 78 19 77 30 94 24 90 34ZM-41-9-4-15-15-5-26-3Z"/>
+    <path stroke="#101436" stroke-width="4" d="M-45 1-51 12M-35 0-40 12M-25 0-29 12"/>
+    <circle cx="-19" cy="-9" r="4" fill="#f33521"/>
+    <circle cx="82" cy="8" r="23" fill="#1c2360" stroke="#08142f" stroke-width="4"/>
+    <path fill="#fffbee" d="M61 7Q64-19 88-12Q66-6 73 7L65 5ZM74 24Q98 22 102 4Q107 31 74 24Z"/>
+    <path fill="#60e4fa" d="M71 12Q101-1 97-8L103 4 92 15 75 21Z"/>
+    <path fill="#fffcee" d="M92-23 95-12 108-8 96-5 93 8 90-5 78-8 89-12Z"/>
+  </g>
+  <path fill="#0a285e" d="M0 117 42 98 21 123 127 109 150 133 202 100 190 125 278 102 261 124 384 81V150H0Z"/>
+  <path fill="#3bfcde" d="M0 96 48 107 110 74 77 112 151 101 75 128ZM187 135 269 105 250 126 335 84 313 115 384 93V117L306 130 322 110 258 143Z"/>
+</svg>

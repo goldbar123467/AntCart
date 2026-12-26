@@ -201,6 +201,11 @@ body .dispatch-cover .ac-between__title {
   color: #fff8de;
   box-shadow: inset 0 -0.19em #18cbee;
 }
+.dispatch-roll[data-prize="Pool Shark"] .dispatch-prize {
+  --paint: #42f6cf;
+  color: #123066;
+  border-left-color: #ff621f;
+}
 .dispatch-roll[data-prize="Mutiny Silk"] .dispatch-prize {
   --paint: #2631ab;
   color: #ffc52e;

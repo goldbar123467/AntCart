@@ -8,11 +8,41 @@ const requested =
     : new URLSearchParams(window.location.search).get("track");
 export const trackId =
   requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press" ||
-  requested === "ice" || requested === "loom"
+  requested === "ice" || requested === "loom" || requested === "tilt"
     ? requested
     : "tokyo";
-export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24, ice: 26, loom: 26 }[trackId],
+export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24, ice: 26, loom: 26, tilt: 28 }[trackId],
   divisions = 512;
+// The pool's flat 3-lane run feeds a sunken coin return. Drain Cut takes
+// the return wire under the lip of the brass turn before the plunger.
+const tilt = [
+  [-168, 0],
+  [-100, 0],
+  [-44, 0],
+  [20, 0],
+  [84, 0],
+  [145, 0],
+  [198, 0],
+  [240, -23],
+  [247, -69],
+  [214, -105],
+  [165, -140],
+  [156, -196],
+  [127, -251],
+  [74, -274],
+  [23, -252],
+  [4, -208],
+  [-34, -170],
+  [-86, -164],
+  [-140, -171],
+  [-192, -180],
+  [-235, -167],
+  [-261, -128],
+  [-262, -87],
+  [-271, -42],
+  [-249, -8],
+  [-210, 0],
+];
 // A free end unwinds from a narrow spindle. Follow the taut warp to
 // the south ridge, turn around the vat and wrap the eastern bobbin.
 const loom = [
@@ -255,7 +285,7 @@ class Circuit extends THREE.CatmullRomCurve3 {
   }
 }
 export const curve = new Circuit(
-  { roof, metro, tokyo, yuzu, onsen, press, ice, loom }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  { roof, metro, tokyo, yuzu, onsen, press, ice, loom, tilt }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
 );
@@ -267,6 +297,7 @@ const bridge = at(12);
 // Entry and exit use control-point indices. The handles are world-space
 // XZ coordinates, and the rise is in meters relative to the road mouths.
 const fork = {
+  tilt: { entry: 11.73, exit: 15.14, a: [108, -249], b: [61, -224], rise: 9 },
   loom: { entry: 14.31, exit: 17.91, a: [202, 66], b: [143, 38], rise: 7 },
   ice: { entry: 7.4, exit: 11.51, a: [266, -130], b: [204, -177], rise: 12 },
   press: { entry: 5.48, exit: 9.23, a: [233, -37], b: [218, -76], rise: 14 },
@@ -284,6 +315,7 @@ const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t
 // and trigger distances are local lap metres. All heights are absolute world Y.
 const snap = (metres: number) => (Math.round((metres * divisions) / total) * total) / divisions;
 const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
+  tilt: [922, 950, 1080, 1148, 486, 636, 0, 24, 17],
   loom: [161, 190, 346, 422, 501, 663, 8, 25, 30],
   ice: [789, 817, 938, 1004, 1089, 1249, -3, 36, 16],
   press: [764, 792, 915, 981, 1080, 1269, 2, 26, 15],
@@ -356,6 +388,18 @@ export function jumpAt(t: number) {
 }
 function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "tilt") {
+    const d = t * total;
+    return (
+      5 * (step(d, 365, 421) - step(d, 421, 484)) +
+      5 * step(d, 636, 673) +
+      9 * step(d, 715, 824) +
+      4 * step(d, 868, 921) -
+      step(d, 952, 1070) -
+      14 * step(d, 1115, 1234) -
+      3 * step(d, 1253, 1322)
+    );
+  }
   if (trackId === "loom") {
     const d = t * total;
     return (
@@ -444,6 +488,14 @@ export function bank(t: number) {
 }
 function baseBank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "tilt")
+    return THREE.MathUtils.degToRad(
+      20 * sweep(t, 6, 6.96, 7.24, 8.33) +
+      23 * sweep(t, 11.82, 12.81, 13.89, 15.01) -
+      12 * sweep(t, 15.19, 15.86, 16.11, 16.83) +
+      14 * sweep(t, 19.43, 20.51, 21.08, 21.96) +
+      22 * sweep(t, 22.02, 23.38, 23.91, 25.34),
+    );
   if (trackId === "loom")
     return THREE.MathUtils.degToRad(
       -18 * sweep(t, 0.57, 1.87, 2.6, 3.43) +
@@ -556,6 +608,10 @@ const service = new THREE.CubicBezierCurve3(
 );
 export const cutLength = service.getLength();
 export function shortcutHeight(u: number) {
+  if (trackId === "tilt") {
+    // Drop just beneath the brass turn, then kick up to the launcher.
+    return 5 - 3 * step(u, 0.17, 0.37) + (fork.rise + 3) * step(u, 0.37, 0.92);
+  }
   if (trackId === "loom") {
     // Climb the spindle's first turn and then drop gently onto the backstretch.
     return 12 + (fork.rise + 2) * step(u, 0.20, 0.65) - 2 * step(u, 0.65, 0.79);
@@ -594,6 +650,7 @@ export function shortcutPoint(u: number, out?: THREE.Vector3) {
   return service.getPointAt(u, out).setY(shortcutHeight(u));
 }
 export function padDistances(length: number) {
+  if (trackId === "tilt") return [375, 463, 663, 777, 906, 1162, 1286];
   if (trackId === "loom") return [140, 445, 713, 837, 1005, 1158, 1340];
   if (trackId === "ice") return [462, 631, 765, 1037, 1337, 1438];
   if (trackId === "press") return [277, 412, 603, 742, 1031, 1379];
@@ -604,6 +661,7 @@ export function padDistances(length: number) {
   return [0.113, 0.24, 0.477, 0.816].map((t) => t * length);
 }
 export const padLanes = {
+  tilt: [-2.3, 1.4, -3.7, 2.8, 1.1, 4, -3.1],
   loom: [0, -2.7, 3.5, 1.6, -3.8, 4.3, -2.4],
   ice: [-2.8, 4.1, 0, -2.4, 3.5, -2.1],
   press: [2.4, -2.8, 4.2, 0, 3.8, -2.4],
@@ -614,6 +672,17 @@ export const padLanes = {
   roof: [-4, 4, 0, -3],
 }[trackId];
 export function hazards(length: number) {
+  if (trackId === "tilt")
+    return [
+      [412, -4.7],
+      [447, 4.7],
+      [738, 4.8],
+      [793, -3.9],
+      [795, -5.9],
+      [1178, 1.8],
+      [1238, 4.5],
+      [1308, -4.9],
+    ].map(([distance, lane]) => ({ distance, lane }));
   if (trackId === "loom")
     return [
       [476, 5.2],
@@ -699,6 +768,7 @@ export function hazards(length: number) {
 }
 
 export const itemRows = {
+  tilt: [355, 456, 654, 755, 885, 1153, 1267].map((d) => d / total),
   loom: [86, 426, 693, 858, 972, 1182, 1314].map((d) => d / total),
   // Keep the first three apexes clear of opening item strikes.
   ice: [272, 404, 538, 653, 743, 1017, 1304, 1410].map((d) => d / total),

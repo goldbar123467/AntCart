@@ -1,7 +1,4 @@
 .hangar .g-tracks [data-all-routes] {
-  display: none;
-}
-.hangar .g-tracks.paged [data-all-routes] {
   display: flex;
   flex: 0 0 48px;
   padding: 0;
@@ -32,7 +29,15 @@
   }
 }
 .route-book {
-  --index-gap: clamp(5px, 1.25dvh, 12px);
+  --index-gap: clamp(4px, 1.2dvh, 12px);
+  --columns: 3;
+  --rows: 3;
+  --heading: clamp(48px, 11dvh, 68px);
+  --tile: clamp(
+    65px,
+    (100dvh - var(--tt) - var(--tb) - var(--heading) - 2px) / var(--rows) - var(--index-gap),
+    162px
+  );
   position: fixed;
   inset: var(--tt) var(--tr) var(--tb) var(--tl);
   margin: auto;
@@ -54,14 +59,15 @@
 .route-book header {
   display: flex;
   align-items: center;
-  gap: clamp(8px, 2vw, 20px);
-  padding: 0 0 var(--index-gap);
+  height: var(--heading);
+  gap: clamp(6px, 2vw, 20px);
+  margin: 0 0 var(--index-gap);
 }
 .hangar .route-book [data-close-book] {
   display: grid;
   place-items: center;
   width: 1.22em;
-  height: 1.14em;
+  height: 100%;
   min-width: 48px;
   min-height: 48px;
   font-size: clamp(29px, 5.4vw, 50px);
@@ -70,22 +76,45 @@
 }
 .route-book header strong {
   font: var(--face);
-  font-size: clamp(25px, 4.9vw, 53px);
+  font-size: clamp(20px, min(5vw, 7.4dvh), 43px);
 }
-.route-book header span {
-  margin-left: auto;
-  font: var(--face);
-  font-size: clamp(13px, 2.6vw, 24px);
+.route-book header small {
+  display: block;
+  font: 700 clamp(11px, 1.55dvh, 15px)/1 Barlow;
   color: var(--ice);
+  letter-spacing: 0.045em;
+}
+.route-book__rewards {
+  display: flex;
+  gap: 4px;
+  margin-left: auto;
+  height: 100%;
+}
+.hangar .route-book__rewards button {
+  min-width: 48px;
+  min-height: 48px;
+  transition: none;
+  white-space: normal;
+  font-size: clamp(14px, 2.65vw, 25px);
+  color: #eee9ff;
+  background: #372a58;
+  padding: 0 1em;
+}
+.hangar .route-book__rewards button[aria-pressed="true"] {
+  background: var(--ice);
+  color: var(--ink);
+  box-shadow: inset 0 -4px #199cb1;
 }
 .route-book__sheets {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: var(--index-gap);
 }
 .hangar .route-book__sheets button {
   --title: clamp(15px, 2.6vw, 28px);
-  flex: 1 1 calc(25% - var(--index-gap));
+  height: var(--tile);
+  display: grid;
+  grid-template-rows: 1fr clamp(23px, var(--tile) * 0.26, 38px);
   min-width: 0;
   color: white;
   text-align: left;
@@ -101,8 +130,8 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: space-between;
-  height: clamp(64px, 18dvh, 120px);
-  padding: 0.4em 0.54em;
+  min-height: 0;
+  padding: clamp(4px, 1.15dvh, 12px) 0.54em;
   font-size: var(--title);
   background:
     linear-gradient(10deg, #0b041a 12%, #0b0a2666 45%, transparent 72%),
@@ -129,10 +158,12 @@
   gap: 7px;
   align-items: center;
   font-size: max(13px, calc(var(--title) * 0.69));
-  padding: 0.34em 0.78em 0.4em;
+  padding: 0 0.78em;
 }
 .route-book__prize i {
   width: 1.57em;
+  flex: none;
+  position: relative;
   height: 0.88em;
   transform: skewX(-16deg);
   background: var(--sample);
@@ -159,40 +190,83 @@
   z-index: 1;
   pointer-events: none;
 }
-@media (orientation: landscape) and (max-width: 660px) {
-  .hangar .route-book__sheets button {
-    --title: 14px;
+.hangar .route-book[data-view="goals"] .route-book__sheets button {
+  grid-template-rows: 1fr clamp(30px, var(--tile) * 0.3, 42px);
+}
+.route-book[data-view="goals"] .route-book__prize {
+  text-transform: none;
+  white-space: normal;
+  text-wrap: balance;
+  font: 700 clamp(11px, min(1.85vw, 3.15dvh), 16px)/1.02 Barlow;
+  padding: 0 0.75em;
+}
+.route-book[data-view="goals"] .route-book__scene small {
+  color: #fff3b0;
+}
+@media (max-width: 620px) and (orientation: portrait) {
+  .route-book {
+    --columns: 2;
+    --rows: 5;
   }
-  .route-book__scene {
-    height: clamp(64px, 22dvh, 77px);
+  .hangar .route-book__sheets button {
+    --title: clamp(15px, 4.15vw, 23px);
+  }
+  .hangar .route-book__sheets [data-pick]:last-child:nth-child(odd) {
+    grid-column: span 2;
+    grid-template-columns: 56% 44%;
+    grid-template-rows: 1fr;
+  }
+  .hangar .route-book__sheets [data-pick]:last-child:nth-child(odd) .route-book__prize {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    text-wrap: balance;
   }
   .route-book__scene small {
     letter-spacing: 0;
   }
 }
-@media (max-aspect-ratio: 1/1) {
-  .hangar .route-book__sheets button {
-    flex-basis: calc(50% - var(--index-gap));
-    --title: clamp(15px, 4.25vw, 29px);
+@media (max-width: 515px) {
+  .route-book header strong {
+    font-size: clamp(19px, 6vw, 27px);
   }
-  .route-book__scene {
-    height: clamp(66px, 12.25dvh, 129px);
+  .route-book header strong span {
+    display: none;
   }
-  .route-book header span {
-    max-width: 30%;
-    text-align: right;
+  .route-book header small {
+    max-width: 76px;
+    font-size: 10px;
+  }
+  .hangar .route-book__rewards button {
+    width: clamp(59px, 18vw, 86px);
+    font-size: clamp(14px, 4vw, 19px);
+    padding: 0 0.3em;
   }
 }
-@media (max-width: 335px) {
+@media (max-height: 410px) {
+  .hangar .route-book__sheets button {
+    --title: clamp(14px, 4.9dvh, 20px);
+  }
+  .route-book__scene {
+    padding-block: 4px;
+  }
   .route-book__scene small {
     letter-spacing: 0;
+  }
+}
+@media (max-width: 385px) {
+  .route-book[data-view="goals"] .route-book__prize {
+    font-size: 10px;
+    gap: 5px;
+    padding: 0 6px;
   }
   .route-book__scene .ticket-map {
-    width: 22%;
+    width: 19%;
+    right: 3%;
   }
-}
-.route-book__prize i {
-  position: relative;
+  .route-book__scene {
+    padding-inline: 6px;
+  }
 }
 .route-book [data-reward]:not([data-reward="locked"]) .route-book__prize i::before {
   content: "";

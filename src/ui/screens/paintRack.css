@@ -225,14 +225,13 @@
     font-size: 17px;
   }
 }
-/* Fit the district collection into two rows on a wide phone. Flex growth
-   distributes the extra width between the last three ink tickets. */
+/* Three districts per row keep a single last livery from stretching across the entire rack. */
 @container ink-rack (min-width:700px) {
   .paint-rack__strip {
     gap: 8px;
   }
   .paint-rack__strip > .ink-ticket {
-    flex-basis: calc(25% - 8px);
+    flex-basis: calc(100% / 3 - 8px);
     grid-template-columns: min(24%, 66px) 1fr;
     gap: 0 5px;
     padding-right: 4px;
@@ -243,6 +242,9 @@
   .ink-ticket__text small {
     font-size: clamp(11px, 1.51cqw, 14px);
   }
+}
+.ac-store .ink-ticket[data-paint="trophy-shark"] .ink-ticket__label {
+  background: repeating-linear-gradient(-18deg, #d3ffee 0 8px, #8affdf 8px 15px);
 }
 .ac-store .ink-ticket[data-paint="trophy-silk"] .ink-ticket__label {
   background: #6154db;

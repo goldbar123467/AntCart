@@ -1,6 +1,7 @@
 import { type PrintRun, inkRequired, inkHalfWidth, stripStarts } from "../../game/simulation/printRun";
 import { type ShaveRun, iceEnd, iceStart } from "../../game/simulation/shaveRun";
 import { type SailRun, sailReach } from "../../game/simulation/sailRun";
+import { type BankShot, strikeRadius, grazeRadius, prize } from "../../game/simulation/bankShot";
 import type { TrailRun } from "../../game/simulation/trailRun";
 import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import { highApproach, type SurfacePlan, type Traversal } from "../../game/simulation/surfaces";
@@ -46,6 +47,7 @@ export function surfaceHud(
   press?: PrintRun,
   shave?: ShaveRun,
   sails?: SailRun,
+  balls?: BankShot,
 ) {
   const el = document.createElement("div");
   el.className = "flight-dial";
@@ -73,13 +75,16 @@ export function surfaceHud(
       s.mode === "road" && s.d >= plan.flight.end && s.d < plan.flight.end + 32 && s.landed !== "none";
     if (!challenge?.ready) shownAt = -1;
     const road = !water && !air && !s.approach && !landed;
-    if (road && challenge?.ready && shownAt < 0) shownAt = now;
+    const playing = road && balls && balls.d >= 0 && (balls.next < 3 || balls.cue > 0);
+    if (road && !playing && challenge?.ready && shownAt < 0) shownAt = now;
     const cue = road && trail && challenge && (challenge.ready ? now < shownAt + 2.8 : now < 2.2);
     const printing = road && !cue && press && press.metres >= 0 && press.metres < 241;
     const scooping =
       road && !cue && shave && shave.d >= 0 && shave.d <= iceEnd && (shave.scoops < 2 || shave.wave.life > 0);
     const next = cue
       ? "trail"
+      : playing
+        ? "pinball"
       : scooping
         ? "shave"
         : printing
@@ -98,6 +103,8 @@ export function surfaceHud(
       document.body.dataset.surface = kind;
       icon.innerHTML = cue
         ? spool
+        : playing
+          ? '<path d="M2 8H22L17 13H6ZM9 17H18L15 22H11Z"/><circle cx="32" cy="14" r="11" fill="none" stroke="currentColor" stroke-width="4"/><path d="M26 12L32 7L36 8L29 14Z"/>'
         : scooping
           ? '<path d="M3 15L12 5L25 2L36 10L46 0L47 4L38 14Z M1 17H42L30 26H12Z M12 28H30V30H12Z"/>'
           : water
@@ -109,6 +116,28 @@ export function surfaceHud(
       hop.textContent = next === "glider" ? "TAP" : "HOP";
     }
     if (el.hidden) return;
+    if (!cue && playing) {
+      const row = balls.rows[balls.next];
+      const jackpot = balls.grazes === 3;
+      const amount = prize(balls.lap);
+      const label = jackpot ? "Jackpot" : balls.lap === 2 ? "Twins" : "Graze";
+      const tally = jackpot && balls.paid >= amount ? "+" + amount + " C" : balls.grazes + "/3";
+      const lane = row && row.twin ? Math.abs(row.lane) * (s.lane < 0 ? -1 : 1) : row?.lane ?? 0;
+      const gap = Math.abs(lane - s.lane);
+      const move = gap <= strikeRadius ? "DANGER" : gap <= grazeRadius ? "ON LINE" :
+        row?.twin && Math.abs(s.lane) < 1.1 ? "EITHER SIDE" : lane < s.lane ? "← LEFT" : "RIGHT →";
+      const note = jackpot ? "TRIPLE TURBO" : balls.cue && balls.result < 0 ? "TILT!" :
+        row ? move + " · " + Math.max(0, Math.ceil(row.d - balls.d)) + " M" :
+          balls.grazes === 2 ? "DOUBLE TURBO" : "TURBO";
+      const state = jackpot ? "win" : !row ? (balls.result < 0 ? "strike" : "lined") :
+        gap <= strikeRadius ? "strike" : gap <= grazeRadius ? "lined" : "aim";
+      if (el.dataset.bank !== state) el.dataset.bank = state;
+      if (caption.textContent !== label) caption.textContent = label;
+      if (value.textContent !== tally) value.textContent = tally;
+      if (hint.textContent !== note) hint.textContent = note;
+      bar.style.transform = "scaleX(" + balls.grazes / 3 + ")";
+      return;
+    }
     if (scooping) {
       const fired = shave.scoops === 2;
       const label = fired ? "Surge" : "Shave";

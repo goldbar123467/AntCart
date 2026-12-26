@@ -69,6 +69,14 @@ export const tickets = {
     tip: "Pitch up through the kites. Hook left after the indigo bath.",
     color: "#ffc52e",
   },
+  tilt: {
+    length: 1376,
+    start: "M26 65",
+    road: "H97Q108 65 106 52C103 45 94 44 90 38C86 32 90 13 73 13C59 13 62 28 52 33C39 37 29 27 13 33C7 36 9 42 6 57Q5 65 18 65Z",
+    lane: "M83 17Q75 32 58 26",
+    tip: "Graze two pinballs, then stay left out of the water for Drain Cut.",
+    color: "#ff621f",
+  },
 } as const satisfies Record<
   Track,
   {

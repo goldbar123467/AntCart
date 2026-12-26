@@ -3,6 +3,9 @@ import type { ShaveRun } from "../game/simulation/shaveRun";
 import type { SailRun } from "../game/simulation/sailRun";
 import { silkBanner, silkRoad } from "./silkPrint";
 import { installWhiskers } from "./sailSnatch";
+import { installCabinet } from "./sharkBall";
+import { enamel, poolBanner } from "./poolPrint";
+import type { BankShot } from "../game/simulation/bankShot";
 import { iceBanner, iceRoad } from "./icePrint";
 import { installShavings } from "./iceBurst";
 import { installPress, pressRoad, pressBanner } from "./pressInk";
@@ -51,6 +54,7 @@ function tarmac(narrow: boolean, glazed = false) {
   const res = narrow ? 512 : 1024;
   const texture = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
+    if (trackId === "tilt") return enamel(c, narrow, rand);
     if (trackId === "loom") return silkRoad(c, narrow, rand);
     if (trackId === "ice") return iceRoad(c, narrow, rand, glazed);
     if (trackId === "press") return pressRoad(c, narrow, rand);
@@ -193,6 +197,7 @@ function plate(text: string, accent: string, flag = false) {
 
 export async function installRoad(
   scene: T.Scene, road: T.Group, koi?: KoiCurrent, print?: PrintRun, shave?: ShaveRun, sails?: SailRun,
+  balls?: BankShot,
 ) {
   await document.fonts.load('italic 900 48px "Barlow Condensed"');
   const palette: Record<string, number> = {
@@ -220,6 +225,12 @@ export async function installRoad(
       Concrete: 0x413c4f,
       Edge: 0x696075,
       Girders: 0x0e0e1f,
+    });
+  if (trackId === "tilt")
+    Object.assign(palette, {
+      TiltOrange: 0xff6223, TiltBlue: 0x1937a7, TiltIvory: 0xfff4cb, TiltChrome: 0xbce8f2,
+      Gold: 0xffd21e, Rose: 0xff5324, Cyan: 0x48ffdb, Concrete: 0x546bba,
+      Edge: 0xfff6c2, Apron: 0x255ac0, Girders: 0x150934,
     });
   if (trackId === "loom")
     Object.assign(palette, {
@@ -383,6 +394,7 @@ export async function installRoad(
     0,
     9.2,
     width + 2.6,
+    balls ? canvas(1536, 256, poolBanner) :
     sails ? canvas(1536, 256, silkBanner) : trackId === "ice" ? canvas(1536, 256, iceBanner) : trackId === "press"
       ? canvas(1536, 256, pressBanner)
       : trackId === "onsen"
@@ -404,6 +416,7 @@ export async function installRoad(
     0,
     8.1,
     width + 2.8,
+    balls ? canvas(1536, 256, (c) => poolBanner(c, true)) :
     sails ? canvas(1536, 256, (c) => silkBanner(c, true)) :
     trackId === "ice" ? canvas(1536, 256, (c) => iceBanner(c, true)) : trackId === "press"
       ? canvas(1536, 256, (c) => pressBanner(c, true))
@@ -429,7 +442,8 @@ export async function installRoad(
       d = base(u, x2 - w, 0.112);
     for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
   }
-  for (const bend of sails ? [0.065, 0.332, 0.493, 0.593, 0.698, 0.764, 0.837, 0.906] :
+  for (const bend of balls ? [0.297, 0.422, 0.474, 0.557, 0.646, 0.852, 0.923] :
+    sails ? [0.065, 0.332, 0.493, 0.593, 0.698, 0.764, 0.837, 0.906] :
     trackId === "ice" ? [0.309, 0.44, 0.7, 0.868, 0.939] : trackId === "press"
     ? [0.244, 0.345, 0.441, 0.747, 0.816, 0.877]
     : trackId === "onsen"
@@ -523,7 +537,10 @@ export async function installRoad(
     }),
   );
   const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of sails ? [
+  for (const [t, dir, n] of balls ? [
+    [0.264,-1,12], [0.400,1,5], [0.448,-1,4], [0.512,-1,12],
+    [0.632,1,5], [0.840,-1,3], [0.872,1,3], [0.896,-1,9],
+  ] : sails ? [
     [0.038, 1, 6], [0.297, -1, 8], [0.475, 1, 4], [0.546, -1, 9],
     [0.675, 1, 3], [0.733, -1, 7], [0.820, 1, 4], [0.864, -1, 11],
   ] : trackId === "ice"
@@ -621,7 +638,8 @@ export async function installRoad(
   furniture.updateMatrixWorld(true);
   bakeRoad(road, furniture);
   const updateHoops = flightHoops(road);
-  const feature = sails ? installWhiskers(scene, sails) : shave ? installShavings(scene, shave) : print
+  const feature = balls ? installCabinet(scene, balls) :
+    sails ? installWhiskers(scene, sails) : shave ? installShavings(scene, shave) : print
     ? installPress(scene, print)
     : koi
       ? installSprings(scene, koi)
