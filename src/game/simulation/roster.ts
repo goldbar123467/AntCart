@@ -19,6 +19,7 @@ export const circuits = [
   { id: "metro", name: "Metro Driftway", tag: "Flood canal", width: 28 },
   { id: "yuzu", name: "Yuzu Breakwater", tag: "Soda docks", width: 26 },
   { id: "onsen", name: "Koi Kiln Springs", tag: "Hot springs", width: 25 },
+  { id: "press", name: "Misprint Mile", tag: "Printworks", width: 24 },
 ] as const;
 export type Build = { driver: number; kart: number };
 export function loadBuild(params: URLSearchParams): Build {

@@ -45,6 +45,14 @@ export const tickets = {
     tip: "Take the left bamboo chute after the hot spring.",
     color: "#ff6748",
   },
+  press: {
+    length: 1502,
+    start: "M38 69",
+    road: "H94Q106 69 106 57C106 44 90 48 86 41C80 33 89 21 84 13Q79 5 68 9C55 14 43 27 24 17Q7 11 6 26C7 33 16 37 14 45L10 56Q7 68 20 69Z",
+    lane: "M97 67Q104 52 90 45",
+    tip: "Print all three colors on the straight. Cut left into the folded gutter.",
+    color: "#ff287e",
+  },
 } as const satisfies Record<
   Track,
   {

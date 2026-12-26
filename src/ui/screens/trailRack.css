@@ -1,6 +1,6 @@
 .ac-store .ac-store__footer {
   display: grid;
-  grid-template-columns: minmax(72px, 126px) minmax(88px, 162px) 1fr;
+  grid-template-columns: minmax(72px, 126px) minmax(88px, 162px) auto 1fr;
   justify-items: stretch;
   align-items: stretch;
   gap: 6px;
@@ -8,6 +8,7 @@
 }
 .ac-store .ac-store__footer [data-action="back"] {
   min-height: 48px;
+  grid-column: -2;
   justify-self: end;
 }
 .ac-store .store-shelf {
@@ -86,7 +87,7 @@
   text-align: left;
   font: var(--face);
   font-size: clamp(18px, 3.35cqw, 30px);
-  min-height: clamp(76px, 11cqw, 104px);
+  min-height: clamp(68px, min(9cqw, 10dvh), 84px);
   cursor: pointer;
   opacity: 1;
 }
@@ -107,7 +108,7 @@
 .trail-tag__art svg {
   display: block;
   width: 100%;
-  max-height: 92px;
+  max-height: 70px;
 }
 .trail-tag__label {
   display: grid;
@@ -252,8 +253,14 @@
   }
 }
 @media (max-width: 490px) {
+  .ac-store .ac-store__eyebrow {
+    display: none;
+  }
+  .ac-store .ac-store__title {
+    font-size: clamp(24px, 8vw, 36px);
+  }
   .ac-store .ac-store__footer {
-    grid-template-columns: 1fr 1.4fr 1fr;
+    grid-template-columns: minmax(50px, 1fr) minmax(66px, 1.4fr) auto minmax(56px, 1fr);
   }
   .ac-store .store-shelf {
     padding-inline: 4px;
@@ -269,5 +276,54 @@
   }
   .ac-store .ac-store__card {
     max-height: calc(100dvh - 44px);
+  }
+}
+.store-pager:not([hidden]) {
+  display: flex;
+  min-width: 48px;
+  min-height: 48px;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  color: white;
+  font: var(--face);
+  font-size: 18px;
+  text-transform: uppercase;
+  cursor: pointer;
+  padding-inline: 12px;
+  border: 0;
+  transform: skewX(-7deg);
+  background: repeating-linear-gradient(-64deg, #332254 0 4px, #3b2960 4px 7px);
+}
+.store-pager svg {
+  width: 17px;
+  height: 17px;
+  color: var(--ice);
+}
+.store-pager[data-end="true"] svg {
+  transform: rotate(180deg);
+}
+.store-pager:active {
+  color: var(--ice);
+  background: #493382;
+}
+.store-pager:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -3px;
+}
+@media (max-width: 490px) {
+  .store-pager:not([hidden]) {
+    padding-inline: 4px;
+  }
+  .store-pager span {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  .ac-store .store-shelf {
+    padding-inline: 1px;
+  }
+  .store-shelf__count {
+    display: none;
   }
 }

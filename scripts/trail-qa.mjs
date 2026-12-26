@@ -25,6 +25,7 @@ const awards = {
   metro: "Rail Punch",
   yuzu: "Peel Out",
   onsen: "Koi Thread",
+  press: "Panel Riot",
 };
 await mkdir(out, { recursive: true });
 p.on("pageerror", (e) => report.errors.push(String(e)));
@@ -125,6 +126,42 @@ async function aim(track, f) {
   console.log(track, s.lateral, s.rings, s.onHighLine, s.koi?.hits);
 }
 
+async function ink(lap, length) {
+  const base = lap * length;
+  const line = [
+    [-4.4, 4.4, -4.4],
+    [4.4, -4.4, 4.4],
+    [0, 5, -5],
+  ][lap];
+  let s = await go(base + 14);
+  let prev = s.lateral,
+    clock = s.simTime,
+    dx = 0;
+  await finger("Start");
+  while (s.routeMeters < 236 && s.press.next < 3) {
+    const i = s.press.next;
+    const error = line[i] - s.lateral - (0.3 * (s.lateral - prev)) / Math.max(0.01, s.simTime - clock);
+    const x =
+      Math.abs(error) < 0.38 ? 0 : Math.round(Math.sign(error) * Math.min(66, 11 + 7.4 * Math.abs(error)));
+    if (x !== dx) {
+      dx = x;
+      await finger("Move", x);
+    }
+    prev = s.lateral;
+    clock = s.simTime;
+    s = await go(s.distance + 2.6);
+    if (s.press.next !== i) {
+      console.log("ink", lap + 1, i, s.lateral.toFixed(2), s.press.coverage, s.press.prints);
+      await snap("ink-" + (lap + 1) + "-" + i);
+    }
+  }
+  await finger("End");
+  assert.equal(s.press.mask, 7);
+  assert.equal(s.press.prints, lap + 1);
+  assert.ok(s.boostTimer > 2);
+  if (lap === 2) assert.ok(s.finalKick);
+}
+
 async function race(track, previous) {
   const trial = track !== "tokyo" ? "&trial=1" : "";
   await p.goto(base + "?start=1&driver=3&kart=1&track=" + track + trial);
@@ -178,6 +215,9 @@ async function race(track, previous) {
       await snap(track + "-trick");
       await go(f.end + 40);
       break;
+    case "press":
+      await ink(0, initial.lapLengthMeters);
+      break;
     case "onsen":
       await aim(track, f);
       await go(w.end + 10);
@@ -190,6 +230,10 @@ async function race(track, previous) {
   assert.ok(banked.trail.ready);
   assert.ok(!(await save())?.owned.includes(track), "Claim only at finish");
   if (process.env.PRACTICE) return null;
+  if (track === "press") {
+    await ink(1, initial.lapLengthMeters);
+    await ink(2, initial.lapLengthMeters);
+  }
   const result = await go(Infinity);
   assert.equal(result.lap, 3);
   await p.waitForSelector(".ac-results.is-active");
@@ -236,7 +280,17 @@ try {
   if (previous) {
     await p.reload();
     await p.waitForFunction(() => window.frozen);
-    assert.equal((await state()).trail.equipped, previous);
+    const reloaded = await state();
+    assert.equal(reloaded.trail.equipped, previous);
+    if (previous === "press") {
+      const air = reloaded.surfaces.flight;
+      const wing = await go(air.start + 0.38 * (air.end - air.start));
+      assert.equal(wing.flight.wing, 1);
+      await snap("panel-riot-wings");
+      const wet = await go(reloaded.surfaces.water.start + 94);
+      assert.equal(wet.flight.prop, 1);
+      await snap("panel-riot-hydro");
+    }
   }
   assert.deepEqual(report.errors, []);
 } finally {

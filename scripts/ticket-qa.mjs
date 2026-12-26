@@ -1,7 +1,7 @@
 import { chromium } from "playwright";
 import { mkdir, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
-const dir = "test-results/pass05-pit/";
+const dir = process.env.TICKETS_OUT ?? "test-results/pass07-pit/";
 const base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:5174/";
 const b = await chromium.launch({ args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"] });
 await mkdir(dir, { recursive: true });
@@ -30,17 +30,22 @@ try {
     const tracks = await p
       .locator(".g-routes [data-track]")
       .evaluateAll((nodes) => nodes.map((b) => b.dataset.track));
-    assert.ok(tracks.includes("onsen"));
+    assert.ok(tracks.length >= 6, "Missing a circuit");
+    const destination = tracks.at(-1);
+    const last = p.locator(".g-routes [data-track]").last();
+    const course = await last.locator("strong").textContent();
     // Verify the packaged artwork too. A successful GET with an octet-stream
     // MIME type can leave an SVG-backed ticket blank in the offline game.
     await p.locator(".g-routes [data-track]").evaluateAll((cards) =>
-      Promise.all(cards.map(async (card) => {
-        const art = card.style.getPropertyValue("--photo").trim();
-        const image = new Image();
-        image.src = art.slice(4, -1).replace(/^["']|["']$/g, "");
-        await image.decode();
-        if (!image.naturalWidth) throw Error("Missing ticket " + card.dataset.track);
-      })),
+      Promise.all(
+        cards.map(async (card) => {
+          const art = card.style.getPropertyValue("--photo").trim();
+          const image = new Image();
+          image.src = art.slice(4, -1).replace(/^["']|["']$/g, "");
+          await image.decode();
+          if (!image.naturalWidth) throw Error("Missing ticket " + card.dataset.track);
+        }),
+      ),
     );
     if (mobile) {
       const next = p.locator("[data-step='1']"),
@@ -79,23 +84,38 @@ try {
       await p.keyboard.press("Home");
       assert.equal(await p.locator(".g-routes [aria-pressed=true]").getAttribute("data-track"), tracks[0]);
     }
+    const stamps = new Set();
     for (const key of tracks) {
       const btn = p.locator(".g-routes [data-track=" + key + "]");
       await btn[action]();
       assert.equal(await btn.getAttribute("aria-pressed"), "true");
+      const livery = await p.locator(".g-ink strong").textContent();
+      assert.ok(livery && !stamps.has(livery), "No distinct livery for " + key);
+      stamps.add(livery);
     }
-    await p.locator(".g-routes [data-track=onsen]")[action]();
+    await last[action]();
     const trial = p.locator(".hangar [data-trial]");
     const stamp = p.locator(".g-ink");
-    assert.equal(await stamp.locator("strong").textContent(), "Koi Flash");
+    assert.equal(await last.getAttribute("aria-pressed"), "true");
     await trial[action]();
     assert.equal(await stamp.isVisible(), false);
-    assert.match(
-      await p.locator(".g-tracks [data-launch]").getAttribute("aria-label"),
-      /Run solo · Koi Kiln Springs/,
+    const ribbon = p.locator(".g-thread");
+    assert.equal(await ribbon.getAttribute("data-track-id"), destination);
+    assert.equal(await ribbon.isVisible(), true);
+    await p.waitForTimeout(140);
+    await p.screenshot({
+      path: dir + (mobile ? "trial-mobile" : "trial-desktop") + ".jpg",
+      quality: 95,
+      scale: "css",
+    });
+    assert.ok(
+      (await p.locator(".g-tracks [data-launch]").getAttribute("aria-label")).includes(
+        "Run solo · " + course,
+      ),
     );
     await trial[action]();
     assert.equal(await stamp.isVisible(), true);
+    assert.equal(await ribbon.isVisible(), false);
     for (const [width, height] of mobile
       ? [
           [800, 360],
@@ -113,14 +133,14 @@ try {
         ]) {
       await p.setViewportSize({ width, height });
       await p.waitForTimeout(260);
-      const checks = await p.evaluate(() => {
+      const checks = await p.evaluate((id) => {
         const row = document.querySelector(".g-routes"),
           r = row.getBoundingClientRect();
         const issues = [];
         const pager = document.querySelector(".g-tracks.paged");
         const reward = document.querySelector(".g-ink");
         const active = document.querySelector(".g-routes [aria-pressed=true]");
-        if (active.dataset.track !== "onsen") issues.push("selection lost after rotation");
+        if (active.dataset.track !== id) issues.push("selection lost after rotation");
         if (
           reward.offsetWidth &&
           reward.getBoundingClientRect().bottom >
@@ -152,8 +172,8 @@ try {
           carousel: !!pager,
           h: row.scrollHeight - row.clientHeight,
         };
-      });
-      results.push({ width, height, ...checks });
+      }, destination);
+      results.push({ width, height, track: destination, ...checks });
       console.log(width, height, checks);
       await p.screenshot({ path: dir + "ticket-" + width + ".jpg", quality: 95, scale: "css" });
     }
@@ -161,7 +181,7 @@ try {
       await p.setViewportSize({ width: 844, height: 390 });
       await p.waitForTimeout(260);
       await p.locator("[data-launch]").tap();
-      await p.waitForURL(/[?&]track=onsen(?:&|$)/);
+      await p.waitForURL((u) => u.searchParams.get("track") === destination);
       await p.waitForSelector("body[data-phase=race]");
       await p.waitForFunction(() => window.antcartsDebug().distance > 7);
       await p.screenshot({ path: dir + "ticket-race.jpg", quality: 95, scale: "css" });

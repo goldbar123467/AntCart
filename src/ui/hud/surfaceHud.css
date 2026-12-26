@@ -112,3 +112,12 @@ body[data-surface="glider"] .flight-dial small {
   font-size: max(10px, 0.53em);
   letter-spacing: 0.07em;
 }
+body[data-surface="ink"] .flight-dial {
+  --hue: var(--plate);
+}
+body[data-surface="ink"] .flight-dial small {
+  font-size: max(10px, 0.54em);
+}
+body[data-surface="ink"] .flight-dial i {
+  height: 0.17em;
+}

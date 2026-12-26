@@ -87,6 +87,39 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     });
     footer.appendChild(button);
   }
+  // The shelf can outgrow a short landscape screen. Advance to the first
+  // cropped row with one tap, while leaving native scrolling unrestricted.
+  const more = makeEl<HTMLButtonElement>("button", "store-pager");
+  more.type = "button";
+  more.hidden = true;
+  more.innerHTML =
+    '<span></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 3L12 11 23 3V9L12 17 1 9ZM1 11L12 19 23 11V16L12 24 1 16Z" fill="currentColor"/></svg>';
+  function updatePager() {
+    const limit = gridWrap.scrollHeight - gridWrap.clientHeight;
+    more.hidden = !(limit >= 2);
+    if (more.hidden) return;
+    const end = gridWrap.scrollTop >= limit - 2;
+    if (more.dataset.end === String(end)) return;
+    more.dataset.end = String(end);
+    more.setAttribute("aria-label", end ? "Back to top" : "More items");
+    more.firstElementChild!.textContent = end ? "Top" : "More";
+  }
+  more.addEventListener("click", () => {
+    const view = gridWrap.getBoundingClientRect();
+    let step = view.height * 0.85;
+    for (const row of gridWrap.querySelectorAll(".trail-tag,.ink-ticket,.ac-store-card")) {
+      const b = row.getBoundingClientRect();
+      if (b.bottom > view.bottom + 1 && b.top > view.top + 4) {
+        step = Math.min(view.height, b.top - view.top - 2);
+        break;
+      }
+    }
+    gridWrap.scrollTop = more.dataset.end === "true" ? 0 : gridWrap.scrollTop + step;
+    updatePager();
+  });
+  gridWrap.addEventListener("scroll", updatePager);
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(updatePager).observe(gridWrap);
+  footer.appendChild(more);
   const backButton = makeEl<HTMLButtonElement>("button", "ac-btn ac-btn--secondary", "Back");
   backButton.type = "button";
   backButton.dataset.action = "back";
@@ -239,11 +272,13 @@ export function createStoreScreen(options: StoreScreenOptions): StoreScreen {
     count.textContent = loadTrails().owned.length + " / " + trails.length;
     if (shelf === "trails") {
       gridWrap.appendChild(trailRack());
+      updatePager();
       return;
     }
     gridWrap.appendChild(paintRack(inv, refresh));
     gridWrap.appendChild(renderSection("Paint & salvage", getCosmetics(), inv, coins));
     gridWrap.appendChild(renderSection("One-shot contraband", getPowerups(), inv, coins));
+    updatePager();
   }
 
   const screen = overlay as StoreScreen;

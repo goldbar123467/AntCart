@@ -33,6 +33,12 @@ export const trails = [
     goal: "Hit all three gold gates in one dive",
     inks: ["#fa3e1d", "#ffbe27", "#f9fbff"],
   },
+  {
+    track: "press",
+    name: "Panel Riot",
+    goal: "Ink all three strips on one lap",
+    inks: ["#ff2494", "#12f7fa", "#ffe12b"],
+  },
 ] as const;
 
 interface TrailLocker {

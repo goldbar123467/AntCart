@@ -79,6 +79,24 @@ function paint(channel: string) {
     }
   }
   if (trackId === "onsen" && channel === "Tiles") bathTiles(c);
+  if (trackId === "press" && channel === "Tiles") {
+    // A calibration chart submerged in the turquoise roller bath.
+    c.fillStyle = "#283965";
+    c.fillRect(0, 0, 1024, 2048);
+    for (let j = 0; j < 16; j++) {
+      for (let i = 0; i < 8; i++) {
+        const edge = Math.min(i, 7 - i);
+        const bright = ["#07dfff", "#fe4883", "#ffff4c", "#271f49"][j % 4];
+        c.fillStyle = !edge ? bright : edge === 1 ? "#3c8c93" : (i + j) % 2 ? "#38788c" : "#285c7b";
+        c.fillRect(128 * i + 2, 128 * j + 2, 124, 124);
+        if (edge === 1 && j % 2 === 0) {
+          c.fillStyle = "#d4ffff";
+          c.fillRect(i * 128 + 28, j * 128 + 60, 72, 8);
+          c.fillRect(i * 128 + 60, j * 128 + 28, 8, 72);
+        }
+      }
+    }
+  }
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 4;
@@ -205,15 +223,17 @@ export function sail() {
   c.font = 'italic 900 181px "Barlow Condensed", sans-serif';
   c.textAlign = "center";
   c.fillText(
-    trackId === "onsen"
-      ? "KITE RISE"
-      : trackId === "yuzu"
-        ? "JUICE LIFT"
-        : trackId === "metro"
-          ? "VENT LAUNCH"
-          : trackId === "roof"
-            ? "SKY GLIDE"
-            : "WING OUT",
+    trackId === "press"
+      ? "PAGE FLIP"
+      : trackId === "onsen"
+        ? "KITE RISE"
+        : trackId === "yuzu"
+          ? "JUICE LIFT"
+          : trackId === "metro"
+            ? "VENT LAUNCH"
+            : trackId === "roof"
+              ? "SKY GLIDE"
+              : "WING OUT",
     768,
     190,
     676,

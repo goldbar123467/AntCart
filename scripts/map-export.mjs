@@ -48,6 +48,7 @@ const pose = (t, lane = 0) => {
 };
 const data = {
   name: {
+    press: "Misprint Mile",
     onsen: "Koi Kiln Springs",
     yuzu: "Yuzu Breakwater",
     tokyo: "Midnight Underpass",

@@ -1,4 +1,5 @@
 import { yuzuHarbor } from "./yuzuHarbor";
+import { printWorks } from "./misprintWorld";
 import { noodleMarket } from "./alleyNoodles";
 import { skyPoster } from "./alleyMoths";
 import { kilnValley } from "./onsenValley";
@@ -164,6 +165,7 @@ export async function createWorld(
 ) {
   if (trackId === "yuzu") return yuzuHarbor(scene, points, width);
   if (trackId === "onsen") return kilnValley(scene, points, width);
+  if (trackId === "press") return printWorks(scene, points, width);
   const [asset, landmark] = await Promise.all([
     trackId === "roof"
       ? new T.Group()

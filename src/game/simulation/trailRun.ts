@@ -26,6 +26,10 @@ export class TrailRun {
     if (this.track === "yuzu" && trick) this.ready = true;
   }
 
+  overprint(mask: number) {
+    if (this.track === "press" && mask === 7) this.ready = true;
+  }
+
   goldGate(hitsThisDive: number) {
     if (this.track === "onsen" && hitsThisDive === 3) this.ready = true;
   }

@@ -200,3 +200,28 @@
     margin-bottom: 4px;
   }
 }
+/* Keep the full 48px purchase action visible beneath the item description
+   on a 320px-tall screen. The painted sample sits beside the description. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .ac-store .ac-store-card {
+    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-rows: 1fr auto;
+    align-items: center;
+    gap: 5px 9px;
+    padding: 7px 10px;
+  }
+  .ac-store .ac-store-card__action {
+    grid-column: 1/-1;
+    margin-top: 0;
+  }
+  .ac-store .ac-store-card__desc {
+    line-height: 1.17;
+    font-size: 13px;
+  }
+  .ac-store .ac-store-card__icon {
+    height: 40px;
+  }
+  .ac-store .ac-store-card__btn {
+    font-size: 17px;
+  }
+}

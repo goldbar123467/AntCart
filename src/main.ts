@@ -1,3 +1,4 @@
+import { PrintRun } from "./game/simulation/printRun";
 import { TrailRun } from "./game/simulation/trailRun";
 import { loadTrails, settleTrail, trails } from "./game/economy/trails";
 import { KoiCurrent } from "./game/simulation/koiCurrent";
@@ -323,7 +324,7 @@ const coinStates: CoinState[] = timeAttack ? [] : createCoinStates(createCoinPla
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
-const daylight = trackId === "yuzu";
+const daylight = trackId === "yuzu" || trackId === "press";
 const sunset = trackId === "onsen";
 scene.add(new THREE.HemisphereLight(daylight ? 0xbfefff : sunset ? 0xffdec0 : 0xb7ccff, sunset ? 0x895691 : 0x612a89, daylight || sunset ? 0.78 : 0.55));
 const sunLight = new THREE.DirectionalLight(daylight ? 0xfff0ca : sunset ? 0xffb66b : 0xffdeae, 2.25);
@@ -382,7 +383,8 @@ const [tickWorld, road, plan] = await Promise.all([
   ),
 ]);
 const koi = trackId === "onsen" ? new KoiCurrent(plan.water) : undefined;
-const tickRoad = await installRoad(scene, road.scene, koi);
+const press = trackId === "press" ? new PrintRun() : undefined;
+const tickRoad = await installRoad(scene, road.scene, koi, press);
 installSectors(scene);
 const lensEffects = installImmersion(scene, plan, reduced);
 const kit = await kitReady;
@@ -552,7 +554,7 @@ const raceUI = installControls({
     if (!drive.isRunning()) void startEngineAudio();
   },
 });
-const paintDial = surfaceHud(plan, koi, trail);
+const paintDial = surfaceHud(plan, koi, trail, press);
 const circuit = circuits.find((c) => c.id === trackId)!;
 const garage = createGarage(
   kit,
@@ -915,6 +917,7 @@ function stepRace(dt: number) {
   syncKartFromPhysics(dt);
   handleBoostPads();
   if (koi) catchGoldFins(koi);
+  if (press) inkSheet(press);
   updateBoostPads(dt);
   if (!timeAttack) {
     handleMysteryBoxes(dt);
@@ -1083,6 +1086,7 @@ function updatePowerups(dt: number) {
   entries,
   finalKick,
   koi,
+  press,
   trail: { ready: trailRun.ready, boosts: trailRun.boosts, equipped: locker.equipped },
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
@@ -1613,6 +1617,32 @@ function syncKartFromPhysics(deltaSeconds: number): void {
 
   if (!air && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
     raceState.speed = THREE.MathUtils.lerp(raceState.speed, targetSpeed, 1 - Math.exp(-7 * deltaSeconds));
+  }
+}
+
+function inkSheet(run: PrintRun) {
+  const stamp = run.tick(
+    raceState.lap,
+    player.distance - raceState.lap * lapLengthMeters,
+    traversal.lane,
+    raceState.speed > 0 && pilot.spin <= 0 && traversal.mode === "road",
+  );
+  if (!stamp) return;
+  const tint = stamp === 1 ? 0x05e3ff : stamp === 2 ? 0xff237d : 0xffda18;
+  fx.burst(kart.position, tint, 18);
+  score += 125;
+  raceUI.pulse(stamp === 4 ? 17 : 9);
+  if (run.mask === 7) {
+    trailRun.overprint(run.mask);
+    score += 625;
+    boostTimer = Math.max(boostTimer, run.lap === 2 ? 3.5 : 2.45);
+    raceState.speed = vehicleConfig.boostSpeed;
+    if (run.lap === 2) finalKick = true;
+    panels.punch("PRINT!!", kart.position, 0xffda18);
+    sfxAudio.play("turbo");
+  } else {
+    sfxAudio.play("updraft");
+    boostTimer = Math.max(boostTimer, 0.42);
   }
 }
 
@@ -2311,6 +2341,7 @@ function resetRaceForNextRace(): void {
   trainSound = trainHits = boxesTaken = 0;
   finalKick = false;
   koi?.reset();
+  press?.reset();
   trailRun.reset();
   locker = loadTrails();
   selectedPowerupId = pickDefaultSelectedPowerup();

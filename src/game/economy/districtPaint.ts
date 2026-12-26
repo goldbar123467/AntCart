@@ -9,6 +9,7 @@ export const districtPaint = [
   { track: "metro", id: "trophy-transfer", name: "Last Transfer", inks: ["#00f4d2", "#ff680b", "#c4efff"] },
   { track: "yuzu", id: "trophy-soda", name: "Six Ton Fizz", inks: ["#ff9120", "#276aff", "#fffde7"] },
   { track: "onsen", id: "trophy-koi", name: "Koi Flash", inks: ["#ff4929", "#2739b7", "#fff2cc"] },
+  { track: "press", id: "trophy-proof", name: "Proof Zero", inks: ["#08d9fb", "#ff2368", "#ffdf1b"] },
 ] as const;
 
 export function awardFinishPaint(track: string) {

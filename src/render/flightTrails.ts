@@ -21,7 +21,7 @@ const gold = new T.Color(0xffde29);
 const pearl = new T.Color(0xfff2b2);
 const red = new T.Color(0xff382d);
 const teal = new T.Color(0x0586a3);
-const styles = { tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel, onsen: carp };
+const styles = { tokyo: skeleton, roof: beat, metro: tickets, yuzu: peel, onsen: carp, press: panels };
 type Style = (brush: TrailArt) => void;
 export function flightDesign(id: string | null): Style | undefined {
   if (id && Object.hasOwn(styles, id)) return styles[id as keyof typeof styles];
@@ -260,4 +260,37 @@ function carp(b: TrailArt) {
   b.arc(pearl, 0.48, 0, 0.144);
   b.arc(ink, 0.46, 0, 0.09);
   b.arc(white, 0.425, -0.047, 0.041, 0, 0, tau, 6);
+}
+
+// Panel Riot. The frames cascade off a three-pass ribbon, inked with
+// alternating impact stars and the slanted eyes of the press foreman.
+function panels(b: TrailArt) {
+  if (b.water) b.bubbles(pink);
+  for (let i = 0; i < 3; i++) {
+    const dye = i === 0 ? cyan : i === 1 ? pink : gold;
+    const u = 0.13 + i * 0.78;
+    const v = 0.075 * Math.sin(b.phase * 12 - 2 * i);
+    b.block(dye, 0, i * 0.106 - 0.16, u + 0.32, 0.088);
+    b.quad(ink,u-0.085,v-0.27,u+0.66,v-0.39,u+0.59,v+0.34,u-0.05,v+0.39);
+    b.quad(dye,u-0.02,v-0.22,u+0.59,v-0.316,u+0.53,v+0.29,u,v+0.32);
+    b.block(ink,u+0.028,v+0.19,0.21,0.046);
+    b.block(white,u+0.055,v+0.25,0.16,0.028);
+    if (i===1) {
+      for (let j=0; j<2; j++) {
+        const x=u+0.07+j*0.24, flip=j===0?1:-1;
+        b.quad(ink,x,v-0.13*flip,x+0.22,v+0.03*flip,x+0.17,v+0.12,x+0.03,v+0.092);
+        b.block(white,x+0.078,v+0.012,0.047,0.047);
+      }
+    } else {
+      for(let j=0; j<2; j++){
+        const rad = j===0 ? 0.293 : 0.21;
+        const x = u+0.292, y=v-0.016;
+        for (let k=0; k<6; k++) {
+          const a = k*tau/6 + Math.sin(6*b.phase)*0.37;
+          b.quad(j===0?ink:white,x,y,x+Math.cos(a-0.54)*rad*0.44,y+Math.sin(a-0.54)*rad*0.44,
+            x+Math.cos(a)*rad,y+Math.sin(a)*rad,x+Math.cos(a+0.54)*rad*0.44,y+Math.sin(a+0.54)*rad*0.44);
+        }
+      }
+    }
+  }
 }

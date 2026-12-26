@@ -163,3 +163,34 @@ Ten seconds of real-time gameplay from the start of each race on Windows Chromiu
 Both mobile profiles still missed individual frames. No physical phone, thermal or iOS Safari result is claimed.
 
 References include [MDN browser storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage), [storage write failures](https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem), [Three.js BufferGeometry](https://threejs.org/docs/pages/BufferGeometry.html), [TubeGeometry](https://threejs.org/docs/pages/TubeGeometry.html), [ShapeGeometry](https://threejs.org/docs/pages/ShapeGeometry.html) and [WAI toggle buttons](https://www.w3.org/WAI/ARIA/apg/patterns/button/).
+
+## Pass 7, December 25 at 7:51 p.m. EST
+
+### Misprint Mile
+
+The sixth circuit is an ant-run bootleg comic press. Pick it from the last ticket. In the first 260 m, hold the floating joystick to put at least 9 m of each 42 m color strip under your wheels. Aim left, right, left on lap one. Reverse the sequence on lap two. Lap three starts in the middle and goes right then left. The print on the gantry changes to show exactly which colors landed. Spin, reverse and repeated passes over the same patch earn no extra coverage. All three plates award 1,000 points in total and a 2.45 s boost, extended to 3.5 s on lap three.
+
+* Finish a Grand Prix here to earn Proof Zero paint. Get all three colors in one lap and finish the race or time trial to claim Panel Riot. Fit it in the Pit Shop for animated panels trailing the wing and the hydro prop. The new shop controls keep the sixth row within reach on a small phone. Both rewards were earned in one touch-emulated GP, fitted and checked after reload.
+* The 1,502 m course is 24 m wide. Steer left around 260 m to take the 14 m tall paper fold and save 64 m. Fly through the registration spools from 792 m and drop into the roller wash at 1,079 m. Five original covers mark the turns. Ant crews operate the print heads and sort the sheets. They moved closer to the road after the first driving review. The first fold ascent also pushed the kart too far down the screen, so its climb now starts more gradually.
+* Blender MCP was disconnected. The road export used isolated background Blender 5.3.1. The editable press.blend is included under NightShift/Pass07/road. Meshopt cut the GLB from 2,790,776 to 556,532 bytes. All 4,754 collision probes hit within 7.85 cm of the simulated deck. No opaque scenery hit the 20,672 clearance rays in the sampled animation pose. See road/REPORT.md and world/results.md for assumptions, screenshots and methods.
+
+### Checks
+
+* The full check passed 355 tests in 62 files, TypeScript and Vite. Desktop and mobile visual QA passed. The extracted ZIP completed a lap on each course with peak draws of 64, 53, 48, 49, 51 and 45 in ticket order, and passed ten ticket layouts. The mobile joystick route through the new circuit peaked at 37 draws. In 716 samples the lowest camera clearance was 2.29 m. Flight, clean landing, dive and exit all registered. No browser errors surfaced.
+* A blank profile earned, fitted and reloaded all six mastery trails via touch events. The last trial printed all nine color strips across three laps. The final reload showed Panel Riot in both air and water. The scripted runs step the simulation and cannot establish frame time. See NightShift/Pass07/trails, surface, release and pit.
+
+### Frame pacing
+
+Real-time 12 s race samples on Windows, RTX 5070, with Panel Riot fitted. Both runs used Playwright Chromium 148. Mobile profiles emulate CPU slowdown and viewport. The JS heap is measured after collection and excludes GPU memory.
+
+| Profile | Mean FPS first / repeat | Worst ms first / repeat | Peak draws | JS heap MiB first / repeat |
+| --- | ---: | ---: | ---: | ---: |
+| Desktop | 36.16 / 53.97 | 1200 / 700 | 41 | 27.27 / 27.23 |
+| iPhone viewport, 2× CPU slowdown | 40.83 / 45.75 | 883 / 850 | 32 | 27.13 / 27.15 |
+| Android viewport, 4× CPU slowdown | 46.24 / 44.85 | 633 / 1417 | 32 | 27.11 / 27.15 |
+
+The 95th percentile was 16.8 ms across all six samples, hiding some severe stalls. A separate 17 s desktop diagnostic ran the game alongside a second browser showing a static page. Both static controls sustained 60 FPS. Misprint Mile averaged 43.70 FPS with a 1,117 ms gap and no browser long tasks above 100 ms. Tokyo also stalled, averaging 53.60 FPS with a 683 ms gap. Neither experiment isolated a cause. These builds miss the sustained 60 FPS goal. No physical phone or Safari measurement was made.
+
+A further run with Chrome 159 averaged 52.95, 56.34 and 53.79 FPS in the same profile order. Its worst intervals were 423, 69 and 526 ms. NightShift/Pass07/performance includes raw runs, control scripts and captures. Files named press07 precede the final sky fix. The table uses press-final07, press-repeat07 and press-mobile-repeat07.
+
+Implementation references include [Three.js CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html), [BufferGeometry](https://threejs.org/docs/pages/BufferGeometry.html), [BufferAttribute](https://threejs.org/docs/pages/BufferAttribute.html), [MDN dashed strokes](https://developer.mozilla.org/en-US/docs/Web/API/CanvasRenderingContext2D/setLineDash) and [Meshopt](https://gltf-transform.dev/modules/functions/functions/meshopt).

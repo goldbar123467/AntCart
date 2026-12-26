@@ -57,6 +57,7 @@ In water the propeller takes over. Start a drift earlier, use a longer hop to cl
 - **Metro Driftway** runs 1,374 m on a 28 m road. The canal walls bank up around the outside. Dive through the flooded platforms, then launch through the broken vent over a passing train. Avoid the express in the center tunnel or take the left branch. On the last lap the train takes the right lane.
 - **Yuzu Breakwater** runs 1,448 m on a 26 m road through the soda docks in daylight. Fly through the citrus rings, take the high landing on the right or cut left through the can tabs after landing. Drift past the impellers in the carbonation tank. On lap three, line up with the orange chevrons just past the start line for a 2.8 second burst.
 - **Koi Kiln Springs** runs 1,413 m on a 25 m road through sunset bathhouses. Dive at 135 m. Steer through any two gold fins for **Koi Rush**, then catch the third to extend it. The line mirrors on lap two and zigzags on lap three. After resurfacing, take the bamboo flume on the left at 523 m to save 65 m. Glide through the carp windsocks on the climb back.
+- **Misprint Mile** runs 1,502 m on a 24 m road through an underground manga printworks. Drive along 9 m of each cyan, magenta and yellow strip to print the cover on the overhead sign. The first lap goes left, right, left. Lap two mirrors it. The last lap goes center, right, left and extends the **Full Bleed** boost from 2.45 to 3.5 seconds. Steer left at the Fold sign for a shortcut over the presses. Glide through the spools at 792 m and dive into the roller wash at 1,079 m. Complete the Grand Prix for **Proof Zero** paint.
 
 Swipe the circuit tickets or use the arrows beside them. Finish a three-lap race on each circuit to unlock its paint in **Pit Shop → Circuit Inks**. Yuzu awards **Six Ton Fizz** and Koi Kiln awards **Koi Flash**. The paints follow your kart choice and persist in this browser. Time trials record tapes separately.
 
@@ -71,6 +72,7 @@ Meet a goal in Grand Prix or Time Trial and finish the three laps in the same ru
 | Metro Driftway | Release a charged drift underwater. | **Rail Punch** spits out punched tickets. |
 | Yuzu Breakwater | Tap Trick early in a glide and land level. | **Peel Out** curls citrus peel around spinning wedges. |
 | Koi Kiln Springs | Catch all three gold fins in a single dive. | **Koi Thread** unfurls a pair of carp windsocks. |
+| Misprint Mile | Ink all three strips in one lap. | **Panel Riot** trails comic panels with flashing stars. |
 
 Keep using the same browser profile and local address for saved gear. When you run the ZIP again, close any earlier launcher first so the port stays the same.
 

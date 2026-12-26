@@ -20,7 +20,8 @@ def build(root: Path, out: Path, key: str):
     roof, metro = key == "roof", key == "metro"
     harbor = key == "yuzu"
     bath = key == "onsen"
-    open_tank = roof or harbor or bath
+    press = key == "press"
+    open_tank = roof or harbor or bath or press
     launch = data["sections"]["flight"]
     pool = data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
@@ -114,7 +115,7 @@ def build(root: Path, out: Path, key: str):
             )
             # Break the twist across the width of banked turns into four
             # smaller triangles per side to follow the physical lane plane.
-            sections = 1 if service else 12 if metro else 4 if harbor or bath else 1
+            sections = 1 if service else 12 if metro else 4 if harbor or bath or press else 1
             for k in range(sections):
                 x0 = half * (2 * k / sections - 1)
                 x1 = half * (2 * (k + 1) / sections - 1)
@@ -245,7 +246,7 @@ def build(root: Path, out: Path, key: str):
                     if i % 2 == 0:
                         beam("Edge", at(-half, 0.008), at(half, 0.008), 0.073)
                 if (
-                    (roof or harbor or bath)
+                    open_tank
                     and not gap
                     and launch["end"] < i <= landing["end"]
                     and i % 4 == 0
@@ -288,6 +289,8 @@ def build(root: Path, out: Path, key: str):
                     clear = 0.10 < t < 0.83
                 if bath and service:
                     clear = 0.08 < t < 0.92 if s < 0 else 0.20 < t < 0.80
+                if press and service:
+                    clear = 0.06 < t < 0.92 if s < 0 else 0.17 < t < 0.80
                 clear = clear and not gap
                 edge = half * s
                 line("Concrete", ("slab", s), at(edge, -1.04), at(edge, 0.05), not gap)
@@ -310,6 +313,36 @@ def build(root: Path, out: Path, key: str):
                     (0.98, -0.73),
                     (0, -0.73),
                 ]
+                if press and service:
+                    # Accordion pleats alternate between a mountain fold and
+                    # a valley fold. Keep the crease outside the ride surface.
+                    fold = abs(i % 8 - 4) / 4
+                    dye = "PressBlue" if s < 0 else "PressPink"
+                    leaf = [
+                        (0, 0.07, "Girders"),
+                        (0.12, 0.21, dye),
+                        (0.47, 0.74, "Girders"),
+                        (0.55, 0.84, "Stock"),
+                        (1.43 + fold, 0.93 + fold * 1.55, "Girders"),
+                        (1.57 + fold, 1.06 + fold * 1.55, dye),
+                        (1.64 + fold, 1.0 + fold * 1.55, "Stock"),
+                        (1.12, 0.18, "Girders"),
+                        (0.95, -0.79, "Stock"),
+                        (0, -0.77, ""),
+                    ]
+                    for j, (a, b) in enumerate(itertools.pairwise(leaf)):
+                        channel = "Gold" if j == 3 and i % 8 < 4 else a[2]
+                        line(channel, (s, j), at(edge + s * a[0], a[1]),
+                             at(edge + s * b[0], b[1]), clear)
+                    line("Collision", ("wall", s), at(edge, 0), at(edge, 1.2), clear)
+                    continue
+                if press and not service:
+                    # Pin-feed edges break off in torn strips at the launch.
+                    tab = 1.2 + (i * 7 % 5) * 0.35
+                    line("Stock", ("tear", s), at(edge, -0.32),
+                         at(edge + s * tab, -0.52), ramp)
+                    line("Girders", ("torn", s), at(edge + s * tab, -0.52),
+                         at(edge + s * tab, -0.65), ramp)
                 if bath and service:
                     # Curled edges of a split stalk. A dark cut line, soft
                     # yellow inner rind and green lacquer trace each rail.
@@ -492,6 +525,60 @@ def build(root: Path, out: Path, key: str):
                 right * math.cos(angle) + Vector((0, math.sin(angle), 0))
             )
 
+        if press:
+            # Hollow CMYK web spools. The two flanges and a set of offset
+            # registration crosses clear the 4.6 m physical scoring volume.
+            toward = right.cross(Vector((0, 1, 0)))
+            dye = "PressPink" if marker["id"].endswith("_0") else "PressBlue"
+
+            def reel(angle, r, z, hoop=hoop, toward=toward):
+                return hoop(angle, r) + z * toward
+
+            flange = [
+                (4.66, -1.49, "Girders"),
+                (4.66, 0.38, "LitWhite"),
+                (4.84, 0.58, "Girders"),
+                (4.99, 0.58, dye),
+                (5.81, 0.58, "Girders"),
+                (5.94, 0.58, "Stock"),
+                (6.59, 0.58, "Girders"),
+                (6.75, 0.43, "Girders"),
+                (6.75, 0.16, "Stock"),
+                (5.96, 0.16, dye),
+                (5.96, -1.14, "Girders"),
+                (6.73, -1.14, dye),
+                (6.73, -1.49, "Girders"),
+                (4.66, -1.49, ""),
+            ]
+            for j in range(48):
+                a, b = j * math.tau / 48, (j + 1) * math.tau / 48
+                for k, ((r0, z0, name), (r1, z1, _)) in enumerate(itertools.pairwise(flange)):
+                    if k == 5 and j % 4 == 1:
+                        name = "Girders"
+                    if k == 3 and j % 12 < 2:
+                        name = "Gold"
+                    strip(name, reel(a, r0, z0), reel(a, r1, z1),
+                          reel(b, r1, z1), reel(b, r0, z0))
+            # Radial registration targets double as four oversize reel teeth.
+            for i in range(4):
+                a = (i + 0.16) * math.pi / 2
+                radial = hoop(a, 1) - center
+                tangent = hoop(a + math.pi / 2, 1) - center
+                target = reel(a, 6.8, 0.64)
+
+                def notch(x, y, z, t=target, u=tangent, v=radial, w=toward):
+                    return t + u * x + v * y + w * z
+
+                for name, w, h, z in [
+                    ("Girders", 0.99, 1.02, 0),
+                    (dye, 0.85, 0.88, 0.03),
+                    ("LitWhite", 0.73, 0.73, 0.06),
+                    ("Girders", 0.16, 0.62, 0.09),
+                    ("Girders", 0.62, 0.16, 0.12),
+                ]:
+                    strip(name, notch(-w, -h, z), notch(w, -h, z),
+                          notch(w, h, z), notch(-w, h, z))
+            continue
         if bath:
             # Two carp kites in complementary dyes. Their hollow mouths
             # preserve the trigger radius. The folded gills stay outside it.
@@ -604,6 +691,9 @@ def build(root: Path, out: Path, key: str):
             if j % 10 == 0:
                 beam("Gold", hoop(a, 5.23), hoop(a, 6.37), 0.19, 6)
     colors = {
+        "PressPink": "ff0980",
+        "PressBlue": "009ee8",
+        "Stock": "fff1b9",
         "KoiRed": "ff4b32",
         "KoiBlue": "067792",
         "Bamboo": "98b93e",
@@ -674,7 +764,7 @@ def build(root: Path, out: Path, key: str):
                 obj["type"] = kind
                 obj["bounds"] = tr["size"]
         bpy.context.view_layer.update()
-        if key in ["tokyo", "metro", "roof", "yuzu", "onsen"]:
+        if key in ["tokyo", "metro", "roof", "yuzu", "onsen", "press"]:
             bpy.ops.wm.save_as_mainfile(
                 filepath=str(out / f"{key}.blend"), copy=True, compress=True
             )

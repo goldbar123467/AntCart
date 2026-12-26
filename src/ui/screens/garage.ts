@@ -3,6 +3,8 @@ import * as THREE from "three";
 import { drivers, chassis, circuits, tune, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
 import { districtPaint } from "../../game/economy/districtPaint";
+import { loadTrails, trails } from "../../game/economy/trails";
+import { trailPrint } from "./trailInk";
 import { loadInventory } from "../../game/economy/inventory";
 import { disposeRacer, createRacer, animateRacer, equipRacer } from "../../render/karts";
 import { getSpeedGaugeState } from "../../game/speedGauge";
@@ -10,7 +12,12 @@ import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
 import onsenArt from "./onsenTicket.svg?no-inline";
-const art: Partial<Record<(typeof circuits)[number]["id"], string>> = { yuzu: yuzuArt, onsen: onsenArt };
+import pressArt from "./pressTicket.svg?no-inline";
+const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
+  yuzu: yuzuArt,
+  onsen: onsenArt,
+  press: pressArt,
+};
 
 export type Setup = Build & { track: string; mode: string; ghost?: boolean };
 
@@ -89,7 +96,8 @@ export function createGarage(
    <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver<small></small></button><button data-pagepick="kart" aria-pressed="false">02 / Chassis<small></small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
    <h2>02 &nbsp; / &nbsp; Chassis</h2>${options("kart", chassis)}
-   <div class="g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
+   <div class="g-reward g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
+   <div class="g-reward g-thread" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
  </div>
  <div class="g-spin" aria-label="Drag to rotate the preview"></div>
  <div class="g-talk" hidden></div>
@@ -107,7 +115,7 @@ export function createGarage(
        (
          c,
          i,
-       ) => `<button data-track="${c.id}" style="--photo:url(${art[c.id] ?? `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
+       ) => `<button data-track="${c.id}" data-art="${art[c.id] ? "ink" : "photo"}" style="--photo:url(${art[c.id] ?? `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
    <small>${String(i + 1).padStart(2, "0")} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
      )
      .join("")}
@@ -122,6 +130,7 @@ export function createGarage(
   const route = el.querySelector(".g-hint")!;
   const statsBox = el.querySelector(".g-stats")!;
   const ink = el.querySelector<HTMLElement>(".g-ink")!;
+  const thread = el.querySelector<HTMLElement>(".g-thread")!;
   const trackBar = el.querySelector<HTMLElement>(".g-tracks")!;
   const launchButton = el.querySelector<HTMLElement>("[data-launch]")!;
   const receipt = launchButton.querySelector("small")!;
@@ -153,6 +162,9 @@ export function createGarage(
   // Native horizontal swipes keep their momentum. If the active ticket slides
   // away, select the nearest remaining ticket so Race always matches the view.
   strip.addEventListener("scroll", () => {
+    // Rotation can queue a snap event before the new ticket widths have
+    // been measured. Preserve the race choice until fitTickets runs.
+    if (viewportWidth !== innerWidth || viewportHeight !== innerHeight) return;
     if (visible >= cards.length || !strip.clientWidth) return;
     const max = strip.scrollWidth - strip.clientWidth;
     if (max <= 0) return;
@@ -215,9 +227,11 @@ export function createGarage(
   let currentId = -1;
   const left = el.querySelector<HTMLElement>(".g-left")!;
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
-  let inventory = loadInventory();
+  let inventory = loadInventory(),
+    locker = loadTrails();
   function update() {
     inventory = loadInventory();
+    locker = loadTrails();
     for (const key of ["driver", "kart", "mode"] as const)
       el.querySelectorAll<HTMLElement>("[data-" + key + "]").forEach((b) => {
         b.setAttribute("aria-pressed", String(b.dataset[key] === String(setup[key])));
@@ -263,6 +277,22 @@ export function createGarage(
           " 71%)",
       );
     }
+    // Solo laps award the course challenge, never the race livery.
+    const ribbon = trails.find((t) => t.track === picked.id);
+    thread.hidden = !setup.ghost || !ribbon;
+    if (ribbon && !thread.hidden) {
+      if (thread.dataset.trackId !== ribbon.track) {
+        thread.dataset.trackId = ribbon.track;
+        thread.querySelector("i")!.innerHTML = trailPrint(ribbon);
+        thread.querySelector("strong")!.textContent = ribbon.name;
+      }
+      thread.querySelector("small")!.textContent =
+        locker.equipped === ribbon.track
+          ? "Trail fitted"
+          : locker.owned.includes(ribbon.track)
+            ? "Trail earned"
+            : ribbon.goal;
+    }
     const hasTape = ghostAvailable?.(setup) ?? false;
     trial.setAttribute("aria-pressed", String(!!setup.ghost));
     trial.classList.toggle("has-tape", hasTape);
@@ -270,6 +300,7 @@ export function createGarage(
     status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
     const order = String(indexOfTrack() + 1).padStart(2, "0");
     const total = String(cards.length).padStart(2, "0");
+    launchButton.classList.toggle("solo", !!setup.ghost);
     launch.textContent = setup.ghost ? "Run solo" : "Race";
     receipt.textContent = order + " / " + total;
     launchButton.setAttribute(

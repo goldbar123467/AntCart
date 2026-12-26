@@ -11,7 +11,7 @@ import {
   upperHeight,
 } from "../src/game/simulation/surfaces";
 
-describe.each(["tokyo", "roof", "metro", "yuzu", "onsen"])("%s surface data", (name) => {
+describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press"])("%s surface data", (name) => {
   const data = JSON.parse(readFileSync("public/assets/maps/" + name + "/track_data.json", "utf8"));
   const plan = readSurfaces(data, name, data.length, data.width);
   const { flight: f, water: w, highLanding: h } = plan;

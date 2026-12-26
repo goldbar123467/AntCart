@@ -223,6 +223,14 @@ body .dispatch-cover .ac-between__title {
   color: #fff2cc;
   background: repeating-linear-gradient(90deg, #2739b7 0 25%, currentColor 25% 50%);
 }
+.dispatch-roll[data-prize="Proof Zero"] .dispatch-prize {
+  --paint: #08d9fb;
+  color: #181032;
+  border-left-color: #ff2368;
+}
+.dispatch-roll[data-prize="Proof Zero"] .dispatch-prize::after {
+  background: repeating-linear-gradient(90deg, #ff2368 0 28%, #ffdf1b 28% 62%, #201136 62% 100%);
+}
 .dispatch-prize svg {
   width: 2.8em;
   height: 2.12em;

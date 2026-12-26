@@ -1,3 +1,4 @@
+import { type PrintRun, inkRequired, inkHalfWidth, stripStarts } from "../../game/simulation/printRun";
 import type { TrailRun } from "../../game/simulation/trailRun";
 import type { KoiCurrent } from "../../game/simulation/koiCurrent";
 import { highApproach, type SurfacePlan, type Traversal } from "../../game/simulation/surfaces";
@@ -10,6 +11,23 @@ const routeHints = {
   aligned: "ON HIGH LINE",
 };
 
+// An overprinted masthead. Each earned plate fills its own ink layer.
+const plates = ["#05e3ff", "#ff3687", "#ffe02c"];
+const impressions = Array.from({ length: 8 }, (_, mask) => {
+  const c = (i: number) => (mask & (1 << i) ? plates[i] : "#575476");
+  return (
+    '<path fill="' +
+    c(0) +
+    '" d="M2 5L17 10L22 23L7 14Z M6 0L17 7L9 5Z"/>' +
+    '<path fill="' +
+    c(1) +
+    '" d="M46 5L31 10L26 23L41 14Z M42 0L31 7L39 5Z"/>' +
+    '<path fill="' +
+    c(2) +
+    '" d="M16 3L24 8L32 3L24 23Z M16 22L24 25L32 22L24 29Z"/>'
+  );
+});
+
 const wing =
   '<path d="M1 5L21 10L24 6L27 10L47 5L40 15L29 18L24 26L19 18L8 15Z"/><path d="M10 10L19 13M37 10L28 13M24 12V20" stroke="#0a0822" stroke-width="2"/>';
 const fan =
@@ -19,7 +37,12 @@ const flag =
 const spool =
   '<path fill-rule="evenodd" d="M3 4H17L23 10V5H39V10H36V20H39V25H23V20H26V17H15L9 11H2L9 7ZM28 10V13H34V10ZM28 17V20H34V17Z"/>';
 
-export function surfaceHud(plan: SurfacePlan, current?: KoiCurrent, trail?: { name: string; goal: string }) {
+export function surfaceHud(
+  plan: SurfacePlan,
+  current?: KoiCurrent,
+  trail?: { name: string; goal: string },
+  press?: PrintRun,
+) {
   const el = document.createElement("div");
   el.className = "flight-dial";
   el.hidden = true;
@@ -35,6 +58,7 @@ export function surfaceHud(plan: SurfacePlan, current?: KoiCurrent, trail?: { na
   const hop = document.querySelector<HTMLElement>("[data-pad=drift] span")!;
 
   let kind = "";
+  let mark = -1;
   // Borrow the flight readout while on open road. A landing or a dive
   // always has priority. Keep the finish reminder until there's room.
   let shownAt = -1;
@@ -47,8 +71,20 @@ export function surfaceHud(plan: SurfacePlan, current?: KoiCurrent, trail?: { na
     const road = !water && !air && !s.approach && !landed;
     if (road && challenge?.ready && shownAt < 0) shownAt = now;
     const cue = road && trail && challenge && (challenge.ready ? now < shownAt + 2.8 : now < 2.2);
-    const next = cue ? "trail" : water ? "hydro" : air || s.approach ? "glider" : landed ? "landed" : "road";
+    const printing = road && !cue && press && press.metres >= 0 && press.metres < 241;
+    const next = cue
+      ? "trail"
+      : printing
+        ? "ink"
+        : water
+          ? "hydro"
+          : air || s.approach
+            ? "glider"
+            : landed
+              ? "landed"
+              : "road";
     if (kind !== next) {
+      mark = -1;
       kind = next;
       el.hidden = next === "road";
       document.body.dataset.surface = kind;
@@ -57,6 +93,33 @@ export function surfaceHud(plan: SurfacePlan, current?: KoiCurrent, trail?: { na
       hop.textContent = next === "glider" ? "TAP" : "HOP";
     }
     if (el.hidden) return;
+    if (printing) {
+      const i = press.next;
+      if (mark !== press.mask || el.dataset.pass !== String(i)) {
+        mark = press.mask;
+        el.dataset.pass = String(i);
+        icon.innerHTML = impressions[mark];
+        el.style.setProperty("--plate", plates[i] ?? "#fff4c9");
+        caption.textContent = ["Cyan", "Magenta", "Yellow"][i] ?? (mark === 7 ? "Full print" : "Misprint");
+        value.textContent = (mark & 1) + ((mark >> 1) & 1) + ((mark >> 2) & 1) + "/3";
+      }
+      const delta = press.target - s.lane;
+      const aligned = Math.abs(delta) <= inkHalfWidth;
+      const steer = aligned ? "ON LINE" : delta < 0 ? "← LEFT" : "RIGHT →";
+      const task =
+        i === 3
+          ? mark === 7
+            ? "FULL BLEED"
+            : press.lap === 2
+              ? "TRY AGAIN"
+              : "NEXT LAP"
+          : press.metres < stripStarts[i]
+            ? steer + "   " + Math.ceil(stripStarts[i] - press.metres) + " M"
+            : (aligned ? "HOLD" : steer) + "   " + Math.ceil(inkRequired - press.coverage[i]) + " M";
+      if (hint.textContent !== task) hint.textContent = task;
+      bar.style.transform = "scaleX(" + (i < 3 ? press.coverage[i] / inkRequired : Number(mark === 7)) + ")";
+      return;
+    }
     if (cue) {
       const label = challenge.ready ? "Banked" : "Trail";
       const task = challenge.ready ? "FINISH TO CLAIM" : trail.goal;

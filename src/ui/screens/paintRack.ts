@@ -24,6 +24,19 @@ const motifs = {
     <path d="M37 31q9 3 0 10q9 4 0 10M46 34q9 3 0 8q9 4 0 7M54 37q9 4 0 10" stroke="var(--c)" stroke-width="3" fill="none"/>
     <path d="M10 53Q17 62 37 60L19 64 10 61ZM14 58 20 71H33L23 75Z" fill="var(--c)"/>
   </g>`,
+  press: `<g transform="rotate(-11 40 45)">
+    <path d="M6 21H64V79H6Z" fill="var(--b)" stroke="#0d0827" stroke-width="3"/>
+    <path d="M14 14H72V72H14Z" fill="#fff2ca" stroke="#110b2b" stroke-width="4"/>
+    <path d="M19 20H32V32H19ZM35 20H48V32H35ZM51 20H65V32H51Z" fill="var(--c)"/>
+    <path d="M19 20H32V32H19Z" fill="var(--a)"/>
+    <path d="M35 20H48V32H35Z" fill="var(--b)"/>
+    <path d="M19 36H65V65H19Z" fill="#1d103e"/>
+    <ellipse cx="40" cy="51" rx="13" ry="10" fill="var(--a)"/>
+    <ellipse cx="47" cy="51" rx="13" ry="10" fill="var(--b)"/>
+    <circle cx="44" cy="51" r="7" fill="var(--c)"/>
+    <path d="M44 36V66M27 51H61" stroke="#140e2e" stroke-width="3"/>
+    <path d="M49 72 72 50V72Z" fill="var(--a)" stroke="#100924" stroke-width="3"/>
+  </g>`,
 } satisfies Record<(typeof circuits)[number]["id"], string>;
 function tag<K extends keyof HTMLElementTagNameMap>(type: K, cls: string, text = "") {
   const el = document.createElement(type);

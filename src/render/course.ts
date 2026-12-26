@@ -7,11 +7,43 @@ const requested =
     ? (globalThis as { process?: { env?: { ANTCARTS_TRACK?: string } } }).process?.env?.ANTCARTS_TRACK
     : new URLSearchParams(window.location.search).get("track");
 export const trackId =
-  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen"
+  requested === "roof" || requested === "metro" || requested === "yuzu" || requested === "onsen" || requested === "press"
     ? requested
     : "tokyo";
-export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25 }[trackId],
+export const width = { tokyo: 24, roof: 26, metro: 28, yuzu: 26, onsen: 25, press: 24 }[trackId],
   divisions = 512;
+// Trace a folded speech balloon. The long flat feed runs under the print
+// heads, then a dog-ear climbs over the inside of the eastern return.
+const press = [
+  [-93, 0],
+  [-37, 0],
+  [24, 0],
+  [87, 0],
+  [144, 0],
+  [185, 0],
+  [231, -14],
+  [254, -62],
+  [236, -108],
+  [187, -125],
+  [148, -151],
+  [142, -199],
+  [154, -251],
+  [133, -300],
+  [73, -312],
+  [9, -285],
+  [-58, -252],
+  [-122, -248],
+  [-184, -273],
+  [-238, -270],
+  [-259, -221],
+  [-236, -177],
+  [-215, -136],
+  [-231, -91],
+  [-244, -50],
+  [-220, -12],
+  [-179, 0],
+  [-132, 0],
+];
 // A curled carp. Dive in the eastern head pool, turn back inside the
 // crescent for the bamboo run, then climb the tail toward the kiln.
 const onsen = [
@@ -159,7 +191,7 @@ class Circuit extends THREE.CatmullRomCurve3 {
   }
 }
 export const curve = new Circuit(
-  { roof, metro, tokyo, yuzu, onsen }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
+  { roof, metro, tokyo, yuzu, onsen, press }[trackId].map(([x, z]) => new THREE.Vector3(x, 0, z)),
   true,
   "centripetal",
 );
@@ -171,6 +203,7 @@ const bridge = at(12);
 // Entry and exit use control-point indices. The handles are world-space
 // XZ coordinates, and the rise is in meters relative to the road mouths.
 const fork = {
+  press: { entry: 5.48, exit: 9.23, a: [233, -37], b: [218, -76], rise: 14 },
   tokyo: { entry: 13, exit: 18.72, a: [-15, -114], b: [-99, -74], rise: 5 },
   roof: { entry: 7, exit: 14, a: [39, -113], b: [-54, -179], rise: 10 },
   metro: { entry: 8, exit: 13, a: [48, 209], b: [-108, 206], rise: -5 },
@@ -185,6 +218,7 @@ const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t
 // and trigger distances are local lap metres. All heights are absolute world Y.
 const snap = (metres: number) => (Math.round((metres * divisions) / total) * total) / divisions;
 const [ramp, start, end, merge, entry, exit, surface, launchY, landingY] = {
+  press: [764, 792, 915, 981, 1080, 1269, 2, 26, 15],
   onsen: [1026, 1053, 1174, 1241, 134, 318, 1, 26, 12],
   yuzu: [414, 439, 560, 629, 1080, 1260, 0, 15, 13],
   tokyo: [355, 380, 500, 585, 1027, 1195, 0, 27, 15],
@@ -254,6 +288,17 @@ export function jumpAt(t: number) {
 }
 function baseElevation(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "press") {
+    const d = t * total;
+    return (
+      10 * step(d, 334, 461) +
+      12 * step(d, 530, 743) -
+      7 * step(d, 783, 915) -
+      13 * step(d, 942, 1063) +
+      4 * step(d, 1286, 1351) -
+      6 * step(d, 1368, 1470)
+    );
+  }
   if (trackId === "onsen") {
     const d = t * total;
     return (
@@ -305,6 +350,14 @@ export function bank(t: number) {
 }
 function baseBank(t: number) {
   t = THREE.MathUtils.euclideanModulo(t, 1);
+  if (trackId === "press")
+    return THREE.MathUtils.degToRad(
+      21 * sweep(t, 5.65, 6.64, 7.83, 9.01) -
+        15 * sweep(t, 9.41, 10.22, 10.87, 11.53) +
+        19 * sweep(t, 11.61, 12.56, 13.42, 14.34) +
+        13 * sweep(t, 17.8, 18.5, 19.47, 20.85) +
+        18 * sweep(t, 23.32, 24.26, 24.82, 26.12),
+    );
   if (trackId === "onsen")
     return THREE.MathUtils.degToRad(
       -20 * sweep(t, 5.34, 6.41, 7.14, 8.51) +
@@ -385,6 +438,14 @@ const service = new THREE.CubicBezierCurve3(
 );
 export const cutLength = service.getLength();
 export function shortcutHeight(u: number) {
+  // Level seams leave room for a clean merge at both ends of the dog-ear.
+  if (trackId === "press") {
+    // Broader shoulders keep the chase camera below the horizon on ascent.
+    return (
+      fork.rise * THREE.MathUtils.smoothstep(u, 0.12, 0.635) -
+      4 * THREE.MathUtils.smoothstep(u, 0.635, 0.84)
+    );
+  }
   if (trackId === "onsen") {
     // Drop a shallow trough between level mouths. Both railings are
     // clear of the main deck before the chute starts changing height.
@@ -407,6 +468,7 @@ export function shortcutPoint(u: number, out?: THREE.Vector3) {
   return service.getPointAt(u, out).setY(shortcutHeight(u));
 }
 export function padDistances(length: number) {
+  if (trackId === "press") return [277, 412, 603, 742, 1031, 1379];
   if (trackId === "onsen") return [94, 432, 602, 844, 1005, 1326];
   if (trackId === "yuzu") return [182, 397, 750, 1002, 1312];
   if (trackId === "roof") return [97, 370, at(11.5) * length, at(17.8) * length];
@@ -414,6 +476,7 @@ export function padDistances(length: number) {
   return [0.113, 0.24, 0.477, 0.816].map((t) => t * length);
 }
 export const padLanes = {
+  press: [2.4, -2.8, 4.2, 0, 3.8, -2.4],
   onsen: [-2.6, 3, -2.5, 4.5, 0, -3],
   yuzu: [2.8, 0, -4.5, 4.5, -2],
   metro: [-3, 5, -6, 3],
@@ -421,6 +484,17 @@ export const padLanes = {
   roof: [-4, 4, 0, -3],
 }[trackId];
 export function hazards(length: number) {
+  if (trackId === "press")
+    return [
+      [367, 3.9],
+      [369, 5.6],
+      [560, -4.6],
+      [665, 5.4],
+      [667, 3.7],
+      [1007, -5.2],
+      [1310, 5.4],
+      [1434, -4.3],
+    ].map(([distance, lane]) => ({ distance, lane }));
   if (trackId === "onsen")
     return [
       [386, -4.7],
@@ -474,6 +548,7 @@ export function hazards(length: number) {
 }
 
 export const itemRows = {
+  press: [263, 445, 534, 700, 1061, 1330, 1463].map((d) => d / total),
   onsen: [58, 362, 476, 648, 804, 974, 1260].map((d) => d / total),
   yuzu: [84, 219, 359, 815, 968, 1288].map((d) => d / total),
   tokyo: [0.125, 0.248, 0.626, 0.869],
