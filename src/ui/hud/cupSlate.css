@@ -1,0 +1,49 @@
+.cup-slate:not([hidden]) {
+  position: absolute;
+  display: flex;
+  align-items: stretch;
+  left: 50%;
+  top: 35%;
+  transform: translate(-50%, -50%) rotate(-3deg) skewX(-8deg);
+  color: white;
+  font: var(--face);
+  font-size: clamp(21px, min(4.2vw, 6.7vh), 58px);
+  white-space: nowrap;
+  text-transform: uppercase;
+  filter: drop-shadow(0.13em 0.16em 0 #0b041f);
+}
+.cup-slate .count-in {
+  position: static;
+  display: grid;
+  place-items: center;
+  transform: none;
+  font-size: 2.55em;
+  width: 1.03em;
+  background: var(--district);
+  color: #0b041f;
+  text-shadow: 0.04em 0.03em #fff;
+  -webkit-text-stroke: 0;
+  border-right: 0.06em solid #fff;
+  clip-path: polygon(14% 0, 100% 0, 100% 100%, 0 100%, 0 16%);
+}
+.cup-slate div {
+  padding: 0.19em 1.18em 0.17em 0.37em;
+  background: repeating-conic-gradient(#fff 0 25%, #100822 0 50%) right top / 0.68em 0.68em repeat-y, #100822;
+}
+.cup-slate :is(small, b, strong) {
+  display: block;
+  transform: skewX(8deg);
+  font-weight: 900;
+}
+.cup-slate small {
+  color: var(--district);
+  font-size: max(11px, 0.49em);
+}
+.cup-slate strong {
+  padding: 0.05em 0;
+  letter-spacing: -0.025em;
+}
+.cup-slate b {
+  font-size: max(12px, 0.52em);
+  color: var(--acid);
+}

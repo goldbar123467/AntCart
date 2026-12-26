@@ -1,7 +1,7 @@
 import { movingFleet } from "./alleyBatches";
 import * as T from "three";
 import { buildExpress } from "./alleyExpress";
-import { Batch, pose, ink, model } from "./alleyGeometry";
+import { Batch, pose, ink } from "./alleyGeometry";
 import { trackId, flight, water, laneHeight, routeLength, curve, width, shortcutPoint } from "./course";
 import { Signs } from "./alleySigns";
 import { mulberry32 } from "../game/random";
@@ -61,7 +61,7 @@ export function bubbles(scene: T.Scene) {
 
 export function installRouteScenery(
   scene: T.Scene,
-  kit: T.Group,
+  coach: T.BufferGeometry | null,
   signs: Signs,
   placeTokyo: (key: string, m: T.Matrix4) => void,
 ) {
@@ -363,7 +363,7 @@ export function installRouteScenery(
         place(railway, 0xffb74a, x, level + 0.06, z + 4.3, 2, 0.13, 0.47, true);
       }
     }
-    const train = movingFleet(scene, material, model(kit.getObjectByName("Express")!), "Crossing trains", 8);
+    const train = movingFleet(scene, material, coach!, "Crossing trains", 8);
     animate = (time) => {
       for (let i = 0; i < 8; i++) {
         const near = i < 4,

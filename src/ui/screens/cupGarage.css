@@ -63,14 +63,15 @@
 }
 
 .cup-sheet {
-  --short: min(1vw, 1.55dvh, 12px);
+  --gap: clamp(5px, 1.7dvh, 16px);
+  --heading: clamp(48px, 12dvh, 78px);
+  --available: calc(100dvh - var(--tt) - var(--tb));
   position: fixed;
   inset: var(--tt) var(--tr) var(--tb) var(--tl);
-  max-height: calc(100dvh - var(--tt) - var(--tb));
+  max-height: var(--available);
   max-width: calc(100vw - var(--tl) - var(--tr));
-  width: min(96vw, 98em);
+  width: min(96vw, 1360px);
   height: fit-content;
-  font-size: var(--short);
   margin: auto;
   padding: 0;
   color: white;
@@ -90,11 +91,12 @@
 .cup-kit,
 .cup-actions {
   display: flex;
-  gap: 1.2em;
+  gap: var(--gap);
 }
 .cup-sheet header {
   align-items: center;
-  margin: 0 0 1.2em;
+  height: var(--heading);
+  margin: 0 0 var(--gap);
 }
 .hangar .cup-sheet button {
   display: flex;
@@ -102,8 +104,8 @@
   justify-content: center;
   min-width: 48px;
   min-height: 48px;
-  font-size: max(3.2em, 17px);
-  padding: 0.22em 0.5em;
+  font-size: clamp(17px, 8.1cqw, 36px);
+  padding: 0.16em 0.32em;
   margin: 0;
   line-height: 1;
   border-radius: 0;
@@ -111,26 +113,27 @@
   color: var(--ink);
 }
 .hangar .cup-sheet [data-close-cups] {
-  width: 1.18em;
-  height: 1.06em;
-  font-size: 5em;
+  height: 100%;
+  aspect-ratio: 1;
+  font-size: clamp(28px, 6dvh, 50px);
   background: var(--pink);
   color: white;
   padding: 0 0.08em 0.18em 0;
 }
 .cup-sheet header strong {
   font: var(--face);
-  font-size: 4.5em;
+  font-size: clamp(20px, min(5.1vw, 7.4dvh), 54px);
   display: block;
 }
 .cup-sheet small {
   display: block;
   font:
-    700 max(10px, 1.38em)/1.2 Barlow,
+    700 clamp(10px, 4.1cqw, 16px)/1.08 Barlow,
     sans-serif;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.04em;
 }
 .cup-sheet header small {
+  font-size: clamp(10px, 1.62dvh, 16px);
   color: #ffdc4f;
 }
 .cup-rig {
@@ -138,9 +141,28 @@
   font: var(--face);
   color: var(--ice);
   text-align: right;
-  font-size: max(15px, 2.5em);
+  font-size: clamp(14px, 2.45vw, 30px);
+  padding-inline: 0.12em;
+  line-height: 1.15;
+}
+.hangar .cup-sheet [data-foil] {
+  flex: none;
+  height: 100%;
+  padding-inline: 0.8em;
+  color: white;
+  background: #372962;
+  box-shadow: inset 0 -4px #8577ce;
+  font-size: clamp(16px, 2.6vw, 28px);
+}
+.hangar .cup-sheet [data-foil][aria-pressed="true"] {
+  color: #22112a;
+  background: linear-gradient(115deg, #f6ae1e 24%, #fff8b6 25% 31%, #ffd235 32% 64%, #ffec70 65%);
+  box-shadow: inset 0 -4px #c86615;
 }
 .cup-bills section {
+  container: bill / inline-size;
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-width: 0;
   --signal: #47f2ff;
@@ -153,16 +175,25 @@
   --plate: #ff6933;
   --coat: #351139;
 }
+.cup-bills [data-bill="rip"] {
+  --signal: #51ffdc;
+  --plate: #244fce;
+  --coat: #092359;
+}
 .cup-poster {
   isolation: isolate;
   position: relative;
-  padding: 1.9em 2.2em 1.2em;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 5cqw 3.6cqw 4cqw;
+  height: clamp(110px, min(67cqw, 41dvh), 320px);
   background:
     linear-gradient(107deg, var(--coat) 0 54%, transparent 54%),
     radial-gradient(#0c021d8c 21%, transparent 23%) 0 0/6px 6px,
     repeating-conic-gradient(from -1deg at 82% 49%, transparent 0 14deg, #ffffff3b 14deg 19deg) var(--plate);
   overflow: hidden;
-  border-top: 0.45em solid var(--signal);
+  border-top: max(3px, 1.3cqw) solid var(--signal);
 }
 .cup-poster::before {
   position: absolute;
@@ -174,12 +205,12 @@
 }
 .cup-poster .cup-gear {
   position: absolute;
-  width: 46%;
-  top: 27%;
-  right: -2%;
-  height: 68%;
+  width: 45%;
+  top: 20%;
+  right: -1%;
+  height: 66%;
   z-index: -1;
-  filter: drop-shadow(0 0.4em 0 var(--ink));
+  filter: drop-shadow(0 1cqw 0 var(--ink));
   transform: rotate(-9deg);
 }
 .cup-head {
@@ -191,73 +222,95 @@
   display: block;
   color: white;
   font: var(--face);
-  font-size: 5.45em;
+  font-size: min(12.6cqw, 8.6dvh);
+  line-height: 1.16;
   text-shadow:
     0.04em 0.05em var(--ink),
     0.07em 0.09em var(--plate);
 }
 .cup-poster ol {
   padding: 0;
-  margin: 1.5em 0 0;
+  margin: auto 0 0;
 }
 .cup-poster li {
   display: flex;
   align-items: center;
-  gap: 0.43em;
+  position: relative;
+  width: max-content;
+  gap: 0.32em;
   font: var(--face);
-  font-size: 2.28em;
+  font-size: max(11px, min(5.15cqw, 3.8dvh));
   text-shadow: 1px 2px var(--ink);
 }
+/* The torn ticket backing keeps each line legible across patterned crests. */
+.cup-poster li::before {
+  content: "";
+  position: absolute;
+  inset: 0 -0.56em 0 -0.32em;
+  z-index: -1;
+  background: #0c0820;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 0.47em) 100%, 0 100%);
+}
 .cup-poster li + li {
-  margin-top: 0.24em;
+  margin-top: 0.25em;
 }
 .cup-poster li span {
-  font: 700 max(0.65em, 10px)/1 Barlow;
+  font: 700 max(0.67em, 10px)/1 Barlow;
   color: var(--signal);
+  min-width: 1.28em;
+}
+.cup-poster li[data-stage="done"] {
+  color: #e9dff3;
+}
+.cup-poster li[data-stage="done"] span {
+  color: #fdd95e;
+}
+.cup-poster li[data-stage="next"] {
+  color: var(--acid);
+}
+.cup-poster li[data-stage="next"] span {
+  color: var(--ink);
+  background: var(--acid);
+  text-shadow: none;
 }
 .cup-poster i {
-  width: 1.46em;
+  width: 1.3em;
   display: flex;
 }
 .cup-poster i svg {
   width: 100%;
-  height: 1.2em;
+  height: 1.15em;
 }
 .cup-kit {
   align-items: center;
   justify-content: space-between;
-  padding: 0.4em 2em;
-  min-height: max(6.6em, 54px);
+  min-height: clamp(52px, 22cqw, 94px);
+  padding: 2px 3.6cqw;
+  gap: 3px;
 }
 .cup-kit small {
   color: var(--signal);
 }
 .cup-kit strong {
   font: var(--face);
-  font-size: 2.7em;
+  font-size: max(14px, 7.65cqw);
 }
 .hangar .cup-sheet [data-gear] {
   background: #372a54;
   color: white;
-  padding-inline: 1em;
-  font-size: max(2.24em, 15px);
+  padding-inline: 0.56em;
+  font-size: clamp(14px, 5.8cqw, 23px);
 }
 .hangar .cup-sheet [data-gear][aria-pressed="true"] {
   color: var(--signal);
   background: #192244;
 }
-.cup-kit {
-  flex: 1;
-}
-.cup-bills section {
-  display: flex;
-  flex-direction: column;
-}
 .hangar .cup-sheet [hidden] {
   display: none;
 }
 .cup-actions {
-  gap: 0.5em;
+  gap: 3px;
+  margin-top: auto;
 }
 .cup-actions button {
   flex: 1;
@@ -265,19 +318,20 @@
   clip-path: polygon(0 0, 100% 0, 100% 77%, 97% 100%, 0 100%);
 }
 .hangar .cup-sheet [data-resume] {
-  flex: 2.4;
-  padding: 0.14em 0.2em 0.18em;
+  flex: 2.5;
+  padding: 0.12em 0.18em;
   line-height: 0.95;
-  font-size: max(17px, 2.72em);
+  font-size: max(15px, 7.15cqw);
 }
 .cup-actions small {
-  margin-top: 0.25em;
-  font-size: max(10px, 0.48em);
+  margin-top: 0.2em;
+  font-size: max(10px, 0.47em);
   letter-spacing: 0;
+  white-space: normal;
+  text-wrap: balance;
 }
-.hangar .cup-sheet [data-cup][data-restart="ready"],
-.hangar .cup-sheet [data-cup][data-restart="confirm"] {
-  font-size: max(2.04em, 14px);
+.hangar .cup-sheet [data-cup]:is([data-restart="ready"], [data-restart="confirm"]) {
+  font-size: clamp(13px, 5.2cqw, 22px);
   background: #33254a;
   color: white;
 }
@@ -292,33 +346,155 @@
 .hangar .cup-sheet button:active {
   transform: scale(0.97);
 }
-@media (min-aspect-ratio: 9/10) and (min-height: 368px) {
-  .cup-sheet {
-    --short: min(1vw, 1.85dvh, 13.5px);
+[data-bill="rip"] .cup-poster::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: repeating-linear-gradient(-39deg, #ff325b 0 5px, #ffcf2d 5px 8px);
+  clip-path: polygon(46% 47%, 100% 13%, 100% 27%, 54% 53%, 100% 86%, 100% 93%);
+}
+[data-gilded="true"] .cup-poster {
+  border-color: #ffe149;
+  background:
+    linear-gradient(107deg, var(--coat) 0 54%, transparent 54%),
+    repeating-linear-gradient(120deg, transparent 0 39px, #ffed7247 39px 43px),
+    repeating-conic-gradient(from -1deg at 82% 49%, transparent 0 14deg, #ffec8a54 14deg 19deg) #c25313;
+}
+[data-gilded="true"] :is(.cup-head, .cup-kit small) {
+  color: #ffda33;
+}
+@container bill (max-width:209px) {
+  .cup-poster i {
+    display: none;
+  }
+  .cup-poster li {
+    font-size: 11.5px;
+  }
+  .cup-poster .cup-gear {
+    top: 14%;
+    width: 40%;
+  }
+  .cup-poster li + li {
+    margin-top: 0.4em;
+  }
+  .cup-actions small {
+    font-size: 10px;
+  }
+  .hangar .cup-sheet [data-cup][data-restart="ready"],
+  .hangar .cup-sheet [data-cup][data-restart="confirm"] {
+    padding-inline: 2px;
   }
 }
 @media (max-aspect-ratio: 9/10) {
   .cup-sheet {
-    --short: min(1.88vw, 1dvh, 12px);
-    width: 51em;
+    --gap: clamp(5px, 1dvh, 12px);
+    --heading: clamp(48px, 6dvh, 66px);
+    width: min(96vw, 610px);
   }
   .cup-bills {
     flex-direction: column;
   }
-  .cup-rig {
-    max-width: 40%;
-    font-size: max(2.1em, 12px);
+  .cup-bills section {
+    flex: none;
+    display: grid;
+    grid-template-columns: 38% 62%;
+    grid-template-rows:
+      minmax(95px, calc((var(--available) - var(--heading) - var(--gap) * 3 - 3px) / 3 - 52px))
+      52px;
   }
-  .cup-sheet header strong {
-    font-size: 3.75em;
+  .cup-poster {
+    grid-column: span 2;
+    height: auto;
+    padding: 2.6cqw;
+  }
+  .cup-head strong {
+    font-size: min(9.4cqw, 4.52dvh);
   }
   .cup-poster li {
-    font-size: max(2.32em, 13px);
+    font-size: min(5cqw, 2.12dvh);
+  }
+  .cup-poster .cup-gear {
+    top: 27%;
+  }
+  .cup-poster li + li {
+    margin-top: 0.18em;
+  }
+  .cup-rig {
+    max-width: 34%;
+    font-size: clamp(12px, 3vw, 18px);
+    white-space: normal;
+  }
+  .cup-sheet header strong {
+    font-size: clamp(19px, 5vw, 32px);
+  }
+  .cup-sheet header small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .cup-sheet:has([data-foil]:not([hidden])) .cup-rig {
+    display: none;
+  }
+  .hangar .cup-sheet [data-foil] {
+    margin-left: auto;
+  }
+  .cup-sheet header small {
+    white-space: normal;
+  }
+  .cup-sheet .cup-kit {
+    min-height: 48px;
+    padding: 2px 4px 2px 0;
+  }
+  .cup-kit:has([data-gear]:not([hidden])) div {
+    display: none;
+  }
+  .hangar .cup-sheet [data-gear] {
+    width: 100%;
+    flex-direction: column;
+    font-size: 14px;
+    gap: 3px;
+  }
+  .hangar .cup-sheet [data-gear]::after {
+    content: attr(data-prize);
+    font-size: 13px;
+  }
+  .cup-kit strong {
+    font-size: clamp(14px, 4.4vw, 24px);
+  }
+  .cup-actions {
+    margin: 2px 0;
+  }
+  .hangar .cup-sheet [data-resume] {
+    font-size: clamp(15px, 4.3vw, 23px);
+  }
+  .hangar .cup-sheet [data-cup] {
+    font-size: clamp(16px, 4.3vw, 22px);
+  }
+  .hangar .cup-sheet [data-cup]:is([data-restart="ready"], [data-restart="confirm"]) {
+    padding-inline: 2px;
+    font-size: clamp(13px, 3.9vw, 19px);
+  }
+  .cup-actions small {
+    font-size: clamp(10px, 2.4vw, 13px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   .cup-sheet[open] .cup-gear {
     animation: banner-stamp 0.2s ease-out;
+  }
+  .cup-sheet [data-bill="rip"]:is(:focus-within, :hover) .rip-jaw {
+    animation: jaw-snap 0.52s ease-out;
+  }
+}
+@keyframes jaw-snap {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  35%,
+  72% {
+    transform: translateY(8px);
   }
 }
 @keyframes banner-stamp {

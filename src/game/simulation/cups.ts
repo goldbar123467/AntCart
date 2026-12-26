@@ -5,6 +5,7 @@ import { chassis, drivers, grid, tune, type Build } from "./roster";
 export const cups = [
   { id: "pirate", name: "Midnight Pirate", tracks: ["tokyo", "roof", "metro"], trophy: "Reel Reaper" },
   { id: "fold", name: "Paper Sun", tracks: ["yuzu", "onsen", "press"], trophy: "Dawn Ray" },
+  { id: "rip", name: "Ripjaw Relay", tracks: ["ice", "loom", "tilt"], trophy: "Tidebreaker" },
 ] as const;
 export type CupId = (typeof cups)[number]["id"];
 export interface CupResult {
@@ -12,6 +13,7 @@ export interface CupResult {
   round: number;
   rows: { name: string; player: boolean; points: number; gained: number }[];
   trophy?: string;
+  gold?: boolean;
   saved: boolean;
 }
 
@@ -28,6 +30,8 @@ export interface CupRun extends Build {
 }
 type Cabinet = {
   owned: CupId[];
+  gold: CupId[];
+  foil: boolean;
   equipped: CupId | null;
   active: Partial<Record<CupId, CupRun>>;
 };
@@ -54,14 +58,19 @@ function valid(run: CupRun | undefined, id: CupId) {
 }
 
 function read(): Cabinet {
-  const cabinet: Cabinet = { owned: [], equipped: null, active: {} };
+  const cabinet: Cabinet = { owned: [], gold: [], foil: true, equipped: null, active: {} };
   try {
     const data = JSON.parse(localStorage.getItem(key) ?? "null");
     for (const { id } of cups) {
-      if (Array.isArray(data?.owned) && data.owned.includes(id)) cabinet.owned.push(id);
+      if (Array.isArray(data?.owned) && data.owned.includes(id)) {
+        cabinet.owned.push(id);
+        // Older saves record podiums but no winning position.
+        if (Array.isArray(data.gold) && data.gold.includes(id)) cabinet.gold.push(id);
+      }
       if (valid(data?.active?.[id], id)) cabinet.active[id] = data.active[id];
     }
     if (cabinet.owned.includes(data?.equipped)) cabinet.equipped = data.equipped;
+    if (data?.foil === false) cabinet.foil = false;
   } catch {
     // Corrupt and blocked saves can't prevent a new race.
   }
@@ -78,8 +87,19 @@ function write(cabinet: Cabinet) {
 }
 
 export function loadTrophies() {
-  const { owned, equipped } = read();
-  return { owned, equipped };
+  const { owned, gold, equipped, foil } = read();
+  return { owned, gold, equipped, foil };
+}
+
+export function wearsGold({ equipped, gold, foil }: ReturnType<typeof loadTrophies>) {
+  return equipped !== null && foil && gold.includes(equipped);
+}
+
+export function toggleFoil(on: boolean) {
+  const cabinet = read();
+  if (!cabinet.equipped || !cabinet.gold.includes(cabinet.equipped)) return false;
+  cabinet.foil = on;
+  return write(cabinet);
 }
 
 export function equipTrophy(id: CupId | null) {
@@ -143,6 +163,18 @@ export function cupCruise(run: CupRun, rival: Build) {
     case "press":
       advantage = 0.84 * top + 0.46 * launch;
       break;
+    case "ice":
+      // Nimble and light builds reverse the slide through the syrup fins.
+      advantage = 0.85 * turn - 0.36 * mass;
+      break;
+    case "loom":
+      // The long gap rewards launch speed and a light glider.
+      advantage = 0.86 * top - 0.28 * mass;
+      break;
+    case "tilt":
+      // The moving ball lanes favour a fast recovery after contact.
+      advantage = 0.95 * launch + 0.22 * mass;
+      break;
   }
   return 23.55 + Math.max(-1.35, Math.min(1.35, advantage));
 }
@@ -203,6 +235,29 @@ function total(run: CupRun, i: number) {
   return run.finishes.reduce((sum, line) => sum + points[line.indexOf(String(i))], 0);
 }
 
+// The starting grid is never used to break a tie in points already earned.
+// Show the strongest rival over the completed rounds, including on resume.
+export function cupBrief(run: CupRun) {
+  const cup = definition(run.id);
+  const leg = run.finishes.length;
+  let leader = 1;
+  const last = run.finishes[leg - 1];
+  if (last) {
+    for (let i = 2; i < names.length; i++) {
+      const delta = total(run, i) - total(run, leader);
+      if (delta > 0 || (delta === 0 && last.indexOf(String(i)) < last.indexOf(String(leader)))) leader = i;
+    }
+  }
+  return {
+    series: cup.name,
+    round: leg + 1,
+    rounds: cup.tracks.length,
+    district: cupTrack(run),
+    bank: total(run, 0),
+    rival: last ? { name: names[leader], points: total(run, leader) } : null,
+  };
+}
+
 // Running order at the instant the player takes the flag. If two racers
 // share the same finish tick, the existing race HUD gives the player priority.
 export function cupOrder(player: Competitor, bots: Competitor[]) {
@@ -256,11 +311,14 @@ export function settleCup(active: { run: CupRun; saved: boolean }, player: Compe
   const current = (prior && slot(prior)) === expected;
   if (active.saved && current) {
     const prize = !next && rows.slice(0, 3).some((row) => row.player) && !cabinet.owned.includes(run.id);
+    const gold = !next && rows[0].player && !cabinet.gold.includes(run.id);
     if (prize) cabinet.owned.push(run.id);
+    if (gold) cabinet.gold.push(run.id);
     if (next) cabinet.active[run.id] = next;
     else delete cabinet.active[run.id];
     result.saved = write(cabinet);
     if (prize && result.saved) result.trophy = spec.trophy;
+    if (gold && result.saved) result.gold = true;
   }
   return { result, next };
 }

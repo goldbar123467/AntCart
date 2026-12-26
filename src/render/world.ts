@@ -1,3 +1,4 @@
+import { expressCoach } from "./metroExpress";
 import { riptideClub } from "./tiltClub";
 import { canyonFestival } from "./loomFestival";
 import { syrupColony } from "./iceColony";
@@ -174,7 +175,7 @@ export async function createWorld(
   if (trackId === "onsen") return kilnValley(scene, points, width);
   if (trackId === "press") return printWorks(scene, points, width);
   const [asset, landmark] = await Promise.all([
-    trackId === "roof"
+    trackId !== "tokyo"
       ? new T.Group()
       : new GLTFLoader()
           .setMeshoptDecoder(MeshoptDecoder)
@@ -195,10 +196,11 @@ export async function createWorld(
   if (trackId === "tokyo")
     for (const name of ["Vendor", "MilkCrate", "Tank", "Sodium", "Shutter"])
       register(name, model(asset.getObjectByName(name)!));
-  const animateLegs = installRouteScenery(scene, asset, signs, place);
+  const coach = trackId === "metro" ? expressCoach() : null;
+  const animateLegs = installRouteScenery(scene, coach, signs, place);
   if (trackId !== "tokyo") {
     const station = trackId === "metro" ? clockworkStation(scene, signs) : null;
-    const animate = buildRoute(scene, points, asset, signs, ventPlumes);
+    const animate = buildRoute(scene, points, coach, signs, ventPlumes);
     return (dt: number, p: T.Vector3, seconds?: number, lap = 1) => {
       animate(dt, p, seconds, lap);
       animateLegs(dt, seconds);

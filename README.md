@@ -32,8 +32,13 @@ Pick your driver, chassis and class at **Tab 13 → Cups**. The same seven rival
 | --- | --- | --- |
 | Midnight Pirate | Midnight Tokyo → Neon Rooftop → Metro Driftway | Reel Reaper, a skull with a spinning cassette eye |
 | Paper Sun | Yuzu Breakwater → Koi Kiln Springs → Misprint Mile | Dawn Ray, a folded manta kite |
+| Ripjaw Relay | Syrup Avalanche → Spindle Riot → Riptide Tilt | Tidebreaker, a spring-loaded shark with split fins |
 
-Each race pays 12, 9, 7, 5, 4, 3, 2 or 1 championship points in finishing order. A tie goes to whoever placed higher in the latest race. Rivals have different strengths. A nimble build can take the hot springs while a heavy rail brawler has an advantage in the flooded canal.
+Finish **first overall** to unlock the gold foil edition of that cup’s trophy. Equip it in **Cups**, then tap **Gold** or **Ink** to switch finishes. Your choice applies to every trophy you have upgraded. Earlier podium saves keep their gear. Win the cup again to add the gold finish.
+
+The starting ticket shows your points and the highest-scoring rival from the previous races. Live projections begin at green. On Ripjaw Relay, release two drift boosts on the syrup, pull the joystick up to catch the kite ribbons and graze the shark from the mint lane. Look for the left fork at the end of the ice bends, after the dye vat and just beyond the pool.
+
+Each race pays 12, 9, 7, 5, 4, 3, 2 or 1 championship points in finishing order. A tie goes to whoever placed higher in the latest race. Rivals have different strengths. A nimble build can take the hot springs while a heavy rail brawler has an advantage in the flooded canal. Look for the clockwork pilot of the Last Bell express in the Metro. Watch the lane warning and slip to the other side before the train reaches you.
 
 Finish a race to save that cup’s next start in your browser. **Resume** brings back the original class, driver and chassis. A timeout leaves the round open for another try. Tap **Race details** for the splits, paint and trail rewards. Tap **Cups → Equip** to fit a trophy alongside your paint and trail. If storage fails, you can still follow **Next race** through the remaining stages, but this run won't save gear.
 

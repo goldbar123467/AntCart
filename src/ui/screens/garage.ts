@@ -25,7 +25,7 @@ const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   tilt: tiltArt,
 };
 
-import { loadTrophies, type CupId } from "../../game/simulation/cups";
+import { loadTrophies, wearsGold, type CupId } from "../../game/simulation/cups";
 import { tabCup } from "./cupArt";
 import { mountPickerKeys } from "./pickerKeys";
 import { mountCircuitIndex } from "./circuitIndex";
@@ -278,10 +278,10 @@ All ${circuits.length}</button>
       hold = 1;
     }
     equipRacer(model, inventory.equippedCosmetic);
-    const nextGear = loadTrophies().equipped;
-    if (gear !== nextGear) viewportHeight = 0;
-    gear = nextGear;
-    setCupGear(model, gear);
+    const cabinet = loadTrophies();
+    if (gear !== cabinet.equipped) viewportHeight = 0;
+    gear = cabinet.equipped;
+    setCupGear(model, gear, wearsGold(cabinet));
   }
   function printRoute() {
     cards.forEach((card, index) =>

@@ -5,6 +5,7 @@ function harness() {
   let writes = 0;
   function slot(value = "") {
     return {
+      style: { color: "" },
       get textContent() {
         return value;
       },
@@ -28,6 +29,16 @@ function harness() {
 }
 
 describe("retained race meters", () => {
+  it("switches from earned points to a projection at green even if the digits match", () => {
+    const { meter, slots } = harness();
+    meter.updateHud(8, 0, 215, 3);
+    expect(slots.span.textContent).toContain("3 PTS");
+    meter.updateHud(8, 0, 215, 0, 3);
+    expect(slots.span.textContent).toContain("CUP 3rd");
+    expect(slots.span.style.color).toBe("#d4ff1b");
+    meter.updateHud(8, 0, 215, 3);
+    expect(slots.span.style.color).toBe("");
+  });
   it("updates just the changed field after initial setup", () => {
     const { meter, slots, writes } = harness();
     meter.updateHud(4, 0, 60, 300);

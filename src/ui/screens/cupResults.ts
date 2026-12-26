@@ -12,11 +12,19 @@ export function cupStatus(result: CupResult) {
   const next = cup.tracks[result.round];
   const gap = place > 3 ? result.rows[2].points - result.rows[place - 1].points : 0;
   const final = !next;
+  const champion = final && place === 1 && result.saved;
+  const foil = champion && !!result.gold;
   function feedback() {
     if (!result.saved) return "Progress not saved";
+    if (foil) return "Gold " + cup.trophy + " unlocked";
     if (result.trophy) return result.trophy + " unlocked";
+    if (champion) return "Cup champion";
     if (final) return place <= 3 ? cup.trophy + " earned" : "Top 3 wins " + cup.trophy;
-    if (place <= 3) return "On the podium";
+    if (place <= 3) {
+      const ahead = result.rows[place - 1].points - result.rows[3].points;
+      if (!ahead) return "Podium on tiebreak";
+      return ahead + (ahead === 1 ? " point" : " points") + " above fourth";
+    }
     if (gap === 0) return "Tied on points for third";
     return gap + " " + (gap === 1 ? "point" : "points") + " off third";
   }
@@ -24,6 +32,8 @@ export function cupStatus(result: CupResult) {
     cup,
     place,
     final,
+    champion,
+    foil,
     callout: feedback(),
     next: next ? byId(next) : null,
   };
@@ -56,10 +66,12 @@ export function cupSlip(card: HTMLElement, buttons: HTMLElement, advance: HTMLBu
         showBoard(false);
         cover.innerHTML = board.innerHTML = "";
         delete board.dataset.cupTable;
+        delete card.dataset.champion;
       }
       return;
     }
-    const { cup, place, final, callout, next } = cupStatus(result);
+    const { cup, place, final, callout, next, champion, foil } = cupStatus(result);
+    card.dataset.champion = String(champion);
     showBoard(true);
     advance.textContent = final ? "Garage" : "Next race";
     board.dataset.cupTable = cup.id;
@@ -77,21 +89,21 @@ export function cupSlip(card: HTMLElement, buttons: HTMLElement, advance: HTMLBu
       )
       .join("");
     board.innerHTML = `<table aria-label="${cup.name} standings"><thead>
-      <tr><th>Pos</th><th>Driver</th><th>Race</th><th>Total</th></tr></thead>
+      <tr><th scope="col">Pos</th><th scope="col">Driver</th><th scope="col">Race</th><th scope="col">Total</th></tr></thead>
       <tbody>${tableRows}</tbody></table>
       <small>${tie ? "Ties go to the better finish this race." : "Points per place · " + scores}</small>`;
     board.querySelectorAll("tbody th").forEach((n, i) => (n.textContent = result.rows[i].name));
     cover.innerHTML = `<div class="series-mast">
       <span>${cup.name} / ${final ? "Final" : "Race " + result.round + " of " + cup.tracks.length}</span>
-      <strong>${ordinal(place)}<i> overall</i></strong>
-      ${gearArt(cup.id)}
+      <strong>${ordinal(place)}<i> ${champion ? "champion" : "overall"}</i></strong>
+      ${gearArt(cup.id, champion)}
     </div>
     <div class="series-summary">
        <span>${ordinal(d.placement)} at ${byId(cup.tracks[result.round - 1])}</span>
        <strong></strong>
        ${prizes.length ? `<span class="series-prizes"></span>` : ""}
     </div>
-    <div class="series-next">${next ? "Next" : "Garage"} <b>${next ?? (place <= 3 && result.saved ? "Cups › Equip gear" : "Choose a cup")}</b></div>`;
+    <div class="series-next">${next ? "Next" : "Garage"} <b>${next ?? (foil ? "Cups › Equip gold" : place <= 3 && result.saved ? "Cups › Equip gear" : "Choose a cup")}</b></div>`;
     const message = cover.querySelector(".series-summary strong");
     if (message) message.textContent = callout;
     const prize = cover.querySelector(".series-prizes");

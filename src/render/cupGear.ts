@@ -1,7 +1,7 @@
 import * as T from "three";
+import { cups, type CupId } from "../game/simulation/cups";
 
 type P = [number, number, number];
-type Trophy = "pirate" | "fold";
 const ink = 0x100a28,
   edge = 0x42326d,
   paper = 0xfffbe4;
@@ -9,17 +9,39 @@ const pink = 0xff187a,
   cyan = 0x12ffff,
   red = 0xff391d,
   gold = 0xffd42b;
+const ice = 0x42e6ff,
+  frost = 0xeeffff,
+  cobalt = 0x2052cf,
+  coral = 0xff3544;
+
+// Keep ink, teeth and small warning-red details. Gold is divided into a
+// pale glint, warm face, copper fold and a dark violet reflected edge.
+const foilInks: Record<number, number> = {
+  [pink]: 0xff9415,
+  [cyan]: 0xffdd22,
+  [red]: 0xffcc18,
+  [gold]: 0xff9415,
+  [0xe42332]: 0xcf4d0d,
+  [0xff7a28]: 0xffef70,
+  [0xed5030]: 0xe56311,
+  [ice]: 0xffda20,
+  [frost]: 0xfff5a1,
+  [cobalt]: 0xe76806,
+};
 
 // Coordinates in centimetres from the crest centre. Paint the facets directly,
 // including the underside. No lighting or additional uniforms on the kart shader.
 class Badge {
+  constructor(private readonly foil: boolean) {}
   readonly vertices: number[] = [];
   readonly colors: number[] = [];
   readonly indices: number[] = [];
   readonly reel: number[] = [];
+  jaw = Infinity;
+  fins = Infinity;
 
   face(color: number, ...points: P[]) {
-    const c = new T.Color(color);
+    const c = new T.Color(this.foil ? (foilInks[color] ?? color) : color);
     const start = this.vertices.length / 3;
     for (const point of points) {
       this.vertices.push(...point);
@@ -38,14 +60,83 @@ class Badge {
   }
 
   // A pin through the helmet crown with a striped spring.
-  pin(y: number, color: number, inset: number) {
+  pin(y: number, color: number, inset: number, spacing: number) {
     for (const s of [-1, 1]) {
       this.face(ink, [-2.5, y, inset + s * 2], [2.5, y, inset + s * 2], [2.5, -7, s * 2], [-2.5, -7, s * 2]);
       this.face(edge, [s * 2.5, y, inset - 2], [s * 2.5, y, inset + 2], [s * 2.5, -7, 2], [s * 2.5, -7, -2]);
-      for (let a = y + 3; a < -12; a += 6) {
+      for (let a = y + 3; a < -12; a += spacing) {
         const z = (point: number) => inset * ((point + 7) / (y + 7)) + s * 2.5;
         this.face(color, [-3, a, z(a)], [3, a + 2, z(a + 2)], [3, a + 5, z(a + 5)], [-3, a + 3, z(a + 3)]);
       }
+    }
+  }
+}
+
+function shark(b: Badge) {
+  // The swept dorsal extends through both sides of a crimped folded shell.
+  b.face(ink, [-14, 12, 0], [13, 36, -1], [9, 21, 1], [14, 10, 0]);
+  for (const d of [-1, 1]) {
+    const patch = (color: number, z: number, ...p: [number, number][]) =>
+      b.face(color, ...p.map(([x, y]): P => [x, y, z * d]));
+    patch(cobalt, 1.4, [-10, 13], [9, 31], [6, 22], [10, 12]);
+    patch(ice, 1.7, [-10, 13], [9, 31], [0, 15]);
+    patch(coral, 1.9, [-2, 20], [9, 31], [7, 25]);
+    patch(ink, 4, [-27, 3], [-21, 13], [0, 20], [21, 13], [27, 3], [21, -10], [0, -16], [-21, -10]);
+    patch(0x7d144a, 4.4, [-19, -3], [19, -3], [12, -18], [-12, -18]);
+    patch(coral, 4.6, [-12, -13], [0, -9], [12, -13], [0, -20]);
+    for (const s of [-1, 1]) {
+      const facet = (shade: number, z: number, ...p: [number, number][]) =>
+        b.face(shade, ...p.map(([x, y]): P => [s * x, y, z * d]));
+      // Broad blue eyebrows over the flipper pawls, interrupted by a danger stripe.
+      facet(cobalt, 5, [0, 17], [20, 11], [25, 3], [20, -6], [0, -3]);
+      facet(ice, 5.3, [0, 17], [20, 11], [6, -2], [0, -5]);
+      facet(frost, 5.6, [0, 17], [12, 13], [0, 9]);
+      facet(ink, 5.9, [4, 5], [22, 9], [16, -1], [8, 0]);
+      facet(coral, 6.2, [8, 4], [19, 7], [15, 1], [10, 1]);
+      facet(frost, 6.4, [11, 4], [14, 5], [12, 2]);
+      facet(ink, 6.6, [0, -3], [19, 0], [16, -7], [0, -9]);
+      facet(paper, 7, [0, -3], [9, -2], [5, -10]);
+      facet(paper, 7, [10, -2], [18, -1], [13, -8]);
+    }
+  }
+  for (const s of [-1, 1]) {
+    b.face(ink, [0, 20, 4], [21 * s, 13, 4], [21 * s, 13, -4], [0, 20, -4]);
+    b.face(edge, [21 * s, 13, 4], [27 * s, 3, 4], [27 * s, 3, -4], [21 * s, 13, -4]);
+    b.face(ink, [21 * s, -10, 4], [27 * s, 3, 4], [27 * s, 3, -4], [21 * s, -10, -4]);
+  }
+  // The chin opens around the two pins. Both rows of teeth stay legible
+  // when viewed from the back of the kart or the front of the garage.
+  b.jaw = b.vertices.length;
+  for (const d of [-1, 1]) {
+    for (const s of [-1, 1]) {
+      const cut = (color: number, z: number, ...p: [number, number][]) =>
+        b.face(color, ...p.map(([x, y]): P => [x * s, y, z * d]));
+      cut(ink, 7.3, [0, -13], [24, -4], [16, -17], [0, -21]);
+      cut(ice, 7.6, [0, -16], [21, -7], [14, -16], [0, -19]);
+      cut(paper, 7.9, [0, -15], [8, -12], [0, -10]);
+      cut(paper, 7.9, [9, -12], [17, -9], [9, -6]);
+    }
+  }
+  b.fins = b.vertices.length;
+  for (const s of [-1, 1]) {
+    // These two flippers are cut from a single sheet with a raised fold.
+    const tip: P = [s * 46, -17, 1],
+      root: P = [s * 20, 1, 0];
+    b.face(ink, root, [s * 37, 4, 0], tip, [s * 24, -10, 0]);
+    for (const d of [-1, 1]) {
+      const p = (x: number, y: number, z: number): P => [s * x, y, z * d];
+      b.face(ice, p(21, 0, 1), p(36, 2, 1), p(42, -13, 2), p(31, -4, 5));
+      b.face(cobalt, p(21, 0, 1), p(31, -4, 5), p(42, -13, 2), p(25, -8, 1));
+      b.face(frost, p(32, 1, 3), p(36, 2, 2), p(41, -10, 4));
+      b.face(coral, p(36, -6, 5), p(39, -5, 5), p(42, -13, 3));
+      // The two-colour weave changes hands before the forked loose end.
+      b.face(ink, p(32, 3, 1), p(41, 11, 1), p(56, 3, 0), p(43, 0, 2));
+      b.face(coral, p(35, 3, 2), p(41, 9, 2), p(52, 3, 1), p(43, 1, 3));
+      b.face(gold, p(39, 2, 4), p(43, 10, 3), p(47, 7, 3));
+      b.face(ink, p(40, 0, 1), p(52, -4, 1), p(43, -6, 1));
+      b.face(ice, p(41, -1, 2), p(49, -4, 2), p(44, -5, 2));
+      b.disc(ink, s * 23, -3, d * 8.2, 5.8, 4);
+      b.disc(gold, s * 23, -3, d * 8.5, 3.7, 4);
     }
   }
 }
@@ -138,17 +229,25 @@ const sockets: Record<string, readonly [number, number, number]> = {
   PhantomHead: [34, 86, -14],
 };
 
-export function makeCupGear(id: Trophy, head: T.Object3D) {
+const templates = {
+  pirate: { draw: reaper, pin: cyan, depth: 0.69 },
+  fold: { draw: manta, pin: gold, depth: 0.46 },
+  rip: { draw: shark, pin: coral, depth: 0.62 },
+} satisfies Record<CupId, { draw: (b: Badge) => void; pin: number; depth: number }>;
+
+export function makeCupGear(id: CupId, head: T.Object3D, foil = false) {
   const ray = id === "fold";
-  const [crown, lift, fore] = sockets[head.name] ?? sockets.Pilot;
-  const art = new Badge();
-  art.pin(crown - lift, ray ? gold : cyan, -5 - fore);
+  const template = templates[id];
+  const [crown, height, fore] = sockets[head.name] ?? sockets.Pilot;
+  // Reserve enough headroom above the dorsal in the smallest garage view.
+  const lift = height - (id === "rip" ? 8 : 0);
+  const art = new Badge(foil);
+  art.pin(crown - lift, template.pin, -5 - fore, id === "rip" ? 14 : 6);
   const endPin = art.vertices.length;
-  if (ray) manta(art);
-  else reaper(art);
+  template.draw(art);
   // Thin metal plate and folded paper. A deeper central boss hides the
   // opposite wing in the low three-quarter garage camera.
-  for (let i = endPin + 2; i < art.vertices.length; i += 3) art.vertices[i] *= ray ? 0.46 : 0.69;
+  for (let i = endPin + 2; i < art.vertices.length; i += 3) art.vertices[i] *= template.depth;
   const geometry = new T.BufferGeometry();
   const attr = new T.Float32BufferAttribute(art.vertices, 3).setUsage(T.DynamicDrawUsage);
   geometry.setAttribute("position", attr);
@@ -158,11 +257,11 @@ export function makeCupGear(id: Trophy, head: T.Object3D) {
     geometry,
     new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false }),
   );
-  mesh.name = ray ? "Dawn Ray" : "Reel Reaper";
+  mesh.name = cups.find((cup) => cup.id === id)!.trophy;
   mesh.matrixAutoUpdate = false;
   geometry.boundingSphere = new T.Sphere(new T.Vector3(0, lift / 100, fore / 100), 0.8);
 
-  function pose(t: number, pace: number, turn: number) {
+  function pose(t: number, pace: number, turn: number, action = 0) {
     // The rigid shader uses the same source joints on its private model tree.
     mesh.matrix.multiplyMatrices(head.parent!.matrix, head.matrix);
     mesh.matrixWorldNeedsUpdate = true;
@@ -173,11 +272,28 @@ export function makeCupGear(id: Trophy, head: T.Object3D) {
     const v = art.vertices;
     const a = Math.cos(t * 7),
       b = Math.sin(t * 7);
+    const snap = action * (0.99 + 0.05 * Math.sin(26 * t));
+    const liftFin = Math.sin(snap * 0.92),
+      swingFin = Math.cos(snap * 0.92);
     for (let i = 0; i < v.length; i += 3) {
-      const x = v[i],
+      let x = v[i],
         y = v[i + 1];
+      if (i >= art.fins) {
+        const side = Math.sign(x),
+          dx = Math.abs(x) - 23,
+          dy = y + 3;
+        x = side * (23 + dx * swingFin - dy * liftFin);
+        y = dx * liftFin + dy * swingFin - 3;
+      } else if (i >= art.jaw) {
+        y -= snap * 8 * (1 - Math.abs(x) / 24);
+      } else if (id === "rip" && i < endPin) {
+        // Compress the striped shaft under the jaw so it cannot show
+        // through the centre of the throat when the mouth opens.
+        const alongPin = (y + lift - crown) / (lift - crown - 7);
+        y -= alongPin * (11 + snap * 8);
+      }
       const hinge = Math.max(0, y + lift - crown);
-      const tip = Math.max(0, Math.abs(x) - (ray ? 15 : 22));
+      const tip = Math.max(0, Math.abs(x) - (ray ? 15 : id === "rip" ? 31 : 22));
       attr.array[i] = (x * c - hinge * s) * 0.01;
       attr.array[i + 1] = (lift + y + hinge * (c - 1) + x * s + tip * phase * 0.13) * 0.01;
       attr.array[i + 2] = (fore + v[i + 2] + tip * phase * 0.08) * 0.01;
@@ -195,6 +311,7 @@ export function makeCupGear(id: Trophy, head: T.Object3D) {
   }
   return {
     id,
+    foil,
     mesh,
     pose,
     dispose() {

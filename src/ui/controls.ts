@@ -1,7 +1,9 @@
 import { installPad } from "./touch";
+import { cupSlate } from "./hud/cupSlate";
 import type { graphics, Preset } from "../render/quality";
 import "./touch.css";
 interface Options {
+  series?: Parameters<typeof cupSlate>[1];
   pause: () => void;
   use: () => void;
   cycle: () => void;
@@ -188,6 +190,7 @@ export function installControls(o: Options) {
   panel.parentElement!.insertBefore(help, panel.nextSibling);
   const title = layer.querySelector(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;
+  const slate = o.series && cupSlate(title, o.series);
   let lastFill = -1;
   function pulse(ms: number) {
     if (
@@ -223,7 +226,10 @@ export function installControls(o: Options) {
                 ? "FINAL LAP"
                 : "LAP " + (lap + 1)
               : "";
-      if (title.textContent !== msg) title.textContent = msg;
+      if (title.textContent !== msg) {
+        title.textContent = msg;
+        slate?.(count > 0);
+      }
       const empty = charge === 0 && boost <= 0;
       if (empty && bar.hidden) return;
       if (empty !== bar.hidden) bar.hidden = empty;

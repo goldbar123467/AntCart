@@ -4,13 +4,18 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { animateRacer, createRacer, disposeRacer, equipRacer, setCupGear } from "../src/render/karts";
+import { cups } from "../src/game/simulation/cups";
 
 let kit: T.Group;
 beforeAll(async () => {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const load = async (name: string) =>
-    (await loader.parseAsync(Uint8Array.from(readFileSync("public/assets/karts/" + name + ".glb")).buffer, ""))
-      .scene;
+    (
+      await loader.parseAsync(
+        Uint8Array.from(readFileSync("public/assets/karts/" + name + ".glb")).buffer,
+        "",
+      )
+    ).scene;
   kit = await load("foundry");
   kit.add(await load("wings"));
   kit.userData.racerAtlas = new T.Texture();
@@ -32,11 +37,67 @@ function activeMesh(group: T.Group) {
   return result;
 }
 
-const trophies = [
-  ["pirate", "Reel Reaper"],
-  ["fold", "Dawn Ray"],
-] as const;
+const trophies = cups.map(({ id, trophy }) => [id, trophy] as const);
 describe("cup gear", () => {
+  it.each(trophies)("refreshes %s on foil toggles without losing ink or changing the shape", (id, name) => {
+    const racer = createRacer(kit);
+    setCupGear(racer, id);
+    const base = racer.getObjectByName(name) as T.Mesh;
+    let disposed = false;
+    base.geometry.addEventListener("dispose", () => {
+      disposed = true;
+    });
+    setCupGear(racer, id, true);
+    const foil = racer.getObjectByName(name) as T.Mesh;
+    expect(disposed).toBe(true);
+    expect(foil).not.toBe(base);
+    expect(activeMesh(racer)).toHaveLength(2);
+    const a = base.geometry.attributes,
+      b = foil.geometry.attributes;
+    expect(b.position.array).toEqual(a.position.array);
+    const ink = new T.Color();
+    let gold = 0,
+      matchingInk = 0;
+    for (let i = 0; i < b.color.count; ++i) {
+      if (ink.fromBufferAttribute(b.color as T.BufferAttribute, i).getHex() === 0x100a28) {
+        expect(ink.fromBufferAttribute(a.color as T.BufferAttribute, i).getHex()).toBe(0x100a28);
+        matchingInk++;
+      }
+      if (b.color.getX(i) > 0.9 && b.color.getY(i) > 0.2 && b.color.getZ(i) < 0.05) ++gold;
+    }
+    expect(gold).toBeGreaterThan(10);
+    expect(matchingInk).toBeGreaterThan(10);
+    expect(b.color.array).not.toEqual(a.color.array);
+    setCupGear(racer, id, true);
+    expect(racer.getObjectByName(name)).toBe(foil);
+    setCupGear(racer, id, false);
+    expect((racer.getObjectByName(name) as T.Mesh).geometry.attributes.color.array).toEqual(a.color.array);
+    disposeRacer(racer);
+  });
+
+  it.each(["boost", "trick"])("opens Tidebreaker's jaw and fins on %s and springs closed", (action) => {
+    const pilot = createRacer(kit);
+    setCupGear(pilot, "rip");
+    const mesh = pilot.getObjectByName("Tidebreaker") as T.Mesh;
+    const p = mesh.geometry.attributes.position;
+    let tip = 0,
+      chin = -1;
+    for (let i = 0; i < p.count; i++) {
+      if (p.getX(i) > p.getX(tip)) tip = i;
+      if (Math.abs(p.getX(i)) < 0.001 && Math.abs(p.getY(i) - 0.73) < 0.001) chin = i;
+    }
+    expect(chin).toBeGreaterThan(0);
+    const closedTip = p.getY(tip),
+      closedChin = p.getY(chin);
+    for (let i = 0; i < 8; ++i)
+      animateRacer(pilot, 1 / 60, 0, 0, action === "boost" ? 1 : 0, 0, false, action === "trick");
+    expect(p.getY(tip) - closedTip).toBeGreaterThan(0.16);
+    expect(closedChin - p.getY(chin)).toBeGreaterThan(0.06);
+    for (let i = 0; i < 25; ++i) animateRacer(pilot, 1 / 60, 0, 0, 0, 0, false);
+    expect(Math.abs(p.getY(tip) - closedTip)).toBeLessThan(0.035);
+    expect(Math.abs(p.getY(chin) - closedChin)).toBeLessThan(0.004);
+    disposeRacer(pilot);
+  });
   it.each([0, 1, 2, 3])(
     "stays on driver %i through cornering, boost, hit and finish on all five frames",
     (driver) => {
@@ -93,15 +154,14 @@ describe("cup gear", () => {
       expect(racer.getObjectByName(name)).toBe(mesh);
       expect(activeMesh(racer)).toEqual([body, mesh]);
       expect(freed).toBe(0);
-      if (id === "pirate") {
-        for (const invalid of [null, "unknown", "__proto__"]) {
-          setCupGear(racer, invalid);
-          expect(activeMesh(racer)).toEqual([body]);
-        }
-      } else disposeRacer(racer);
+      for (const invalid of [null, "unknown", "__proto__"]) {
+        setCupGear(racer, invalid);
+        expect(activeMesh(racer)).toEqual([body]);
+      }
       expect(mesh.parent).toBeNull();
       expect(freed).toBe(2);
     }
+    disposeRacer(racer);
     setCupGear(racer, "pirate");
     expect(activeMesh(racer)).toHaveLength(0);
   });

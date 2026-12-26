@@ -1,5 +1,17 @@
 # AntCarts Night Shift
 
+For controls and routes, see PLAY.txt in the playable ZIP or README.md in the source. Each pass describes the build tested at that point. Screenshots and timing logs live beside the standalone verification report in the NightShift folder.
+
+### Championship build
+
+| Series | Race order | Crest |
+| --- | --- | --- |
+| Midnight Pirate | Midnight Tokyo → Neon Rooftop → Metro Driftway | Reel Reaper |
+| Paper Sun | Yuzu Breakwater → Koi Kiln Springs → Misprint Mile | Dawn Ray |
+| [Ripjaw Relay](#ripjaw) | [Syrup Avalanche](#syrup) → [Spindle Riot](#spindle) → [Riptide Tilt](#riptide) | Tidebreaker |
+
+Use **Tab 13 → Cups**. Top three overall earns a crest. First place adds the gold edition. Use the floating joystick for steering and glider pitch.
+
 ## First pass, December 25 at 6 p.m. EST
 
 On the title screen, pick **Tab 13**. Compare a driver or chassis against your installed kit, choose the circuit and switch **Time Trial** on. Leave it off for the eight-kart race. The desktop and touch previews share the same selection data.
@@ -226,6 +238,8 @@ The apparent FPS change cannot be attributed to this update. In a separate seque
 
 See NightShift/Pass08/performance for the measurements, versioned bundle URLs and diagnostic script. The progress folder covers final cup play. The first folder records the earlier fourth-place miss and the fixed-grid issue. References include [MDN storage](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage), [URL query parameters](https://developer.mozilla.org/en-US/docs/Web/API/URLSearchParams), [animation timestamps](https://developer.mozilla.org/en-US/docs/Web/API/Window/requestAnimationFrame), [long tasks](https://developer.mozilla.org/en-US/docs/Web/API/PerformanceLongTaskTiming), [modal dialogs](https://developer.mozilla.org/en-US/docs/Web/API/HTMLDialogElement/showModal) and the [WAI modal keyboard pattern](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/).
 
+<a id="syrup"></a>
+
 ## Pass 9 | Syrup Avalanche
 
 The seventh ticket leads to a colony that mines shaved ice. Ants on the crank wheels run the mills, spoon lifts carry crews over the Chisel Cut, a raspberry river runs below the flight and divers work behind the submerged citrus windows. Use **All 7** to see every circuit and its rewards. The shop brings new gear forward and remembers the position on each shelf.
@@ -249,6 +263,8 @@ The seventh ticket leads to a colony that mines shaved ice. Ants on the crank wh
 On an intermediate build, three Tokyo → Misprint → Syrup → selector cycles returned to 14 geometries, 3 textures, 9 programs and 133 listeners. Used JS heap ranged from 29,915,164 to 29,919,000 bytes on those returns. This short test cannot rule out long-session leaks or measure GPU memory. Physical phones, Safari and sustained frame rates remain unverified.
 
 NightShift/Pass09 holds the measurements, scripts, Blender source and captures. See race/ice-0-wave.jpg, race/ice-result.jpg, pit/index-844.jpg, world/final-desktop-ice-858.jpg and surface/ice-MobileDrift.jpg. Implementation references include [Three.js BufferGeometry](https://threejs.org/docs/pages/BufferGeometry.html), [InstancedMesh](https://threejs.org/docs/pages/InstancedMesh.html), [CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html) and the [WAI carousel pattern](https://www.w3.org/WAI/ARIA/apg/patterns/carousel/).
+
+<a id="spindle"></a>
 
 ## Pass 10 | Spindle Riot
 
@@ -275,6 +291,8 @@ Blender MCP did not connect. An isolated Blender 5.3.1 process exported the road
 The iPhone-size run still had a 133 ms pause. CPU-throttled Chromium does not establish performance in Safari or on a phone. On the build before the final pitch label change, three Tokyo → Syrup → Spindle → selector returns stabilized at 14 geometries, 3 textures, 9 programs and 135 event listeners. Used JS heap ranged from 31,289,968 to 31,334,916 bytes. This does not measure GPU memory or rule out long-session leaks.
 
 See NightShift/Pass10 for road/REPORT.md, world/results.md, pit/index-844.jpg, input/trick.jpg, input/low-dive.jpg, race/loom-0-silk-3.jpg, race/loom-result.jpg and performance/loom10.json. References include [Three.js BufferAttribute](https://threejs.org/docs/pages/BufferAttribute.html), [CanvasTexture](https://threejs.org/docs/pages/CanvasTexture.html), [MDN multi-touch](https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events/Multi-touch_interaction) and [WAI keyboard interaction](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/).
+
+<a id="riptide"></a>
 
 ## Pass 11 | Riptide Tilt
 
@@ -305,3 +323,40 @@ Three trips from the garage through Tokyo, Spindle Riot and Riptide Tilt returne
 **Evidence.** See [the final pass](NightShift/Pass11/race/tilt-2-95.jpg), [results](NightShift/Pass11/race/tilt-result.jpg), [trail goals](NightShift/Pass11/pit/earned-goals-844.jpg), [road tests](NightShift/Pass11/road/REPORT.md), [scene tests](NightShift/Pass11/world/results.md), [timings](NightShift/Pass11/performance/tilt11.json) and [return samples](NightShift/Pass11/performance/tilt-return11.json) beside the verification report.
 
 Implementation references include Three.js [instancing](https://threejs.org/docs/pages/InstancedMesh.html), [geometry](https://threejs.org/docs/pages/BufferGeometry.html) and [canvas textures](https://threejs.org/docs/pages/CanvasTexture.html), plus [keyboard navigation for grids](https://www.w3.org/WAI/ARIA/apg/patterns/grid/).
+
+<a id="ripjaw"></a>
+
+## Pass 12 | Ripjaw Relay and the Last Bell
+
+**What to play.** Open **Tab 13 → Cups → Ripjaw Relay**. Chase the same seven rivals from Syrup Avalanche through Spindle Riot to Riptide Tilt. The opening slide rewards handling, the long gap rewards a light, fast build, and acceleration matters most in the ball lanes. The cup uses the existing point table. The starting ticket shows your banked points alongside the strongest rival's tally. Earlier previews had predicted a finish from grid slots before the race began. Predictions now start at green.
+
+**Three crests, six finishes.** A top-three finish in the relay earns Tidebreaker. Its shaved-ice dorsal, cloth tails and pinball flippers recall all three stops. The jaws bite and the fins swing up when you trick or boost. Win any cup outright to unlock its gold foil. Equip the prize and use the Gold or Ink switch on the championship poster. The finish choice follows you across eligible crests. Unupgraded crests keep their original inks. Older saves have no recorded distinction between 1st and 3rd, so they keep all earned gear and can earn foil on a new win. Progress stays in the same browser at the [same origin](https://developer.mozilla.org/en-US/docs/Web/API/Window/localStorage), including the port.
+
+See [all three posters](NightShift/Pass12/pit/new-844.jpg), [Tidebreaker’s moving parts](NightShift/Pass12/gear/tidebreaker.png) and [fit checks](NightShift/Pass12/gear/REPORT.md). The wearable adds 218 triangles and one draw in the sampled garage view. The initial spring was 8 cm taller and clipped the smallest preview. It now contracts with the jaw. Sixty combinations of drivers, chassis and crests passed pose checks, with 192 sampled clearance checks against the antennae.
+
+**Metro.** The [incoming train](NightShift/Pass12/world/before-mobile-metro-565.jpg) had a blank cab. On the [Last Bell](NightShift/Pass12/world/after-mobile-metro-565.jpg), an ant in a dispatcher's cap works a brake yoke inside a brass pocket watch. The bodywork carries lightning bolts, lit windows and passengers. The pilot stays visible as carriages disappear into the exit. See the [gameplay clip](NightShift/Pass12/world/last-bell.webm) and [art and collision checks](NightShift/Pass12/world/results.md). The new parts fit the original envelope in 4,800 sampled train positions. Scripted main-route visits peaked at 54 desktop and 51 touch draws both before and after. Both the train and crest are custom Three.js geometry. The train uses the earlier Blender mesh for dimensions. No fresh Blender export was used for this pass.
+
+**Playtest.** The first scripted joystick attempt finished fourth on the ice and missed the Drain Cut in the faster Flint Trike. A fixed sweep timed for a different kart was unreliable. The revised test driver steers toward the service lane and accounts for sideways speed until the kart crosses the fork. The fork threshold and kart controls stayed unchanged. [First attempt on ice](NightShift/Pass12/practice/first-ice.jpg) and [missed entry](NightShift/Pass12/practice/tilt-0-drain.jpg).
+
+**Full championship run.** Chromium touch input through the floating joystick on an 844 × 390 layout completed nine races on a single fresh profile. Phantom and the Flint Trike took first overall in each Rookie series, with 28, 33 and 36 points. The driver resumed after the opening round of each cup, earned each crest and its gold edition, equipped it, removed it, tried both finishes and reloaded. The browser logged no errors. On Ripjaw Relay, the driver took all nine shortcuts, launched three ice waves, caught six ribbons, banked all three landings and scored eight grazes with zero strikes. The three races took 157.13, 140.33 and 123.77 simulated seconds. The script uses a seeded field and a stepped clock. See the [run data](NightShift/Pass12/race/run.json), [glider controls](NightShift/Pass12/race/loom-0-silk-3.jpg), [winning score](NightShift/Pass12/race/rip-3-finish.jpg) and [all three prizes](NightShift/Pass12/race/rip-fitted.jpg).
+
+**Metro performance.** Two separate local production builds on the same RTX 5070 ran the same 27-second approach with Rail Punch and Dawn Ray. The Android profile used Chromium 148, an 800 × 360 viewport, medium quality and 4× CPU slowdown. Both runs reached 587.1 m. A single sample per build cannot establish a speedup. These passes measure the approach and initial tunnel, not a full race. The separate moving-train comparison above samples the hazard itself.
+
+| Build | FPS | p95 ms | Worst ms | Peak draws | Collected JS MiB | Textures | Programs |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Pass 11](NightShift/Pass12/timings/metro-before12.json) | 59.45 | 16.8 | 83.4 | 45 | 26.25 | 15 | 29 |
+| [Pass 12](NightShift/Pass12/timings/metro-after12.json) | 59.63 | 16.8 | 66.7 | 45 | 26.44 | 14 | 26 |
+
+A separate [26-second run with gold Tidebreaker and Rail Punch](NightShift/Pass12/timings/metro-gold12.json) used preloaded gear to isolate rendering. The longest frames rule out a locked 60 FPS claim. All three profiles shared the desktop GPU. [CPU throttling](https://developer.chrome.com/docs/devtools/performance/reference) does not reproduce mobile GPU performance or sustained thermals. Safari and physical phone performance remain unverified.
+
+| Profile | Tier | FPS | p95 ms | Worst ms | Peak draws | Collected JS MiB |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Desktop 1600 × 900 | High | 59.73 | 16.8 | 99.9 | 51 | 26.52 |
+| iPhone 844 × 390 at 2× | Medium | 59.46 | 16.7 | 83.4 | 45 | 26.30 |
+| Android 800 × 360 at 4× | Medium | 57.94 | 16.8 | 133.5 | 45 | 26.30 |
+
+**Checks.** Three [return cycles](NightShift/Pass12/timings/metro-return12.json) through Metro, Syrup Avalanche, Spindle Riot and Riptide Tilt with gold Tidebreaker and Rail Punch came back to 14 geometries, 3 textures, 9 programs, 143 listeners and a single frame each time. Collected JS heap was 24,149,276, 24,135,256 and 24,149,932 bytes. The counters do not measure GPU memory or exclude slow leaks.
+
+The full check passed 470 tests in 73 files and the production build. All nine surface laps from the freshly extracted playable ZIP landed cleanly, with peaks of 65, 58, 50, 47, 49, 44, 40, 47 and 42 draws in selection order. The desktop and mobile steering suite passed, including reversals of the floating joystick. Screenshots cover the [smallest landscape grid](NightShift/Pass12/grid/568.jpg), [Cups at 568 px](NightShift/Pass12/pit/champ-568.jpg) and the [mobile steering run](NightShift/Pass12/visual/visual-qa-2026-12-26T02-08-05-373Z-mobile-left-turn.jpg). The poster and standings review covered 36 seeded cases at nine sizes. The grid test checked for overlap with gameplay controls and instruments at six sizes. Old saves resumed on both desktop and touch.
+
+UI references include the W3C guidance on [dialog focus](https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/) and [tables with two headers](https://www.w3.org/WAI/tutorials/tables/two-headers/).

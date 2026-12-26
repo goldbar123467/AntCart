@@ -78,9 +78,9 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
       }, trail);
     }
     if (gear) {
-      await p.addInitScript((id) => {
-        localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], equipped: id, active: {} }));
-      }, gear);
+      await p.addInitScript(({ id, gold }) => {
+        localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], gold, equipped: id, active: {} }));
+      }, { id: gear, gold: process.env.FOIL ? [gear] : [] });
     }
     await p.goto(url + "?track=" + encodeURIComponent(track) + "&driver=3&kart=1&start=1");
     await p.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, {
@@ -91,6 +91,10 @@ for (const id of (process.env.DEVICES || Object.keys(cases).join(",")).split(","
     if (gear) {
       r.gear = await p.evaluate(() => window.antcartsDebug().gear);
       assert.equal(r.gear, gear);
+      if (process.env.FOIL) {
+        r.foil = await p.evaluate(() => window.antcartsDebug().foil);
+        assert.equal(r.foil, true);
+      }
     }
     if (trail) {
       r.trail = await p.evaluate(() => window.antcartsDebug().trail.equipped);

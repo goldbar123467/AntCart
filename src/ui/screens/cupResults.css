@@ -21,6 +21,30 @@ body .ac-screen.ac-results .ac-results__card[data-series]:not([data-series=""]) 
   --tint: #ffdf41;
   --burst: #ff6d13;
 }
+.ac-results__card[data-series="rip"] {
+  --tint: #51ffdc;
+  --burst: #1b58da;
+}
+.ac-results__card[data-champion="true"] {
+  --tint: #ffdf41;
+  --burst: #d26a14;
+}
+.ac-results__card[data-champion="true"] .series-mast {
+  background:
+    linear-gradient(112deg, #251235 49%, transparent 49%),
+    repeating-linear-gradient(-38deg, transparent 0 7%, #ffea7e57 7% 9%),
+    repeating-conic-gradient(from -2deg at 76% 56%, transparent 0 11deg, #ffef98ad 11deg 16deg) var(--burst);
+}
+.ac-results__card[data-champion="true"] .series-score tr[data-player="true"] {
+  background: linear-gradient(
+    -45deg,
+    #ffdf41 50%,
+    #fff8af 50% 54%,
+    #ffdf41 55% 60%,
+    #fff8af 60% 62%,
+    #ffdf41 62%
+  );
+}
 .series-print {
   display: flex;
   flex-direction: column;
@@ -103,6 +127,7 @@ body .ac-screen.ac-results .ac-results__card[data-series]:not([data-series=""]) 
 .series-next b {
   font: var(--face);
   font-size: 1.6em;
+  line-height: 1.15;
 }
 .series-score {
   background: var(--pulp);

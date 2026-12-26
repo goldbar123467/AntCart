@@ -6,9 +6,12 @@ import {
   enterCup,
   cupGrid,
   cupCruise,
+  cupBrief,
   liveCupRank,
   loadTrophies,
   equipTrophy,
+  toggleFoil,
+  wearsGold,
   resumeCup,
   settleCup,
   cupTrack,
@@ -56,11 +59,38 @@ describe("Championship field and standings", () => {
         expect(cupCruise(track, rival)).toBeLessThanOrEqual(24.91);
       }
   });
-  it("separates the schedule into two unique, playable three-stop tours", () => {
+  it("covers the nine districts exactly once in three three-stop tours", () => {
     const routes = cups.flatMap((c) => [...c.tracks]);
-    expect(routes.length).toBe(6);
-    for (const id of routes) expect(circuits.some((t) => t.id === id)).toBe(true);
-    expect(new Set(routes).size).toBe(routes.length);
+    expect(cups).toHaveLength(3);
+    expect(cups.every((c) => c.tracks.length === 3)).toBe(true);
+    expect(routes).toEqual(circuits.map((t) => t.id));
+    expect(new Set(routes).size).toBe(9);
+  });
+  it("favours a different rival in the slide, the flight and the pinball lanes", () => {
+    const slide = enterCup("rip", build, "rookie"),
+      gap = next(slide),
+      balls = next(gap);
+    const kits = [{ driver: 3, kart: 1 }, { driver: 2, kart: 2 }, { driver: 1, kart: 3 }];
+    for (const [index, district] of [slide, gap, balls].entries()) {
+      const speeds = kits.map((rig) => cupCruise(district, rig));
+      expect(speeds[index]).toBe(Math.max(...speeds));
+      expect(new Set(speeds).size).toBe(3);
+    }
+  });
+  it("shows earned points at the next start and breaks a rival tie on the last finish", () => {
+    const first = enterCup("rip", build, "rookie");
+    expect(cupBrief(first)).toMatchObject({ round: 1, district: "ice", bank: 0, rival: null });
+    const second = play(first, "10234567").next!;
+    expect(cupBrief(second)).toMatchObject({ round: 2, district: "loom", bank: 9, rival: { name: "Mica", points: 12 } });
+    play(second, "20134567");
+    expect(cupBrief(resumeCup("rip")!)).toEqual({
+      series: "Ripjaw Relay",
+      round: 3,
+      rounds: 3,
+      district: "tilt",
+      bank: 18,
+      rival: { name: "Jet", points: 19 },
+    });
   });
   for (const { id, tracks, trophy } of cups) {
     it("keeps all builds and the class across a " + id + " resume, then awards once", () => {
@@ -76,12 +106,15 @@ describe("Championship field and standings", () => {
       expect(equipTrophy(id)).toBe(false);
       const award = play(third);
       expect(award.result.trophy).toBe(trophy);
+      expect(award.result.gold).toBe(true);
       expect(award.result.rows[0]).toMatchObject({ player: true, gained: 12, points: 36 });
       expect(award.next).toBeUndefined();
       expect(resumeCup(id)).toBeNull();
       expect(equipTrophy(id)).toBe(true);
       expect(loadTrophies().equipped).toBe(id);
-      expect(play(next(next(enterCup(id, build, "pro")))).result.trophy).toBeUndefined();
+      const repeat = play(next(next(enterCup(id, build, "pro")))).result;
+      expect(repeat.trophy).toBeUndefined();
+      expect(repeat.gold).toBeUndefined();
       expect(loadTrophies().owned).toEqual([id]);
       expect(equipTrophy(null)).toBe(true);
       expect(loadTrophies().equipped).toBeNull();
@@ -133,6 +166,50 @@ describe("Championship field and standings", () => {
   });
 });
 describe("Cup navigation and storage", () => {
+  it("keeps old gear and unfinished series, then upgrades just the winning crest", () => {
+    const old = next(enterCup("fold", build, "elite"));
+    raw = JSON.stringify({ owned: ["pirate"], equipped: "pirate", active: { fold: old } });
+    const podium = (run: CupRun) => play(run, "12034567");
+    const third = podium(podium(podium(enterCup("rip", build, "pro")).next!).next!);
+    expect(third.result.trophy).toBe("Tidebreaker");
+    expect(third.result.gold).toBeUndefined();
+    expect(equipTrophy("rip")).toBe(true);
+    expect(toggleFoil(true)).toBe(false);
+    expect(wearsGold(loadTrophies())).toBe(false);
+    const final = next(next(enterCup("rip", build, "elite")));
+    const win = play(final).result;
+    expect(win.trophy).toBeUndefined();
+    expect(win.gold).toBe(true);
+    expect(wearsGold(loadTrophies())).toBe(true);
+    expect(toggleFoil(false)).toBe(true);
+    expect(wearsGold(loadTrophies())).toBe(false);
+    equipTrophy("pirate");
+    expect(loadTrophies()).toEqual({ owned: ["pirate", "rip"], equipped: "pirate", foil: false, gold: ["rip"] });
+    equipTrophy("rip");
+    expect(wearsGold(loadTrophies())).toBe(false);
+    expect(toggleFoil(true)).toBe(true);
+    equipTrophy("pirate");
+    expect(wearsGold(loadTrophies())).toBe(false);
+    expect(resumeCup("fold")).toMatchObject(old);
+  });
+  it("awards gold for final points even when a different racer took the last flag", () => {
+    const third = next(next(enterCup("rip", build, "pro")));
+    const finish = play(third, "12034567");
+    expect(finish.result.rows[0]).toMatchObject({ player: true, gained: 7, points: 31 });
+    expect(finish.result.gold).toBe(true);
+    expect(play(third).result.saved).toBe(false);
+    expect(loadTrophies().gold).toEqual(["rip"]);
+  });
+  it("does not announce prizes when the final save fails", () => {
+    const third = next(next(enterCup("rip", build, "rookie")));
+    vi.stubGlobal("localStorage", { getItem: () => raw, setItem() { throw Error("full"); } });
+    const finish = play(third).result;
+    expect(finish.saved).toBe(false);
+    expect(finish.trophy).toBeUndefined();
+    expect(finish.gold).toBeUndefined();
+    expect(resumeCup("rip")).toMatchObject(third);
+    expect(loadTrophies().gold).toEqual([]);
+  });
   it("accepts only the matching series, race, class, track and build", () => {
     const fresh = enterCup("pirate", build, "pro");
     const run = next(fresh);
@@ -188,10 +265,12 @@ describe("Cup navigation and storage", () => {
         ...record,
         equipped: "pirate",
         owned: ["fake", "fold", "fold"],
+        gold: ["fake", "pirate", "rip"],
+        foil: "invalid",
         active: { fold: { ...record.active.fold, ...patch } },
       });
       expect(resumeCup("fold")).toBeNull();
-      expect(loadTrophies()).toEqual({ owned: ["fold"], equipped: null });
+      expect(loadTrophies()).toEqual({ owned: ["fold"], equipped: null, foil: true, gold: [] });
     }
     raw = "{";
     expect(loadTrophies().owned).toEqual([]);

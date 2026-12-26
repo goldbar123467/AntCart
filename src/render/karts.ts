@@ -8,9 +8,11 @@ import { districtPaint } from "../game/economy/districtPaint";
 import { loadAtlas } from "./atlas";
 import { batchRacer, mergeItem } from "./racerBatch";
 import { makeCupGear } from "./cupGear";
+import { cups } from "../game/simulation/cups";
 
 interface RacerRig {
   gear?: ReturnType<typeof makeCupGear>;
+  gearOpen: number;
   wheels: THREE.Object3D[];
   feelers: THREE.Group[];
   steering: THREE.Object3D;
@@ -40,16 +42,20 @@ const rigs = new WeakMap<THREE.Group, RacerRig>();
 const steeringAxis = new THREE.Vector3(0, Math.cos(1.02), Math.sin(1.02));
 
 /** Wear a single cup prize alongside the current paint and trail. */
-export function setCupGear(group: THREE.Group, id: string | null): void {
+export function setCupGear(group: THREE.Group, id: string | null, foil = false): void {
   const rig = rigs.get(group);
-  if (!rig || rig.gear?.id === id) return;
+  if (!rig || (rig.gear?.id === id && rig.gear.foil === foil)) return;
   rig.gear?.dispose();
   rig.gear = undefined;
-  if (id !== "pirate" && id !== "fold") return;
-  rig.gear = makeCupGear(id, rig.head);
+  const cup = cups.find((c) => c.id === id);
+  if (!cup) {
+    rig.gearOpen = 0;
+    return;
+  }
+  rig.gear = makeCupGear(cup.id, rig.head, foil);
   group.add(rig.gear.mesh);
   const pace = Math.min(1, Math.abs(rig.speed) / 26);
-  rig.gear.pose(rig.time, pace, rig.steer * pace);
+  rig.gear.pose(rig.time, pace, rig.steer * pace, rig.gearOpen);
 }
 
 function node(root: THREE.Object3D, name: string): THREE.Object3D {
@@ -149,7 +155,7 @@ export function createRacer(
     frontRadius: [0.332, 0.281, 0.302, 0.344, 0.303][kartIndex] ?? 0.332,
     rearRadius: [0.385, 0.352, 0.469, 0.388, 0.365][kartIndex] ?? 0.385,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
-    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0,
+    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
   };
   if (batch.lod) {
     parts.distant = () => batch.lod!.getCurrentLevel() === 1;
@@ -260,13 +266,17 @@ function poseWheels(rig: RacerRig, steer: number): void {
 }
 
 export function animateRacer(group: THREE.Group, dt: number, speed: number, steer: number,
-  boost: number, hit: number, win: boolean): void {
+  boost: number, hit: number, win: boolean, trick = false): void {
   const rig = rigs.get(group);
   if (!rig || dt <= 0) return;
   rig.time += dt;
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
   rig.rearSpin = (rig.rearSpin - speed * dt / rig.rearRadius) % (2 * Math.PI);
   rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
+  if (rig.gear) {
+    const open = trick || boost > 0;
+    rig.gearOpen = THREE.MathUtils.damp(rig.gearOpen, open ? 1 : 0, open ? 24 : 13, dt);
+  }
   rig.steer = steer;
   rig.speed = speed;
   rig.hit = hit;
@@ -300,7 +310,7 @@ function poseDriver(rig: RacerRig) {
       0, Math.sin(t * 5 + i * 2.5) * 0.082 - corner * 0.18);
   }
   rig.batch.pose();
-  rig.gear?.pose(t, pace, corner);
+  rig.gear?.pose(t, pace, corner, rig.gearOpen);
 }
 
 interface MechanicRig {

@@ -29,8 +29,53 @@ const fold = `
 <path fill="#fff6e1" d="M94 53 101 48 107 53 101 58Z"/>
 </g>`;
 
-export function gearArt(id: CupId) {
-  return `<svg viewBox="0 0 200 120" aria-hidden="true" class="cup-gear">${id === "pirate" ? pirate : fold}</svg>`;
+// Shaved ice folded into a shark mask. Its split tail becomes the pair
+// of flippers from the final leg, held together by woven kite streamers.
+const rip = `
+<path fill="#ff3544" d="M14 29 53 23 31 17 86 18 78 28 56 34 24 39 33 53 4 58 19 45ZM158 65 194 76 166 79 179 96 154 90 149 113 133 95 91 104 110 92Z"/>
+<path fill="#ffde3e" d="M32 23 21 16 57 18 76 23 42 24 19 32ZM126 81 187 87 165 91 171 101 154 94 141 98Z"/>
+<g transform="rotate(-8 102 60)">
+  <path fill="#2052cf" stroke="#091032" stroke-width="4" d="M74 40 94 15 122 3 112 27 127 40Z"/>
+  <path fill="#eefeff" d="M79 38 95 17 116 8 103 25 96 40Z"/>
+  <path fill="#42e6ff" stroke="#091032" stroke-width="4" d="M61 39 5 23 12 50 28 57 8 61 17 72 62 74ZM138 41 196 24 188 48 166 58 193 61 179 74 135 73Z"/>
+  <path fill="#2052cf" d="M14 37 61 49 48 60 19 49ZM54 63 19 64 24 70 51 70ZM186 37 139 49 149 60 181 49ZM149 63 183 64 176 70 151 69Z"/>
+  <path fill="#eefeff" d="M8 27 58 42 44 45 21 37ZM191 27 143 43 156 45 182 37Z"/>
+  <path fill="#071232" d="M36 45 72 23 114 23 152 34 168 68 139 101 99 109 60 98 34 71Z"/>
+  <g class="rip-jaw">
+    <path fill="#2052cf" stroke="#091032" stroke-width="4" d="M43 64 70 88 98 95 132 87 157 64 143 94 102 115 56 99Z"/>
+    <path fill="#eefeff" d="M48 72 65 80 66 67 77 84 84 72 94 90 100 74 109 89 117 71 123 85 137 68 136 82 151 71 127 94 98 100 71 93Z"/>
+    <path fill="#42e6ff" d="M57 89 98 101 141 90 102 112 66 98Z"/>
+  </g>
+  <path fill="#42e6ff" stroke="#091032" stroke-width="4" d="M34 44 74 24 95 31 117 25 149 33 164 56 143 51 116 64 93 60 75 65 47 54 29 60Z"/>
+  <path fill="#2052cf" d="M41 43 89 47 94 59 78 60 53 53ZM106 45 154 39 141 51 113 60 101 54Z"/>
+  <path fill="#eefeff" d="M46 41 73 27 92 34 81 46ZM99 36 117 28 148 36 110 42ZM47 55 63 61 63 79ZM67 63 84 60 78 80ZM88 61 103 60 96 73ZM107 61 123 61 114 81ZM129 59 146 53 135 78Z"/>
+  <path fill="#071232" d="M41 36 91 48 84 59 58 51ZM111 47 149 35 134 52 113 58Z"/>
+  <path fill="#ff3544" d="M56 42 87 50 83 56 66 51ZM113 49 140 41 132 50 115 55Z"/>
+  <path fill="#fcf3ce" d="M71 47 81 50 80 54 73 52ZM117 50 126 47 124 52 118 54Z"/>
+  <path fill="#2052cf" d="M88 33 104 35 99 55 94 50Z"/>
+  <circle fill="#2052cf" stroke="#091032" stroke-width="3" cx="46" cy="62" r="9"/>
+  <circle fill="#2052cf" stroke="#091032" stroke-width="3" cx="154" cy="61" r="9"/>
+  <path stroke="#eefeff" stroke-width="3" d="M43 68 49 56M151 67 157 55"/>
+</g>`;
+
+const art = { pirate, fold, rip } satisfies Record<CupId, string>;
+const foilPalette: Record<string, string> = {
+  "#fa206f": "#eb8a12",
+  "#fdf0d5": "#fffada",
+  "#26efff": "#ffcb16",
+  "#ffc8cf": "#ffffff",
+  "#f22b27": "#d06a0a",
+  "#fae8bf": "#fff8cf",
+  "#d2222e": "#ffc012",
+  "#ffb114": "#fff8ce",
+  "#42e6ff": "#ffcc17",
+  "#eefeff": "#fff9d7",
+  "#2052cf": "#ac5316",
+  "#ffde3e": "#fff9d7",
+};
+export function gearArt(id: CupId, foil = false) {
+  const image = foil ? art[id].replace(/#[0-9a-f]{6}/g, (color) => foilPalette[color] ?? color) : art[id];
+  return `<svg viewBox="0 0 200 120" aria-hidden="true" class="cup-gear">${image}</svg>`;
 }
 
 // A crushed soda pull tab worked into a two-handled cup.

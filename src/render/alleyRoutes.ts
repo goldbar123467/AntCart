@@ -1,3 +1,4 @@
+import { lastBell } from "./metroExpress";
 import { flightInk, mothTransit } from "./alleyMoths";
 import { kasumiLanterns } from "./alleyLanterns";
 import { installDistrict, movingFleet } from "./alleyBatches";
@@ -19,7 +20,7 @@ import {
   water,
   highLanding,
 } from "./course";
-import { Batch, ink, model, pose, highRise } from "./alleyGeometry";
+import { Batch, ink, pose, highRise } from "./alleyGeometry";
 import { Signs } from "./alleySigns";
 import { mulberry32 } from "../game/random";
 
@@ -167,7 +168,7 @@ function chiller() {
 export function buildRoute(
   scene: T.Scene,
   points: T.Vector3[],
-  root: T.Group,
+  coach: T.BufferGeometry | null,
   signs: Signs,
   plumes: (scene: T.Scene, vents: T.Vector3[]) => (time: number) => void,
 ) {
@@ -413,35 +414,8 @@ export function buildRoute(
       }
     }
 
-    const cars = movingFleet(scene, mat, model(root.getObjectByName("Express")!), "Express service", 3);
-    const cabin = new T.Group();
-    const fascia = new T.Mesh(
-      new T.PlaneGeometry(3.48, 0.92),
-      new T.MeshBasicMaterial({ map: stationSign("急行 / EXPRESS", "03", "#ffaa15"), toneMapped: false }),
-    );
-    fascia.position.y = 4.64;
-    cabin.add(fascia);
-    const lampMat = new T.SpriteMaterial({
-      map: signs.halo,
-      color: 0xffe7ba,
-      blending: T.AdditiveBlending,
-      transparent: true,
-      depthWrite: false,
-      toneMapped: false,
-    });
-    for (const s of [-1, 1]) {
-      const light = new T.Sprite(lampMat);
-      light.position.set(1.38 * s, 2.38, 0.24);
-      light.scale.set(7.6, 7.6, 1);
-      cabin.add(light);
-    }
-    const stripe = new T.Mesh(
-      new T.PlaneGeometry(4.16, 0.31),
-      new T.MeshBasicMaterial({ color: 0xff503d, toneMapped: false }),
-    );
-    stripe.position.y = 1.89;
-    cabin.add(stripe);
-    scene.add(cabin);
+    const cars = movingFleet(scene, mat, coach!, "Express service", 3);
+    const setCabin = lastBell(scene, mat, signs.halo);
     const steam = plumes(scene, vents);
     const target = { head: 0, tail: 0, lane: 0 },
       p = new T.Vector3(),
@@ -452,7 +426,6 @@ export function buildRoute(
       steam(time);
       const nose = trainNose(race);
       cars.active = 0;
-      cabin.visible = false;
       const train = trainAt(race, lap, target);
       if (train)
         for (let i = 0; i < 3; i++) {
@@ -468,13 +441,9 @@ export function buildRoute(
             p.z + train.lane * f.x,
           );
           m.scale(k.set((z - a) / 24.5, 1, 1));
-          if (i === 0 && z - a > 2) {
-            cabin.visible = true;
-            cabin.position.set(-12.32, 0, 0).applyMatrix4(m);
-            cabin.rotation.y = Math.atan2(-f.x, -f.z);
-          }
           cars.poses[cars.active++].copy(m);
         }
+      setCabin(cars.active ? cars.poses[0] : undefined, time);
     };
   }
   scene.add(new T.Mesh(b.finish(), mat));

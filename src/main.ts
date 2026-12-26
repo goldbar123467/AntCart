@@ -5,7 +5,7 @@ import { BankShot, prize } from "./game/simulation/bankShot";
 import { attachSpoils } from "./render/sailSnatch";
 import { mulberry32 } from "./game/random";
 import {
-  currentCup, cupURL, enterCup, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup,
+  currentCup, cupURL, enterCup, cupBrief, cupCruise, cupGrid, liveCupRank, loadTrophies, settleCup, wearsGold,
 } from "./game/simulation/cups";
 import { setCupGear } from "./render/karts";
 import { TrailRun } from "./game/simulation/trailRun";
@@ -166,6 +166,7 @@ const heldKeys = new Set<string>();
 const traversal = newTraversal();
 const build = loadBuild(query),
   cup = currentCup(new URL(location.href), build, trackId, course.id),
+  brief = cup && cupBrief(cup.run),
   projected = cup && liveCupRank(cup.run),
   entries = timeAttack ? [] : cup ? cupGrid(cup.run) : grid(build);
 // Rendering (including Three.js UUID creation) consumes the global RNG.
@@ -175,7 +176,7 @@ const itemSeed = cup
   : Math.floor(Math.random() * 2 ** 32);
 let rollItem = mulberry32(itemSeed);
 let cupFinish: ReturnType<typeof settleCup>;
-let gear = loadTrophies().equipped;
+let trophies = loadTrophies();
 const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const drift = new Drift();
 const trailRun = new TrailRun(trackId);
@@ -421,7 +422,7 @@ const coinBatch = timeAttack ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 const sailTails = sailRun ? attachSpoils(kart, sailRun) : undefined;
 equipRacer(kart, loadInventory().equippedCosmetic);
-setCupGear(kart, gear);
+setCupGear(kart, trophies.equipped, wearsGold(trophies));
 setFlightTrail(kart, locker.equipped);
 kart.position.copy(startPose.position);
 let playerHeading = startPose.heading;
@@ -577,6 +578,7 @@ function hop() {
   else traversal.hopQueued = true;
 }
 const raceUI = installControls({
+  series: brief,
   graphics: graphicsManager,
   hop,
   pause: togglePause,
@@ -743,8 +745,8 @@ screenManager.setOnChange((phase, previous) => {
   if (phase === "menu") {
     checkInventoryAchievements();
     equipRacer(kart, loadInventory().equippedCosmetic);
-    gear = loadTrophies().equipped;
-    setCupGear(kart, gear);
+    trophies = loadTrophies();
+    setCupGear(kart, trophies.equipped, wearsGold(trophies));
     locker = loadTrails();
     setFlightTrail(kart, locker.equipped);
     startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
@@ -869,6 +871,7 @@ renderer.setAnimationLoop((time) => {
       boostTimer,
       impact,
       raceFinished && player.finish !== null && place(player, aiRacers) === 1,
+      trickDone && traversal.mode === "air" && simTime - trickAt < 0.6,
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     sailTails?.(traversal.motion, simTime);
@@ -1161,7 +1164,8 @@ function updatePowerups(dt: number) {
   botSurfaces: aiRacers.map((r) => r.surface.mode),
   build,
   entries,
-  gear,
+  gear: trophies.equipped,
+  foil: wearsGold(trophies),
   cup: cup && {
     id: cup.run.id,
     round: cup.run.finishes.length + 1,
@@ -2188,7 +2192,10 @@ function updateHud() {
   }
   drawWake(tactics.wake);
   const rank = place(player, aiRacers);
-  meters.updateHud(rank, raceState.lap, raceTimeSeconds, score, projected?.(player, aiRacers, rank));
+  // The last grid slot is not the player's standing. Show banked points
+  // until green, then project the result from the live running order.
+  if (brief && countdown > 0) meters.updateHud(rank, raceState.lap, raceTimeSeconds, brief.bank);
+  else meters.updateHud(rank, raceState.lap, raceTimeSeconds, score, projected?.(player, aiRacers, rank));
 }
 
 function updateMiniMap(): void {
@@ -2440,8 +2447,8 @@ function resize(tier = graphicsManager.tier(), scale = graphicsManager.scaler.sc
 function resetRaceForNextRace(): void {
   cupFinish = undefined;
   rollItem = mulberry32(itemSeed);
-  gear = loadTrophies().equipped;
-  setCupGear(kart, gear);
+  trophies = loadTrophies();
+  setCupGear(kart, trophies.equipped, wearsGold(trophies));
   lapTape?.reset();
   lapTimes.length = 0;
   trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;

@@ -1,5 +1,15 @@
 import assert from "node:assert/strict";
 
+// Continuous sweeps at the shared 844 x 390 championship / trial viewport.
+export async function sweep(page) {
+  const cdp = await page.context().newCDPSession(page);
+  return (type, dx = 0, dy = 0) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type: "touch" + type,
+      touchPoints: type === "End" ? [] : [{ x: 170 + dx, y: 247 + dy, id: 6 }],
+    });
+}
+
 // Real touch contacts, including pointer capture, movement and release. Do
 // not turn on the alternate split buttons or substitute desktop key events.
 export async function joystick(page) {

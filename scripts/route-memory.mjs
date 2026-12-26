@@ -23,9 +23,9 @@ page.on("console", (m) => {
     results.errors.push(m.text().slice(0, 330));
 });
 if (gear) {
-  await page.addInitScript((id) => {
-    localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], equipped: id, active: {} }));
-  }, gear);
+  await page.addInitScript(({ id, gold }) => {
+    localStorage.setItem("antcarts:cups1", JSON.stringify({ owned: [id], gold, equipped: id, active: {} }));
+  }, { id: gear, gold: process.env.FOIL ? [gear] : [] });
 }
 if (trail) {
   await page.addInitScript((id) => {
@@ -80,6 +80,7 @@ async function enter(track) {
   await press("[data-launch]");
   await ready("race", track);
   if (gear) assert.equal(await page.evaluate(() => window.antcartsDebug().gear), gear);
+  if (gear && process.env.FOIL) assert.equal(await page.evaluate(() => window.antcartsDebug().foil), true);
   if (trail) assert.equal(await page.evaluate(() => window.antcartsDebug().trail.equipped), trail);
   await record("grid");
 }
