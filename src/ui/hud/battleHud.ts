@@ -1,6 +1,7 @@
 import { items, type Fighter } from "../../game/simulation/battle";
 import "./battleHud.css";
-const shapes = [
+/** One mark per item, on a 48 by 48 sheet. The mystery box prints them too. */
+export const dieCuts = [
   '<path d="M12 34L25 9L27 20L39 7L34 26L43 22L30 40H16Z"/><path fill="#17112a" d="M20 36L29 24L26 36Z"/>',
   '<path d="M31 2L9 28H22L17 46L40 17H27Z"/><circle cx="24" cy="24" r="17" fill="none" stroke="currentColor" stroke-width="2"/>',
   '<path d="M23 4Q10 20 12 27Q14 38 24 37Q41 34 33 20Z"/><ellipse fill="none" stroke="currentColor" stroke-width="3" cx="24" cy="37" rx="20" ry="5"/><path fill="white" d="M21 16Q13 25 21 29Z"/>',
@@ -10,7 +11,7 @@ const shapes = [
 ];
 
 // The same six die cuts are printed on the slot, the fire key and live timers.
-const symbols = shapes.map(
+const symbols = dieCuts.map(
   (shape) => '<svg aria-hidden="true" viewBox="0 0 48 48" fill="currentColor">' + shape + "</svg>",
 );
 const effects = ["Speed burst", "Seek ahead", "Drop slick", "Pulse blast", "Block hit", "Pull + phase"];

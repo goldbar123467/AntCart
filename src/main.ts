@@ -96,7 +96,6 @@ import {
   type Event as CombatEvent,
 } from "./game/simulation/battle";
 import { battleHud } from "./ui/hud/battleHud";
-import { createItem } from "./render/armory";
 import { createBattleFx } from "./render/battleFx";
 import { createPauseScreen, type PauseScreen } from "./ui/screens/pauseScreen";
 import { createGarage } from "./ui/screens/garage";
@@ -176,6 +175,7 @@ import { comicPanels } from "./render/comicPanels";
 import "./overdrive.css";
 import "./ui/touch.css";
 import { graphics, renderRatio } from "./render/quality";
+import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
 import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
@@ -291,12 +291,8 @@ interface BoostPad {
   cooldown: number;
 }
 
-interface MysteryBox {
-  mesh: THREE.Object3D;
+interface MysteryBox extends BoxSpot {
   cooldown: number;
-  core?: THREE.Object3D;
-  height: number;
-  angle: number;
 }
 
 const app = document.querySelector<HTMLDivElement>("#app");
@@ -478,7 +474,7 @@ if (!workshopOnly) scene.add(finishGrid(createFinishLineGroup(points[0], points[
 const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = singleKart ? [] : makeAiRacers();
 if (!workshopOnly) makeTrackPickups();
-const boxBatch = singleKart ? null : instancePickups(scene, mysteryBoxes);
+const boxView = singleKart ? null : createMysteryBoxes(scene, mysteryBoxes, lanePose, respawnSeconds, reduced);
 const coinBatch = singleKart || story ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 const sailTails = sailRun ? roadArt?.attachSpoils?.(kart, sailRun) : undefined;
@@ -1028,7 +1024,7 @@ renderer.setAnimationLoop((time) => {
     tickRoad?.(viewTime, raceState.lap + 1, traversal.d);
     tickExpress?.(viewTime);
     battleFrame(battle, viewTime, lag);
-    spinBoxes(viewTime);
+    boxView?.frame(viewTime - countdown, viewTime, kart.position, camera);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     animateRacer(
       kart,
@@ -1098,7 +1094,6 @@ renderer.setAnimationLoop((time) => {
     raceState.lap,
     traversal.mode,
   );
-  boxBatch?.(kart.position);
   coinBatch?.(kart.position);
   shadowPass(renderer.shadowMap.enabled);
   lensEffects.render(renderer, camera);
@@ -1500,17 +1495,10 @@ function makeTrackPickups() {
   if (!timeAttack)
     for (const t of itemRows)
       for (const lane of [-9, -6, -3, 0, 3, 6, 9]) {
-        const mesh = createItem(kit, -1);
-        mesh.position.copy(lanePose(t * lapLengthMeters, lane).position);
-        mesh.position.y += 1.06;
-        mesh.scale.setScalar(1.3);
-        mysteryBoxes.push({
-          mesh,
-          cooldown: 0,
-          height: mesh.position.y,
-          angle: lane * 0.3,
-          core: mesh.getObjectByName("Core"),
-        });
+        const distance = t * lapLengthMeters;
+        const position = lanePose(distance, lane).position.clone();
+        position.y += 1.06;
+        mysteryBoxes.push({ position, distance, lane, cooldown: 0 });
       }
   for (const { placement } of coinStates) {
     const d = placement.progress * lapLengthMeters;
@@ -1530,13 +1518,11 @@ function makeTrackPickups() {
   );
 }
 function handleMysteryBoxes(deltaSeconds: number): void {
-  for (const box of mysteryBoxes) {
+  for (let b = 0; b < mysteryBoxes.length; b++) {
+    const box = mysteryBoxes[b],
+      p = box.position;
     box.cooldown = Math.max(0, box.cooldown - deltaSeconds);
     if (box.cooldown < 1e-7) box.cooldown = 0;
-    const m = box.mesh,
-      p = m.position;
-    const close = p.distanceToSquared(kart.position) < 145 ** 2;
-    m.visible = box.cooldown === 0 && close;
     if (box.cooldown > 0) continue;
     for (let i = 0; i < cars.length; i++) {
       const r = battle.riders[i];
@@ -1549,7 +1535,6 @@ function handleMysteryBoxes(deltaSeconds: number): void {
       )
         continue;
       box.cooldown = respawnSeconds;
-      m.visible = false;
       r.collected++;
       boxesTaken++;
       const kind = Math.floor(rollItem() * items.length);
@@ -1558,22 +1543,13 @@ function handleMysteryBoxes(deltaSeconds: number): void {
         r.held = kind;
         r.delay = 0.76 + rollItem() * 1.9;
       }
-      if (close) {
+      boxView?.take(b, cars[i], simTime, i ? -1 : kind);
+      if (p.distanceToSquared(kart.position) < 145 ** 2) {
         fx.burst(p, 0x36ebff, 15);
         fx.burst(p, 0xff3377, 7);
       }
       break;
     }
-  }
-}
-
-// Decoration only. The pickup radius never depended on the bob.
-function spinBoxes(time: number) {
-  for (const { mesh, core, height, angle } of mysteryBoxes) {
-    if (!mesh.visible) continue;
-    mesh.rotation.y = time * 1.86 + angle;
-    mesh.position.y = height + 0.115 * Math.sin(time * 4 + angle);
-    if (core) core.rotation.y = -time * 3.2;
   }
 }
 
@@ -2854,10 +2830,8 @@ function resetRaceForNextRace(): void {
   for (const pad of boostPads) {
     pad.cooldown = 0;
   }
-  for (const box of mysteryBoxes) {
-    box.cooldown = 0;
-    box.mesh.visible = true;
-  }
+  for (const box of mysteryBoxes) box.cooldown = 0;
+  boxView?.reset();
   resetCoinStates(coinStates);
   coinsCollectedThisRace = 0;
   updateCoinHud();
