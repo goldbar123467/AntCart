@@ -542,7 +542,7 @@ let trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;
 const ghost = lapTape ? createTapeGhost(scene, kit, lapTape, reduced) : null;
 const trialHud = lapTape ? tapeHud(hud, lapTape) : null;
 const battleFrame = createBattleFx(scene, kit, cars, lanePose);
-const powerupHud = battleHud();
+const powerupHud = battleHud(reduced);
 // Story pickups last one leg. Neither restarting nor using an item can
 // farm the ordinary Pit Shop or spend the player's persistent stock.
 let loaners: Record<string, number> = {};
@@ -1561,6 +1561,7 @@ function grantMysteryBoxPowerup(kind: number) {
   sfxAudio.play("mysteryBox");
   score += 150;
   refreshPowerupHud();
+  powerupHud.reveal();
 }
 function handleCoins(): void {
   for (let i = 0; i < coinStates.length; i += 1) {

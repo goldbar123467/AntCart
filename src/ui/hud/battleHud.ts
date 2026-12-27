@@ -14,6 +14,15 @@ export const dieCuts = [
 const symbols = dieCuts.map(
   (shape) => '<svg aria-hidden="true" viewBox="0 0 48 48" fill="currentColor">' + shape + "</svg>",
 );
+// The reel in the slot: three rounds of the six marks, each on its own color,
+// with the last one repeated in front so that it can run past and settle.
+const reelRound = items.length;
+const reel = Array.from({ length: reelRound * 3 + 1 }, (_, i) => {
+  const id = (i + reelRound - 1) % reelRound;
+  return `<span style="--hue:${items[id].color}">${symbols[id]}</span>`;
+}).join("");
+const tile = 2.6;
+const reelMs = 460;
 const effects = ["Speed burst", "Seek ahead", "Drop slick", "Pulse blast", "Block hit", "Pull + phase"];
 
 function effectTimer(host: HTMLElement, id: number) {
@@ -34,17 +43,21 @@ function effectTimer(host: HTMLElement, id: number) {
   };
 }
 
-export function battleHud() {
+export function battleHud(reduced = false) {
   const el = document.createElement("aside");
   el.className = "combat";
   el.hidden = true;
   el.innerHTML =
-    '<div class="item-badge" hidden><i></i><div><strong></strong><small></small></div><b></b></div><div class="buffs"></div><strong class="rail-warn" hidden></strong><strong class="volt-warn" hidden>' +
+    '<div class="item-badge" hidden><i><span class="reel">' +
+    reel +
+    '</span><u></u></i><div><strong></strong><small></small></div><b></b></div><div class="buffs"></div><strong class="rail-warn" hidden></strong><strong class="volt-warn" hidden>' +
     symbols[1] +
     "<b></b><kbd>E</kbd></strong>";
   document.body.appendChild(el);
   const slot = el.querySelector<HTMLElement>(".item-badge")!,
-    icon = slot.querySelector("i")!,
+    strip = slot.querySelector<HTMLElement>(".reel")!,
+    flash = slot.querySelector("u")!,
+    label = slot.querySelector("div")!,
     name = slot.querySelector("strong")!,
     effect = slot.querySelector("small")!,
     stock = slot.querySelector("b")!,
@@ -59,6 +72,14 @@ export function battleHud() {
     amount = 0,
     danger = 0,
     alarm = 0;
+  const at = (id: number) => `translateY(${-(id + 1) * tile}em)`;
+  // Transforms and opacity only, so the compositor runs them without a style
+  // or layout pass on the race's thread.
+  const playing: Animation[] = [];
+  function settle() {
+    for (const a of playing) a.cancel();
+    playing.length = 0;
+  }
   let fire: HTMLElement | null = null,
     jump: HTMLElement | null = null;
   function paintKey() {
@@ -82,6 +103,44 @@ export function battleHud() {
     },
     hide() {
       el.hidden = true;
+      settle();
+    },
+    /** Spin up to the item that `select` has just loaded. It is ready to fire
+     * from the first frame. Firing or swapping cuts the reel short. */
+    reveal() {
+      settle();
+      if (reduced || el.hidden || selected < 0) return;
+      const land = { delay: reelMs * 0.86, fill: "backwards" } as const;
+      playing.push(
+        strip.animate(
+          [
+            { transform: at(selected + reelRound * 2), easing: "cubic-bezier(.2,.55,.35,1)" },
+            { transform: at(selected - 0.24), offset: 0.86, easing: "ease-in-out" },
+            { transform: at(selected) },
+          ],
+          { duration: reelMs },
+        ),
+        flash.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: reelMs * 0.86, easing: "ease-out" }),
+        label.animate(
+          [{ opacity: 0, transform: "translateX(-0.9em)" }, { opacity: 1, transform: "none" }],
+          { duration: 150, easing: "ease-out", ...land },
+        ),
+        stock.animate(
+          [{ transform: "scale(0)" }, { transform: "scale(1.5)", offset: 0.5 }, { transform: "none" }],
+          { duration: 220, easing: "ease-out", ...land },
+        ),
+        slot.animate(
+          [
+            { transform: "skewX(-8deg) scale(0.9)", easing: "ease-out" },
+            { transform: "skewX(-8deg) scale(1)", offset: 0.12 },
+            { transform: "skewX(-8deg) scale(1)", offset: 0.5, easing: "ease-out" },
+            { transform: "skewX(-11deg) scale(1.17)", offset: 0.62, easing: "ease-in-out" },
+            { transform: "skewX(-7deg) scale(0.98)", offset: 0.82, easing: "ease-in-out" },
+            { transform: "skewX(-8deg) scale(1)" },
+          ],
+          { duration: reelMs * 1.75 },
+        ),
+      );
     },
     select(id: number, count: number) {
       if (id === selected && count === amount) return;
@@ -89,12 +148,13 @@ export function battleHud() {
       selected = id;
       amount = count;
       if (changed) paintKey();
+      settle();
       slot.hidden = id < 0;
       if (id < 0) return;
       if (changed) {
         const info = items[id];
         slot.style.setProperty("--hue", info.color);
-        icon.innerHTML = symbols[id];
+        strip.style.transform = at(id);
         name.textContent = info.name;
         effect.textContent = effects[id];
       }

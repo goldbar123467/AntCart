@@ -30,15 +30,36 @@ body.no-hud .combat {
   white-space: nowrap;
   box-shadow: 0.17em 0.17em #0b051c77;
 }
+.item-badge {
+  transform-origin: 85% 60%;
+}
 .item-badge i {
-  display: grid;
-  place-items: center;
+  position: relative;
+  overflow: hidden;
   background: var(--hue);
   color: #0a071c;
   margin: -0.22em 0;
   height: 2.6em;
   width: 2.4em;
   clip-path: polygon(0 0, 100% 0, 100% 76%, 77% 100%, 0 100%);
+}
+/* Every mark sits on its own color. The slot shows one of them and a pickup
+   runs the strip past the window. */
+.reel {
+  position: absolute;
+  inset: 0 0 auto;
+}
+.reel span {
+  display: grid;
+  place-items: center;
+  height: 2.6em;
+  background: var(--hue);
+}
+.item-badge u {
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
 }
 .item-badge svg {
   width: 1.92em;
