@@ -1,3 +1,81 @@
+# New racers, mystery boxes, smoother driving and drifting
+
+27 December 2026. Baseline `030d46d`, the build described in the next section. The report asked for a review of smoothness and drifting, clearer mystery boxes with better animation, and cleaner models with less muddy cel shading.
+
+## Models and shading
+
+- Five karts, four drivers, the wings and the propeller are redrawn: a few large shapes, one main color each, ink lines that keep their width with distance. The old ones were near black with thin cyan lines that broke into dots at race distance. The sources are `scripts/racers.py` and `scripts/inkform.py`. The livery textures, their packer and the old accessory script are gone, because nothing uses them.
+- Shade is a cooler, richer mix of the same paint instead of near black. Buildings, barriers and tunnels have three flat tones, so corners stay visible.
+- The composite pass smooths stair-stepped edges on Medium and High. The garage is drawn with four samples a pixel. The driver icons match the new drivers.
+- Blender 5.3.1 ran without a window as the `bpy` module. Its MCP server ran too, with a small host because the add-on refuses to start in background mode. It listed its tools, ran code, built every kart and driver and returned renders. The shipped files were exported by the scripts. The setup was temporary and is not part of this repository.
+
+## Mystery boxes
+
+A box is eight solid corner pieces around a white core, with a shaft of light, a pad on the road and a question mark that always faces the camera. A row runs through six colors. The boxes hop in a wave, burst into chunks when hit and reassemble. The item slot spins like a reel. All boxes of a circuit are two draws.
+
+## Driving
+
+| Seeded races on Tokyo, Metro and Yuzu | Before | After |
+| --- | ---: | ---: |
+| Peak turn rate, hard drifter | 722°/s | 229°/s |
+| Peak turn rate, ordinary driver | 130°/s | 129°/s |
+| Largest one-step change of turn rate, hard drifter | 673°/s | 107°/s |
+| Largest one-step change of camera turn rate, hard drifter | 450°/s | 73°/s |
+| Reversals of speed, ordinary driver | 1.8/s | 0.2/s |
+
+- The edge assist grows over the last 4 m before a rail and has a speed limit. Tapping the keys through a bend no longer brakes. A held throttle survives a pause and a restart. The kart pops over the lip out of the water, where it used to stop dead. It rolls on for 1.1 s after the finish, before the results.
+- Item hits cost every victim the same. A Volt warns with **Hop!** or **Roll!**, and a hop or roll at that moment dodges it. Simulated pad and touch players dodged 16 of 20 by tapping.
+- Weaving down a straight used to beat clean cornering by far. A drift now charges at a fifth of the rate on a straight. Lap 2 on all ten circuits, against the same driver without drifting: cornering 13.7% → 13.3% faster, weaving 21.5% → 14.3%. Weaving is still slightly ahead, with 19 wall hits against 5. Records and ghosts set by weaving may be out of reach.
+- The charge has three stages in sparks and meter, visible during a hop, underwater and during a boost. Holding Shift before a landing no longer spoils it. The slide starts in 200 ms instead of 283 ms.
+
+Six variants of a driver that slides nearly all the time, two trial laps each. Gaps under about 3 s are noise.
+
+| Edge assist | Before | After |
+| --- | ---: | ---: |
+| Midnight Tokyo | 89.9 s, 37.2 hits | 80.4 s, 2.2 hits |
+| Metro Driftway | 94.1 s, 4.5 hits | 93.6 s, 3.8 hits |
+| Neon Rooftop | 80.2 s, 3.0 hits | 81.1 s, 1.0 hits |
+
+These compare whole builds, before the new charge rule. That rule makes this driver slower on purpose, because it slides on straights. Drivers who drift in bends still gain 9% to 15% over three laps.
+
+## Drawing
+
+| Shaded per pixel, seven places per circuit | Before | After |
+| --- | ---: | ---: |
+| Midnight Tokyo | 2.81 | 2.00 |
+| Neon Rooftop | 2.18 | 1.46 |
+| Maki Switch | 2.15 | 1.75 |
+| Mean of all ten | 1.81 | 1.56 |
+
+1.00 means that nothing was painted and then covered. `scripts/overdraw-qa.mjs` counts it exactly, so it does not depend on the machine.
+
+| `perf-qa.mjs`, 144 Hz | Mean draws | Mean triangles |
+| --- | ---: | ---: |
+| Midnight Tokyo | 66 → 68 | 434k → 367k |
+| Metro Driftway | 61 → 62 | 262k → 166k |
+
+These two races are not seeded, so repeats differ by a few percent.
+
+- Ten circuits, 60 s each: no texture, shader or buffer was created during a race.
+- Main thread over full races on Tokyo, Metro and Syrup Avalanche: median 0.6 ms, 99th percentile 1.6 ms, worst 8.9 ms on this container.
+- Edge smoothing made the composite pass about 1.7 times as expensive in software rendering. It is off on Low. If Medium is slower on a real graphics card, look there first.
+
+## Checks and limits
+
+- `npm run check` passes 602 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- These scripts passed: pad, finish, cup (Midnight Pirate), trial (Tokyo and Syrup Avalanche, desktop and mobile), touch, trail, racecraft, racecraft-fork, campaign-retry and campaign-stale-finish. GPU drawing was skipped, except in the pad script, and two notices of the software driver were filtered.
+- `scripts/cull-qa.mjs`: at most 101 of 129,600 pixels differed, as faint shifts along distant edges in Tokyo. Elsewhere at most 12.
+- Real FPS, real phones and pads, sound and human feel remain untested here. Use **F3** on the target PC.
+
+## Implementation references
+
+- Models and shading: [Guilty Gear Xrd art style](https://gdcvault.com/play/1022031/GuiltyGearXrd-s-Art-Style-The) and [slides](https://www.ggxrd.com/Motomura_Junya_GuiltyGearXrd.pdf), [outline width](https://github.com/Delt06/urp-toon-shader/wiki/Outline), [FXAA](https://gist.github.com/kosua20/0c506b81b3812ac900048059d2383126), [Blender Mesh API](https://docs.blender.org/api/5.3/bpy.types.Mesh.html). Multisampled targets were read in the installed r176 source, `WebGLTextures.js`.
+- Boxes: [MDN on animation cost](https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/performance/guides/animation_performance_and_frame_rate/index.md), [easing functions](https://raw.githubusercontent.com/ai/easings.net/master/src/easings/easingsFunctions.ts).
+- Drifting: SuperTuxKart [skidding.cpp](https://raw.githubusercontent.com/supertuxkart/stk-code/master/src/karts/skidding.cpp) and [kart_characteristics.xml](https://raw.githubusercontent.com/supertuxkart/stk-code/master/data/kart_characteristics.xml), for stage times and feedback. No code was copied.
+- Smoothness: [50 camera mistakes](https://gdcvault.com/play/1020460/50-Camera), [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics).
+- Items: [Sega on items in CrossWorlds](https://www.nintendolife.com/news/2025/06/sega-knows-you-hate-mario-karts-blue-shells), [items that were cut](https://www.gamesradar.com/games/sonic-the-hedgehog/veteran-sonic-producer-says-sonic-racing-crossworlds-team-completely-removed-items-from-the-game-if-they-were-too-stressful-or-let-players-win-all-the-time).
+- Overdraw: [trimmed particles](https://realtimecollisiondetection.net/blog/?p=91), [Imagination](https://docs.imgtec.com/performance-guides/graphics-recommendations/html/topics/optimal-particle-rendering-on-powervr.html).
+
 # Less hidden drawing, gamepads and fairer walls
 
 27 December 2026. Baseline `15530c6`, the build described in the next section.

@@ -2158,7 +2158,7 @@ function constrainKartToRoad(dt: number) {
     const out = Math.max(0, side * angleTo(playerHeading, heading + side * 0.12 * near));
     const turn =
       angleTo(playerHeading, target) * (1 - Math.exp(-pull * dt)) + side * out * (1 - Math.exp(-10 * near * dt));
-    const most = (shortcut ? 3.2 : 2.6) * dt;
+    const most = (shortcut ? 2.8 : 2.6) * dt;
     playerHeading += THREE.MathUtils.clamp(turn, -most, most);
   }
   if (flying || traversal.upper || pilot.phase > 0) return;

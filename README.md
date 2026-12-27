@@ -78,7 +78,7 @@ Each circuit and class has its own local tape. Change chassis and driver to chal
 
 Follow a fast rival about 4 to 14 metres behind until the slipstream bar reads **Pull out!**. Steer out of line to earn a brief slingshot. You must move sideways under your own steering. Contact, airborne racers, different decks and a running boost block the reward. Rivals can use the same move.
 
-Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Sparks and meter share three colors. Orange is building. Lime, past the white tick, is worth a 0.45 second mini boost. Magenta is full and worth 1.16 seconds. The charge builds in bends, on the shortcut and through banked water. On a straight it builds at a fifth of that rate, so weaving no longer beats a good line.
+Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Sparks and meter share three colors. Orange is building. Lime, past the white tick, is worth a 0.45 second mini boost. Magenta is full and worth 1.16 seconds. The charge builds in bends, on the shortcut and through banked water. On a straight it builds at a fifth of that rate, so weaving gains little over a good line.
 
 Press the throttle while the start count shows **1**, or Drift on a touch screen, for a launch boost. The later you press, the longer it lasts. Holding it from earlier in the count gives an ordinary start.
 
