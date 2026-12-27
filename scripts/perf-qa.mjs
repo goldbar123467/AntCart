@@ -9,7 +9,7 @@ const track = process.env.TRACK ?? "tokyo";
 const hz = Number(process.env.HZ ?? 144);
 const seconds = Number(process.env.DURATION ?? 12);
 const label = process.env.LABEL ?? "current";
-const { browser, page, errors } = await openRace({ track, viewport: { width: 320, height: 180 }, skipDraws: true });
+const { browser, page, errors } = await openRace({ track, viewport: { width: 320, height: 180 }, skipDraws: true, observe: true });
 try {
   await page.keyboard.down("w");
   const cdp = await page.context().newCDPSession(page);
@@ -21,6 +21,24 @@ try {
   const report = await page.evaluate(async ({ hz, seconds }) => {
     const ms = 1000 / hz;
     const frames = [];
+    // A settled frame asks three for no shader: every look-up here means a
+    // material that changes, or is drawn two ways, on each frame.
+    const renderer = window.__three.filter((x) => x.renderBufferDirect).at(-1), draw = renderer.renderBufferDirect;
+    let lookups = 0;
+    const counted = new WeakSet(), lookedUp = new Map();
+    renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+      if (!counted.has(material)) {
+        counted.add(material);
+        const key = material.customProgramCacheKey;
+        material.customProgramCacheKey = function () {
+          lookups++;
+          const name = `${this.name || this.type} #${this.color?.getHexString() ?? ""}`;
+          lookedUp.set(name, (lookedUp.get(name) ?? 0) + 1);
+          return key.call(this);
+        };
+      }
+      draw.call(this, camera, scene, geometry, material, object, group);
+    };
     const rel = [];
     let heap = performance.memory?.usedJSHeapSize ?? 0, garbage = 0;
     for (let i = 0; i < hz * seconds; i++) {
@@ -56,6 +74,8 @@ try {
       indexKBMean: mean("indexBytes") / 1024, indexKBp99: pct("indexBytes", 0.99) / 1024, indexKBMax: pct("indexBytes", 1) / 1024,
       vertexKBMean: mean("vertexBytes") / 1024,
       uniformCallsMean: mean("uniformCalls"),
+      shaderLookupsMean: lookups / frames.length,
+      shaderLookups: [...lookedUp].sort((a, b) => b[1] - a[1]).slice(0, 5),
       lateTextureCalls: frames.reduce((n, f) => n + f.textures, 0),
       latePrograms: frames.reduce((n, f) => n + f.programs, 0),
       lateBuffers: frames.reduce((n, f) => n + f.firstUploads, 0),

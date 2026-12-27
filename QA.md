@@ -1,3 +1,19 @@
+# Skid marks no longer cost anything when nobody slides
+
+27 December 2026. Baseline `5a77b01`.
+
+The skid marks from the previous pass were drawn twice on every frame, with or without marks on the road. Three.js draws a see-through, double-sided mesh as back faces and then front faces, and looks the shader up again for each. They are now one pass and hidden until a kart slides.
+
+| `perf-qa.mjs`, Tokyo, 144 Hz | Before | After |
+| --- | ---: | ---: |
+| Shader look-ups per frame | 2 | 0 |
+| Garbage per frame | 54 KB | 47 KB |
+| Mean draws | 68 | 65 |
+
+The race is not seeded, so draws and garbage vary by a few percent. `perf-qa.mjs` now prints the look-ups and names the materials behind them. `npm run check` passes 603 tests. `npm run qa:visual`, `racecraft-qa.mjs` and `finish-qa.mjs` pass. A screenshot confirmed that the marks still show.
+
+Reference: [`renderObject` in three.js](https://github.com/mrdoob/three.js/blob/r176/src/renderers/WebGLRenderer.js) and [`forceSinglePass`](https://github.com/mrdoob/three.js/blob/r176/src/materials/Material.js).
+
 # New racers, mystery boxes, smoother driving and drifting
 
 27 December 2026. Baseline `030d46d`, the build described in the next section. The report asked for a review of smoothness and drifting, clearer mystery boxes with better animation, and cleaner models with less muddy cel shading.

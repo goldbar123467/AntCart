@@ -21,10 +21,13 @@ export function createSkids(scene: THREE.Scene) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
       side: THREE.DoubleSide,
+      // Otherwise three draws the back and the front separately, and looks the
+      // shader up again for each of them on every frame.
+      forceSinglePass: true,
       precision: "highp",
     }),
   );
-  mesh.frustumCulled = false;
+  mesh.frustumCulled = mesh.visible = false;
   scene.add(mesh);
   const from = [0, 1, 2, 3].map(() => new THREE.Vector3());
   const to = [0, 1, 2, 3].map(() => new THREE.Vector3());
@@ -35,7 +38,7 @@ export function createSkids(scene: THREE.Scene) {
       points.fill(0);
       position.clearUpdateRanges();
       position.needsUpdate = true;
-      drawing = false;
+      drawing = mesh.visible = false;
     },
     frame(kart: THREE.Object3D, sliding: boolean, ground: (p: THREE.Vector3) => number) {
       if (!sliding) {
@@ -55,7 +58,7 @@ export function createSkids(scene: THREE.Scene) {
           const at = next * 12;
           [from[side], from[side + 1], to[side], to[side + 1]].forEach((p, i) => p.toArray(points, at + i * 3));
           position.addUpdateRange(at, 12);
-          position.needsUpdate = true;
+          position.needsUpdate = mesh.visible = true;
           next = (next + 1) % count;
         }
       to.forEach((p, i) => from[i].copy(p));
