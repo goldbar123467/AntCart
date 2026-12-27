@@ -29,19 +29,42 @@ void main(){
 }`;
 // One composite pass. World position reconstructed from a single depth fetch
 // keeps caustics anchored to the bank, with no transparent sheet per surface.
+// The world has no multisampling, and flat paint against ink shows every stair.
+// The pass already reads this picture, so it smooths edges on the way: four
+// unfiltered neighbors find an edge, then filtered taps blend along it. Flat
+// areas stop after the neighbors. After the short form of FXAA by Timothy Lottes.
 const composite = `
 precision mediump float;
 uniform sampler2D source,glow;
 uniform highp sampler2D depthMap;
 uniform highp mat4 inverseView;
-uniform vec2 pixel;
+uniform highp vec2 pixel;
 uniform highp vec4 extent;
-uniform float wet,clock,boost,power,line;
+uniform float wet,clock,boost,power,line,edges;
 varying highp vec2 coord;
 vec3 bloom(highp vec2 p){return texture2D(glow,min(p*extent.zw,extent.zw-pixel*extent.zw)).rgb;}
+vec3 tap(highp vec2 p){return texture2D(source,min(p*extent.xy,extent.xy-.5*pixel*extent.xy)).rgb;}
+float tone(vec3 c){return sqrt(dot(c,vec3(.299,.587,.114)));}
+float beside(ivec2 q){return tone(texelFetch(source,clamp(q,ivec2(0),ivec2(1./pixel+.5)-1),0).rgb);}
+vec3 along(highp vec2 p,vec3 c){
+ ivec2 q=ivec2(p/pixel);
+ float n=beside(q+ivec2(0,1)),s=beside(q-ivec2(0,1)),e=beside(q+ivec2(1,0)),w=beside(q-ivec2(1,0)),m=tone(c);
+ float lo=min(m,min(min(n,s),min(e,w))),hi=max(m,max(max(n,s),max(e,w)));
+ if(hi-lo<max(.06,hi*.125))return c;
+ vec2 h=.5*pixel;
+ float nw=tone(tap(p+vec2(-h.x,h.y))),ne=tone(tap(p+h)),sw=tone(tap(p-h)),se=tone(tap(p+vec2(h.x,-h.y)));
+ vec2 d=vec2(sw+se-nw-ne,ne+se-nw-sw);
+ d=clamp(d/(min(abs(d.x),abs(d.y))+.02*(nw+ne+sw+se)+.004),-6.,6.)*pixel;
+ vec3 close=.5*(tap(p-d/6.)+tap(p+d/6.));
+ vec3 wide=.5*close+.25*(tap(p-.5*d)+tap(p+.5*d));
+ float t=tone(wide);
+ return t<lo||t>hi?close:wide;
+}
 void main(){
  highp vec2 p=coord;
- vec3 c=texture2D(source,min(p*extent.xy,extent.xy-.5*pixel*extent.xy)).rgb;
+ vec3 c=tap(p);
+ // Keep a share of the raw pixel, or lines on a far kart turn to mush.
+ if(edges>.5)c=mix(c,along(p,c),.75);
  vec2 blur=pixel*3.15;
  vec3 halo=bloom(p+blur)+bloom(p-blur)+bloom(p+vec2(blur.x,-blur.y))+bloom(p+vec2(-blur.x,blur.y));
  c+=halo*power;
@@ -90,6 +113,7 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
     clock: { value: 0 },
     line: { value: plan.water.surface },
     power: { value: 0.08 },
+    edges: { value: 1 },
     pixel: { value: new T.Vector2() },
     extent: { value: new T.Vector4(1, 1, 1, 1) },
     inverseView: { value: new T.Matrix4() },
@@ -123,6 +147,7 @@ export function installImmersion(scene: T.Scene, plan: SurfacePlan, reduced: boo
     uniforms.extent.value.set(w / width, h / height, half(w) / half(width), half(h) / half(height));
     uniforms.pixel.value.set(1 / w, 1 / h);
     uniforms.power.value = tier === "low" ? 0.057 : 0.08;
+    uniforms.edges.value = tier === "low" ? 0 : 1;
   }
   function update(s: Traversal, dt: number, time: number, boost: number) {
     const level = s.mode === "water" ? 0.42 + 0.58 * ease(0, 3, s.depth) : 0;

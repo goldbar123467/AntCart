@@ -85,24 +85,38 @@ export function model(asset: T.Object3D) {
   return batch.finish();
 }
 
-// Keep the two values independent of exposure, including lit storefronts at night.
+/** Cel light for scenery in three flat tones, independent of exposure.
+ *
+ * With only two, both shaded walls of a building share one value and its corner
+ * disappears. Shade also keeps a floor of cool sky light, because these paints
+ * are dark already and a plain multiply sends whole blocks to black. A zero
+ * normal still marks a lamp or a sign. */
+export const SCENERY_LIGHT = /* glsl */ `
+  vec3 sceneryLight(vec3 paint, vec3 n) {
+    if (dot(n, vec3(-.45,.8,-.4)) >= .22) return paint;
+    vec3 shade = paint * vec3(.31,.245,.48);
+    shade.b += .08 * max(0., shade.r - shade.b);
+    float across = step(abs(n.z), abs(n.x));
+    return shade * (1.12 - .34 * across) + vec3(.0085,.0065,.0255) * (1. - .42 * across) * step(-.5, n.y);
+  }
+`;
+
 export function ink() {
   const mat = new T.MeshBasicMaterial({ toneMapped: false, vertexColors: true });
   mat.onBeforeCompile = (prog) => {
-    prog.vertexShader = prog.vertexShader.replace(
-      "#include <color_vertex>",
-      `
+    prog.vertexShader =
+      SCENERY_LIGHT +
+      prog.vertexShader.replace(
+        "#include <color_vertex>",
+        `
     #include <color_vertex>
     vec3 n = normal;
     #ifdef USE_INSTANCING
       n = mat3(instanceMatrix)*n;
     #endif
-    if(dot(n,n)>0.01 && dot(normalize(n),vec3(-.45,.8,-.4))<.22){
-      vColor *= vec3(.31,.245,.48);
-      vColor.b += .08*max(0.,vColor.r-vColor.b);
-    }
+    if (dot(n,n) > .01) vColor = sceneryLight(vColor, normalize(n));
   `,
-    );
+      );
   };
   return mat;
 }

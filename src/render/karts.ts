@@ -5,7 +5,6 @@ import { inkPaint } from "./toon";
 import { attachFlightRig, disposeFlightRig } from "./flightRig";
 import type { Tier } from "./quality";
 import { districtPaint } from "../game/economy/districtPaint";
-import { loadAtlas } from "./atlas";
 import { batchRacer, mergeItem } from "./racerBatch";
 import { makeCupGear } from "./cupGear";
 import { cups } from "../game/simulation/cups";
@@ -64,18 +63,18 @@ function node(root: THREE.Object3D, name: string): THREE.Object3D {
   return part;
 }
 
-function tintPaint(rig: RacerRig, key: string, hex: THREE.ColorRepresentation, replace = false) {
-  const ink = rig.batch.inks.get(key);
-  if (!ink) return;
+/** Recolor a family of paints. "Body" covers Body.Razor, Body.Tape and so on. */
+function tintPaint(rig: RacerRig, family: string, hex: THREE.ColorRepresentation) {
   const c = new THREE.Color(hex);
-  ink.set(c.r, c.g, c.b, replace ? 1 : 0);
+  for (const [name, ink] of rig.batch.inks) {
+    if (name === family || name.startsWith(family + ".")) ink.set(c.r, c.g, c.b, 0);
+  }
 }
 
+// A rival wears its team color on every large panel, so it can be told apart
+// from far behind. Helmets and suits keep the colors of the driver.
 function paintBody(rig: RacerRig, color: number): void {
-  for (const name of rig.batch.inks.keys()) {
-    if (/^(Candy|Fairing|PackLivery|Rim|Tip)(\.|$)/.test(name)) tintPaint(rig, name, color);
-  }
-  for (const name of ["Wing", "Vents", "Iris", "Axle"]) tintPaint(rig, name, color, true);
+  for (const family of ["Body", "Rim", "Tip", "Scarf"]) tintPaint(rig, family, color);
 }
 
 function buildGlow(): THREE.Mesh {
@@ -95,15 +94,16 @@ function buildGlow(): THREE.Mesh {
 const frames = ["Roadster", "Coupe", "Trike", "Rail", "Muscle"] as const;
 const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 
-export async function loadKit(renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
+export async function loadKit(_renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const [bundle, wings, atlas] = await Promise.all([
+  const [bundle, wings] = await Promise.all([
     loader.loadAsync("/assets/karts/foundry.glb"),
     loader.loadAsync("/assets/karts/wings.glb"),
-    loadAtlas(renderer, mobile),
   ]);
   bundle.scene.add(wings.scene);
-  bundle.scene.userData.racerAtlas = atlas;
+  // Racers are painted by shape alone. Previews and teardown still pass a
+  // shared atlas along, which stays empty and never reaches the GPU.
+  bundle.scene.userData.racerAtlas = new THREE.Texture();
   bundle.scene.userData.mobile = mobile;
   return bundle.scene;
 }
@@ -202,17 +202,12 @@ export function disposeRacer(group: THREE.Group): void {
   rigs.delete(group);
 }
 
-// Three contrasting channels survive the shadow band in the chase camera.
-// Keep tires, carbon, silhouette ink and screen-printed white details intact.
+// Three contrasting channels: bodywork, driver, wheels. Tires, running gear,
+// lamps and ink keep their own colors, so the shape stays readable.
 function applyDistrictPaint(rig: RacerRig, [body, suit, rim]: readonly [string, string, string]) {
-  for (const key of ["Candy", "Fairing", "Sakura", "Scarlet", "Gold", "Solar", "Tip", "Hose", "Wire"])
-    tintPaint(rig, key, body);
-  for (const key of ["Jacket", "Shell", "Ghost", "Night", "Flame", "Ember", "Stripe", "Stop", "Heat", "Lace"])
-    tintPaint(rig, key, suit);
-  for (const key of ["Rim", "Chrome", "Band", "Tapes", "Lamp", "Spark"]) tintPaint(rig, key, rim);
-  // Only replace the printed lime region on atlas faces, keeping edge wear.
-  for (const key of ["Wing", "Vents", "Iris"]) tintPaint(rig, key, body, true);
-  tintPaint(rig, "Axle", rim, true);
+  for (const family of ["Body", "Tip", "Scarf"]) tintPaint(rig, family, body);
+  for (const family of ["Skin", "Suit"]) tintPaint(rig, family, suit);
+  for (const family of ["Rim", "Trim", "Stripe", "Steel"]) tintPaint(rig, family, rim);
 }
 
 export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: readonly [string, string, string]): void {
@@ -228,31 +223,23 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: r
   if (inks) return applyDistrictPaint(rig, inks);
   const paint = districtPaint.find(p => p.id === cosmetic);
   if (paint) return applyDistrictPaint(rig, paint.inks);
-  const tint = (key: string, hex: number) => tintPaint(rig, key, hex);
   switch (cosmetic) {
     case "livery-honeydew": paintBody(rig, 0x2df58e); break;
     case "wrap-crimson-mandible":
-      paintBody(rig, 0xb20543);
-      tint("Stripe", 0x1f102e);
+      paintBody(rig, 0xd0104c);
+      tintPaint(rig, "Stripe", 0x3a1b4e);
       break;
-    case "antenna-golden-tip": tint("Tip", 0xff9f17); break;
+    case "antenna-golden-tip": tintPaint(rig, "Tip", 0xff9f17); break;
     case "carapace-sky-blue":
-      tint("Shell", 0x31abff);
-      tint("Jacket", 0x2587fd);
-      tint("Flame", 0x31abff);
-      tint("Ghost", 0x31abff);
+      tintPaint(rig, "Skin", 0x31abff);
+      tintPaint(rig, "Suit", 0x2563d8);
       break;
     case "stripe-pink-aphid":
-      tint("Stripe", 0xff68cc);
-      tint("Candy", 0xff68cc);
+      tintPaint(rig, "Stripe", 0xff68cc);
+      tintPaint(rig, "Trim", 0xff68cc);
       break;
-    case "wheels-sugar": tint("Rim", 0xfffaee); break;
-    case "eyes-cyan-compound": {
-      tintPaint(rig, "Iris", 0x6afaff, true);
-      tint("Iris.Fire", 0x6afaff);
-      tint("Iris.Soldier", 0x6afaff);
-      break;
-    }
+    case "wheels-sugar": tintPaint(rig, "Rim", 0xfffaee); break;
+    case "eyes-cyan-compound": tintPaint(rig, "Iris", 0x6afaff); break;
   }
 }
 
