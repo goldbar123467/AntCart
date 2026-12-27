@@ -142,6 +142,7 @@ import { installRoad, loadRoadArt, paintPickup } from "./render/underpass";
 import {
   projection,
   locate,
+  bendAt,
   chooseDeck,
   heightAt,
   pitchAt,
@@ -152,6 +153,7 @@ import {
 import { serviceEdge } from "./game/simulation/junction";
 import { gridLane } from "./game/simulation/grandPrix";
 import { createFx } from "./render/fx";
+import { createSkids } from "./render/skids";
 import { driveAudio } from "./game/sound";
 import { installControls } from "./ui/controls";
 import { formatPlacement, formatRaceTime } from "./ui/screens/resultsScreen";
@@ -441,6 +443,7 @@ function lanePose(distance: number, lane = 0, out = aiPose) {
 const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
 const danger = hazards(lapLengthMeters).map((h) => lanePose(h.distance, h.lane).position.clone());
 const fx = createFx(scene);
+const skids = createSkids(scene);
 const [tickWorld, road, plan, roadArt] = await Promise.all([
   worldReady?.then(async (createWorld) => {
     await yieldAtBoot();
@@ -1070,11 +1073,20 @@ renderer.setAnimationLoop((time) => {
       drift.charge,
       display,
       reduced,
-      traversal.mode === "road" &&
-        traversal.motion.lift < 0.08 &&
-        jumpAt(traversal.d / lapLengthMeters) < 0.05,
+      // On a pad and on touch the drift button hops as well, and the hop used to
+      // hide the sparks until after the first stage.
+      traversal.mode !== "air" &&
+        (drift.charge > 0 ||
+          ((traversal.mode === "water" || traversal.motion.lift < 0.08) &&
+            jumpAt(traversal.d / lapLengthMeters) < 0.05)),
     );
   }
+  if (!paused)
+    skids.frame(
+      kart,
+      Math.abs(driftVisual) > 0.09 && traversal.mode === "road" && traversal.motion.lift < 0.08,
+      skidGround,
+    );
   panels.frame(kartDriveState.steer, raceState.speed, boostTimer, impact, dt);
   if (racing || firstFrame) {
     updateHud();
@@ -1425,6 +1437,13 @@ function updatePowerups(dt: number) {
   phase: screenManager.current,
   simTime,
   drift: drift.charge,
+  slide: driftVisual,
+  bend: bendAt(player.distance, Math.sign(kartDriveState.steer), raceState.speed, shortcut),
+  lean: kartDriveState.drift,
+  course: Math.atan2(-playerBody.velocity.x, -playerBody.velocity.z),
+  pace: Math.hypot(playerBody.velocity.x, playerBody.velocity.z),
+  yaw: playerHeading,
+  impact,
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
@@ -1746,9 +1765,16 @@ function updateKart(deltaSeconds: number): void {
   const m = traversal.motion,
     flying = m.mode === "air";
   const previousCharge = drift.charge;
-  const bonus = drift.tick(deltaSeconds, !flying && shift, kartDriveState.steer, raceState.speed);
-  if (previousCharge < 0.46 && drift.charge >= 0.46) raceUI.pulse(9);
-  if (previousCharge < 1 && drift.charge >= 1) raceUI.pulse(16);
+  const bend = bendAt(player.distance, Math.sign(kartDriveState.steer), raceState.speed, shortcut);
+  const bonus = drift.tick(deltaSeconds, !flying && shift, kartDriveState.steer, raceState.speed, bend);
+  if (previousCharge < 0.46 && drift.charge >= 0.46) {
+    raceUI.pulse(9);
+    fx.stage(1);
+  }
+  if (previousCharge < 1 && drift.charge >= 1) {
+    raceUI.pulse(16);
+    fx.stage(2);
+  }
   const scoop = shave?.carve(
     raceState.lap, player.distance, lapLengthMeters, traversal.lane,
     bonus > 0 && !shift && m.mode === "road" && !shortcut && pilot.spin <= 0 && raceState.speed > 10,
@@ -1841,7 +1867,7 @@ function updateKart(deltaSeconds: number): void {
   driftVisual = THREE.MathUtils.damp(
     driftVisual,
     shift ? kartDriveState.drift * 0.32 * m.driftScale : 0,
-    9 * m.gripScale,
+    14 * m.gripScale,
     deltaSeconds,
   );
   applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
@@ -1903,7 +1929,11 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     raceState.speed,
     kartDriveState.steer,
     THREE.MathUtils.clamp(
-      Number(input.backward) - Number(pullUp || either("ShiftLeft", "ShiftRight")) + raceUI.held.pitch,
+      // Shift also drifts. Held for the bend behind the landing, it used to
+      // raise the nose at touchdown and turn a clean landing into a hard one.
+      Number(input.backward) -
+        Number(pullUp || (either("ShiftLeft", "ShiftRight") && traversal.progress < 0.78)) +
+        raceUI.held.pitch,
       -1,
       1,
     ),
@@ -2391,6 +2421,9 @@ function updateBoostPads(deltaSeconds: number): void {
   }
 }
 
+const skidProjection = projection();
+const skidGround = (p: THREE.Vector3) =>
+  locate(p, player.distance, shortcut, skidProjection).height + upperHeight(traversal, plan, traversal.d);
 // What the camera looks at eases. Ramps, landings, forks and hits step it.
 let camAhead = 7,
   camLook = 0;
@@ -2830,6 +2863,7 @@ function resetRaceForNextRace(): void {
   cameraPhase = "";
   resetRivals();
   fx.clear();
+  skids.clear();
   battle.reset();
   panels.clear();
   trainSound = trainHits = boxesTaken = dodges = 0;

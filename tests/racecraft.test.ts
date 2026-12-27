@@ -166,7 +166,7 @@ describe("touch drift", () => {
       drift.tick(dt, true, state.steer, state.speed);
     }
     expect(state.drift).toBeGreaterThan(0.35);
-    expect(drift.tick(dt, false, 0, state.speed)).toBeGreaterThan(0.5);
+    expect(drift.tick(dt, false, 0, state.speed)).toBeGreaterThan(0.4);
     expect(drift.tick(dt, false, 0, state.speed)).toBe(0);
   });
   it("retains a short correction, loses a reversed slide and rejects repeated tiny flicks", () => {

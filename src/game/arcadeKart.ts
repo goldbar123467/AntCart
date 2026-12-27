@@ -56,7 +56,7 @@ export const DEFAULT_ARCADE_KART_CONFIG: ArcadeKartConfig = {
   lowSpeedTurnFactor: 0.55,
   highSpeedSteerFactor: 0.82,
   driftTurnBonus: 0.18,
-  driftBuildSpeed: 7,
+  driftBuildSpeed: 12,
   driftReleaseSpeed: 10,
 };
 

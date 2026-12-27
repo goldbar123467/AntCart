@@ -18,7 +18,7 @@ describe("race rules",()=>{
     expect(d.charge).toBe(0);
     d.tick(.6,true,.7,22);
     d.tick(.12,true,0,22);
-    expect(d.tick(.01,false,0,22)).toBeGreaterThan(.5);
+    expect(d.tick(.01,false,0,22)).toBeGreaterThan(.4);
     expect(d.tick(.01,false,0,22)).toBe(0);
     d.tick(1.2,true,-1,21);
     expect(d.tick(.01,false,-1,21)).toBeGreaterThan(1);

@@ -298,14 +298,19 @@ export function installControls(o: Options) {
       const empty = charge === 0 && boost <= 0;
       if (empty && bar.hidden) return;
       if (empty !== bar.hidden) bar.hidden = empty;
-      const fill = Math.round((boost > 0 ? Math.min(1, boost) : charge) * 256);
+      // A new slide can charge while the last boost still burns. Show the charge:
+      // it is the one the player has to act on.
+      const sliding = charge > 0;
+      const fill = Math.round((sliding ? charge : Math.min(1, boost)) * 256);
       if (fill !== lastFill) {
         bar.style.setProperty("--fill", String(fill / 256));
         lastFill = fill;
       }
-      bar.classList.toggle("armed", charge >= 0.46 || boost > 0);
-      const state =
-        boost > 0 ? (driftCue > 0 ? "DRIFT BOOST" : "OVERDRIVE") : charge >= 0.46 ? "RELEASE" : "DRIFT";
+      bar.classList.toggle("armed", sliding ? charge >= 0.46 : boost > 0);
+      bar.classList.toggle("full", charge >= 1);
+      const state = sliding
+        ? charge >= 1 ? "FULL BOOST" : charge >= 0.46 ? "MINI BOOST" : "DRIFT"
+        : driftCue > 0 ? "DRIFT BOOST" : "OVERDRIVE";
       if (bar.lastChild!.textContent !== state) bar.lastChild!.textContent = state;
       layer.classList.toggle("boosting", boost > 0);
     },
