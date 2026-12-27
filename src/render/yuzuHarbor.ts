@@ -253,7 +253,8 @@ export function yuzuHarbor(scene: T.Scene, points: T.Vector3[], width: number) {
     block(m, mango, 0, 0, 0, r, r, r * 0.42, false, wheel);
     for (let j = 0; j < 3; j++)
       block(m, j === 1 ? red : gold, 0, 0, r * (j - 1) * 0.136, r * 1.02, r * 1.02, r * 0.072, true, wheel);
-    decals.add(m, 0, 0, r * 0.212, r * 2, decals.fruit);
+    // The road passes some slices from behind. Print both faces.
+    for (const turn of [0, Math.PI]) decals.add(local(m, 0, 0, 0, turn), 0, 0, r * 0.212, r * 2, decals.fruit);
   }
   function stack(d: number, s: number, high = false) {
     const y = laneHeight(T.MathUtils.euclideanModulo(d / length, 1));

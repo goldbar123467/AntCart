@@ -126,10 +126,14 @@ body.no-hud .combat {
   padding: 0.22em 0.62em;
   white-space: nowrap;
 }
-/* Under the kart, where the eyes already are and where the shot comes from. */
+/* Under the kart, where the eyes already are and where the shot comes from.
+   The drift bar is below it. The slipstream label shares its place and yields. */
+.draft-cue.yields {
+  visibility: hidden;
+}
 .volt-warn {
   position: fixed;
-  bottom: max(18px, 5vh);
+  bottom: calc(max(5vh, var(--tb, 22px)) + 42px);
   left: 50%;
   display: flex;
   align-items: center;
