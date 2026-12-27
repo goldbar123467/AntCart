@@ -257,6 +257,19 @@ body:not([data-phase="race"]) :is(.arcade-hud, .mini-map, .speed-gauge, .overlay
 .charge.armed {
   color: var(--acid);
 }
+.charge.full {
+  color: #ff5cf3;
+}
+/* Where the first stage starts. */
+.charge::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 46%;
+  width: 3px;
+  background: white;
+}
 .arcade-hud {
   top: 20px;
   left: 24px;

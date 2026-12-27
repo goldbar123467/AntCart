@@ -31,6 +31,22 @@ function tangents(points: Vector3[], closed: boolean) {
 }
 const roadDirections = tangents(trackSamples, true);
 const branchDirections = tangents(serviceSamples, false);
+// How sharply the road turns at each sample, in 1/m. Positive bends left.
+const bends = roadDirections.map((_, i) => {
+  const a = roadDirections[mod(i - 3, roadDirections.length)],
+    b = roadDirections[mod(i + 3, roadDirections.length)];
+  return Math.atan2(a.z * b.x - a.x * b.z, a.x * b.x + a.z * b.z) / ((6 * routeLength()) / roadDirections.length);
+});
+/** Whether the road bends towards `side` here: 0 on a straight, 1 in a corner.
+ * Looks a little ahead and behind, so turning in early and out late count. */
+export function bendAt(distance: number, side: number, speed: number, service = false) {
+  if (service) return 1;
+  const step = routeLength() / bends.length;
+  let most = 0;
+  for (let d = -9; d <= Math.max(9, speed * 0.5); d += step)
+    most = Math.max(most, side * bends[mod(Math.round((distance + d) / step), bends.length)]);
+  return MathUtils.smoothstep(most, 1 / 170, 1 / 95);
+}
 const serviceStart = new Vector3(),
   serviceEnd = new Vector3();
 // Both the racers and the weapons use a branch-local lateral offset measured
