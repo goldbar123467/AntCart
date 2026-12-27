@@ -167,7 +167,10 @@ async function runScenario(browser, scenario) {
   page.on("pageerror", (error) => pageErrors.push(error.message));
   page.on("console", (message) => {
     if (["error","warning"].includes(message.type())) {
-      consoleErrors.push(message.text());
+      const text = message.text();
+      // Notes from the software renderer about itself, not about the game.
+      if (chromiumPath && /GPU stall due to ReadPixels|KHR_parallel_shader_compile/.test(text)) return;
+      consoleErrors.push(text);
     }
   });
 
@@ -293,9 +296,15 @@ await mkdir(outputDir, { recursive: true });
 await assertServerReachable();
 
 const { chromium } = await importPlaywright();
+// ANTCARTS_CHROMIUM points at an installed browser on machines without a
+// Playwright download or a graphics card. Drawing is then done in software.
+const chromiumPath = process.env.ANTCARTS_CHROMIUM;
 const browser = await chromium.launch({
   headless: true,
-  args: ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"],
+  executablePath: chromiumPath || undefined,
+  args: chromiumPath
+    ? ["--enable-unsafe-swiftshader"]
+    : ["--enable-webgl", "--enable-gpu", "--use-angle=d3d11"],
 });
 
 const scenarios = [];

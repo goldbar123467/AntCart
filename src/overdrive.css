@@ -13,7 +13,12 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-button:focus-visible {
+/* A pad moves focus from script, which a browser does not always count as
+   worth a ring. */
+:is(button, select):focus-visible,
+.ac-options-toggle__input:focus-visible + .ac-options-toggle__switch,
+html.pad-drive :is(button, select):focus,
+html.pad-drive .ac-options-toggle__input:focus + .ac-options-toggle__switch {
   outline: 3px solid white;
   outline-offset: 4px;
 }
@@ -251,6 +256,19 @@ body:not([data-phase="race"]) :is(.arcade-hud, .mini-map, .speed-gauge, .overlay
 }
 .charge.armed {
   color: var(--acid);
+}
+.charge.full {
+  color: #ff5cf3;
+}
+/* Where the first stage starts. */
+.charge::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 46%;
+  width: 3px;
+  background: white;
 }
 .arcade-hud {
   top: 20px;

@@ -1,6 +1,7 @@
 import * as T from "three";
 import type { Battle, Location } from "../game/simulation/battle";
 import { createItem } from "./armory";
+import { tick } from "./smoothing";
 import { routeLength, laneTilt } from "./course";
 import { pitchAt, servicePose } from "../game/simulation/deck";
 
@@ -57,7 +58,7 @@ function shockTrails(scene: T.Scene) {
   scene.add(trails);
   let positions: T.BufferAttribute;
   let used = 0;
-  return {
+  const pool = {
     start(max: number) {
       used = 0;
       if (!max || positions?.count >= max * points * 3) return;
@@ -94,6 +95,9 @@ function shockTrails(scene: T.Scene) {
       trails.geometry.setDrawRange(0, (used / points) * (points - 1) * 2);
     },
   };
+  // Eight orbs' worth, uploaded with the rest of the scene before the race.
+  pool.start(1);
+  return pool;
 }
 
 export function createBattleFx(
@@ -132,7 +136,9 @@ export function createBattleFx(
     }
     m.position.y += height + (s.lift ?? 0);
   }
-  return function frame(b: Battle, time: number) {
+  const between: Location = { distance: 0, lane: 0, lift: 0, service: false };
+  return function frame(b: Battle, time: number, lag = 0) {
+    const alpha = 1 - lag / tick;
     counts.fill(0, 1, 4);
     for (const s of b.shots) counts[s.kind]++;
     for (let i = 0; i < pool.length; i++) pool[i].start(counts[i]);
@@ -152,9 +158,16 @@ export function createBattleFx(
     }
     for (const s of b.shots) {
       const k = s.kind;
-      place(shot, s, k === 1 ? 0.85 : k === 2 ? 0.105 : 0.52);
+      const was = s.was ?? s;
+      // Changing decks switches coordinates. Draw that one step as it is.
+      const f = was.service === s.service ? alpha : 1;
+      between.distance = was.distance + (s.distance - was.distance) * f;
+      between.lane = was.lane + (s.lane - was.lane) * f;
+      between.lift = (was.lift ?? 0) + ((s.lift ?? 0) - (was.lift ?? 0)) * f;
+      between.service = s.service;
+      place(shot, between, k === 1 ? 0.85 : k === 2 ? 0.105 : 0.52);
       if (shot.position.distanceToSquared(cars[0].position) >= 145 ** 2) continue;
-      const size = k === 3 ? Math.min(18, (0.48 - s.life) * 48) / 1.16 : 1;
+      const size = k === 3 ? Math.min(18, Math.max(0, 0.48 - s.life - lag) * 48) / 1.16 : 1;
       shot.scale.set(size, 1, size);
       shot.updateMatrix();
       if (k === 1) {

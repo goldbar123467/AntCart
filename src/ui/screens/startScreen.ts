@@ -12,6 +12,21 @@ function icon(content: string) {
   return `<svg aria-hidden="true" class="menu-print" viewBox="0 0 32 32" fill="currentColor">${content}</svg>`;
 }
 
+/** With hardware acceleration off, the processor draws every pixel and even a
+ * fast PC crawls. No graphics setting fixes that, so say where the switch is. */
+export function warnSoftwareDrawing(start: HTMLElement) {
+  const note = document.createElement("p");
+  note.className = "soft-draw";
+  note.setAttribute("role", "status");
+  const title = document.createElement("b");
+  title.textContent = "Your graphics card is not being used.";
+  note.append(
+    title,
+    " Turn on hardware acceleration in your browser's system settings, then restart the browser.",
+  );
+  start.append(note);
+}
+
 export interface StartScreenOptions {
   onStart: () => void;
   onStory?: () => void;

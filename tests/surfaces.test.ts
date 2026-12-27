@@ -120,3 +120,24 @@ it("separates racers and slicks on different decks and preserves airborne invent
   b.tick(0.01);
   expect(r.spin).toBeGreaterThan(0);
 });
+
+it("pops over the lip out of the water instead of stopping dead against it", () => {
+  const data = JSON.parse(readFileSync("public/assets/maps/tokyo/track_data.json", "utf8"));
+  const plan = readSurfaces(data, "tokyo", data.length, data.width),
+    { water } = plan;
+  const s = newTraversal();
+  const speed = 34,
+    dt = 1 / 60;
+  // A road that climbs at 20 m/s for the last 20 m and is flat from there.
+  const road = (d: number) => Math.min(0, ((d - water.end) * 20) / speed);
+  let before = 0,
+    slowest = Infinity;
+  for (let d = water.end - 20; d < water.end + 6; d += speed * dt) {
+    chooseSurface(s, plan, d, 0, false, true);
+    moveOnSurface(s, plan, dt, road(d), speed, 0, 0, false);
+    const rise = (s.motion.height - before) / dt;
+    before = s.motion.height;
+    if (d > water.end) slowest = Math.min(slowest, rise);
+  }
+  expect(slowest).toBeGreaterThan(1);
+});

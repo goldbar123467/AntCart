@@ -1,5 +1,5 @@
 import { it, expect, describe } from "vitest";
-import { AdaptiveScale, detectTier, renderRatio } from "../src/render/quality";
+import { AdaptiveScale, detectTier, renderRatio, openingScale, software } from "../src/render/quality";
 import { Pad, stickAxes, stickRadius } from "../src/ui/touch";
 import { stepArcadeKart, createArcadeKartState, DEFAULT_ARCADE_KART_CONFIG } from "../src/game/arcadeKart";
 
@@ -127,5 +127,52 @@ describe("device quality", () => {
     expect(s.scale).toBe(0.8125);
     s.reset();
     expect(s.scale).toBe(1);
+  });
+  it("aims for the display's own refresh rate, up to 144 Hz", () => {
+    const s = new AdaptiveScale();
+    const frames = (n: number, fps: number) => {
+      for (let i = 0; i < n; i++) s.tick(1 / fps);
+    };
+    // Every other refresh of a 144 Hz display is missed.
+    for (let i = 0; i < 200; i++) {
+      s.tick(1 / 144);
+      s.tick(2 / 144);
+    }
+    expect(s.refresh).toBeCloseTo(144);
+    expect(s.scale).toBe(0.875);
+    frames(144 * 8 + 10, 144);
+    expect(s.scale).toBe(0.9375);
+    const fast = new AdaptiveScale();
+    for (let i = 0; i < 500; i++) fast.tick(1 / 240);
+    expect(fast.refresh).toBe(144);
+    // A little timer jitter does not turn 60 Hz into something faster.
+    const plain = new AdaptiveScale();
+    for (let i = 0; i < 300; i++) plain.tick(i % 2 ? 0.0148 : 0.0186);
+    expect(plain.refresh).toBe(60);
+    expect(plain.scale).toBe(1);
+  });
+  it("opens Auto within a pixel budget, then sharpens up or reports it is stuck", () => {
+    expect(openingScale("high", 1920 * 1080)).toBe(1);
+    expect(openingScale("high", 2560 * 1440)).toBe(1);
+    expect(openingScale("high", 3840 * 2160)).toBe(0.8125);
+    expect(openingScale("medium", 3840 * 2160)).toBe(0.5);
+    const s = new AdaptiveScale();
+    s.reset(0.5);
+    for (let i = 0; i < 481; i++) s.tick(1 / 60);
+    expect(s.scale).toBe(0.5625);
+    for (let i = 0; i < 30 * 8 + 1; i++) s.tick(1 / 30);
+    expect(s.scale).toBe(0.5);
+    expect(s.stuck).toBeGreaterThanOrEqual(3);
+  });
+  it("recognises drawing without a graphics card", () => {
+    for (const name of [
+      "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)",
+      "ANGLE (Microsoft, Microsoft Basic Render Driver Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "llvmpipe (LLVM 15.0.7, 256 bits)",
+    ]) {
+      expect(software.test(name)).toBe(true);
+      expect(detectTier(false, 16, 32, name)).toBe("low");
+    }
+    expect(software.test("ANGLE (NVIDIA, NVIDIA GeForce RTX 4080 Direct3D11 vs_5_0 ps_5_0, D3D11)")).toBe(false);
   });
 });

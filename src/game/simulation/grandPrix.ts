@@ -1,9 +1,9 @@
 export const laps = 3;
 export const raceLimit = 215;
 export const courses = [
-  { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0 },
-  { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5 },
-  { id: "elite", name: "Elite", track: "tokyo", seed: 1, pace: 3.2 },
+  { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0, ease: 0.15 },
+  { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5, ease: 0.09 },
+  { id: "elite", name: "Elite", track: "tokyo", seed: 1, pace: 3.2, ease: 0.04 },
 ] as const;
 export const rivals = ["Mica", "Jet", "Rin", "Ash", "Toro", "Zero", "Rook"];
 export const gridDistance = -17;
@@ -29,6 +29,12 @@ export function place(player: Competitor, bots: Competitor[]) {
   return 1 + bots.reduce((count, b) => count + Number(order(b, player) < 0), 0);
 }
 
+/** Holding on for the second stage has to beat two early releases. */
+export const miniBoost = 0.45;
+export const fullBoost = 1.16;
+/** Charge rate on a straight road. At full rate, weaving down a straight beat
+ * every clean line by a fifth of a lap. */
+export const straightCharge = 0.2;
 export class Drift {
   constructor(private readonly extraGrace = 0) {}
   charge = 0;
@@ -36,9 +42,10 @@ export class Drift {
   grace = 0;
   private direction = 0;
   private opposite = 0;
-  tick(dt: number, hold: boolean, steer: number, speed: number) {
+  /** `bend` is 1 where the road turns the way the kart slides, 0 on a straight. */
+  tick(dt: number, hold: boolean, steer: number, speed: number, bend = 1) {
     let bonus = 0;
-    if (!hold && this.holding && this.charge >= 0.46 && speed > 10) bonus = this.charge >= 1 ? 1.16 : 0.63;
+    if (!hold && this.holding && this.charge >= 0.46 && speed > 10) bonus = this.charge >= 1 ? fullBoost : miniBoost;
     this.holding = hold;
     if (!hold || speed < 9 || this.charge === 0) {
       this.charge = this.grace = this.direction = this.opposite = 0;
@@ -58,7 +65,7 @@ export class Drift {
       }
       this.direction = sign;
       this.opposite = 0;
-      this.charge = Math.min(1, this.charge + dt * 0.94);
+      this.charge = Math.min(1, this.charge + dt * 0.94 * (straightCharge + (1 - straightCharge) * bend));
       this.grace = 0.24 + this.extraGrace;
     } else if ((this.grace -= dt) <= 0) {
       this.charge = this.direction = this.opposite = 0;

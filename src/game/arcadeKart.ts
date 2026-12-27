@@ -29,9 +29,20 @@ export interface ArcadeKartStep {
   drifting?: boolean;
   speedLimit: number;
   boostTimer: number;
+  /** The speed a boost pulls up to. Pads and fuses reach for the limiter. */
+  surge?: number;
   finished: boolean;
+  /** Stronger acceleration on the way back from a hit, in m/s². */
+  recover?: number;
   deltaSeconds: number;
 }
+
+// Speed is what a player reads off the road. It may change fast, but never
+// within a single step: a boost shoves for a tenth of a second and its end
+// blows off over most of a second, where both used to be a jump cut.
+export const boostShove = 70;
+export const blowOff = 16;
+export const boostPull = 35;
 
 export const DEFAULT_ARCADE_KART_CONFIG: ArcadeKartConfig = {
   maxSpeed: 28,
@@ -45,7 +56,7 @@ export const DEFAULT_ARCADE_KART_CONFIG: ArcadeKartConfig = {
   lowSpeedTurnFactor: 0.55,
   highSpeedSteerFactor: 0.82,
   driftTurnBonus: 0.18,
-  driftBuildSpeed: 7,
+  driftBuildSpeed: 12,
   driftReleaseSpeed: 10,
 };
 
@@ -70,7 +81,9 @@ export function stepArcadeKart(
   if (step.finished) {
     speed = moveToward(speed, 0, config.friction * dt);
   } else if (step.controls.forward) {
-    speed += config.acceleration * dt;
+    // Only up to the usual pace. The last bit has to be earned as always.
+    const back = step.recover && speed < config.maxSpeed * 0.9 ? step.recover : 0;
+    speed += Math.max(config.acceleration, back) * dt;
   } else if (step.controls.backward) {
     if (speed > 0.8) {
       speed -= config.brake * dt;
@@ -83,13 +96,16 @@ export function stepArcadeKart(
 
   const speedCap = step.boostTimer > 0 ? config.boostSpeed : config.maxSpeed;
 
-  if (step.boostTimer > 0 && speed > 0) {
-    speed = Math.max(speed, 35);
+  // The brake wins over a boost. It used to do nothing until the boost ran out.
+  const braking = !!step.controls.backward && !step.controls.forward && !step.finished;
+  if (step.boostTimer > 0 && speed > 0 && !braking) {
+    speed = Math.max(speed, Math.min(step.surge ?? boostPull, state.speed + boostShove * dt));
   } else if (speed > step.speedLimit) {
     speed = Math.max(step.speedLimit, speed - config.friction * 1.45 * dt);
   }
 
-  speed = clamp(speed, config.reverseSpeed, speedCap);
+  if (speed > speedCap) speed = Math.max(speedCap, Math.min(speed, state.speed - blowOff * dt));
+  speed = Math.max(speed, config.reverseSpeed);
 
   const steerInput = step.controls.steerAxis ?? ((step.controls.left ? 1 : 0) + (step.controls.right ? -1 : 0));
   const steer = lerp(state.steer, steerInput, 1 - Math.exp(-config.steeringResponse * dt));
@@ -123,6 +139,41 @@ export function stepArcadeKart(
     steer,
     drift,
   };
+}
+
+/** Share of the painted edge strip under the wheels. Drag used to start 5.5 m
+ * from the centre, in the middle of a clean lane with nothing to see there. */
+export function shoulder(lateral: number, halfWidth: number): number {
+  return clamp((Math.abs(lateral) - (halfWidth - 2.6)) / 1.4, 0, 1);
+}
+
+/** How hard the kart met a wall, from 0 for a brush to 1 for driving into it.
+ * `out` is the speed straight at the wall in m/s. */
+export function wallForce(out: number): number {
+  return clamp((out - 2.4) / 8, 0, 1);
+}
+
+/** Share of speed left after a wall. A brush used to cost as much as a crash. */
+export function wallKeep(force: number, narrow: boolean): number {
+  return narrow ? 0.8 - 0.36 * force : 0.93 - 0.33 * force;
+}
+
+/** Press the throttle while the count shows 1. Later is longer. Holding it from
+ * earlier in the count is an ordinary start. */
+export const launchWindow = 0.82;
+export function launchBoost(pressedAt: number): number {
+  if (!(pressedAt > 0) || pressedAt > launchWindow) return 0;
+  return 0.15 + 0.35 * (1 - pressedAt / launchWindow);
+}
+
+/** Keeps a single race together. `gap` is how far a rival is ahead in metres. */
+export function packPace(gap: number, ease: number): number {
+  if (gap > 0) return 1 - ease * clamp((gap - 35) / 165, 0, 1);
+  return 1 + 0.05 * clamp((-gap - 60) / 140, 0, 1);
+}
+
+export function approach(current: number, target: number, up: number, down: number): number {
+  return target > current ? Math.min(target, current + up) : Math.max(target, current - down);
 }
 
 function moveToward(current: number, target: number, maxDelta: number): number {

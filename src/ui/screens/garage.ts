@@ -42,6 +42,7 @@ export type Setup = Build & {
 };
 
 import { tab13 } from "../../render/tab13";
+import { smoothStage } from "../../render/smoothStage";
 function podium() {
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = 1024;
@@ -431,6 +432,7 @@ All ${circuits.length}</button>
   const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let viewportWidth = 0,
     viewportHeight = 0;
+  const screen = smoothStage();
   function render(renderer: THREE.WebGLRenderer, dt: number) {
     if (!hub) {
       setupStand();
@@ -464,12 +466,13 @@ All ${circuits.length}</button>
       viewportWidth = w;
       viewportHeight = h;
     }
-    renderer.render(stage, lens);
+    screen.render(renderer, stage, lens);
   }
   function release() {
     if (indexBook.open) indexBook.close();
     if (championship.open) championship.close();
     if (model) disposeRacer(model);
+    screen.dispose();
     releaseGraph(stage, kit.userData.racerAtlas);
     stand.clear();
     for (const n of stage.children.slice())

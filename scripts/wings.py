@@ -1,4 +1,4 @@
-"""Salvage gliders, articulated wing hinges and a snap-out hydro drive.
+"""Gliders on two hinges and a snap-out hydro drive, in the racers' clean forms.
 
 Use a dedicated Blender 5.3 process. Run the preview first.
 
@@ -11,7 +11,7 @@ Blender +Y points forward. All pivots are in metres. The preview runs at
 """
 
 import sys
-from math import cos, pi, sin, tau
+from math import cos, pi, sin
 from pathlib import Path
 
 import bpy
@@ -20,9 +20,10 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import foundry as lineup
+import inkform as f
 import kit as k
-from foundry_parts import SIDES, Y, block, bolt, disk, finish, pipe
-from kit import blade, part, ring, tube
+from inkform import SIDES, ball, begin, finish, lathe, slab, tube
+from racers import PAINTS
 
 scene = k.scene
 # Half-width, fore-aft position, height of each existing spoiler or rear hoop.
@@ -33,342 +34,105 @@ HINGES = [
     (0.408, -0.559, 1.019),
     (0.626, -0.686, 0.767),
 ]
-ACCENTS = ["Candy", "Sakura", "Scarlet", "Wire", "Heat"]
 TIP_X = (2.368, 2.347, 2.266, 2.357, 2.269)
 KNUCKLE = 1.385
+# Bodywork and trim share the kart's own paints, so a rival's wings take its team
+# color and a district paint job covers them too.
+BODIES = ["Razor", "Tape", "Flint", "Clip", "Jaw"]
 
 
-def point(s, x, depth, rise):
-    return Vector((s * x, depth, rise))
+def panel(i, s, outer):
+    """One half of a wing. x runs outboard and z is the height over the hinge.
 
-
-def control_surface(i, s, outer, depth, height):
-    """Bent sheet-metal on one side, with a short chord behind the folding axis."""
+    Every plate is flat from front to back and only climbs outboard. It catches
+    the sun as one tone, which is all that survives at the chase camera.
+    """
+    x0, depth, height = HINGES[i]
+    tip = TIP_X[i]
+    body, trim = "Body." + BODIES[i], "Trim." + BODIES[i]
+    slope = 0.181 / (tip - KNUCKLE) if outer else 0.131 / (KNUCKLE - x0)
+    up = Vector((-s * slope, 0, 1)).normalized()
 
     def p(x, y, z=0.0):
-        return point(s, x, y + depth, z + height)
+        return Vector((s * x, y + depth, z + height))
 
-    def skin(mat, coords, d=0.026):
-        blade(mat, [p(*c) for c in coords], (0, 0, -d))
+    def on(x, y, lift=0.0):
+        """A point over the wing's mean plane."""
+        rise = 0.131 + (x - KNUCKLE) * slope if outer else (x - x0) * slope
+        return p(x, y, rise + lift)
 
-    def bar(mat, a, b, r):
-        pipe(mat, p(*a), p(*b), r, 6)
+    def plate(mat, outline, thick=0.032, lift=0.0, **kw):
+        kw.setdefault("ink", 1.0)
+        kw.setdefault("bevel", 0.012)
+        slab(mat, [on(x, y, lift) for x, y in outline], up, thick, **kw)
 
-    accent = ACCENTS[i]
-    x0 = HINGES[i][0]
+    def decal(mat, outline, lift=0.03):
+        plate(mat, outline, 0.012, lift, ink=0, bevel=0)
+
     if not outer:
-        # Compact lugs bolt to the original foil. The second hinge is outboard
-        # of the tires. Preserve an open channel around the scarf and feelers.
-        pipe("Ink", p(x0, -0.068, -0.114), p(x0, 0.096, -0.014), 0.092, 8)
-        disk("Gold", p(x0, 0, 0.025), 0.097, 0.061, n=8)
-        bolt(p(x0, 0, 0.071), 0.043)
-        skin(
-            "Ink",
-            [
-                (x0, -0.141, -0.019),
-                (x0, 0.119, 0.011),
-                (1.103, 0.241, 0.092),
-                (1.383, 0.134, 0.133),
-                (1.383, -0.348, 0.122),
-                (1.121, -0.314, 0.054),
-            ],
-            0.069,
-        )
-        skin(
-            accent,
-            [
-                (x0 + 0.086, 0.088, 0.03),
-                (1.108, 0.218, 0.12),
-                (1.377, 0.131, 0.15),
-                (1.356, -0.136, 0.145),
-                (0.972, -0.039, 0.066),
-            ],
-        )
-        bar("Gold", (x0 + 0.03, 0.101, 0.026), (1.121, 0.235, 0.143), 0.025)
-        bar("Ink", (1.164, 0.193, 0.177), (1.247, -0.307, 0.152), 0.024)
-        bar("Lamp", (x0 + 0.091, -0.18, 0.009), (1.317, -0.336, 0.117), 0.016)
-        if i == 0:
-            for j in range(3):
-                y = -0.202 + j * 0.079
-                bar("Gold", (0.899, y + 0.078, 0.103), (1.198, y, 0.165), 0.016)
-        elif i == 1:
-            disk("Band", p(1.059, -0.071, 0.123), 0.145, 0.022, n=12)
-            disk("Ink", p(1.059, -0.071, 0.138), 0.087, 0.023, n=12)
-            for n in range(6):
-                a = n * tau / 6
-                block(
-                    "Band",
-                    p(1.059 + 0.062 * cos(a), -0.071 + 0.062 * sin(a), 0.156),
-                    (0.028, 0.029, 0.026),
-                )
-        elif i == 2:
-            for j in range(3):
-                x = 0.712 + j * 0.122
-                bar("Band", (x, -0.132, 0.087), (x + 0.097, 0.222, 0.147), 0.022)
-                disk("Ember", p(x + 0.094, 0.225, 0.142), 0.045, 0.039, n=8)
-        elif i == 3:
-            tube(
-                "Brass",
-                [
-                    p(0.603, -0.194, 0.037),
-                    p(0.8, 0.101, 0.156),
-                    p(1.044, 0.163, 0.155),
-                    p(1.32, -0.27, 0.16),
-                ],
-                0.031,
-                6,
-            )
-        else:
-            block("Ink", p(1.032, 0.02, 0.108), (0.278, 0.263, 0.061), (0, -s * 0.184, 0.248 * s))
-            for j in range(3):
-                x = 0.896 + j * 0.102
-                bar("Candy", (x, -0.083, 0.153), (x + 0.068, 0.124, 0.195), 0.026)
-        pipe("Ink", p(KNUCKLE, -0.347, 0.131), p(KNUCKLE, 0.139, 0.131), 0.056)
-        pipe("Chrome", p(KNUCKLE, -0.159, 0.131), p(KNUCKLE, 0.097, 0.131), 0.061)
-        bolt(p(KNUCKLE, -0.361, 0.131), 0.053, Y)
+        # The root stays clear of the scarf and feelers. The knuckle sits
+        # outboard of the tires, so the folded panel misses them.
+        plate(body, [(x0, 0.11), (1.10, 0.23), (1.36, 0.14), (1.36, -0.33), (1.10, -0.31), (x0, -0.14)])
+        decal("Frame", [(x0 + 0.13, -0.075), (1.30, -0.195), (1.30, -0.275), (1.10, -0.255), (x0 + 0.13, -0.13)])
+        lathe("Steel", p(x0, 0, 0), [(-0.10, 0.075), (0.055, 0.085), (0.075, 0.07)], "Z", n=12, low=7)
+        hinge = p(KNUCKLE, 0, 0.131)
+        lathe("Frame", hinge, [(-0.37, 0.062), (0.16, 0.062)], "Y", n=12, low=6)
+        lathe("Steel", hinge, [(-0.395, 0.036), (-0.37, 0.036)], "Y", n=10, low=6, ink=0)
         return
-    tip = TIP_X[i]
-    # Outer panels are deliberately mismatched. Each reuses the raw material
-    # that drives its matching floor chassis.
     if i == 0:
-        skin(
-            "Night",
-            [
-                (1.386, 0.125, 0.134),
-                (2.316, -0.039, 0.337),
-                (2.227, -0.474, 0.304),
-                (1.386, -0.338, 0.122),
-            ],
-            0.074,
-        )
-        for n in range(3):
-            y = 0.093 - 0.161 * n
-            end = tip - 0.119 * n
-            skin(
-                "Gold",
-                [
-                    (1.411, y, 0.175),
-                    (end, y - 0.134, 0.368),
-                    (end - 0.049, y - 0.199, 0.353),
-                    (1.451, y - 0.062, 0.178),
-                ],
-            )
-            bar("Chrome", (1.448, y - 0.057, 0.169), (end - 0.042, y - 0.195, 0.351), 0.014)
-        skin(
-            accent,
-            [
-                (1.391, -0.303, 0.153),
-                (2.151, -0.433, 0.347),
-                (2.039, -0.559, 0.298),
-                (1.446, -0.401, 0.128),
-            ],
-        )
-        for j in range(4):
-            x = 1.573 + j * 0.113
-            block(
-                "Ink",
-                p(x, -0.477 + j * 0.011, 0.199 + 0.025 * j),
-                (0.044, 0.196, 0.031),
-                (0, -0.21 * s, -0.53 * s),
-            )
-        if s > 0:
-            skin(
-                "Candy",
-                [
-                    (2.102, -0.398, 0.33),
-                    (tip, -0.153, 0.356),
-                    (tip - 0.084, -0.557, 0.672),
-                    (2.044, -0.481, 0.387),
-                ],
-                0.043,
-            )
+        # A second razor blade with a ground edge and an upturned tip.
+        plate(body, [(1.44, 0.12), (2.26, -0.02), (tip, -0.12), (2.31, -0.40), (1.44, -0.28)])
+        plate("Steel", [(1.44, -0.265), (2.31, -0.385), (2.29, -0.50), (1.46, -0.37)], 0.02, ink=0.9)
+        middle = [(1.60, -0.10), (1.66, -0.045), (2.06, -0.115), (2.14, -0.19), (2.06, -0.225), (1.66, -0.16)]
+        decal("Bore", middle)
+        fin = [on(tip - 0.05, 0.0), on(tip - 0.05, -0.46), on(tip + 0.02, -0.60, 0.26), on(tip + 0.01, -0.34, 0.24)]
+        slab(body, fin, (1, 0, 0), 0.024, ink=1, bevel=0.01)
     elif i == 1:
-        skin(
-            "Sakura",
-            [
-                (1.379, 0.121, 0.117),
-                (2.075, 0.079, 0.224),
-                (tip, -0.244, 0.28),
-                (2.125, -0.561, 0.271),
-                (1.379, -0.341, 0.119),
-            ],
-            0.051,
-        )
-        skin(
-            "Band",
-            [
-                (1.401, 0.068, 0.151),
-                (2.074, 0.046, 0.244),
-                (2.185, -0.064, 0.274),
-                (1.863, -0.136, 0.224),
-                (1.446, -0.12, 0.155),
-            ],
-        )
-        for j in range(4):
-            x = 1.459 + j * 0.121
-            bar("Ink", (x, -0.046, 0.174 + 0.017 * j), (x + 0.058, 0.037, 0.184 + 0.017 * j), 0.027)
-        disk("Ink", p(1.916, -0.264, 0.246), 0.207, 0.048, n=14)
-        ring("Band", p(1.916, -0.264, 0.274), 0.151, 0.028, n=14)
-        disk("Chrome", p(1.916, -0.264, 0.277), 0.067, 0.022, n=8)
-        tube(
-            "Ink.Tar",
-            [
-                p(1.749, -0.271, 0.283),
-                p(1.594, -0.472, 0.249),
-                p(1.711, -0.593, 0.322),
-                p(2.007, -0.655, 0.287),
-                p(2.208, -0.509, 0.298),
-                p(tip, -0.24, 0.313),
-            ],
-            0.029,
-            5,
-        )
-        if s < 0:
-            skin(
-                "Band",
-                [
-                    (2.083, 0.034, 0.255),
-                    (2.142, -0.081, 0.282),
-                    (2.285, 0.007, 0.522),
-                    (2.19, 0.043, 0.466),
-                ],
-            )
+        # One reel of the cassette, large enough to be read as a reel.
+        plate(body, [(1.44, 0.13), (2.10, 0.09), (tip, -0.13), (2.20, -0.48), (1.44, -0.32)])
+        plate(trim, [(1.44, -0.305), (2.20, -0.465), (2.16, -0.57), (1.46, -0.40)], 0.022, ink=0.9)
+        for mat, r, z in (("Paper", 0.205, 0.045), ("Bore", 0.085, 0.052)):
+            lathe(mat, on(1.86, -0.165), [(0.02, r), (z, r)], up, n=18, low=9, ink=0)
+        decal("Paper", [(1.50, 0.075), (1.60, 0.07), (1.60, -0.29), (1.50, -0.27)])
     elif i == 2:
-        skin(
-            "Scarlet",
-            [(1.385, 0.126, 0.138), (tip, 0.231, 0.271), (2.102, -0.162, 0.236), (1.381, -0.365, 0.125)],
-            0.051,
-        )
-        skin(
-            "Band",
-            [
-                (1.38, -0.124, 0.14),
-                (2.097, -0.034, 0.267),
-                (2.198, -0.457, 0.289),
-                (1.437, -0.416, 0.152),
-            ],
-            0.041,
-        )
-        for j in range(5):
-            x = 1.47 + j * 0.142
-            end = (x + 0.173, -0.522 - 0.092 * (j % 3), 0.224 + 0.029 * j)
-            bar("Ink", (x, 0.064, 0.177 + 0.031 * j), end, 0.058)
-            bar(
-                "Wire" if (j + s) % 3 else "Chrome",
-                (x + 0.018, 0.05, 0.218 + 0.031 * j),
-                (end[0] + 0.004, end[1], end[2] + 0.039),
-                0.031,
-            )
-            disk("Spark" if j % 2 else "Ember", p(*end), 0.066, 0.092, n=7)
-        if s > 0:
-            skin(
-                "Spark",
-                [
-                    (2.035, -0.482, 0.261),
-                    (2.208, -0.536, 0.26),
-                    (2.288, -0.563, 0.559),
-                    (2.109, -0.543, 0.405),
-                ],
-            )
-    elif i == 3:
-        # Inset kite membrane bound to a large, bent wire loop.
-        outline = [
-            (1.383, 0.129, 0.12),
-            (1.73, 0.199, 0.221),
-            (tip, -0.122, 0.352),
-            (2.091, -0.589, 0.253),
-            (1.382, -0.331, 0.121),
-        ]
-        skin("Carbon", outline, 0.023)
-        tube("Wire", [p(*c) for c in outline + [outline[0]]], 0.048, 7)
-        skin(
-            "Tape",
-            [(1.429, 0.072, 0.17), (1.669, 0.123, 0.254), (2.214, -0.129, 0.341), (1.862, -0.176, 0.27)],
-        )
-        for j in range(4):
-            x = 1.512 + j * 0.164
-            bar("Gold", (x, -0.205, 0.205 + 0.029 * j), (x + 0.038, -0.069, 0.213 + 0.028 * j), 0.015)
-        tube(
-            "Brass",
-            [p(1.521, -0.398, 0.166), p(1.886, -0.537, 0.219), p(2.106, -0.486, 0.296)],
-            0.056,
-            8,
-        )
-        if s < 0:
-            tube(
-                "Wire",
-                [
-                    p(1.689, 0.184, 0.236),
-                    p(1.901, 0.088, 0.491),
-                    p(2.101, -0.05, 0.511),
-                    p(2.287, -0.106, 0.352),
-                ],
-                0.034,
-                6,
-            )
-    else:
-        skin(
-            "Ink",
-            [
-                (1.388, 0.127, 0.135),
-                (1.864, 0.263, 0.182),
-                (tip, 0.097, 0.296),
-                (2.229, -0.507, 0.322),
-                (1.443, -0.453, 0.146),
-            ],
-            0.099,
-        )
-        skin(
-            "Heat",
-            [
-                (1.438, -0.146, 0.189),
-                (2.201, -0.104, 0.341),
-                (2.219, -0.408, 0.356),
-                (1.403, -0.32, 0.153),
-            ],
-        )
-        bar("Chrome", (1.445, 0.127, 0.149), (1.878, 0.253, 0.209), 0.056)
-        bar("Gold", (1.448, -0.409, 0.151), (2.191, -0.471, 0.347), 0.048)
+        # Three spent matches for flight feathers.
+        plate(body, [(1.44, 0.13), (tip, 0.12), (2.20, -0.12), (1.44, -0.24)])
+        decal(trim, [(1.54, 0.075), (2.12, 0.065), (2.04, -0.005), (1.54, -0.025)])
         for j in range(3):
-            x = 1.53 + j * 0.164
-            skin(
-                "Candy",
-                [
-                    (x, -0.33, 0.215 + 0.034 * j),
-                    (x + 0.105, -0.351, 0.234 + 0.034 * j),
-                    (x + 0.198, 0.025, 0.244 + 0.034 * j),
-                    (x + 0.097, 0.047, 0.225 + 0.034 * j),
-                ],
-            )
-        height = 0.662 if s > 0 else 0.376
-        tube(
-            "Gold",
-            [
-                p(2.167, 0.11, 0.299),
-                p(2.241, 0.099, height - 0.053),
-                p(2.236, -0.261, height),
-                p(2.203, -0.396, height - 0.036),
-                p(2.147, -0.391, 0.306),
-            ],
-            0.028,
-            7,
-        )
-    # A lens and a marker at the aerodynamic tip are shared by all silhouettes.
+            a, b = (1.53 + j * 0.235, -0.12), (1.62 + j * 0.265, -0.60 + j * 0.045)
+            tube("Paper", [on(*a, -0.01), on(*b, -0.01)], 0.05, n=6, low=4, curve=1, ink=0.9)
+            ball(trim, on(b[0] + 0.012, b[1] - 0.05, -0.01), (0.078, 0.125, 0.078), n=10, low=6)
+    elif i == 3:
+        # A kite sail held in one bent wire.
+        sail = [(1.46, 0.08), (1.76, 0.15), (2.27, -0.11), (2.08, -0.49), (1.46, -0.28)]
+        plate(body, sail, 0.018, ink=0, bevel=0)
+        decal(trim, [(1.62, 0.055), (1.77, 0.085), (1.96, -0.40), (1.78, -0.335)])
+        loop = [(1.42, 0.12), (1.76, 0.205), (tip - 0.02, -0.11), (2.11, -0.56), (1.42, -0.33)]
+        loop = loop[-1:] + loop + loop[:1]
+        tube("Steel", [on(*c) for c in loop[1:]], 0.042, n=8, low=4, curve=1)
+    else:
+        # The jaw again: a thick slab with teeth along the trailing edge.
+        for j in range(4):
+            x = 1.49 + j * 0.18
+            y = -0.33 - j * 0.022
+            plate("Steel", [(x, y), (x + 0.17, y - 0.02), (x + 0.10, y - 0.22)], 0.022, -0.006, ink=0.9, bevel=0)
+        plate(body, [(1.44, 0.13), (1.90, 0.21), (tip, 0.06), (2.23, -0.42), (1.44, -0.35)], 0.044)
+        decal(trim, [(1.54, 0.05), (1.89, 0.115), (2.17, 0.015), (2.16, -0.09), (1.88, 0.005), (1.54, -0.055)], 0.042)
+    # A lamp marks the point where the slipstream leaves every wing.
     lamp = p(tip, -0.116, 0.312)
-    pipe("Ink", lamp + Vector((-s * 0.213, 0.015, -0.039)), lamp, 0.059)
-    disk("Lamp", lamp, 0.055, 0.081, Y, 10)
+    ball("Lamp.Kart", lamp, (0.052, 0.09, 0.052), n=10, low=6)
 
 
 def glider(i):
     x, y, z = HINGES[i]
     for s in SIDES:
         name = f"Foil{i}" + ("L" if s < 0 else "R")
-        wing = part(name, (s * x, y, z))
-        control_surface(i, s, False, y, z)
-        finish(wing, 0.012)
-        flap = part(name + "Tip", (s * KNUCKLE, y - 0.082, z + 0.132), wing)
-        control_surface(i, s, True, y, z)
-        finish(flap, 0.012)
+        wing = begin(name, (s * x, y, z))
+        panel(i, s, False)
+        finish(wing)
+        flap = begin(name + "Tip", (s * KNUCKLE, y - 0.082, z + 0.132), wing)
+        panel(i, s, True)
+        finish(flap)
         lamp = Vector((s * TIP_X[i], y - 0.116, z + 0.312)) - flap.matrix_world.translation
         flap["trail"] = [lamp.x, lamp.z, -lamp.y]
         for obj in (wing, flap):
@@ -376,65 +140,24 @@ def glider(i):
 
 
 def hydro():
-    # A cartridge-bearing pocket fan with a crimped bottle seal and a chipped
-    # fourth blade. Spin is about -Y in Blender, +Z in the engine.
+    # Four broad blades on a plain hub. Spin is about -Y in Blender, +Z in the
+    # engine.
     y = -1.505
     z = 0.512
-    obj = part("Hydro", (0, y, z))
-    pipe("Ink", (0, -1.032, z), (0, y, z), 0.077, 10)
-    pipe("Gold", (0, -1.204, z), (0, -1.436, z), 0.116, 10)
-    disk("Ink", (0, y, z), 0.116, 0.179, Y, 16)
-    ring("Lamp", (0, y - 0.113, z), 0.096, 0.011, Y, 16)
-    disk("Brass", (0, y - 0.107, z), 0.074, 0.044, Y, 12)
-    bolt((0, y - 0.138, z), 0.041, Y)
+    obj = begin("Hydro", (0, y, z))
+    hub = (0, y, z)
+    lathe("Frame", hub, [(0.10, 0.05), (0.45, 0.05)], "Y", n=10, low=6)
+    lathe("Steel", hub, [(-0.13, 0.05), (-0.08, 0.10), (0.10, 0.115)], "Y", n=14, low=8)
     for j in range(4):
         a = j * pi / 2
 
         def rotor(r, t, d, a=a):
             return (r * cos(a) - t * sin(a), y + d, z + r * sin(a) + t * cos(a))
 
-        reach = 0.35 if j != 3 else 0.299
-        blade(
-            "Blue" if j % 2 else "Patina",
-            [
-                rotor(*c)
-                for c in [
-                    (0.066, 0, 0),
-                    (0.167, -0.138, 0.009),
-                    (reach, -0.094, 0.047),
-                    (reach + 0.012, 0.067, -0.023),
-                    (0.132, 0.082, -0.029),
-                ]
-            ],
-            (0, 0.033, 0),
-        )
-        blade(
-            "Lamp",
-            [
-                rotor(*c)
-                for c in [
-                    (reach - 0.041, -0.097, 0.022),
-                    (reach, -0.085, 0.031),
-                    (reach + 0.014, 0.067, -0.056),
-                    (reach - 0.041, 0.066, -0.052),
-                ]
-            ],
-            (0, 0.01, 0),
-        )
-        blade(
-            "Ivory",
-            [
-                rotor(*c)
-                for c in [
-                    (0.129, 0.034, -0.056),
-                    (0.196, -0.065, -0.039),
-                    (0.28, -0.066, -0.023),
-                    (0.202, -0.031, -0.043),
-                ]
-            ],
-            (0, 0.011, 0),
-        )
-    finish(obj, 0.009)
+        outline = [(0.07, -0.045, 0.02), (0.20, -0.14, 0.045), (0.35, -0.10, 0.03), (0.37, 0.06, -0.02), (0.24, 0.10, -0.035), (0.07, 0.045, -0.02)]
+        # The pitch turns with the blade, so each one flashes once per turn.
+        slab("Aqua.Fin" if j % 2 else "Paper", [rotor(*c) for c in outline], (0.3 * sin(a), 1, -0.3 * cos(a)), 0.016, ink=1)
+    finish(obj)
     obj["socket"] = [0, z, -y]
     return obj
 
@@ -558,7 +281,8 @@ def setup_preview(path, blend, drivers, cars, fan):
             "foundry.py",
             "foundry_parts.py",
             "kit.py",
-            "foundry_salvage.py",
+            "inkform.py",
+            "racers.py",
             "foundry_mechanic.py",
             "foundry_armory.py",
         ]:
@@ -569,27 +293,9 @@ def setup_preview(path, blend, drivers, cars, fan):
         bpy.ops.wm.save_as_mainfile(filepath=str(blend), compress=True)
 
 
-def pack(path, models):
-    # Evaluate the Solidify ink first. Fold fixed colors into a single vertex
-    # stream per hinge, including the backface-culled inverted hull. Runtime
-    # renders one draw per articulated piece, independent of its paint count.
-    k.paint("Aqua.Foil", "ffffff")
-    palette = k.materials["Aqua.Foil"]
-    palette.use_backface_culling = True
+def export(path, models):
     bpy.ops.object.select_all(action="DESELECT")
     for ob in models:
-        bpy.context.view_layer.objects.active = ob
-        bpy.ops.object.modifier_apply(modifier=ob.modifiers[0].name)
-        mesh = ob.data
-        paint = mesh.color_attributes.new(name="Enamel", type="BYTE_COLOR", domain="CORNER")
-        for face in mesh.polygons:
-            color = mesh.materials[face.material_index].diffuse_color[:]
-            for loop in face.loop_indices:
-                paint.data[loop].color = color
-            face.material_index = 0
-        mesh.materials.clear()
-        mesh.materials.append(palette)
-        mesh.update()
         ob.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=str(path / "wings.glb"),
@@ -614,14 +320,21 @@ if __name__ == "__main__":
         raise RuntimeError("Requires a fresh factory-default background session")
     for ob in list(scene.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
-    drivers, cars, _ = lineup.modules(path)
+    if "--export" in args:
+        f.paints(PAINTS)
+    else:
+        drivers, cars, _, distant = lineup.modules()
+        for ob in distant:
+            bpy.data.objects.remove(ob, do_unlink=True)
+    f.paints({"Aqua.Fin": "2fe0ea"})
     first = len(k.kit)
     for i in range(5):
         glider(i)
     fan = hydro()
     if "--export" in args:
-        pack(path, k.kit[first:])
+        export(path, k.kit[first:])
     else:
+        f.draw_lines(k.kit)
         setup_preview(
             path,
             Path(args[args.index("--blend") + 1]).resolve() if "--blend" in args else None,

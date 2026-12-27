@@ -85,6 +85,9 @@ function paint(channel: string, tiles: RoadArt["tiles"]) {
   return map;
 }
 
+// Both water shaders have faded to nothing this far from the eye.
+const FADED = 132;
+
 const waterVertex = `
  varying vec3 p;varying vec2 tex;
  void main(){
@@ -98,6 +101,8 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
       refractScene: { value: false },
       sceneColor: { value: null as T.FramebufferTexture | null },
       size: { value: new T.Vector2(1, 1) },
+      // The drawn share of the buffer. See the viewport note in immersion.ts.
+      reach: { value: new T.Vector2(1, 1) },
     },
     transparent: true,
     depthWrite: false,
@@ -105,13 +110,13 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     vertexShader: waterVertex,
     fragmentShader: `
    uniform float time;
-   uniform bool refractScene; uniform sampler2D sceneColor;uniform vec2 size;
+   uniform bool refractScene; uniform sampler2D sceneColor;uniform vec2 size,reach;
    varying vec3 p;varying vec2 tex;
    void main(){
     float line=sin(p.x*.77+time*.96+p.z*.44)+sin(p.z*1.64-time*.79)+cos(p.x*.84+p.z*1.24+time*.52);
     float band=step(1.83,line);
     float d=distance(p,cameraPosition);
-    float alpha=(1.-smoothstep(38.,132.,d))*smoothstep(.36,2.8,d);
+    float alpha=(1.-smoothstep(38.,${FADED}.,d))*smoothstep(.36,2.8,d);
     ${
       glass
         ? `
@@ -122,7 +127,7 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
      }
      vec2 st=gl_FragCoord.xy/size;
      vec2 off=vec2(sin(p.y*1.48+time+sin(p.z)),cos(p.x*.6+time*.84+line))*.010;
-     vec3 refraction=texture2D(sceneColor,clamp(st+off,vec2(.001),vec2(.999))).rgb;
+     vec3 refraction=texture2D(sceneColor,clamp(st+off*reach,vec2(.001),reach-.001)).rgb;
      float seam=step(.963,fract(tex.y*9.+tex.x*9.));
      gl_FragColor=vec4(refraction*vec3(.78,.93,1.)+vec3(.02,.107,.158)+seam*.132,alpha*.84);
     `
@@ -135,6 +140,9 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
    }`,
   });
   mat.forceSinglePass = true;
+  // Drawing the tank copies the whole picture first, so do not do it for glass
+  // that has faded out. Half of all frames used to on four circuits.
+  mesh.userData.fade = FADED;
   mesh.onBeforeRender = (renderer) => {
     const u = mat.uniforms;
     u.time.value = performance.now() * 0.001;
@@ -151,6 +159,8 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     const size = target
       ? u.size.value.set(target.width, target.height)
       : renderer.getDrawingBufferSize(u.size.value);
+    if (target) u.reach.value.set(target.viewport.z, target.viewport.w).divide(size);
+    else u.reach.value.set(1, 1);
     let tex = u.sceneColor.value as T.FramebufferTexture | null;
     const colorSpace = target?.texture.colorSpace ?? T.NoColorSpace;
     if (!tex || tex.image.width !== size.x || tex.image.height !== size.y || tex.colorSpace !== colorSpace) {

@@ -129,4 +129,15 @@ describe("race items", () => {
     advance(52);
     expect(b.fire(0, 3)).toBe(true);
   });
+  it("reports a rub between two karts once per shove", () => {
+    const { a, me, advance, events } = match();
+    a.distance = 0.5;
+    a.lane = 1.4;
+    advance(2);
+    expect(events.filter((e) => e.type === "rub")).toHaveLength(1);
+    expect(events[0]).toMatchObject({ who: 1, by: 0 });
+    expect(a.push).toBeGreaterThan(0);
+    expect(me.push).toBeLessThan(0);
+    expect(a.spin + me.spin).toBe(0);
+  });
 });

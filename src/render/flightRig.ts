@@ -47,6 +47,8 @@ const effectsPaint = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   toneMapped: false,
 });
+// The spray is instanced and the streams are not. See splitInstancing.
+const bubblePaint = effectsPaint.clone();
 
 function wind() {
   const geometry = new THREE.BufferGeometry();
@@ -152,7 +154,7 @@ export function attachFlightRig(racer: THREE.Group, kit: THREE.Group, kartIndex:
   if (cached) return cached;
   const wings = [halfWing(kit, kartIndex, -1), halfWing(kit, kartIndex, 1)];
   const fan = hinge(component(kit, "Hydro"));
-  const spray = new THREE.InstancedMesh(bubble, effectsPaint, bubbleCount);
+  const spray = new THREE.InstancedMesh(bubble, bubblePaint, bubbleCount);
   spray.name = "HydroBubbles";
   spray.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   spray.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.84, 2.55), 2.4);

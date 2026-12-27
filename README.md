@@ -12,19 +12,21 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 
 | Input | Action |
 | --- | --- |
-| W / Up | Accelerate. Use W for level flight. |
+| W / Up | Accelerate. Use W for level flight. Press it while the start count shows 1 for a launch boost. |
 | A, D / Left, Right | Steer or bank the glider |
 | S / Down | Brake, reverse or dive in flight |
 | Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
-| E | Hop on road or underwater. Perform a trick at launch. |
-| Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
+| E | Hop on road or underwater. Perform a trick at launch. When **Hop!** lights up under the kart, it clears the Volt behind you. |
+| Shift + steering | Charge a drift through a bend. Release Shift at lime for a mini boost or at magenta for a full one. |
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
 | Esc / R | Pause / restart |
 | Touch | Turn the device sideways. Drag on the left to steer with the floating joystick. It follows long sweeps so you can countersteer immediately. Gas is automatic. |
-| Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
+| Right thumb | Tap Drift to hop or hold to drift. Release at lime or magenta. Hold Brake to reverse. Item fires and Swap cycles your stock. |
 | Touch flight | Start at **Drag** for full travel on small screens. Push up for lift and down to dive. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
+| Gamepad | Left stick or D-pad steers and pitches the glider. RT or A accelerates, LT or B brakes. RB hops, does tricks and holds a drift. LB or X fires, Y swaps, Start pauses. |
+| Gamepad in menus | Stick or D-pad moves, A selects, B goes back. |
 
 Saves stay in this browser profile at the address printed by the launcher. To keep the same local save when you update, stop the previous game server with Ctrl+C before running the new copy. If the launcher uses a different port, the browser opens a separate save.
 
@@ -76,11 +78,21 @@ Each circuit and class has its own local tape. Change chassis and driver to chal
 
 Follow a fast rival about 4 to 14 metres behind until the slipstream bar reads **Pull out!**. Steer out of line to earn a brief slingshot. You must move sideways under your own steering. Contact, airborne racers, different decks and a running boost block the reward. Rivals can use the same move.
 
-Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Release when the meter turns lime, or hold for a full charge before releasing for a longer boost.
+Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Sparks and meter share three colors. Orange is building. Lime, past the white tick, is worth a 0.45 second mini boost. Magenta is full and worth 1.16 seconds. The charge builds in bends, on the shortcut and through banked water. On a straight it builds at a fifth of that rate, so weaving gains little over a good line.
+
+Press the throttle while the start count shows **1**, or Drift on a touch screen, for a launch boost. The later you press, the longer it lasts. Holding it from earlier in the count gives an ordinary start.
+
+Walls take speed by how hard you meet them. A brush costs about 7%, driving straight in about 40%, and more on a narrow shortcut. Only a real hit loses a drift charge. The brake also works in the middle of a boost.
+
+The whole road is clean up to the painted edge strip. Only the strip slows you, and it rattles and throws grit when it does. Running into the back of a rival shoves that kart forward instead of stopping yours. In single races the leaders ease off a little when they get far ahead, by up to 15% in Rookie, 9% in Pro and 4% in Elite, and rivals far behind gain up to 5%. Cups, Story and Time Trial never adjust to you.
 
 ## Controls and graphics
 
+The race runs at 60 steps a second and is drawn between steps, so motion stays even on 120, 144 and 240 Hz displays. **Auto** aims for the display's own refresh rate up to 144 Hz. It opens a 4K screen at 81% resolution, sharpens it once there is room, and gives up an effect tier if lowering the resolution does not help. High, Medium and Low keep the tier you pick. If the title screen says your graphics card is not being used, turn on hardware acceleration in the browser's system settings and restart it. No graphics setting makes up for that.
+
 Pause or open Settings for Graphics, Live stats, Auto-accelerate, Split arrows and Haptics. The stick has a 13.5% deadzone and 65 to 80 CSS pixels of travel. With arrows, drag vertically on a direction to adjust glider pitch. Turning a touch display upright during a race suspends the race clock. Rotate back to continue. Unsupported vibration or audio is skipped.
+
+A gamepad needs the browser's standard layout, which common Xbox and PlayStation pads have. Press any button to wake it. Haptics also switches its rumble. Unplugging it during a race pauses the game. Browsers only allow sound after a click or a key, so press one if the game is silent.
 
 Auto chooses from High, Medium and Low. High draws real-time shadows. Medium and Low stamp contact shadows under the grid. Low limits density to 1, Medium to 1.25 on touch or 1.5 on desktop, and High to 1.5 on touch or 2 on desktop. A two-second window under 45 FPS lowers resolution one step down to 75%. Eight seconds above 57 FPS raises it a step. The HTML instruments remain at display resolution.
 
@@ -139,8 +151,8 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 | Contraband | Function |
 | --- | --- |
 | Fuse No. 13 | A split birthday candle drives the kart past its limiter for 2.5 s. |
-| Watchdog Volt | A charged watch battery homes in on the nearest rival ahead. |
-| Ink Blot | Drop a leaking cartridge behind you once grounded. It lasts 16 s or one hit. |
+| Watchdog Volt | A charged watch battery homes in on the nearest rival ahead. When one is aimed at you, **Volt behind** appears, then **Hop!** Hop on that cue, or roll in the air, and it flies on. |
+| Ink Blot | Drop a leaking cartridge behind you once grounded. It lasts 16 s or one hit. A well-timed hop clears it. |
 | Bass Rupture | A broken speaker sends an 18 m EMP through nearby rivals and incoming orbs. |
 | Snap Aegis | The repaired capsule absorbs one hit or rams a rival. It times out after 9 s. |
 | Flux Staple | Pull in coins and trigger boost pads from 9 m away. Hold speed through shortcuts for 8 s. |
@@ -151,7 +163,7 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 - `src/game/simulation/grandPrix.ts` owns drift, ranking and records. The active item simulation is in `src/game/simulation/battle.ts` and the grid and tuning live in `roster.ts`. `src/main.ts` coordinates screens, input, physics, sound and rendering. `window.antcartsDebug()` reports live metrics.
 - `src/render/underpass.ts` paints road surfaces, grid boxes, signs, skids and pickups. Add a district’s scenery to `world.ts` and its pavement to `roadArt.ts` with literal dynamic imports. Keep course-specific art out of the shared imports. `tokyoRadio.ts` drives the FM 88.8 stage, fans and reporter. The `alley` modules supply building details, neon prints and instancing. `toon.ts` and `karts.ts` shade and animate the racers.
 - Use `?course=rookie`, `?course=pro`, or `?course=elite` to select a class. Append `&start=1` to skip the menu. Use `?garage=1` for the lift or `?track=onsen&driver=2&kart=2&course=pro&start=1` for a direct start. Valid tracks are `tokyo`, `roof`, `metro`, `yuzu`, `onsen`, `press`, `ice`, `loom` and `tilt`. Driver and kart indices start at zero.
-- The editable Foundry and Maps files accompany the release. Blender holds the meshes, printed textures and variable ink hulls. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
+- The editable Foundry and Maps files accompany the release. Blender holds the meshes, flat paints and contour lines. Three.js assembles the rigs, item effects, fog and chase camera at runtime.
 
 - `src/game/simulation/surfaces.ts` reads each circuit's `public/assets/maps/<track>/track_data.json`. The route picks the deck, `flight.ts` integrates pitch, bank, suspension and lift, `flightRig.ts` drives the shared hinges, and `immersion.ts` projects the caustics. The Blender flight file contains five snap-out propellers and 20 wing panels.
 
@@ -179,16 +191,25 @@ npx gltf-transform meshopt build/roof.glb public/assets/maps/roof.glb --level hi
 npx gltf-transform meshopt build/metro.glb public/assets/maps/metro.glb --level high
 npx gltf-transform meshopt build/yuzu.glb public/assets/maps/yuzu.glb --level high
 npx gltf-transform meshopt build/onsen.glb public/assets/maps/onsen.glb --level high
-node -e "require('fs').mkdirSync('build/packed',{recursive:true})"
-npx gltf-transform meshopt build/foundry.glb build/packed/foundry.glb --level high
-node scripts/pack-racers.mjs build/packed basisu build/atlas
+npx gltf-transform meshopt build/foundry.glb public/assets/karts/foundry.glb --level high
 npx gltf-transform meshopt build/alley.glb public/assets/props/alley.glb --level high
 npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level high
 ```
 
-The final packing step uses Basis Universal 1.16.3 and the Sharp dependency of the glTF tooling. It expects a fresh Meshopt export with six 512 px PNGs, and moves their artwork to two external KTX2 atlases for the runtime racer shader. The standalone legacy roadster can also be packed by placing its original Meshopt export next to the foundry. Dynamic signs and event surfaces are painted in the browser. Basis transcoder files come from the installed Three.js package. The server should serve `.wasm` as `application/wasm` and `.ktx2` as `image/ktx2`.
+`scripts/racers.py` draws the karts and drivers with the forms in `scripts/inkform.py`. Every form is one closed shell with bevelled edges, area-weighted normals and its own contour, and the distant models are built from the same calls with fewer sides instead of being decimated. The contour is stored at zero thickness. `src/render/toon.ts` pushes it out in the vertex shader, so an ink line stays about three pixels wide on your own kart and just over one on a rival 40 m ahead. Racers use plain paint names such as `Body.Razor` or `Skin.Vex` and no textures. `src/render/karts.ts` recolors them by family. Dynamic signs and event surfaces are painted in the browser. The server should serve `.wasm` as `application/wasm`.
 
 ## Quality checks
+
+These scripts replay races on an exact clock against `npm run preview`. They work without a graphics card because they count work instead of timing it. Set `ANTCARTS_CHROMIUM` to use an installed browser.
+
+```sh
+TRACK=tokyo HZ=144 node scripts/perf-qa.mjs      # repeated frames, judder and GPU uploads
+node scripts/cull-qa.mjs                         # pixels changed by culling or draw order, all circuits
+node scripts/spike-qa.mjs tokyo ice              # single slow frames over a whole race
+TRACK=tokyo node scripts/draw-cost.mjs           # what fills the screen, ranked
+node scripts/pad-qa.mjs                          # drive and use the menus with a simulated gamepad
+TRACK=tokyo STYLE=steady,drifter LAPS=3 node scripts/drive-lab.mjs   # lap times by driving style
+```
 
 Run `npm run check`, install the browsers once with `npx playwright install chromium webkit`, and start the dev server. In a second terminal run the following. Use `ANTCARTS_URL` to override the local address. The browser scripts use Chromium with D3D11 on Windows.
 

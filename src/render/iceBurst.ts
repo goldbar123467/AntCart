@@ -1,5 +1,5 @@
 import * as T from "three";
-import { surgeLife, type ShaveRun } from "../game/simulation/shaveRun";
+import { surgeLife, surgeSpeed, type ShaveRun } from "../game/simulation/shaveRun";
 import { curve, laneHeight, laneTilt, routeLength } from "./course";
 
 // One faceted curling sheet with a broken, syrup-stained lip. Local X spans
@@ -91,7 +91,7 @@ export function installShavings(scene: T.Scene, run: ShaveRun) {
     const w = run.wave;
     mesh.visible = w.life > 0;
     if (!mesh.visible) return;
-    const t = (w.distance % length) / length;
+    const t = ((w.distance - surgeSpeed * w.lag) % length) / length;
     curve.getPointAt(t, mesh.position);
     curve
       .getPointAt(t + 0.0006, b)

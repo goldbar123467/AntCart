@@ -1,3 +1,212 @@
+# Skid marks no longer cost anything when nobody slides
+
+27 December 2026. Baseline `5a77b01`.
+
+The skid marks from the previous pass were drawn twice on every frame, with or without marks on the road. Three.js draws a see-through, double-sided mesh as back faces and then front faces, and looks the shader up again for each. They are now one pass and hidden until a kart slides.
+
+| `perf-qa.mjs`, Tokyo, 144 Hz | Before | After |
+| --- | ---: | ---: |
+| Shader look-ups per frame | 2 | 0 |
+| Garbage per frame | 54 KB | 47 KB |
+| Mean draws | 68 | 65 |
+
+The race is not seeded, so draws and garbage vary by a few percent. `perf-qa.mjs` now prints the look-ups and names the materials behind them. `npm run check` passes 603 tests. `npm run qa:visual`, `racecraft-qa.mjs` and `finish-qa.mjs` pass. A screenshot confirmed that the marks still show.
+
+Reference: [`renderObject` in three.js](https://github.com/mrdoob/three.js/blob/r176/src/renderers/WebGLRenderer.js) and [`forceSinglePass`](https://github.com/mrdoob/three.js/blob/r176/src/materials/Material.js).
+
+# New racers, mystery boxes, smoother driving and drifting
+
+27 December 2026. Baseline `030d46d`, the build described in the next section. The report asked for a review of smoothness and drifting, clearer mystery boxes with better animation, and cleaner models with less muddy cel shading.
+
+## Models and shading
+
+- Five karts, four drivers, the wings and the propeller are redrawn: a few large shapes, one main color each, ink lines that keep their width with distance. The old ones were near black with thin cyan lines that broke into dots at race distance. The sources are `scripts/racers.py` and `scripts/inkform.py`. The livery textures, their packer and the old accessory script are gone, because nothing uses them.
+- Shade is a cooler, richer mix of the same paint instead of near black. Buildings, barriers and tunnels have three flat tones, so corners stay visible.
+- The composite pass smooths stair-stepped edges on Medium and High. The garage is drawn with four samples a pixel. The driver icons match the new drivers.
+- Blender 5.3.1 ran without a window as the `bpy` module. Its MCP server ran too, with a small host because the add-on refuses to start in background mode. It listed its tools, ran code, built every kart and driver and returned renders. The shipped files were exported by the scripts. The setup was temporary and is not part of this repository.
+
+## Mystery boxes
+
+A box is eight solid corner pieces around a white core, with a shaft of light, a pad on the road and a question mark that always faces the camera. A row runs through six colors. The boxes hop in a wave, burst into chunks when hit and reassemble. The item slot spins like a reel. All boxes of a circuit are two draws.
+
+## Driving
+
+| Seeded races on Tokyo, Metro and Yuzu | Before | After |
+| --- | ---: | ---: |
+| Peak turn rate, hard drifter | 722°/s | 229°/s |
+| Peak turn rate, ordinary driver | 130°/s | 129°/s |
+| Largest one-step change of turn rate, hard drifter | 673°/s | 107°/s |
+| Largest one-step change of camera turn rate, hard drifter | 450°/s | 73°/s |
+| Reversals of speed, ordinary driver | 1.8/s | 0.2/s |
+
+- The edge assist grows over the last 4 m before a rail and has a speed limit. Tapping the keys through a bend no longer brakes. A held throttle survives a pause and a restart. The kart pops over the lip out of the water, where it used to stop dead. It rolls on for 1.1 s after the finish, before the results.
+- Item hits cost every victim the same. A Volt warns with **Hop!** or **Roll!**, and a hop or roll at that moment dodges it. Simulated pad and touch players dodged 16 of 20 by tapping.
+- Weaving down a straight used to beat clean cornering by far. A drift now charges at a fifth of the rate on a straight. Lap 2 on all ten circuits, against the same driver without drifting: cornering 13.7% → 13.3% faster, weaving 21.5% → 14.3%. Weaving is still slightly ahead, with 19 wall hits against 5. Records and ghosts set by weaving may be out of reach.
+- The charge has three stages in sparks and meter, visible during a hop, underwater and during a boost. Holding Shift before a landing no longer spoils it. The slide starts in 200 ms instead of 283 ms.
+
+Six variants of a driver that slides nearly all the time, two trial laps each. Gaps under about 3 s are noise.
+
+| Edge assist | Before | After |
+| --- | ---: | ---: |
+| Midnight Tokyo | 89.9 s, 37.2 hits | 80.4 s, 2.2 hits |
+| Metro Driftway | 94.1 s, 4.5 hits | 93.6 s, 3.8 hits |
+| Neon Rooftop | 80.2 s, 3.0 hits | 81.1 s, 1.0 hits |
+
+These compare whole builds, before the new charge rule. That rule makes this driver slower on purpose, because it slides on straights. Drivers who drift in bends still gain 9% to 15% over three laps.
+
+## Drawing
+
+| Shaded per pixel, seven places per circuit | Before | After |
+| --- | ---: | ---: |
+| Midnight Tokyo | 2.81 | 2.00 |
+| Neon Rooftop | 2.18 | 1.46 |
+| Maki Switch | 2.15 | 1.75 |
+| Mean of all ten | 1.81 | 1.56 |
+
+1.00 means that nothing was painted and then covered. `scripts/overdraw-qa.mjs` counts it exactly, so it does not depend on the machine.
+
+| `perf-qa.mjs`, 144 Hz | Mean draws | Mean triangles |
+| --- | ---: | ---: |
+| Midnight Tokyo | 66 → 68 | 434k → 367k |
+| Metro Driftway | 61 → 62 | 262k → 166k |
+
+These two races are not seeded, so repeats differ by a few percent.
+
+- Ten circuits, 60 s each: no texture, shader or buffer was created during a race.
+- Main thread over full races on Tokyo, Metro and Syrup Avalanche: median 0.6 ms, 99th percentile 1.6 ms, worst 8.9 ms on this container.
+- Edge smoothing made the composite pass about 1.7 times as expensive in software rendering. It is off on Low. If Medium is slower on a real graphics card, look there first.
+
+## Checks and limits
+
+- `npm run check` passes 602 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- These scripts passed: pad, finish, cup (Midnight Pirate), trial (Tokyo and Syrup Avalanche, desktop and mobile), touch, trail, racecraft, racecraft-fork, campaign-retry and campaign-stale-finish. GPU drawing was skipped, except in the pad script, and two notices of the software driver were filtered.
+- `scripts/cull-qa.mjs`: at most 101 of 129,600 pixels differed, as faint shifts along distant edges in Tokyo. Elsewhere at most 12.
+- Real FPS, real phones and pads, sound and human feel remain untested here. Use **F3** on the target PC.
+
+## Implementation references
+
+- Models and shading: [Guilty Gear Xrd art style](https://gdcvault.com/play/1022031/GuiltyGearXrd-s-Art-Style-The) and [slides](https://www.ggxrd.com/Motomura_Junya_GuiltyGearXrd.pdf), [outline width](https://github.com/Delt06/urp-toon-shader/wiki/Outline), [FXAA](https://gist.github.com/kosua20/0c506b81b3812ac900048059d2383126), [Blender Mesh API](https://docs.blender.org/api/5.3/bpy.types.Mesh.html). Multisampled targets were read in the installed r176 source, `WebGLTextures.js`.
+- Boxes: [MDN on animation cost](https://raw.githubusercontent.com/mdn/content/main/files/en-us/web/performance/guides/animation_performance_and_frame_rate/index.md), [easing functions](https://raw.githubusercontent.com/ai/easings.net/master/src/easings/easingsFunctions.ts).
+- Drifting: SuperTuxKart [skidding.cpp](https://raw.githubusercontent.com/supertuxkart/stk-code/master/src/karts/skidding.cpp) and [kart_characteristics.xml](https://raw.githubusercontent.com/supertuxkart/stk-code/master/data/kart_characteristics.xml), for stage times and feedback. No code was copied.
+- Smoothness: [50 camera mistakes](https://gdcvault.com/play/1020460/50-Camera), [ArcadeCarPhysics](https://github.com/SergeyMakeev/ArcadeCarPhysics).
+- Items: [Sega on items in CrossWorlds](https://www.nintendolife.com/news/2025/06/sega-knows-you-hate-mario-karts-blue-shells), [items that were cut](https://www.gamesradar.com/games/sonic-the-hedgehog/veteran-sonic-producer-says-sonic-racing-crossworlds-team-completely-removed-items-from-the-game-if-they-were-too-stressful-or-let-players-win-all-the-time).
+- Overdraw: [trimmed particles](https://realtimecollisiondetection.net/blog/?p=91), [Imagination](https://docs.imgtec.com/performance-guides/graphics-recommendations/html/topics/optimal-particle-rendering-on-powervr.html).
+
+# Less hidden drawing, gamepads and fairer walls
+
+27 December 2026. Baseline `15530c6`, the build described in the next section.
+
+## Drawing
+
+Three sorts opaque meshes by material number before distance, so in practice the sky and the water were painted across the whole screen first and then covered. Drawing the finished picture a second time over itself showed that 21% to 43% of the world's shading was hidden. `src/render/drawOrder.ts` now draws from the kart outwards and the sky last. Street ranges are also drawn nearest first.
+
+`scripts/draw-cost.mjs`, High preset at 1920x1080, three places per circuit, two runs per build taken in turn. The times come from software rendering, where they follow the number of shaded pixels. Only the change means anything, and a real GPU will differ.
+
+| Circuit | Whole frame | World pass |
+| --- | ---: | ---: |
+| Syrup Avalanche (ice) | -28% | -35% |
+| Misprint Mile (press) | -27% | -34% |
+| Riptide Tilt (tilt) | -26% | -33% |
+| Spindle Riot (loom) | -25% | -31% |
+| Yuzu Breakwater (yuzu) | -18% | -24% |
+| Maki Switch (maki) | -16% | -20% |
+| Koi Kiln Springs (onsen) | -15% | -20% |
+| Neon Rooftop (roof) | -6% | -8% |
+| Metro Driftway (metro) | -6% | -9% |
+| Midnight Tokyo (tokyo) | no gain (+3%, within noise) | +4%, within noise |
+| All ten | -17% | -21% |
+
+- The water tank copies the whole picture before it is drawn. That also happened when its glass had faded to nothing 132 m away. On the eight circuits measured, frames with a copy fell from 47-63% to 21-43% of the first lap.
+- Every comic call-out repainted one canvas and uploaded it with its mip levels in the middle of a corner. Each one is now printed once behind the loading screen. `tests/comicPanels.test.ts` fails if a new call-out is left out.
+- Ten circuits at 144 Hz: no texture, shader or buffer was created during the race.
+
+## Driving
+
+- A wall costs speed by how hard it is met: about 7% for a brush, 40% head on. It was a flat 32%. On the narrow shortcut it is 20% to 56%, instead of a flat 56%. Light touches no longer freeze the picture or throw away a drift charge. In two Tokyo races with a driver that steers into the barriers, the mean loss per hit fell from 10.0 to 8.2 m/s.
+- The brake works during a boost. It used to do nothing until the boost ran out.
+- With no wall touched and no braking in a boost, seeded races gave identical times on both builds, so nothing else about the handling moved.
+- Gamepads with the standard layout work in the race and in the menus, with rumble. Settings toggles now show keyboard focus. They had no focus mark at all.
+
+## Checks and limits
+
+- `npm run check` passes 581 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- `scripts/cull-qa.mjs` compared 60 frozen frames with the old order, all streets and all glass drawn. At most 91 of 129,600 pixels differed, as specks on distant faces that lie in the same plane.
+- `scripts/pad-qa.mjs` drives with a simulated pad. No real controller was tested, and neither were Safari and Firefox.
+- A gamepad button does not unlock sound in the browser. Until the first click or key the game may stay silent.
+- Main thread over a full race on Tokyo and Syrup Avalanche: median 0.8 ms, 99th percentile 2.3 ms, worst 9.6 ms on this container. Real FPS on a graphics card remains unmeasured here. Use **F3** on the target PC.
+
+## Implementation references
+
+- Draw order: [Cesium on depth and draw order](https://cesium.com/blog/2015/05/14/graphics-tech-in-cesium/), [WebGL2 Fundamentals on skyboxes](https://webgl2fundamentals.org/webgl/lessons/webgl-skybox.html), [Khronos wiki on skyboxes](https://wikis.khronos.org/opengl/Skybox), [three.js forum on depth tests](https://discourse.threejs.org/t/is-three-js-cheating-with-depth-test/55026). The sorting rule was read in the installed r176 source, `WebGLRenderLists.js`.
+- Gamepads: [web.dev](https://web.dev/articles/gamepad), [MDN controls guide](https://developer.mozilla.org/en-US/docs/Games/Techniques/Controls_Gamepad_API), [MDN Gamepad](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad).
+
+# Smooth running verification
+
+26 December 2026. Baseline `c72f68f`. The report was heavy lag on a fast PC. An earlier RTX 5070 repeat below averaged 60 FPS at 60 Hz, so raw GPU speed was not the likely cause. Two faults were: motion that ignored any refresh rate above 60 Hz, and GPU uploads in the middle of a race.
+
+## Before and after
+
+Counted with `scripts/perf-qa.mjs` in Chromium on an exact clock, High preset, throttle held. The same script ran against both builds.
+
+| Measure | Tokyo 144 Hz | Riptide Tilt 240 Hz | Metro 60 Hz |
+| --- | ---: | ---: | ---: |
+| Frames that repeat the last position | 58.6% → 0.5% | 75.0% → 0% | 0.3% → 0.3% |
+| Camera to kart jitter per frame | 175 → 1.8 mm | 144 → 0.4 mm | 6.5 → 5.1 mm |
+| Largest index upload in one frame | 439 → 0 KB | 590 → 0 KB | 88 → 0 KB |
+| Buffers first created during the race | 82 → 0 | 35 → 0 | 106 → 0 |
+| Shaders compiled during the race | 0 → 0 | 0 → 0 | 1 → 0 |
+| Mean triangles | 474k → 423k | 323k → 294k | 289k → 262k |
+| Mean draws | 55 → 68 | 40 → 50 | 44 → 59 |
+
+The few remaining repeated frames match the 44 ms hit stops, which are part of the game. Draws rise because one street batch is now drawn as up to five ranges.
+
+## What changed
+
+- The race still steps at 60 Hz. `src/render/smoothing.ts` draws karts and camera between the last two steps and puts the simulated poses back afterwards. Shots, waves, scenery and the ghost follow the same clock. The picture trails the simulation by up to one step, 16.7 ms.
+- `src/render/sectors.ts` sorts each street batch once at load and picks ranges per frame. It used to rewrite and upload the visible indices when the view changed.
+- `src/render/warmup.ts` draws the whole scene once into a single pixel behind the loading screen. `compileAsync` builds programs but uploads nothing.
+- Three r176 keeps the last material's precision for every program built after it. One `mediump` lens shader made part of the scene compile twice. The lens shaders now state precision in their own source.
+- Every circuit shared a material between instanced and plain meshes, so Three rebuilt its shader key on every switch. Instanced meshes now have a twin.
+- Changing the internal resolution moves a viewport instead of reallocating the buffers.
+
+## Driving
+
+Scripted drivers from `scripts/drive-lab.mjs`. They are crude and items are random, so read them only as a comparison between builds.
+
+| Tokyo, one lap | Lap | Time below 21 m/s |
+| --- | ---: | ---: |
+| Never steers | 54.8 → 52.0 s | 34% → 7% |
+| Keeps the middle | 53.1 → 51.7 s | 14% → 5% |
+| Outer third of the road | 71.4 → 53.7 s | 58% → 8% |
+| Drifts through bends | 49.1 → 51.1 s | 3% → 12% |
+
+| Three laps, drifting through bends | Race | Place |
+| --- | ---: | ---: |
+| Tokyo, two runs | 151.1, 152.7 → 136.9, 137.5 s | 6, 7 → 3, 4 |
+| Neon Rooftop, one run before and two after | 140.2 → 127.2, 129.3 s | 3 → 1, 3 |
+| Yuzu Breakwater | 154.9 → 149.6 s | 3 → 1 |
+| Koi Kiln Springs | 163.3 → 139.5 s | 4 → 1 |
+| Riptide Tilt | 163.0 → 145.6 s | 6 → 2 |
+
+The single drifting lap was slower on the new build. The three lap races were faster on all five circuits tried, so that lap is probably noise, but it was not repeated.
+
+A driver who keeps the middle and never drifts gains less. In Tokyo that driver went from 151.7 s and seventh to 141.6 s and fifth. After two laps on Riptide Tilt the mean fell from 110.7 to 104.6 s over three runs each. Metro was level at 112.9 and 112.6 s over two runs each. Single runs differ by up to 9 s, and one earlier Tilt race on the final build was 7 s slower than its baseline.
+
+Drag used to begin 5.5 m from the centre with nothing painted there. Boosts ended by dropping from 42 to 28 m/s in one step.
+
+## Checks and limits
+
+- `npm run check` passes 570 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- `scripts/cull-qa.mjs` drew 70 frozen frames across all ten circuits with street culling on and off. No pixel differed visibly (limit 24 of 765 summed over RGB), and no page error appeared.
+- All of this ran in a container with software rendering. Real FPS, real GPU frame times, G-Sync and FreeSync, Safari and Firefox are untested. Use **F3** on the target PC, where MAX shows the worst frame.
+
+## Implementation references
+
+- [Fix Your Timestep](https://gafferongames.com/post/fix_your_timestep/) and [fixed timestep notes](https://jakubtomsu.github.io/posts/fixed_timestep_without_interpolation) for drawing between steps.
+- [MDN WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices) and [Firefox bug 984783](https://bugzilla.mozilla.org/show_bug.cgi?id=984783) on the cost of changing index buffers.
+- Three.js forum on [first render lag](https://discourse.threejs.org/t/reduce-first-render-lag-renderer-compileasync-is-not-doing-anything/86191) and [stalls when an object comes into view](https://discourse.threejs.org/t/framedrop-when-object-appears-in-view/6177). The precision and shared material behaviour was read in the installed r176 source, `WebGLPrograms.js` and `WebGLRenderer.js`.
+- web.dev on [style recalculation](https://web.dev/articles/reduce-the-scope-and-complexity-of-style-calculations).
+
 # AntCarts | Pocket edition verification
 
 25 December 2026. Baseline `dc537a0`. The release adds simultaneous steering, drifting and item use, glider pitch and launch tricks, automatic gas on touch, split arrows, vibration where supported, tiered rendering and a live performance meter. Use **Pause → Graphics** for quality. **Live stats** or **F3** shows FPS, frame time, draw calls, triangles, current tier and internal scale.
@@ -32,7 +241,7 @@ The route test runs three cycles from the garage to Tokyo, back to the garage, o
 - Checked 48 px minimum action targets and 20 px edge clearance at 800 × 360. Verified split buttons, manual quality, live meters, orientation suspension and resumption, pitch, a trick landing and a submerged drift. A new check keeps the achievement title below the speedometer during a boost. Actual vibration and system-level swipe arbitration need physical devices.
 - Accelerated lap tests crossed the ramp, landing, submerged stretch and exit on each circuit with clean landings and no page or console errors. The extracted release recorded **63 / 57 / 48** peak calls on Tokyo / Rooftop / Metro at High. The touch run recorded **60 / 45 / 45** at Medium. The draw budget held in all samples. The scripts cover specific routes and loadouts.
 - Low and Medium screenshots retain the ink outlines, sharp cyan rim, clear track edges and colored shadow blocks. Darkness at distance and the softer Low image are visible costs. The half-resolution glow target feeds a single final pass for water, caustics, speedlines and bloom. Low and Medium use an instanced contact shadow pass, which still costs a draw.
-- All eight GLBs use Meshopt. KTX2 livery atlases are 960 × 640 on touch devices and 1536 × 1024 on desktop. The historic Roadster uses embedded KTX2 images. Generated road and sign textures remain canvas atlases capped to 1024 or 2048. The UI logo is WebP. The Basis worker is disposed after loading. The racing meshes retain the reversed hull faces inside the rigid batch.
+- All eight GLBs use Meshopt. Racers are painted by shape and vertex color, with no livery texture. The historic Roadster uses embedded KTX2 images. Generated road and sign textures remain canvas atlases capped to 1024 or 2048. The UI logo is WebP. The Basis worker is disposed after loading. The racing meshes retain the reversed hull faces inside the rigid batch.
 
 ## How to repeat the measurements
 

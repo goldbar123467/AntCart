@@ -3,6 +3,7 @@ import type { Battle } from "./battle";
 export const iceStart = 45;
 export const iceEnd = 365;
 export const surgeLife = 1.85;
+export const surgeSpeed = 55;
 
 // Cutting the glazed S-bend twice sends the shavings down the main line.
 // Distances are unwrapped so a lapped racer cannot be hit across the stripe.
@@ -15,7 +16,8 @@ export class ShaveRun {
   shattered = 0;
   private highWater = 0;
   private crossed = 0;
-  readonly wave = { lane: 0, distance: 0, life: 0, width: 0 };
+  /** `lag` is how far the drawn picture trails the last step, in seconds. */
+  readonly wave = { lane: 0, distance: 0, life: 0, width: 0, lag: 0 };
 
   reset(lap = 0) {
     this.lap = lap;
@@ -48,7 +50,7 @@ export class ShaveRun {
     const w = this.wave;
     if (w.life <= 0) return;
     const prev = w.distance;
-    w.distance += Math.min(w.life, dt) * 55;
+    w.distance += Math.min(w.life, dt) * surgeSpeed;
     w.life = Math.max(0, w.life - dt);
     for (let i = 1; i < battle.riders.length; i++) {
       const r = battle.riders[i];

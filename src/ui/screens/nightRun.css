@@ -271,3 +271,31 @@
     bottom: max(36vh, calc(30px + var(--tb) + 218px));
   }
 }
+
+.ac-start .soft-draw {
+  position: absolute;
+  top: max(14px, var(--tt, 0px));
+  left: 50%;
+  width: max-content;
+  max-width: min(680px, calc(100vw - 32px));
+  margin: 0;
+  padding: 0.6em 1em;
+  translate: -50%;
+  border-left: 5px solid #ffbc25;
+  background: var(--ink);
+  color: #fff;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.ac-start .soft-draw b {
+  color: #ffbc25;
+}
+/* A short window has no free strip above the logo. */
+@media (max-height: 640px) {
+  .ac-start .soft-draw {
+    left: auto;
+    right: 16px;
+    max-width: min(330px, 40vw);
+    translate: none;
+  }
+}

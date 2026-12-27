@@ -57,40 +57,82 @@ describe("Visible world geometry", () => {
     expect(mesh.visible).toBe(false);
   });
 
-  it("leaves stable prefixes untouched, follows pending changes and restores the original caster buffer", () => {
+  it("picks ranges of one unchanging index buffer and keeps casters inside the sun's box", () => {
     const scene = new T.Scene(),
       camera = new T.PerspectiveCamera(80, 1, 0.1, 300);
     const g = new T.BufferGeometry();
     const coords: number[] = [],
       indices: number[] = [];
-    for (const [n, x] of [0, 50, -50].entries()) {
-      coords.push(x, 0, -40, x + 1, 0, -40, x, 1, -40);
+    // Three streets ahead and one behind the camera.
+    for (const [n, [x, z]] of [[0, -40], [50, -40], [-50, -40], [0, 40]].entries()) {
+      coords.push(x, 0, z, x + 1, 0, z, x, 1, z);
       for (let j = 0; j < 750; j++) indices.push(n * 3, n * 3 + 1, n * 3 + 2);
     }
     g.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
     g.setIndex(indices);
-    const mesh = new T.Mesh(g, new T.MeshBasicMaterial());
+    const paint = new T.MeshBasicMaterial();
+    const mesh = new T.Mesh(g, paint);
     mesh.castShadow = true;
     mesh.name = "Girders";
-    scene.add(mesh);
+    const sun = new T.DirectionalLight();
+    sun.castShadow = true;
+    sun.position.set(0, 50, 40);
+    sun.target.position.set(0, 0, 40);
+    Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, far: 100 });
+    scene.add(mesh, sun, sun.target);
     installSectors(scene);
-    frame(scene, camera);
-    expect(g.drawRange.count).toBe(2250);
-    g.index!.clearUpdateRanges();
+    expect(mesh.material).toEqual([paint]);
+    // Every street stays in the buffer exactly once.
+    expect(Array.from(g.index!.array).sort((a, b) => a - b)).toEqual(indices.slice().sort((a, b) => a - b));
+    expect(g.groups).toEqual([{ start: 0, count: 9000, materialIndex: 0 }]);
     const version = g.index!.version;
+    const seen = () => {
+      const streets = new Set<number>();
+      for (const { start, count } of g.groups)
+        for (let i = start; i < start + count; i++) streets.add(Math.floor(g.index!.getX(i) / 3));
+      return Array.from(streets).sort();
+    };
+    scene.updateMatrixWorld();
     frame(scene, camera);
-    expect(g.index!.version).toBe(version);
+    expect(seen()).toEqual([0]);
     camera.position.x = -24;
     frame(scene, camera);
-    expect(g.index!.updateRanges).toEqual([{ start: 2250, count: 2250 }]);
-    expect(g.index!.getX(2250)).toBe(6);
+    expect(seen()).toEqual([0, 2]);
     camera.position.x = 24;
     frame(scene, camera);
-    expect(g.index!.getX(2250)).toBe(3);
+    expect(seen()).toEqual([0, 1]);
     frame(scene, camera, true);
-    expect(g.drawRange.count).toBe(indices.length);
-    expect(Array.from(g.index!.array)).toEqual(indices);
-    frame(scene, camera, false);
-    expect(g.drawRange.count).toBe(4500);
+    expect(seen()).toEqual([0, 1, 3]);
+    camera.position.set(0, 0, 200);
+    camera.rotation.y = Math.PI;
+    frame(scene, camera);
+    expect(g.groups).toEqual([]);
+    expect(g.index!.version).toBe(version);
+    expect(g.index!.updateRanges).toEqual([]);
+  });
+
+  it("closes the narrowest gaps once a view would need too many ranges", () => {
+    const scene = new T.Scene(),
+      camera = new T.PerspectiveCamera(80, 1, 0.1, 3000);
+    const coords: number[] = [],
+      indices: number[] = [];
+    // Alternate a street in view with one behind the camera.
+    for (let n = 0; n < 24; n++) {
+      const z = n % 2 ? 60 + n * 28 : -60 - n * 28;
+      coords.push(0, 0, z, 1, 0, z, 0, 1, z);
+      for (let j = 0; j < 400; j++) indices.push(n * 3, n * 3 + 1, n * 3 + 2);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(coords, 3));
+    g.setIndex(indices);
+    scene.add(new T.Mesh(g, new T.MeshBasicMaterial()));
+    installSectors(scene);
+    frame(scene, camera);
+    expect(g.groups.length).toBeGreaterThan(0);
+    expect(g.groups.length).toBeLessThanOrEqual(5);
+    const drawn = new Set<number>();
+    for (const { start, count } of g.groups)
+      for (let i = start; i < start + count; i++) drawn.add(Math.floor(g.index!.getX(i) / 3));
+    for (let n = 0; n < 24; n += 2) expect(drawn.has(n)).toBe(true);
   });
 });

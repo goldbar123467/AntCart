@@ -22,7 +22,6 @@ def make_mechanic():
             10,
         )
         block("Wire", (0.308 * s, 0.166, 0.346), (0.138, 0.093, 0.143), (0.146, 0.29 * s, 0.04))
-        bolt((0.314 * s, 0.213, 0.338), 0.028, Y)
         oval(
             "Night",
             (0.178 * s, -0.217, 0.755),
@@ -54,16 +53,11 @@ def make_mechanic():
                 (s * 0.236, 0.265, 0.903),
             ],
         )
-        bolt((s * 0.215, 0.274, 0.944), 0.033, Y)
     block("Ink", (0, 0.258, 0.657), (0.657, 0.078, 0.116))
     block("Brass", (0, 0.326, 0.668), (0.199, 0.044, 0.123))
     block("Ink", (0, 0.355, 0.677), (0.134, 0.017, 0.064))
     block("Patina", (-0.134, 0.297, 0.839), (0.226, 0.024, 0.178))
     zigzag("Band", (-0.129, 0.322, 0.833), 0.152, 0.091)
-    for i in range(3):
-        c = (0.129 + 0.061 * i, 0.337, 0.713 - 0.016 * i)
-        pipe("Chrome", c, Vector(c) + Vector((0.024, 0, 0.137)), 0.019)
-        disk("Ember" if i == 0 else "Gold", Vector(c) + Vector((0.024, 0, 0.142)), 0.026, 0.033, n=8)
     loft(
         "Ink",
         (0, -0.02, 1.127),
@@ -71,7 +65,7 @@ def make_mechanic():
         n=12,
         power=0.6,
     )
-    finish(body, 0.012)
+    finish(body, 0.026)
     head = part("TickHead", (0, -0.033, 1.129), body)
     oval("Shell", (0, -0.013, 1.386), (0.427, 0.331, 0.324), n=16, power=0.74)
     for s in SIDES:
@@ -108,7 +102,7 @@ def make_mechanic():
         )
         disk("Wire", (0.399 * s, 0.033, 1.474), 0.102, 0.089, X, 12)
         bolt((0.458 * s, 0.033, 1.474), 0.059, X)
-    # Inverted sewing thimble. Offset the crown and emboss two rows of dimples.
+    # Inverted sewing thimble. Offset the crown and emboss one row of dimples.
     loft(
         "Gold",
         (0.023, -0.048, 1.55),
@@ -129,16 +123,13 @@ def make_mechanic():
         (0.074, -0.099, 0),
         18,
     )
-    for row in range(2):
-        for j in range(15):
-            a = (j + 0.48 * row) * tau / 15
-            x = (0.423 - 0.046 * row) * cos(a)
-            y = (0.368 - 0.034 * row) * sin(a)
-            h = 1.674 + row * 0.086 + x * 0.1 + y * 0.069
-            oval("Chrome", (x + 0.006, y - 0.061, h), (0.033, 0.034, 0.029), n=6)
+    for j in range(10):
+        a = (j + 0.5) * tau / 10
+        x, y = 0.395 * cos(a), 0.342 * sin(a)
+        oval("Chrome", (x + 0.012, y - 0.058, 1.722 + x * 0.1 + y * 0.069), (0.052, 0.052, 0.05), n=8)
     block("Ink", (-0.154, 0.342, 1.655), (0.176, 0.049, 0.105), (-0.179, -0.143, 0.279))
     zigzag("Spark", (-0.159, 0.371, 1.651), 0.108, 0.079, -0.143)
-    finish(head, 0.01)
+    finish(head, 0.024)
     # Shoulder pivots correspond to the exported sockets. No animation data
     # is baked into the combined bundle, so the engine can share one timeline.
     for name, shoulder, elbow, grip in [
@@ -192,7 +183,7 @@ def make_mechanic():
             plate("Patina", 0.789, [(-0.534, 1.115), (-0.19, 1.061), (-0.209, 0.899), (-0.487, 0.868)])
             plate("Night", 0.798, [(-0.517, 1.093), (-0.214, 1.043), (-0.229, 0.923), (-0.471, 0.887)])
             block("Lamp", (-0.391, 0.813, 0.993), (0.053, 0.022, 0.155), (0, 0.311, 0))
-        finish(arm, 0.009)
+        finish(arm, 0.02)
     return body
 
 
@@ -206,8 +197,6 @@ def lighter():
     zigzag("Ember", (0.854, 0.753, 0.692), 0.201, 0.189, -0.286)
     block("Ink", (0.864, 0.589, 1.088), (0.384, 0.243, 0.087))
     block("Chrome", (0.942, 0.586, 1.156), (0.231, 0.243, 0.149))
-    for i in range(4):
-        block("Ink", (0.862 + 0.047 * i, 0.724, 1.168), (0.023, 0.021, 0.064))
     disk("Ink", (0.763, 0.596, 1.171), 0.084, 0.178, Y, 12)
     disk("Gold", (0.763, 0.596, 1.171), 0.072, 0.191, Y, 12)
     bolt((0.763, 0.704, 1.171), 0.039, Y)

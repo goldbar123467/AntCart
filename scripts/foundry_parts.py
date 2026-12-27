@@ -67,7 +67,9 @@ def zigzag(mat, center, width, height, angle=0):
 
 
 def paints():
+    k.stock()
     for key, rgb in {
+        "Outline": "0a0718",
         "Spark": "ffbb22",
         "Iris.Fire": "fbf9ff",
         "Iris.Soldier": "ffbb12",
@@ -92,5 +94,6 @@ def paints():
         "Glass": "33deff",
     }.items():
         k.paint(key, rgb)
-        k.materials[key].use_backface_culling = True
-        k.materials[key].use_backface_culling_shadow = True
+    for m in k.materials.values():
+        m.use_backface_culling = True
+        m.use_backface_culling_shadow = True

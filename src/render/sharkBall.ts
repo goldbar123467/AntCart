@@ -173,7 +173,7 @@ export function installCabinet(scene: T.Scene, bank: BankShot) {
   const length = routeLength();
   // Each station sits on a flat straight for 12 m either side. The
   // shuttle rolls by exactly its lateral displacement divided by radius.
-  return (_time: number, _lap: number, d: number) => {
+  return (time: number, lap: number, d: number) => {
     let count = 0;
     const at = d > length - 175 ? d - length : d;
     for (let i = 0; i < 3; i++) {
@@ -181,7 +181,7 @@ export function installCabinet(scene: T.Scene, bank: BankShot) {
       if (row.d - at > 176 || row.d - at < -18) continue;
       const n = row.twin ? 2 : 1;
       for (let j = 0; j < n; j++) {
-        const lane = j ? -row.lane : row.lane;
+        const lane = bank.laneAt(i, time, lap - 1) * (j ? -1 : 1);
         pad
           .makeRotationZ(lane < 0 ? Math.PI : 0)
           .setPosition(lane, 0.14, 5)

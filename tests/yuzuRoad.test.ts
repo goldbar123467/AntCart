@@ -50,6 +50,37 @@ describe("Yuzu Breakwater", () => {
     expect(maxError).toBeLessThan(0.000002);
   });
 
+  it("knows which way the road bends, for charging a drift", () => {
+    const { curve, routeLength } = route;
+    const lap = routeLength();
+    // Heading grows to the left, as the steering does.
+    const heading = (d: number) => {
+      const t = curve.getTangentAt((((d / lap) % 1) + 1) % 1);
+      return Math.atan2(-t.x, -t.z);
+    };
+    const turn = (d: number) => {
+      const by = heading(d + 6) - heading(d - 6);
+      return Math.atan2(Math.sin(by), Math.cos(by)) / 12;
+    };
+    let corners = 0,
+      straights = 0;
+    for (let d = 0; d < lap; d += 4) {
+      const near = Array.from({ length: 14 }, (_, i) => turn(d - 15 + i * 3));
+      if (Math.abs(turn(d)) > 1 / 80) {
+        corners++;
+        expect(deck.bendAt(d, Math.sign(turn(d)), 25)).toBeGreaterThan(0.95);
+      }
+      if (near.every((k) => Math.abs(k) < 1 / 200)) {
+        straights++;
+        expect(deck.bendAt(d, 1, 25)).toBeLessThan(0.05);
+        expect(deck.bendAt(d, -1, 25)).toBeLessThan(0.05);
+      }
+    }
+    expect(corners).toBeGreaterThan(20);
+    expect(straights).toBeGreaterThan(5);
+    expect(deck.bendAt(0, 1, 25, true)).toBe(1);
+  });
+
   it("decodes collision strips with continuous drivable main, bridge and upper routes", async () => {
     const binary = readFileSync(base + ".glb");
     const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
