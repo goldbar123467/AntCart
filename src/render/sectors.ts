@@ -63,14 +63,20 @@ function sectors(mesh: T.Mesh) {
   g.groups = [pool[0]];
   mesh.material = [mesh.material as T.Material];
   const starts = new Uint32Array(tiles.length),
-    ends = new Uint32Array(tiles.length);
-  return (seen: (box: T.Box3) => boolean) => {
+    ends = new Uint32Array(tiles.length),
+    nears = new Float32Array(tiles.length);
+  // `reach` gives the distance to a box in view, or a negative number.
+  return (reach: (box: T.Box3) => number) => {
     let runs = 0;
     for (const tile of tiles) {
-      if (!seen(tile.box)) continue;
-      if (runs && tile.start - ends[runs - 1] < GAP) ends[runs - 1] = tile.end;
-      else {
+      const near = reach(tile.box);
+      if (near < 0) continue;
+      if (runs && tile.start - ends[runs - 1] < GAP) {
+        ends[runs - 1] = tile.end;
+        nears[runs - 1] = Math.min(nears[runs - 1], near);
+      } else {
         starts[runs] = tile.start;
+        nears[runs] = near;
         ends[runs++] = tile.end;
       }
     }
@@ -79,27 +85,40 @@ function sectors(mesh: T.Mesh) {
       for (let i = 2; i < runs; i++)
         if (starts[i] - ends[i - 1] < starts[near] - ends[near - 1]) near = i;
       ends[near - 1] = ends[near];
+      nears[near - 1] = Math.min(nears[near - 1], nears[near]);
       starts.copyWithin(near, near + 1, runs);
       ends.copyWithin(near, near + 1, runs);
+      nears.copyWithin(near, near + 1, runs);
       runs--;
     }
+    // Nearest first, so that close walls hide the streets behind them before
+    // those are shaded.
     g.groups.length = runs;
     for (let i = 0; i < runs; i++) {
-      pool[i].start = starts[i];
-      pool[i].count = ends[i] - starts[i];
-      g.groups[i] = pool[i];
+      const run = pool[i];
+      run.start = starts[i];
+      run.count = ends[i] - starts[i];
+      let at = i;
+      for (; at > 0 && nears[at - 1] > nears[i]; at--) g.groups[at] = g.groups[at - 1];
+      g.groups[at] = run;
+      const near = nears[i];
+      nears.copyWithin(at + 1, at, i);
+      nears[at] = near;
     }
   };
 }
 export function installSectors(scene: T.Scene) {
   scene.updateMatrixWorld();
   const sets: ReturnType<typeof sectors>[] = [],
-    casters: ReturnType<typeof sectors>[] = [];
+    casters: ReturnType<typeof sectors>[] = [],
+    fading: { mesh: T.Mesh; box: T.Box3; reach: number }[] = [];
   const identity = new T.Matrix4();
   const consumed = new Set<T.BufferGeometry>();
   let sun: T.DirectionalLight | undefined;
   scene.traverse((m) => {
     if (m instanceof T.DirectionalLight && m.castShadow) sun = m;
+    if (m instanceof T.Mesh && m.userData.fade > 0 && m.visible)
+      fading.push({ mesh: m, box: new T.Box3().setFromObject(m), reach: m.userData.fade });
     if (
       !(m instanceof T.Mesh) ||
       m instanceof T.InstancedMesh ||
@@ -127,10 +146,17 @@ export function installSectors(scene: T.Scene) {
     eye = new T.Vector3();
   let limit = Infinity,
     shade: T.Frustum | null = null;
-  const inView = (box: T.Box3) => frustum.intersectsBox(box) && box.distanceToPoint(eye) < limit;
+  const inView = (box: T.Box3) => {
+    if (!frustum.intersectsBox(box)) return -1;
+    const near = box.distanceToPoint(eye);
+    return near < limit ? near : -1;
+  };
   // The depth pass draws the same ranges, so a caster also needs whatever can
   // throw a shadow into view from behind the camera.
-  const inLight = (box: T.Box3) => inView(box) || (!!shade && shade.intersectsBox(box));
+  const inLight = (box: T.Box3) => {
+    const near = inView(box);
+    return near < 0 && shade && shade.intersectsBox(box) ? box.distanceToPoint(eye) : near;
+  };
   scene.onBeforeRender = function (renderer, root, camera, geometry, material, group) {
     before.call(this, renderer, root, camera, geometry, material, group);
     frustum.setFromProjectionMatrix(
@@ -143,6 +169,7 @@ export function installSectors(scene: T.Scene) {
       sun.shadow.updateMatrices(sun);
       shade = sun.shadow.getFrustum();
     }
+    for (const { mesh, box, reach } of fading) mesh.visible = box.distanceToPoint(eye) < reach;
     for (const update of sets) update(inView);
     for (const update of casters) update(inLight);
   };

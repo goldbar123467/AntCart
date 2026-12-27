@@ -41,6 +41,8 @@ import {
   approach,
   createArcadeKartState,
   launchBoost,
+  wallForce,
+  wallKeep,
   packPace,
   shoulder,
   stepArcadeKart,
@@ -132,6 +134,7 @@ import {
   shortcutHeight,
 } from "./render/course";
 import { installSectors } from "./render/sectors";
+import { orderDraws } from "./render/drawOrder";
 import { splitInstancing } from "./render/warmup";
 import { installRoad, loadRoadArt, paintPickup } from "./render/underpass";
 import {
@@ -879,6 +882,8 @@ if (!workshopOnly) {
   loadingStage("shaders");
   await yieldAtBoot();
   splitInstancing(scene);
+  orderDraws(scene, cars, road?.scene);
+  await panels.warm(renderer, trackId);
   await lensEffects.prepare(renderer, camera);
   for (const body of cars) animateFlightRig(body, traversal.motion, 0, 0);
 }
@@ -936,6 +941,7 @@ renderer.setAnimationLoop((time) => {
   lastTime = time;
   if (document.hidden) return;
   resumeFrame = false;
+  raceUI.poll();
   if (screenManager.current === "race" && raceUI.portrait()) {
     revealGame();
     return;
@@ -1072,7 +1078,7 @@ renderer.setAnimationLoop((time) => {
 });
 
 function countOff(dt: number) {
-  const pad = raceUI.pad;
+  const pad = raceUI.held;
   if (!(either("KeyW", "ArrowUp") || pad.gas || pad.drift)) revvedAt = -1;
   else if (revvedAt < 0) revvedAt = countdown;
   countdown = Math.max(0, countdown - dt);
@@ -1145,17 +1151,22 @@ function stepRace(dt: number) {
   if (!raceFinished && raceTimeSeconds <= 0) finishRace();
 }
 
-function bump(factor: number, pan = 0) {
+/** `force` runs from 0 for a brush to 1. Only a real hit stops the picture and
+ * throws away a drift. */
+function bump(factor: number, pan = 0, force = 1) {
   if (impact > 0 || pilot.grace > 0 || Math.abs(raceState.speed) < 7) return;
   if (pilot.shield > 0) {
     battle.hit(0, -1, 7);
     return;
   }
-  impact = 1;
-  freeze = 0.044;
+  impact = 0.45 + 0.55 * force;
+  if (force > 0.35) {
+    freeze = 0.044 * force;
+    drift.charge = 0;
+  }
   raceState.speed *= factor;
-  drift.charge = 0;
-  fx.burst(kart.position, 0xff662a, 19);
+  fx.burst(kart.position, 0xff662a, Math.round(6 + 13 * force));
+  raceUI.pulse(Math.round(8 + 18 * force));
   sfxAudio.play("thud", pan);
 }
 function combatEvent(e: CombatEvent) {
@@ -1377,11 +1388,11 @@ function updatePowerups(dt: number) {
   resources: { printLimit, ...renderer.info.memory, programs: renderer.info.programs?.length },
   pad: {
     touches: raceUI.pad.contacts.size,
-    axis: raceUI.pad.steer,
-    pitch: raceUI.pad.pitch,
+    axis: raceUI.held.steer,
+    pitch: raceUI.held.pitch,
     auto: raceUI.auto(),
-    braking: raceUI.pad.brake,
-    drifting: raceUI.pad.drift,
+    braking: raceUI.held.brake,
+    drifting: raceUI.held.drift,
     portrait: raceUI.portrait(),
     tricks: trickTotal,
   },
@@ -1669,7 +1680,7 @@ function either(a: string, b: string) {
   return heldKeys.has(a) || heldKeys.has(b);
 }
 function syncInput() {
-  const pad = raceUI.pad;
+  const pad = raceUI.held;
   pullUp = heldKeys.has("ArrowUp");
   input.backward = either("KeyS", "ArrowDown") || pad.brake;
   input.forward = !input.backward && (either("KeyW", "ArrowUp") || pad.gas || raceUI.auto());
@@ -1823,7 +1834,9 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   if (n.lateral < bounds.min || n.lateral > bounds.max) {
     const sign = n.lateral < bounds.min ? -1 : 1;
     const out = sign * (playerBody.velocity.x * n.normal.x + playerBody.velocity.z * n.normal.z);
-    if (!air && out > 2.4 && Math.abs(n.lateral) > edge) bump(shortcut ? 0.44 : 0.68, sign * 0.8);
+    const force = wallForce(out);
+    if (!air && force > 0 && Math.abs(n.lateral) > edge)
+      bump(wallKeep(force, shortcut), sign * 0.8, force);
     p.addScaledVector(n.normal, (sign < 0 ? bounds.min : bounds.max) - n.lateral);
     playerBody.position.x = p.x;
     playerBody.position.z = p.z;
@@ -1844,7 +1857,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     raceState.speed,
     kartDriveState.steer,
     THREE.MathUtils.clamp(
-      Number(input.backward) - Number(pullUp || either("ShiftLeft", "ShiftRight")) + raceUI.pad.pitch,
+      Number(input.backward) - Number(pullUp || either("ShiftLeft", "ShiftRight")) + raceUI.held.pitch,
       -1,
       1,
     ),
@@ -2614,8 +2627,11 @@ function createGameSfx(): GameSfx {
   return {
     start,
     play: (kind, pan = 0) => {
+      const asked = performance.now();
       void start().then(() => {
-        if (!context || !master || muted) {
+        // A gamepad does not unlock audio. Without this the first click or key
+        // plays every sound that was asked for until then, all at once.
+        if (!context || !master || muted || performance.now() - asked > 1000) {
           return;
         }
 

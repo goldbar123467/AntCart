@@ -65,7 +65,7 @@ export async function openRace({
   track = "tokyo", viewport = { width: 640, height: 360 }, params = "", preset = "high", dpr = 1,
   skipDraws = false, observe = false,
 } = {}) {
-  const browser = await chromium.launch({ executablePath: process.env.ANTCARTS_CHROMIUM || undefined, args: ["--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"] });
+  const browser = await chromium.launch({ executablePath: process.env.ANTCARTS_CHROMIUM || undefined, args: ["--enable-unsafe-swiftshader", "--js-flags=--expose-gc", "--autoplay-policy=no-user-gesture-required"] });
   const page = await browser.newPage({ viewport, deviceScaleFactor: dpr });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -1,6 +1,8 @@
 // Looks for holes left by street culling. Drives each circuit, freezes a frame
 // and draws it twice: once as the game does, once with every street forced on.
 // Any pixel that differs is geometry the culling dropped while it was in view.
+// The second draw also undoes the front to back order and the skipping of faded
+// glass, neither of which may change the picture.
 //   npm run build && npm run preview, then: node scripts/cull-qa.mjs tokyo metro
 import { openRace } from "./pump.mjs";
 const all = ["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom", "tilt", "maki"];
@@ -17,6 +19,11 @@ async function check(track) {
     const scene = window.__three.find((x) => x.isScene && x.getObjectByName("Girders")) ??
       window.__three.filter((x) => x.isScene).sort((a, b) => b.children.length - a.children.length)[0];
     const streets = [];
+    const sorted = [], glass = [];
+    scene.traverse((m) => {
+      if (m.isMesh && !m.material.transparent && m.renderOrder && Math.abs(m.renderOrder) % 10 === 0) sorted.push([m, m.renderOrder]);
+      if (m.userData.fade) glass.push(m);
+    });
     scene.traverse((m) => { if (m.isMesh && Array.isArray(m.material) && m.geometry.groups.length) streets.push(m.geometry); });
     const cull = scene.onBeforeRender;
     let full = false;
@@ -27,6 +34,7 @@ async function check(track) {
       if (window.__rasterize && far) scene.fog.far = 1e5;
       cull.apply(this, a);
       if (far) scene.fog.far = far;
+      if (full) for (const m of glass) m.visible = true;
       if (full) for (const g of streets) g.groups = [{ start: 0, count: g.index.count, materialIndex: 0 }];
     };
     const canvas = document.querySelector("canvas"), copy = document.createElement("canvas");
@@ -35,6 +43,7 @@ async function check(track) {
     // The same instant both times, including the water that reads the clock.
     const grab = (all) => {
       full = all;
+      for (const [m, order] of sorted) m.renderOrder = !all ? order : m.material.depthWrite === false ? -10 : 0;
       window.__rasterize = true;
       window.__pump(0);
       window.__rasterize = false;
@@ -70,12 +79,13 @@ async function check(track) {
       }
       rows.push({ d: Math.round(s.distance), on: s.surface, holes, noise, lit: +(lit / (a.length / 4)).toFixed(2) });
     }
-    return { streets: streets.length, rows };
+    return { streets: streets.length, sorted: sorted.length, rows };
   }, stops);
   await browser.close();
   const real = errors.filter((e) => !/ReadPixels|KHR_parallel/.test(e));
   const holes = Math.max(0, ...out.rows.map((r) => r.holes));
-  if (holes > 40 || real.length || out.rows.length < stops || !out.streets) bad++;
+  // Distant faces that share a plane may swap: a few dozen specks at most.
+  if (holes > 130 || real.length || out.rows.length < stops || !out.streets || !out.sorted) bad++;
   console.log(track.padEnd(6), `${out.streets} batches, worst difference ${holes} of 129600 px`,
     out.rows.map((r) => `${r.d}m ${r.on} ${r.holes}${r.noise ? ` (noise ${r.noise})` : ""}`).join(" | "), real.length ? "ERRORS " + real.join(" / ") : "");
 }

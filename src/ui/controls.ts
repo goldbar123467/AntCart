@@ -1,3 +1,4 @@
+import { GamepadState, menuPress, padsPresent, rumble, type PadButton } from "./gamepad";
 import { installPad } from "./touch";
 import { cupSlate } from "./hud/cupSlate";
 import type { graphics, Preset } from "../render/quality";
@@ -79,13 +80,69 @@ export function installControls(o: Options) {
     return null;
   }
   let activeTouch = false;
+  // Asking for the pads allocates, so only do it once one has shown itself.
+  // It may have done so while the circuit was loading, before this listened.
+  const stick = new GamepadState();
+  let plugged = padsPresent(),
+    padInHand = false;
+  function padPress(button: PadButton) {
+    o.hint();
+    if (document.body.dataset.phase !== "race") {
+      if (button === "start" && document.body.dataset.phase === "paused") o.pause();
+      else menuPress(button);
+    } else if (button === "rightBumper") o.hop();
+    else if (button === "leftBumper" || button === "west") o.use();
+    else if (button === "north") o.cycle();
+    else if (button === "start") o.pause();
+  }
+  function handOver(toPad: boolean) {
+    if (padInHand === toPad) return;
+    padInHand = toPad;
+    document.documentElement.classList.toggle("pad-drive", toPad);
+    updateHelp();
+  }
+  function poll() {
+    if (!plugged) return;
+    if (stick.read(navigator.getGamepads(), padPress)) handOver(true);
+    if (document.body.dataset.phase === "race") return;
+    const way = stick.flick();
+    if (way) menuPress(way);
+  }
+  window.addEventListener("gamepadconnected", () => (plugged = true));
+  window.addEventListener("gamepaddisconnected", () => {
+    plugged = padsPresent();
+    // Losing a pad that only lay on the desk is no reason to stop the race.
+    if (!padInHand) return;
+    stick.read([], padPress);
+    handOver(false);
+    if (document.body.dataset.phase === "race") o.pause();
+  });
+  const held = {
+    get steer() {
+      return pad.steer || stick.steer;
+    },
+    get pitch() {
+      return pad.pitch || stick.pitch;
+    },
+    get gas() {
+      return pad.gas || stick.gas;
+    },
+    get brake() {
+      return pad.brake || stick.brake;
+    },
+    get drift() {
+      return pad.drift || stick.drift;
+    },
+  };
   const help = document.createElement("div");
   help.className = "keys";
   function updateHelp() {
     const steer = layer.classList.contains("arrows")
       ? "<b>ARROWS</b> Hold either direction"
       : "<b>JOYSTICK</b> Drag on the left to steer";
-    help.innerHTML = activeTouch
+    help.innerHTML = padInHand
+      ? "<b>STICK</b> Steer / Pitch · <b>RT</b> Go · <b>LT</b> Brake · <b>RB</b> Drift / Hop / Trick<br><b>LB</b> Fire · <b>Y</b> Swap · <b>START</b> Pause"
+      : activeTouch
       ? steer +
         " · Slide up or down in flight to pitch<br><b>DRIFT</b> Hold through a turn · Tap at launch to trick"
       : "<b>WASD / ARROWS</b> Drive · <b>SHIFT</b> Drift · <b>↑ / ↓</b> Pitch · <b>E</b> Hop / Trick<br><b>SPACE</b> Fire · <b>Q</b> Swap · <b>R</b> Restart · <b>ESC</b> Pause · <b>F3</b> Stats";
@@ -118,6 +175,7 @@ export function installControls(o: Options) {
   window.addEventListener(
     "pointerdown",
     (e) => {
+      handOver(false);
       if (e.pointerType === "mouse" && !pad.contacts.size) choose("mouse");
       if (e.pointerType !== "touch" || activeTouch) return;
       const hidden = !document.documentElement.classList.contains("touch-drive");
@@ -131,6 +189,8 @@ export function installControls(o: Options) {
     true,
   );
   window.addEventListener("keydown", (e) => {
+    // The pad moves through menus with key events of its own.
+    if (e.isTrusted) handOver(false);
     if (!pad.contacts.size && /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/.test(e.code)) choose("mouse");
   });
   const panel = document.querySelector(".ac-options-panel__toggles")!;
@@ -193,7 +253,8 @@ export function installControls(o: Options) {
   const slate = o.series && cupSlate(title, o.series);
   let lastFill = -1;
   function pulse(ms: number) {
-    if (
+    if (haptic && padInHand) rumble(ms);
+    else if (
       haptic &&
       activeTouch &&
       document.visibilityState === "visible" &&
@@ -203,6 +264,8 @@ export function installControls(o: Options) {
   }
   return {
     pad,
+    held,
+    poll,
     clear,
     pulse,
     auto: () => activeTouch && auto,

@@ -25,6 +25,8 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 | Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
 | Touch flight | Start at **Drag** for full travel on small screens. Push up for lift and down to dive. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
+| Gamepad | Left stick or D-pad steers and pitches the glider. RT or A accelerates, LT or B brakes. RB hops, does tricks and holds a drift. LB or X fires, Y swaps, Start pauses. |
+| Gamepad in menus | Stick or D-pad moves, A selects, B goes back. |
 
 Saves stay in this browser profile at the address printed by the launcher. To keep the same local save when you update, stop the previous game server with Ctrl+C before running the new copy. If the launcher uses a different port, the browser opens a separate save.
 
@@ -80,6 +82,8 @@ Hold drift with about one third of a stick sweep. Feather the slide with less pr
 
 Press the throttle while the start count shows **1**, or Drift on a touch screen, for a launch boost. The later you press, the longer it lasts. Holding it from earlier in the count gives an ordinary start.
 
+Walls take speed by how hard you meet them. A brush costs about 7%, driving straight in about 40%, and more on a narrow shortcut. Only a real hit loses a drift charge. The brake also works in the middle of a boost.
+
 The whole road is clean up to the painted edge strip. Only the strip slows you, and it rattles and throws grit when it does. Running into the back of a rival shoves that kart forward instead of stopping yours. In single races the leaders ease off a little when they get far ahead, by up to 15% in Rookie, 9% in Pro and 4% in Elite, and rivals far behind gain up to 5%. Cups, Story and Time Trial never adjust to you.
 
 ## Controls and graphics
@@ -87,6 +91,8 @@ The whole road is clean up to the painted edge strip. Only the strip slows you, 
 The race runs at 60 steps a second and is drawn between steps, so motion stays even on 120, 144 and 240 Hz displays. **Auto** aims for the display's own refresh rate up to 144 Hz. It opens a 4K screen at 81% resolution, sharpens it once there is room, and gives up an effect tier if lowering the resolution does not help. High, Medium and Low keep the tier you pick. If the title screen says your graphics card is not being used, turn on hardware acceleration in the browser's system settings and restart it. No graphics setting makes up for that.
 
 Pause or open Settings for Graphics, Live stats, Auto-accelerate, Split arrows and Haptics. The stick has a 13.5% deadzone and 65 to 80 CSS pixels of travel. With arrows, drag vertically on a direction to adjust glider pitch. Turning a touch display upright during a race suspends the race clock. Rotate back to continue. Unsupported vibration or audio is skipped.
+
+A gamepad needs the browser's standard layout, which common Xbox and PlayStation pads have. Press any button to wake it. Haptics also switches its rumble. Unplugging it during a race pauses the game. Browsers only allow sound after a click or a key, so press one if the game is silent.
 
 Auto chooses from High, Medium and Low. High draws real-time shadows. Medium and Low stamp contact shadows under the grid. Low limits density to 1, Medium to 1.25 on touch or 1.5 on desktop, and High to 1.5 on touch or 2 on desktop. A two-second window under 45 FPS lowers resolution one step down to 75%. Eight seconds above 57 FPS raises it a step. The HTML instruments remain at display resolution.
 
@@ -196,11 +202,14 @@ The final packing step uses Basis Universal 1.16.3 and the Sharp dependency of t
 
 ## Quality checks
 
-Three scripts replay races on an exact clock against `npm run preview`. They work without a graphics card because they count work instead of timing it. Set `ANTCARTS_CHROMIUM` to use an installed browser.
+These scripts replay races on an exact clock against `npm run preview`. They work without a graphics card because they count work instead of timing it. Set `ANTCARTS_CHROMIUM` to use an installed browser.
 
 ```sh
 TRACK=tokyo HZ=144 node scripts/perf-qa.mjs      # repeated frames, judder and GPU uploads
-node scripts/cull-qa.mjs                         # holes left by street culling, all circuits
+node scripts/cull-qa.mjs                         # pixels changed by culling or draw order, all circuits
+node scripts/spike-qa.mjs tokyo ice              # single slow frames over a whole race
+TRACK=tokyo node scripts/draw-cost.mjs           # what fills the screen, ranked
+node scripts/pad-qa.mjs                          # drive and use the menus with a simulated gamepad
 TRACK=tokyo STYLE=steady,drifter LAPS=3 node scripts/drive-lab.mjs   # lap times by driving style
 ```
 

@@ -13,7 +13,12 @@ button {
   cursor: pointer;
   touch-action: manipulation;
 }
-button:focus-visible {
+/* A pad moves focus from script, which a browser does not always count as
+   worth a ring. */
+:is(button, select):focus-visible,
+.ac-options-toggle__input:focus-visible + .ac-options-toggle__switch,
+html.pad-drive :is(button, select):focus,
+html.pad-drive .ac-options-toggle__input:focus + .ac-options-toggle__switch {
   outline: 3px solid white;
   outline-offset: 4px;
 }

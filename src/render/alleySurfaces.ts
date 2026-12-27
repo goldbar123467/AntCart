@@ -85,6 +85,9 @@ function paint(channel: string, tiles: RoadArt["tiles"]) {
   return map;
 }
 
+// Both water shaders have faded to nothing this far from the eye.
+const FADED = 132;
+
 const waterVertex = `
  varying vec3 p;varying vec2 tex;
  void main(){
@@ -113,7 +116,7 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
     float line=sin(p.x*.77+time*.96+p.z*.44)+sin(p.z*1.64-time*.79)+cos(p.x*.84+p.z*1.24+time*.52);
     float band=step(1.83,line);
     float d=distance(p,cameraPosition);
-    float alpha=(1.-smoothstep(38.,132.,d))*smoothstep(.36,2.8,d);
+    float alpha=(1.-smoothstep(38.,${FADED}.,d))*smoothstep(.36,2.8,d);
     ${
       glass
         ? `
@@ -137,6 +140,9 @@ function waterMaterial(mesh: T.Mesh, glass: boolean) {
    }`,
   });
   mat.forceSinglePass = true;
+  // Drawing the tank copies the whole picture first, so do not do it for glass
+  // that has faded out. Half of all frames used to on four circuits.
+  mesh.userData.fade = FADED;
   mesh.onBeforeRender = (renderer) => {
     const u = mat.uniforms;
     u.time.value = performance.now() * 0.001;

@@ -1,3 +1,51 @@
+# Less hidden drawing, gamepads and fairer walls
+
+27 December 2026. Baseline `15530c6`, the build described in the next section.
+
+## Drawing
+
+Three sorts opaque meshes by material number before distance, so in practice the sky and the water were painted across the whole screen first and then covered. Drawing the finished picture a second time over itself showed that 21% to 43% of the world's shading was hidden. `src/render/drawOrder.ts` now draws from the kart outwards and the sky last. Street ranges are also drawn nearest first.
+
+`scripts/draw-cost.mjs`, High preset at 1920x1080, three places per circuit, two runs per build taken in turn. The times come from software rendering, where they follow the number of shaded pixels. Only the change means anything, and a real GPU will differ.
+
+| Circuit | Whole frame | World pass |
+| --- | ---: | ---: |
+| Syrup Avalanche (ice) | -28% | -35% |
+| Misprint Mile (press) | -27% | -34% |
+| Riptide Tilt (tilt) | -26% | -33% |
+| Spindle Riot (loom) | -25% | -31% |
+| Yuzu Breakwater (yuzu) | -18% | -24% |
+| Maki Switch (maki) | -16% | -20% |
+| Koi Kiln Springs (onsen) | -15% | -20% |
+| Neon Rooftop (roof) | -6% | -8% |
+| Metro Driftway (metro) | -6% | -9% |
+| Midnight Tokyo (tokyo) | no gain (+3%, within noise) | +4%, within noise |
+| All ten | -17% | -21% |
+
+- The water tank copies the whole picture before it is drawn. That also happened when its glass had faded to nothing 132 m away. On the eight circuits measured, frames with a copy fell from 47-63% to 21-43% of the first lap.
+- Every comic call-out repainted one canvas and uploaded it with its mip levels in the middle of a corner. Each one is now printed once behind the loading screen. `tests/comicPanels.test.ts` fails if a new call-out is left out.
+- Ten circuits at 144 Hz: no texture, shader or buffer was created during the race.
+
+## Driving
+
+- A wall costs speed by how hard it is met: about 7% for a brush, 40% head on. It was a flat 32%. On the narrow shortcut it is 20% to 56%, instead of a flat 56%. Light touches no longer freeze the picture or throw away a drift charge. In two Tokyo races with a driver that steers into the barriers, the mean loss per hit fell from 10.0 to 8.2 m/s.
+- The brake works during a boost. It used to do nothing until the boost ran out.
+- With no wall touched and no braking in a boost, seeded races gave identical times on both builds, so nothing else about the handling moved.
+- Gamepads with the standard layout work in the race and in the menus, with rumble. Settings toggles now show keyboard focus. They had no focus mark at all.
+
+## Checks and limits
+
+- `npm run check` passes 581 tests, TypeScript and the build. `npm run qa:visual` passes on desktop and mobile, and its screenshots were inspected.
+- `scripts/cull-qa.mjs` compared 60 frozen frames with the old order, all streets and all glass drawn. At most 91 of 129,600 pixels differed, as specks on distant faces that lie in the same plane.
+- `scripts/pad-qa.mjs` drives with a simulated pad. No real controller was tested, and neither were Safari and Firefox.
+- A gamepad button does not unlock sound in the browser. Until the first click or key the game may stay silent.
+- Main thread over a full race on Tokyo and Syrup Avalanche: median 0.8 ms, 99th percentile 2.3 ms, worst 9.6 ms on this container. Real FPS on a graphics card remains unmeasured here. Use **F3** on the target PC.
+
+## Implementation references
+
+- Draw order: [Cesium on depth and draw order](https://cesium.com/blog/2015/05/14/graphics-tech-in-cesium/), [WebGL2 Fundamentals on skyboxes](https://webgl2fundamentals.org/webgl/lessons/webgl-skybox.html), [Khronos wiki on skyboxes](https://wikis.khronos.org/opengl/Skybox), [three.js forum on depth tests](https://discourse.threejs.org/t/is-three-js-cheating-with-depth-test/55026). The sorting rule was read in the installed r176 source, `WebGLRenderLists.js`.
+- Gamepads: [web.dev](https://web.dev/articles/gamepad), [MDN controls guide](https://developer.mozilla.org/en-US/docs/Games/Techniques/Controls_Gamepad_API), [MDN Gamepad](https://developer.mozilla.org/en-US/docs/Web/API/Gamepad).
+
 # Smooth running verification
 
 26 December 2026. Baseline `c72f68f`. The report was heavy lag on a fast PC. An earlier RTX 5070 repeat below averaged 60 FPS at 60 Hz, so raw GPU speed was not the likely cause. Two faults were: motion that ignored any refresh rate above 60 Hz, and GPU uploads in the middle of a race.

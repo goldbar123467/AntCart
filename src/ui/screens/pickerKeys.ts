@@ -5,12 +5,12 @@ const arrows = new Set([...horizontal, "ArrowUp", "ArrowDown"]);
 
 // Measure only on a key press. The same route grid can have two or five
 // columns after rotation and some chassis are hidden behind the small tabs.
-function neighbor(buttons: HTMLButtonElement[], active: HTMLButtonElement, key: string) {
+export function neighbor<E extends HTMLElement>(buttons: E[], active: E, key: string) {
   const side = horizontal.has(key);
   const sign = key === "ArrowLeft" || key === "ArrowUp" ? -1 : 1;
   const box = active.getBoundingClientRect();
   let best = Infinity;
-  let target: HTMLButtonElement | undefined;
+  let target: E | undefined;
   for (const button of buttons) {
     if (button === active) continue;
     const r = button.getBoundingClientRect();

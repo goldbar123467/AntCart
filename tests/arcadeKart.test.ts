@@ -4,6 +4,8 @@ import {
   approach,
   createArcadeKartState,
   launchBoost,
+  wallForce,
+  wallKeep,
   packPace,
   shoulder,
   stepArcadeKart,
@@ -112,5 +114,29 @@ describe("arcade kart controller", () => {
     expect(approach(25, 42, 0.6, 0.3)).toBeCloseTo(25.6);
     expect(approach(42, 25, 0.6, 0.3)).toBeCloseTo(41.7);
     expect(approach(25.1, 25, 0.6, 0.3)).toBe(25);
+  });
+});
+
+describe("braking", () => {
+  it("slows the kart in the middle of a boost", () => {
+    let state = createArcadeKartState({ speed: 35 });
+    const controls = { forward: false, backward: true, left: false, right: false };
+    for (let i = 0; i < 30; i++)
+      state = stepArcadeKart(state, {
+        controls, speedLimit: 28, boostTimer: 1, finished: false, deltaSeconds: 1 / 60,
+      });
+    expect(state.speed).toBeLessThan(26);
+  });
+});
+
+describe("walls", () => {
+  it("cost more the harder they are met", () => {
+    expect(wallForce(2)).toBe(0);
+    expect(wallForce(6)).toBeGreaterThan(wallForce(3));
+    expect(wallForce(40)).toBe(1);
+    expect(wallKeep(wallForce(2.6), false)).toBeGreaterThan(0.9);
+    expect(wallKeep(1, false)).toBeLessThan(0.65);
+    // The shortcut is narrow and stays the riskier way round.
+    for (const force of [0, 0.5, 1]) expect(wallKeep(force, true)).toBeLessThan(wallKeep(force, false));
   });
 });

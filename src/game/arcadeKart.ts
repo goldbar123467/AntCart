@@ -92,7 +92,9 @@ export function stepArcadeKart(
 
   const speedCap = step.boostTimer > 0 ? config.boostSpeed : config.maxSpeed;
 
-  if (step.boostTimer > 0 && speed > 0) {
+  // The brake wins over a boost. It used to do nothing until the boost ran out.
+  const braking = !!step.controls.backward && !step.controls.forward && !step.finished;
+  if (step.boostTimer > 0 && speed > 0 && !braking) {
     speed = Math.max(speed, Math.min(step.surge ?? boostPull, state.speed + boostShove * dt));
   } else if (speed > step.speedLimit) {
     speed = Math.max(step.speedLimit, speed - config.friction * 1.45 * dt);
@@ -139,6 +141,17 @@ export function stepArcadeKart(
  * from the centre, in the middle of a clean lane with nothing to see there. */
 export function shoulder(lateral: number, halfWidth: number): number {
   return clamp((Math.abs(lateral) - (halfWidth - 2.6)) / 1.4, 0, 1);
+}
+
+/** How hard the kart met a wall, from 0 for a brush to 1 for driving into it.
+ * `out` is the speed straight at the wall in m/s. */
+export function wallForce(out: number): number {
+  return clamp((out - 2.4) / 8, 0, 1);
+}
+
+/** Share of speed left after a wall. A brush used to cost as much as a crash. */
+export function wallKeep(force: number, narrow: boolean): number {
+  return narrow ? 0.8 - 0.36 * force : 0.93 - 0.33 * force;
 }
 
 /** Press the throttle while the count shows 1. Later is longer. Holding it from
