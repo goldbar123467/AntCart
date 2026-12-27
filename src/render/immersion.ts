@@ -31,25 +31,28 @@ void main(){
 // keeps caustics anchored to the bank, with no transparent sheet per surface.
 // The world has no multisampling, and flat paint against ink shows every stair.
 // The pass already reads this picture, so it smooths edges on the way: four
-// corner taps find the edge, two or four more blend along it. This follows the
-// short form of FXAA by Timothy Lottes. Flat areas stop after the first four.
+// unfiltered neighbors find an edge, then filtered taps blend along it. Flat
+// areas stop after the neighbors. After the short form of FXAA by Timothy Lottes.
 const composite = `
 precision mediump float;
 uniform sampler2D source,glow;
 uniform highp sampler2D depthMap;
 uniform highp mat4 inverseView;
-uniform vec2 pixel;
+uniform highp vec2 pixel;
 uniform highp vec4 extent;
 uniform float wet,clock,boost,power,line,edges;
 varying highp vec2 coord;
 vec3 bloom(highp vec2 p){return texture2D(glow,min(p*extent.zw,extent.zw-pixel*extent.zw)).rgb;}
 vec3 tap(highp vec2 p){return texture2D(source,min(p*extent.xy,extent.xy-.5*pixel*extent.xy)).rgb;}
 float tone(vec3 c){return sqrt(dot(c,vec3(.299,.587,.114)));}
+float beside(ivec2 q){return tone(texelFetch(source,clamp(q,ivec2(0),ivec2(1./pixel+.5)-1),0).rgb);}
 vec3 along(highp vec2 p,vec3 c){
+ ivec2 q=ivec2(p/pixel);
+ float n=beside(q+ivec2(0,1)),s=beside(q-ivec2(0,1)),e=beside(q+ivec2(1,0)),w=beside(q-ivec2(1,0)),m=tone(c);
+ float lo=min(m,min(min(n,s),min(e,w))),hi=max(m,max(max(n,s),max(e,w)));
+ if(hi-lo<max(.06,hi*.125))return c;
  vec2 h=.5*pixel;
- float nw=tone(tap(p+vec2(-h.x,h.y))),ne=tone(tap(p+h)),sw=tone(tap(p-h)),se=tone(tap(p+vec2(h.x,-h.y))),m=tone(c);
- float lo=min(m,min(min(nw,ne),min(sw,se))),hi=max(m,max(max(nw,ne),max(sw,se)));
- if(hi-lo<max(.045,hi*.11))return c;
+ float nw=tone(tap(p+vec2(-h.x,h.y))),ne=tone(tap(p+h)),sw=tone(tap(p-h)),se=tone(tap(p+vec2(h.x,-h.y)));
  vec2 d=vec2(sw+se-nw-ne,ne+se-nw-sw);
  d=clamp(d/(min(abs(d.x),abs(d.y))+.02*(nw+ne+sw+se)+.004),-6.,6.)*pixel;
  vec3 close=.5*(tap(p-d/6.)+tap(p+d/6.));
