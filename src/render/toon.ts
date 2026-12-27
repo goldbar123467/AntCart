@@ -167,7 +167,10 @@ const FRAGMENT = /* glsl */ `
         vec3 sky = vec3(.42,.55,.78);
       #endif
       highp float facing = dot(normalize(vViewPosition), normal);
-      float rim = (1. - band(facing, .34)) * smoothstep(-.05, .3, normal.y)
+      // A flat side seen edge-on, or a tube a few pixels wide, has no room for a
+      // rim. It would break into a row of dots next to the ink.
+      float room = smoothstep(.05, .16, facing) * (1. - smoothstep(.1, .24, fwidth(facing)));
+      float rim = (1. - band(facing, .34)) * room * smoothstep(-.05, .3, normal.y)
         * (1. - smoothstep(10., 17., vViewPosition.z));
       tone += sky * rim * (.3 + .5 * gloss);
     #endif

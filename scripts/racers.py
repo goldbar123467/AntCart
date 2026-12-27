@@ -165,7 +165,9 @@ def razor():
     both(lambda s: pipe_end("Steel", (s * 0.14, -1.27, 0.315), 0.098, (0, -1, 0.05), 0.16, "Lamp.Kart"))
     # The blade. Its slot is what makes it a razor and not just a wing.
     both(lambda s: side("Frame", [(-0.86, 0.55, 0.026), (-0.98, 1.04, 0.026), (-1.12, 1.04, 0.026), (-1.02, 0.50, 0.026)], x=s * 0.24, bevel=0.01, ink=0.8))
-    box("Steel", (0, -0.90, 1.043), (1.50, 0.09, 0.05), top=(1, 0.5), rot=(-0.2, 0, 0), bevel=0.01, ink=0.8)
+    # The cutting edge hangs low enough to stay hidden from the chase camera, where
+    # it would be a sliver between two ink lines.
+    box("Steel", (0, -0.885, 1.0), (1.50, 0.10, 0.05), top=(1, 0.5), rot=(-0.2, 0, 0), bevel=0.01, ink=0.8)
     box(B, (0, -1.07, 1.077), (1.52, 0.28, 0.055), rot=(-0.2, 0, 0), bevel=0.014)
     box(B, (0, -1.23, 1.135), (1.52, 0.05, 0.13), rot=(-0.2, 0, 0), bevel=0.014)
     rise = 0.2027
