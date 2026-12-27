@@ -465,7 +465,7 @@ export function createMysteryBoxes(
   );
   blocks.name = "MysteryBoxes";
   // Ahead of the road, so that what they cover is never shaded.
-  blocks.renderOrder = layers.props;
+  blocks.renderOrder = layers.racers;
   const plane = new T.PlaneGeometry(1, 1);
   const pane = new T.InstancedBufferGeometry()
     .setIndex(plane.index)
