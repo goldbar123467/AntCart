@@ -166,10 +166,24 @@ export function launchBoost(pressedAt: number): number {
   return 0.15 + 0.35 * (1 - pressedAt / launchWindow);
 }
 
-/** Keeps a single race together. `gap` is how far a rival is ahead in metres. */
-export function packPace(gap: number, ease: number): number {
-  if (gap > 0) return 1 - ease * clamp((gap - 35) / 165, 0, 1);
-  return 1 + 0.05 * clamp((-gap - 60) / 140, 0, 1);
+/** How rivals keep a race together. All distances are in metres. */
+export interface Pack {
+  /** Share of its speed that a rival far in front gives up. */
+  ease: number;
+  /** Distance behind the player at which the quickest rival stops catching up. */
+  chase: number;
+  /** Extra distance for each slower rival, so that they arrive one by one. */
+  spread: number;
+}
+/** The speed a rival aims for. `gap` is how far it is ahead of the player, `rank`
+ * is 0 for the quickest and `pace` is how fast the player has been driving lately.
+ * A driver who drifts well laps a third faster than any rival cruises, and used to
+ * race alone from the first lap. Rivals now follow, at most 7% quicker than the
+ * player drives, and stop catching up well short: only a mistake lets one past. */
+export function packSpeed(cruise: number, gap: number, rank: number, pack: Pack, pace: number): number {
+  if (gap > 0) return cruise * (1 - pack.ease * clamp((gap - 35) / 165, 0, 1));
+  const far = clamp((-gap - pack.chase - rank * pack.spread) / 30, 0, 1);
+  return cruise + Math.max(0, pace * 1.07 - cruise) * far;
 }
 
 export function approach(current: number, target: number, up: number, down: number): number {

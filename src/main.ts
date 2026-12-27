@@ -43,7 +43,7 @@ import {
   launchBoost,
   wallForce,
   wallKeep,
-  packPace,
+  packSpeed,
   shoulder,
   stepArcadeKart,
   type ArcadeKartState,
@@ -2283,7 +2283,19 @@ function makeAiRacers(): AiRacer[] {
   });
 }
 
+/** 0 for the quickest rival on this circuit, 6 for the slowest. */
+function chaseRank(i: number) {
+  const own = aiRacers[i].baseSpeed;
+  let rank = 0;
+  for (let j = 0; j < aiRacers.length; j++)
+    if (aiRacers[j].baseSpeed > own || (aiRacers[j].baseSpeed === own && j < i)) rank++;
+  return rank;
+}
+
+/** The player's speed, averaged over the last few seconds. */
+let recentPace = 0;
 function updateAiRacers(dt: number) {
+  recentPace += (raceState.speed - recentPace) * (1 - Math.exp(-dt / 5));
   aiRacers.forEach((r, i) => {
     if (r.finish !== null) {
       r.body.velocity.setZero();
@@ -2298,7 +2310,10 @@ function updateAiRacers(dt: number) {
     const s = r.surface;
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
-    const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
+    const cruise =
+      cup || story
+        ? cmd.cruise
+        : packSpeed(cmd.cruise, r.distance - player.distance, chaseRank(i), course, recentPace);
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2313,7 +2328,7 @@ function updateAiRacers(dt: number) {
               ? Math.min(spec.boostSpeed, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
                   cmd.limit,
-                  (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
+                  (cruise + (state.phase > 0 ? 2 : 0)) *
                     Math.min(1, (simTime * spec.acceleration) / 23),
                 );
     const braking = r.stun > 0 ? 120 : goal >= cmd.limit ? 60 : 18;
@@ -2388,6 +2403,7 @@ function positionRival(r: AiRacer, dt: number) {
 }
 
 function resetRivals() {
+  recentPace = 0;
   tactics.reset();
   aiRacers.forEach((r, i) => {
     Object.assign(r, {

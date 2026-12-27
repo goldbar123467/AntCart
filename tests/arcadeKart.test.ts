@@ -6,7 +6,7 @@ import {
   launchBoost,
   wallForce,
   wallKeep,
-  packPace,
+  packSpeed,
   shoulder,
   stepArcadeKart,
 } from "../src/game/arcadeKart";
@@ -107,10 +107,16 @@ describe("arcade kart controller", () => {
   });
 
   it("eases runaway rivals and lets nobody change speed at once", () => {
-    expect(packPace(30, 0.15)).toBe(1);
-    expect(packPace(400, 0.15)).toBeCloseTo(0.85);
-    expect(packPace(-40, 0.15)).toBe(1);
-    expect(packPace(-400, 0.15)).toBeCloseTo(1.05);
+    const pack = { ease: 0.15, chase: 32, spread: 24 };
+    expect(packSpeed(25, 30, 0, pack, 33)).toBe(25);
+    expect(packSpeed(25, 400, 0, pack, 33)).toBeCloseTo(21.25);
+    // Close behind, a rival drives its own race. Far behind, it follows the
+    // player's pace, the quickest rival first.
+    expect(packSpeed(25, -30, 0, pack, 33)).toBe(25);
+    expect(packSpeed(25, -70, 0, pack, 33)).toBeCloseTo(33 * 1.07);
+    expect(packSpeed(25, -70, 2, pack, 33)).toBe(25);
+    // Nobody speeds up for a player who is slow.
+    expect(packSpeed(25, -400, 0, pack, 12)).toBe(25);
     expect(approach(25, 42, 0.6, 0.3)).toBeCloseTo(25.6);
     expect(approach(42, 25, 0.6, 0.3)).toBeCloseTo(41.7);
     expect(approach(25.1, 25, 0.6, 0.3)).toBe(25);
