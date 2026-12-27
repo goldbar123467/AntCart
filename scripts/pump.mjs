@@ -64,6 +64,8 @@ export async function openRace({
   base = process.env.ANTCARTS_URL ?? "http://127.0.0.1:4174/",
   track = "tokyo", viewport = { width: 640, height: 360 }, params = "", preset = "high", dpr = 1,
   skipDraws = false, observe = false,
+  // Items and rivals roll dice. The same seed gives two builds the same race.
+  seed = 0,
 } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.ANTCARTS_CHROMIUM || undefined, args: ["--enable-unsafe-swiftshader", "--js-flags=--expose-gc", "--autoplay-policy=no-user-gesture-required"] });
   const page = await browser.newPage({ viewport, deviceScaleFactor: dpr });
@@ -78,9 +80,16 @@ export async function openRace({
     window.__THREE_DEVTOOLS__.addEventListener("observe", (e) => window.__three.push(e.detail));
   });
   await page.addInitScript((p) => { try { localStorage.setItem("antcarts:graphics", p); } catch { /* storage blocked */ } }, preset);
+  if (seed) await page.addInitScript((seed) => {
+    let s = 0;
+    window.__seed = () => { s = (seed * 7919) >>> 0; };
+    window.__seed();
+    Math.random = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  }, seed);
   await page.goto(`${base}?track=${track}&start=1${params}`);
   await page.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, { timeout: 90000 });
   await page.evaluate(() => { window.__manual = true; });
   await page.waitForTimeout(120);
+  if (seed) await page.evaluate(() => window.__seed());
   return { browser, page, errors };
 }

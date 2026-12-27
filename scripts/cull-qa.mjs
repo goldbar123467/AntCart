@@ -12,6 +12,7 @@ let bad = 0;
 async function check(track) {
   const { browser, page, errors } = await openRace({
     track, viewport: { width: 480, height: 270 }, skipDraws: true, observe: true,
+    seed: Number(process.env.SEED ?? 1),
   });
   const out = await page.evaluate(async (stops) => {
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
@@ -21,7 +22,7 @@ async function check(track) {
     const streets = [];
     const sorted = [], glass = [];
     scene.traverse((m) => {
-      if (m.isMesh && !m.material.transparent && m.renderOrder && Math.abs(m.renderOrder) % 10 === 0) sorted.push([m, m.renderOrder]);
+      if (m.isMesh && m.userData.layer !== undefined) sorted.push([m, m.userData.layer]);
       if (m.userData.fade) glass.push(m);
     });
     scene.traverse((m) => { if (m.isMesh && Array.isArray(m.material) && m.geometry.groups.length) streets.push(m.geometry); });
@@ -43,7 +44,11 @@ async function check(track) {
     // The same instant both times, including the water that reads the clock.
     const grab = (all) => {
       full = all;
-      for (const [m, order] of sorted) m.renderOrder = !all ? order : m.material.depthWrite === false ? -10 : 0;
+      for (const [m, order] of sorted) {
+        // The city's culling refines the order by distance if there is a layer.
+        m.userData.layer = all ? undefined : order;
+        m.renderOrder = !all ? order : m.material.depthWrite === false ? -10 : 0;
+      }
       window.__rasterize = true;
       window.__pump(0);
       window.__rasterize = false;

@@ -32,6 +32,8 @@ export interface ArcadeKartStep {
   /** The speed a boost pulls up to. Pads and fuses reach for the limiter. */
   surge?: number;
   finished: boolean;
+  /** Stronger acceleration on the way back from a hit, in m/s². */
+  recover?: number;
   deltaSeconds: number;
 }
 
@@ -79,7 +81,9 @@ export function stepArcadeKart(
   if (step.finished) {
     speed = moveToward(speed, 0, config.friction * dt);
   } else if (step.controls.forward) {
-    speed += config.acceleration * dt;
+    // Only up to the usual pace. The last bit has to be earned as always.
+    const back = step.recover && speed < config.maxSpeed * 0.9 ? step.recover : 0;
+    speed += Math.max(config.acceleration, back) * dt;
   } else if (step.controls.backward) {
     if (speed > 0.8) {
       speed -= config.brake * dt;

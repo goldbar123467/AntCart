@@ -7,9 +7,11 @@ import * as T from "three";
  * the water were painted across the whole screen and then covered up. Between
  * a fifth and two fifths of the world's shading ended up hidden.
  */
-export const layers = { racers: -40, kerbs: -30, props: -20, road: -10, city: 0, far: 20, ground: 30, sky: 40 };
+export const layers = { racers: -40, road: -30, kerbs: -20, props: 5, city: 0, far: 20, prints: 25, ground: 30, sky: 40 };
 
 const size = new T.Vector3();
+// Panels are marked to receive shadows but are flat colour, as cheap as a kerb.
+const lit = (o: T.Mesh) => o.receiveShadow && !(o.material instanceof T.MeshBasicMaterial);
 
 function layerOf(mesh: T.Mesh, material: T.Material) {
   // The skies follow the camera at the far plane and leave no depth behind.
@@ -20,6 +22,9 @@ function layerOf(mesh: T.Mesh, material: T.Material) {
   const g = mesh.geometry;
   if (!g.boundingBox) g.computeBoundingBox();
   g.boundingBox!.getSize(size);
+  // Lettering and pictures lie almost in the plane of what carries them. Far
+  // away the two share a depth and the later one shows, so prints come last.
+  if ("map" in material && material.map) return layers.prints;
   const span = Math.max(size.x, size.z);
   if (span < 900) return layers.city;
   return size.y < 1 ? layers.ground : layers.far;
@@ -27,12 +32,12 @@ function layerOf(mesh: T.Mesh, material: T.Material) {
 
 export function orderDraws(scene: T.Scene, racers: T.Object3D[], road?: T.Object3D) {
   const near = new Map<T.Object3D, number>();
-  // The road surface reads the shadow map and is the dearest thing on screen.
-  // Flat coloured barriers and props cost little, so they get to hide it. The
-  // girders carry the deck from below and are mostly hidden by it.
+  // The barriers share a mesh with the slab under the deck. Drawn first, that
+  // slab filled a quarter of the screen for the asphalt to cover. The girders
+  // carry the deck from below and are mostly hidden by it.
   road?.traverse((o) => {
     if (o instanceof T.Mesh)
-      near.set(o, o.receiveShadow ? layers.road : o.castShadow ? layers.city : layers.kerbs);
+      near.set(o, lit(o) ? layers.road : o.castShadow ? layers.city : layers.kerbs);
   });
   for (const racer of racers) racer.traverse((o) => near.set(o, layers.racers));
   scene.traverse((o) => {
@@ -41,6 +46,8 @@ export function orderDraws(scene: T.Scene, racers: T.Object3D[], road?: T.Object
     // Blended meshes are sorted back to front in a list of their own.
     if (material.transparent || !material.depthTest) return;
     const layer = layerOf(o, material);
-    if (layer !== null) o.renderOrder = layer === layers.sky ? layer : (near.get(o) ?? layer);
+    if (layer === null) return;
+    // The culling of the city refines this by distance on every frame.
+    o.renderOrder = o.userData.layer = layer === layers.sky ? layer : (near.get(o) ?? layer);
   });
 }

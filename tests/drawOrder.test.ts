@@ -32,7 +32,7 @@ describe("draw order", () => {
     const drawn = [sky, sea, hills, shops, asphalt, rail, girder, kart]
       .sort((a, b) => a.renderOrder - b.renderOrder)
       .map((m) => m.name);
-    expect(drawn).toEqual(["kart", "rail", "asphalt", "shops", "girder", "hills", "sea", "sky"]);
+    expect(drawn).toEqual(["kart", "asphalt", "rail", "shops", "girder", "hills", "sea", "sky"]);
   });
   it("leaves blended meshes and deliberate overlays alone", () => {
     const scene = new T.Scene();
@@ -46,6 +46,15 @@ describe("draw order", () => {
     expect(layers.city).toBeLessThan(12);
     expect(layers.far).toBeGreaterThan(12);
   });
+});
+
+it("draws a print after whatever it is printed on", () => {
+  const scene = new T.Scene();
+  const sign = mesh("sign", [600, 60, 400], { map: new T.Texture(), alphaTest: 0.5 }),
+    crates = mesh("crates", [1250, 100, 1000]);
+  scene.add(sign, crates);
+  orderDraws(scene, []);
+  expect(sign.renderOrder).toBeGreaterThan(crates.renderOrder);
 });
 
 describe("faded glass", () => {

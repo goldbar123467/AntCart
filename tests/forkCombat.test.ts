@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Battle } from "../src/game/simulation/battle";
+import { Battle, hopClears } from "../src/game/simulation/battle";
 import { forkCenter } from "../src/game/simulation/junction";
 
 const split = { start: 200, end: 400, length: 100 };
@@ -68,6 +68,78 @@ describe("Item routing at the service lane", () => {
     expect(b.shots).toHaveLength(3);
     expect(b.riders[1].spin).toBe(0);
     expect(b.riders[0].shield).toBeGreaterThan(0);
+  });
+});
+describe("Seeing a shot coming", () => {
+  function chase(gap: number) {
+    const events: string[] = [];
+    const game = new Battle([100, 100], 1000, (e) => events.push(e.type + e.who), split);
+    Object.assign(game.riders[0], { distance: 600, lane: 0 });
+    Object.assign(game.riders[1], { distance: 600 - gap, lane: 0 });
+    /** Both hold 28 m/s. */
+    const step = (then = () => {}) => {
+      for (const r of game.riders) r.distance += 28 / 60;
+      then();
+      game.tick(1 / 60);
+    };
+    return { game, events, step };
+  }
+  it("counts down to the hit, starting before the rival fires", () => {
+    const { game, events, step } = chase(12);
+    Object.assign(game.riders[1], { held: 1, delay: 1.2 });
+    expect(game.threat(0, 28)).toBe(Infinity);
+    let first = 0;
+    const guesses: [number, number][] = [];
+    for (let t = 0; t < 180 && !events.includes("hit0"); t++) {
+      step();
+      const eta = game.threat(0, 28);
+      if (eta === Infinity) continue;
+      first ||= t;
+      guesses.push([t, eta]);
+    }
+    const end = first + guesses.length;
+    expect(events).toContain("hit0");
+    // Enough time to read it and react, even from twelve metres.
+    expect((end - first) / 60).toBeGreaterThan(0.9);
+    for (const [t, eta] of guesses) expect(Math.abs(eta - (end - t) / 60)).toBeLessThan(0.12);
+  });
+  it("leaves out shots at somebody else, a shield and the moment after a hit", () => {
+    const { game } = chase(12);
+    game.fire(1, 1);
+    expect(game.threat(0, 28)).toBeLessThan(0.5);
+    expect(game.threat(1, 28)).toBe(Infinity);
+    game.riders[0].shield = 3;
+    expect(game.threat(0, 28)).toBe(Infinity);
+    Object.assign(game.riders[0], { shield: 0, grace: 2 });
+    expect(game.threat(0, 28)).toBe(Infinity);
+    game.riders[0].grace = 0.1;
+    expect(game.threat(0, 28)).toBeLessThan(0.5);
+  });
+  it("lets a hop clear a Volt once and sends it on its way", () => {
+    const { game, events, step } = chase(12);
+    game.fire(1, 1);
+    for (let t = 0; t < 120; t++) step(() => (game.riders[0].hopping = t < 45));
+    expect(events.filter((e) => e === "dodge0")).toHaveLength(1);
+    expect(events).not.toContain("hit0");
+  });
+  it("lets a hop clear a slick, and still catches whoever drives in", () => {
+    const { game, events } = chase(4);
+    Object.assign(game.riders[1], { distance: 603 });
+    game.fire(1, 2);
+    game.riders[0].hopping = true;
+    game.tick(1 / 60);
+    expect(events).toContain("dodge0");
+    expect(game.shots).toHaveLength(1);
+    game.riders[0].hopping = false;
+    game.shots[0].cleared = 0;
+    game.tick(1 / 60);
+    expect(events).toContain("hit0");
+  });
+  it("needs the top of the hop, higher in water", () => {
+    expect(hopClears("road", 0.3)).toBe(false);
+    expect(hopClears("road", 0.4)).toBe(true);
+    expect(hopClears("water", 0.4)).toBe(false);
+    expect(hopClears("water", 1.2)).toBe(true);
   });
 });
 describe("Local lane coordinates", () => {
