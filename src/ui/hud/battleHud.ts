@@ -81,7 +81,8 @@ export function battleHud(reduced = false) {
     playing.length = 0;
   }
   let fire: HTMLElement | null = null,
-    jump: HTMLElement | null = null;
+    jump: HTMLElement | null = null,
+    draft: HTMLElement | null = null;
   function paintKey() {
     if (!fire) return;
     const info = items[selected];
@@ -98,6 +99,7 @@ export function battleHud(reduced = false) {
       if (!fire) {
         fire = document.querySelector<HTMLElement>("[data-pad=item]");
         jump = document.querySelector<HTMLElement>("[data-pad=drift]");
+        draft = document.querySelector<HTMLElement>(".draft-cue");
         paintKey();
       }
     },
@@ -168,6 +170,7 @@ export function battleHud(reduced = false) {
       volt.hidden = !level;
       volt.classList.toggle("now", level === 2);
       jump?.classList.toggle("now", level === 2);
+      draft?.classList.toggle("yields", level > 0);
       if (level) advice.textContent = next === 3 ? "Roll!" : next === 2 ? "Hop!" : "Volt behind";
     },
     frame(r: Fighter, warn: boolean, right: boolean) {
