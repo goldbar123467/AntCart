@@ -86,6 +86,32 @@ function plate(text: string, accent: string, flag = false) {
   });
 }
 
+const built = new Set(["Girders", "Concrete", "Edge", "Rust", "Tunnel", "Culvert", "Apron"]);
+/** Bake three flat tones into beams, barriers and tunnel linings: tops, sides
+ * and undersides. Lamps and painted stripes stay as they are. The tone ignores
+ * the compass, so a barrier does not change value halfway around a bend. A lining
+ * is only seen from inside and its panels face either way, so its level faces
+ * are always the ceiling. */
+function shadeStructure(part: T.Mesh, lining: boolean) {
+  const { normal } = part.geometry.attributes;
+  if (!normal) return;
+  const paint = (part.material as T.MeshBasicMaterial).color;
+  // Screen the sky light over the paint. It opens up near-black beams, leaves
+  // pale curbs alone and cannot pass 1, where the packed colors would wrap.
+  const tones = [
+    [1, 0.0155, 0.0125, 0.043],
+    [0.74, 0.0072, 0.0057, 0.0225],
+    [0.5, 0.0022, 0.0015, 0.009],
+  ].map(([k, ...sky]) => paint.toArray().map((c, i) => c * k + sky[i] * (1 - c * k)));
+  const rgb = new Float32Array(normal.count * 3);
+  for (let i = 0; i < normal.count; i++) {
+    const up = lining ? -Math.abs(normal.getY(i)) : normal.getY(i);
+    rgb.set(tones[up > 0.5 ? 0 : up > -0.5 ? 1 : 2], i * 3);
+  }
+  part.geometry.setAttribute("color", new T.BufferAttribute(rgb, 3));
+  part.material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false });
+}
+
 export async function installRoad(
   scene: T.Scene,
   road: T.Group,
@@ -170,6 +196,7 @@ export async function installRoad(
       o.receiveShadow = true;
     } else {
       o.material = new T.MeshBasicMaterial({ color: palette[id], side: T.DoubleSide, toneMapped: false });
+      if (built.has(id)) shadeStructure(o, id === "Tunnel");
       o.castShadow = id === "Girders";
     }
   });
