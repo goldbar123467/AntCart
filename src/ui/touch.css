@@ -255,6 +255,13 @@ body .ac-pause .ac-options-panel__toggles {
   bottom: calc(var(--tb) + 7px);
   right: calc(var(--tr) + var(--base) + 12px);
 }
+/* A Volt is about to land. This is the key that clears it. */
+:where(html.touch-drive) .overlay .pad [data-pad="drift"].now {
+  background: #ffe14a;
+  border-color: #ff3056;
+  box-shadow: 0 0 0 7px #ff3056;
+  transform: scale(1.1);
+}
 :where(html.touch-drive) .overlay .pad [data-pad="item"] {
   bottom: calc(var(--tb) + var(--button) + 12px);
   right: var(--tr);

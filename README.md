@@ -16,7 +16,7 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 | A, D / Left, Right | Steer or bank the glider |
 | S / Down | Brake, reverse or dive in flight |
 | Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
-| E | Hop on road or underwater. Perform a trick at launch. |
+| E | Hop on road or underwater. Perform a trick at launch. When **Hop!** lights up under the kart, it clears the Volt behind you. |
 | Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
@@ -151,8 +151,8 @@ Prisms shatter when struck and return after four race seconds. Collected stock s
 | Contraband | Function |
 | --- | --- |
 | Fuse No. 13 | A split birthday candle drives the kart past its limiter for 2.5 s. |
-| Watchdog Volt | A charged watch battery homes in on the nearest rival ahead. |
-| Ink Blot | Drop a leaking cartridge behind you once grounded. It lasts 16 s or one hit. |
+| Watchdog Volt | A charged watch battery homes in on the nearest rival ahead. When one is aimed at you, **Volt behind** appears, then **Hop!** Hop on that cue, or roll in the air, and it flies on. |
+| Ink Blot | Drop a leaking cartridge behind you once grounded. It lasts 16 s or one hit. A well-timed hop clears it. |
 | Bass Rupture | A broken speaker sends an 18 m EMP through nearby rivals and incoming orbs. |
 | Snap Aegis | The repaired capsule absorbs one hit or rams a rival. It times out after 9 s. |
 | Flux Staple | Pull in coins and trigger boost pads from 9 m away. Hold speed through shortcuts for 8 s. |

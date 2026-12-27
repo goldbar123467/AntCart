@@ -101,6 +101,24 @@ function graffiti(i: number) {
   });
 }
 
+const square = [
+  [0, 0],
+  [1, 0],
+  [1, 1],
+  [0, 0],
+  [1, 1],
+  [0, 1],
+];
+// A halo ends at the rim of its circle. The corners of a square blend nothing,
+// at full price, and they are a fifth of it. A dozen sides leave out all but 2%.
+const disc = Array.from({ length: 10 }, (_, i) => [0, i + 1, i + 2])
+  .flat()
+  .map((i) => {
+    const a = (Math.PI / 6) * i,
+      r = 0.5 / Math.cos(Math.PI / 12);
+    return [0.5 + r * Math.cos(a), 0.5 + r * Math.sin(a)];
+  });
+
 /** Compile texture layers into a static atlas, a blinking atlas and a glow pass. */
 export class Signs {
   readonly signs: T.Texture[];
@@ -161,14 +179,7 @@ export class Signs {
     const layer = this.layers.get(print) ?? { p: [], uv: [], rgb: [] };
     this.layers.set(print, layer);
     const c = new T.Color(tint);
-    for (const [u, v] of [
-      [0, 0],
-      [1, 0],
-      [1, 1],
-      [0, 0],
-      [1, 1],
-      [0, 1],
-    ]) {
+    for (const [u, v] of print === this.halo ? disc : square) {
       const vx = (u - 0.5) * w,
         vy = (v - 0.5) * h;
       const p = new T.Vector3(vx, flat ? 0 : vy, flat ? -vy : 0).applyAxisAngle(new T.Vector3(0, 1, 0), turn);

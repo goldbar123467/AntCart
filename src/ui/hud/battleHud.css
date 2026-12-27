@@ -105,6 +105,63 @@ body.no-hud .combat {
   padding: 0.22em 0.62em;
   white-space: nowrap;
 }
+/* Under the kart, where the eyes already are and where the shot comes from. */
+.volt-warn {
+  position: fixed;
+  bottom: max(18px, 5vh);
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 0.36em;
+  padding: 0.2em 0.66em 0.2em 0.4em;
+  background: #100920f5;
+  border-bottom: 0.13em solid #34eaff;
+  color: #34eaff;
+  white-space: nowrap;
+  transform: translateX(-50%) skewX(-8deg);
+}
+.volt-warn svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+.volt-warn b {
+  font: inherit;
+  color: #fff;
+}
+.volt-warn kbd {
+  display: none;
+}
+.volt-warn.now {
+  background: #ffe14a;
+  border-color: #ff3056;
+  color: #ff3056;
+  font-size: 1.62em;
+  animation: volt-now 0.24s ease-out;
+}
+.volt-warn.now b {
+  color: #150a24;
+}
+@media (pointer: fine) {
+  :where(html:not(.touch-drive)) .volt-warn.now kbd {
+    display: block;
+    font: inherit;
+    font-size: 0.62em;
+    line-height: 1.5;
+    padding: 0 0.5em;
+    background: #150a24;
+    color: #fff;
+  }
+}
+@keyframes volt-now {
+  from {
+    transform: translateX(-50%) skewX(-8deg) scale(1.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .volt-warn.now {
+    animation: none;
+  }
+}
 body:not([data-surface="road"]) .rail-warn {
   top: calc(var(--tt, 22px) + clamp(46px, 8vh, 80px));
 }

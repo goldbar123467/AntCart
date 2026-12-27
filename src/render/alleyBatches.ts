@@ -180,6 +180,7 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
       mesh,
       ids: new Int32Array(capacity).fill(-1),
       count: 0,
+      nearest: Infinity,
       start: capacity,
       end: 0,
       range: { start: 0, count: 0 },
@@ -203,6 +204,11 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
   function submit(l: ReturnType<typeof layer>) {
     l.mesh.count = l.count;
     l.mesh.visible = l.count > 0;
+    // Whole kinds are drawn at once, so go by the closest one in view. Nearer
+    // kinds hide the farther ones before those are shaded.
+    const layer = l.mesh.userData.layer;
+    if (layer !== undefined) l.mesh.renderOrder = layer + Math.min(9, Math.sqrt(l.nearest) / 40);
+    l.nearest = Infinity;
     if (l.end > l.start) {
       const matrices = l.mesh.instanceMatrix;
       // Capacity can span the whole district. Upload only slots touched by
@@ -254,6 +260,7 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
           continue;
         const batch = low && d > swap ? low : near;
         const slot = batch.count++;
+        if (d < batch.nearest) batch.nearest = d;
         if (!source.moving && batch.ids[slot] === j) continue;
         batch.ids[slot] = j;
         batch.mesh.setMatrixAt(slot, poses[j]);

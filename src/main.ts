@@ -87,6 +87,9 @@ import {
 } from "./game/economy/inventory";
 import {
   items,
+  hopClears,
+  hopRest,
+  recovery,
   Battle,
   spinAngle,
   respawnSeconds,
@@ -264,7 +267,8 @@ type SfxKind =
 
 interface GameSfx {
   start: () => Promise<void>;
-  play: (kind: SfxKind, pan?: number) => void;
+  /** `rate` above 1 plays it higher and shorter. */
+  play: (kind: SfxKind, pan?: number, rate?: number) => void;
   setMuted: (muted: boolean) => void;
 }
 
@@ -646,18 +650,52 @@ const graphicsManager = graphics(renderer.getContext(), touchDevice, (tier, scal
 let trickArmed = false,
   trickDone = false,
   trickAt = -1,
+  rollAt = -9,
   trickTotal = 0;
 function hop() {
   if (screenManager.current !== "race" || countdown > 0 || pilot.spin > 0) return;
   if (traversal.mode === "air") {
+    // Late in the glide, or after the flip, a roll still gets out of the way.
+    if (simTime - rollAt < 0.6 + hopRest) return;
+    if (alarm) rollAt = simTime;
     if (!trickDone && traversal.progress < 0.48) {
-      trickAt = simTime;
+      rollAt = trickAt = simTime;
       trickDone = true;
       panels.punch("FLIP!!", kart.position, 0x26ffec);
       sfxAudio.play("updraft");
     }
   } else if (traversal.approach) trickArmed = true;
   else traversal.hopQueued = true;
+}
+let hopFresh = false,
+  hopEnd = -9,
+  alarm = 0,
+  dodges = 0;
+/** Tell the combat rules whether the kart is above whatever rolls by. */
+function readHop() {
+  const m = traversal.motion;
+  if (m.jumping) {
+    if (hopEnd >= 0) hopFresh = simTime - hopEnd >= hopRest;
+    hopEnd = -1;
+  } else if (hopEnd < 0) hopEnd = simTime;
+  pilot.hopping =
+    traversal.mode === "air"
+      ? simTime - rollAt < 0.5
+      : m.jumping && hopFresh && hopClears(traversal.mode, m.lift);
+}
+// A hop is up after a tenth of a second and stays up for another four. Asked
+// for this early, everything from an instant to a slow reaction makes it.
+const hopLead = 0.55;
+function warnOfVolt() {
+  const eta = pilot.spin > 0 ? Infinity : battle.threat(0, raceState.speed);
+  const next = eta === Infinity ? 0 : eta < hopLead || alarm === 2 ? 2 : 1;
+  if (next === alarm) return;
+  if (next > alarm) {
+    sfxAudio.play("tap", 0, next === 2 ? 2.1 : 1.5);
+    raceUI.pulse(next === 2 ? 18 : 8);
+  }
+  alarm = next;
+  powerupHud.alert(alarm, traversal.mode === "air");
 }
 const raceUI = installControls({
   series: brief,
@@ -1186,6 +1224,17 @@ function combatEvent(e: CombatEvent) {
     }
     return;
   }
+  if (e.type === "dodge") {
+    if (e.who) return;
+    dodges++;
+    score += 150;
+    boostTimer = Math.max(boostTimer, 0.4);
+    panels.punch("DODGE!!", kart.position, 0x34eaff);
+    fx.burst(kart.position, 0x34eaff, 16);
+    sfxAudio.play("updraft");
+    raceUI.pulse(14);
+    return;
+  }
   if (e.type === "hit") {
     if (!e.who || !e.by) raceUI.pulse(22);
     if (e.who === 0) {
@@ -1287,7 +1336,9 @@ function updatePowerups(dt: number) {
       raceUI.pulse(jackpot ? 28 : 12);
     }
   }
+  readHop();
   battle.tick(dt);
+  warnOfVolt();
   if (pilot.nitro > 0) boostTimer = Math.max(boostTimer, pilot.nitro);
   powerupHud.frame(pilot, warn, raceState.lap >= 2);
 }
@@ -1368,6 +1419,8 @@ function updatePowerups(dt: number) {
   boxesDown: mysteryBoxes.filter((b) => b.cooldown > 0).length,
   train: trainAt(simTime, raceState.lap + 1),
   trainHits,
+  dodges,
+  alarm,
   boxesTaken,
   air: jumpAt(player.distance / lapLengthMeters),
   item: selectedPowerupId,
@@ -1763,6 +1816,7 @@ function updateKart(deltaSeconds: number): void {
       surge: surge || undefined,
       drifting: !flying && shift,
       finished: raceFinished,
+      recover: pilot.grace > 0 && pilot.spin <= 0 ? recovery : 0,
       deltaSeconds,
     },
     boostedConfig,
@@ -1878,8 +1932,8 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     trickArmed = false;
   }
   if (!traversal.approach) trickArmed = false;
-  if (trickDone && traversal.mode === "air" && !reduced) {
-    const t = THREE.MathUtils.smoothstep(simTime - trickAt, 0, 0.6);
+  if (simTime - rollAt < 0.6 && traversal.mode === "air" && !reduced) {
+    const t = THREE.MathUtils.smoothstep(simTime - rollAt, 0, 0.6);
     kart.rotation.z += 2 * Math.PI * t;
   }
   if (m.landed) trailRun.land(m.landing === "clean", traversal.upper, trickDone);
@@ -2232,7 +2286,7 @@ function updateAiRacers(dt: number) {
                     Math.min(1, (simTime * spec.acceleration) / 23),
                 );
     const braking = r.stun > 0 ? 120 : goal >= cmd.limit ? 60 : 18;
-    const speed = (r.speed = approach(r.speed, goal, 40 * dt, braking * dt));
+    const speed = (r.speed = approach(r.speed, goal, (state.grace > 0 ? recovery : 40) * dt, braking * dt));
     r.distance = tactics.advance(i, r.distance, dt * speed, r.offset);
     r.service = cmd.service;
     r.body.collisionFilterMask = shortcut === r.service ? -1 : 0;
@@ -2626,7 +2680,7 @@ function createGameSfx(): GameSfx {
 
   return {
     start,
-    play: (kind, pan = 0) => {
+    play: (kind, pan = 0, rate = 1) => {
       const asked = performance.now();
       void start().then(() => {
         // A gamepad does not unlock audio. Without this the first click or key
@@ -2644,6 +2698,7 @@ function createGameSfx(): GameSfx {
         const gain = context.createGain();
         gain.gain.value = SFX_GAIN[kind];
         source.buffer = buffer;
+        source.playbackRate.value = rate;
         const stereo = context.createStereoPanner();
         stereo.pan.value = THREE.MathUtils.clamp(pan, -1, 1);
         source.connect(gain).connect(stereo).connect(master);
@@ -2744,6 +2799,7 @@ function resetRaceForNextRace(): void {
   trialBestAtStart = lapTape?.best ? lapTape.best.ticks / 60 : undefined;
   trickArmed = trickDone = false;
   trickAt = -1;
+  rollAt = -9;
   trickTotal = 0;
   raceFinished = false;
   shortcut = false;
@@ -2766,7 +2822,10 @@ function resetRaceForNextRace(): void {
   fx.clear();
   battle.reset();
   panels.clear();
-  trainSound = trainHits = boxesTaken = 0;
+  trainSound = trainHits = boxesTaken = dodges = 0;
+  hopEnd = -9;
+  alarm = 0;
+  powerupHud.alert(0);
   finalKick = false;
   koi?.reset();
   press?.reset();

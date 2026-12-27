@@ -44,6 +44,7 @@ const common: Print[] = [
   ["STUCK!!", 0xcaff1b],
   ["FUSE!!", 0xffa217],
   ["CRUSH!!", 0xff3056],
+  ["DODGE!!", 0x34eaff],
 ];
 /** Every circuit has moments of its own. Each print takes about 1.3 MB. */
 const local: Record<string, Print[]> = {

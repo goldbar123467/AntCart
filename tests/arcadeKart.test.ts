@@ -140,3 +140,18 @@ describe("walls", () => {
     for (const force of [0, 0.5, 1]) expect(wallKeep(force, true)).toBeLessThan(wallKeep(force, false));
   });
 });
+
+it("gets back to pace after a hit twice as fast as from a standing start", () => {
+  const time = (recover: number) => {
+    let state = createArcadeKartState({ speed: 5 }),
+      ticks = 0;
+    for (; state.speed < 25 && ticks < 600; ticks++)
+      state = stepArcadeKart(state, {
+        controls: { forward: true, backward: false, left: false, right: false },
+        speedLimit: 28, boostTimer: 0, finished: false, recover, deltaSeconds: 1 / 60,
+      });
+    return ticks / 60;
+  };
+  expect(time(27)).toBeCloseTo(time(0) / 2, 1);
+  expect(time(27)).toBeLessThan(0.8);
+});

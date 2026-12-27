@@ -38,7 +38,9 @@ export function battleHud() {
   el.className = "combat";
   el.hidden = true;
   el.innerHTML =
-    '<div class="item-badge" hidden><i></i><div><strong></strong><small></small></div><b></b></div><div class="buffs"></div><strong class="rail-warn" hidden></strong>';
+    '<div class="item-badge" hidden><i></i><div><strong></strong><small></small></div><b></b></div><div class="buffs"></div><strong class="rail-warn" hidden></strong><strong class="volt-warn" hidden>' +
+    symbols[1] +
+    "<b></b><kbd>E</kbd></strong>";
   document.body.appendChild(el);
   const slot = el.querySelector<HTMLElement>(".item-badge")!,
     icon = slot.querySelector("i")!,
@@ -46,14 +48,18 @@ export function battleHud() {
     effect = slot.querySelector("small")!,
     stock = slot.querySelector("b")!,
     chips = el.querySelector<HTMLElement>(".buffs")!,
-    rail = el.querySelector<HTMLElement>(".rail-warn")!;
+    rail = el.querySelector<HTMLElement>(".rail-warn")!,
+    volt = el.querySelector<HTMLElement>(".volt-warn")!,
+    advice = volt.querySelector("b")!;
   const nitro = effectTimer(chips, 0),
     shield = effectTimer(chips, 4),
     phase = effectTimer(chips, 5);
   let selected = -1,
     amount = 0,
-    danger = 0;
-  let fire: HTMLElement | null = null;
+    danger = 0,
+    alarm = 0;
+  let fire: HTMLElement | null = null,
+    jump: HTMLElement | null = null;
   function paintKey() {
     if (!fire) return;
     const info = items[selected];
@@ -69,6 +75,7 @@ export function battleHud() {
       // Touch controls mount after the inventory is first read.
       if (!fire) {
         fire = document.querySelector<HTMLElement>("[data-pad=item]");
+        jump = document.querySelector<HTMLElement>("[data-pad=drift]");
         paintKey();
       }
     },
@@ -91,6 +98,16 @@ export function battleHud() {
         effect.textContent = effects[id];
       }
       stock.textContent = "×" + count;
+    },
+    /** A Volt is on its way: 1 while it closes in, 2 when it is time to hop. */
+    alert(level: number, flying = false) {
+      const next = level === 2 && flying ? 3 : level;
+      if (next === alarm) return;
+      alarm = next;
+      volt.hidden = !level;
+      volt.classList.toggle("now", level === 2);
+      jump?.classList.toggle("now", level === 2);
+      if (level) advice.textContent = next === 3 ? "Roll!" : next === 2 ? "Hop!" : "Volt behind";
     },
     frame(r: Fighter, warn: boolean, right: boolean) {
       nitro(r.nitro);
