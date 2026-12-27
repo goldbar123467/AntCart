@@ -34,7 +34,12 @@ const race = await page.evaluate(async () => {
   o.launch = d().boostTimer;
   run(150); o.speed = d().speedMps; o.straight = d().lateral;
   P.stick(-0.6, 0); run(26); o.axis = d().pad.axis; o.left = d().lateral; P.stick(0, 0); run(80);
-  P.stick(-1, 0); P.hold(5); run(60); o.charge = d().drift; P.hold(5, 0); P.stick(0, 0); run(2); o.boost = d().boostTimer;
+  // A drift charges in a bend. Keep to the middle until the road turns.
+  for (let i = 0; i < 1500; i++) {
+    const s = d(); P.stick(Math.max(-0.7, Math.min(0.7, -s.lateral * 0.22)), 0); run(1);
+    if (s.surface === "road" && s.bend > 0.95 && Math.abs(s.steer) > 0.15) break;
+  }
+  P.stick(-Math.sign(d().steer), 0); P.hold(5); run(45); o.charge = d().drift; P.hold(5, 0); P.stick(0, 0); run(2); o.boost = d().boostTimer;
   o.rumbles = window.__rumbles.length;
   const v = d().speedMps; P.hold(7, 0); P.hold(6); run(40); o.braked = d().speedMps < v - 5; P.hold(6, 0);
   tap(9); o.paused = d().phase; o.focus = [];

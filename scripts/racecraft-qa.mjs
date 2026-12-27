@@ -92,7 +92,7 @@ async function run(mobile) {
     await resume();
     await page.waitForFunction(t => {
       const s = window.antcartsDebug();
-      return (window.holdCapture = (s.slings > 0 && s.boostTimer <= 0.47) || s.simTime - t > 1.5);
+      return (window.holdCapture = (s.slings > 0 && s.boostTimer <= 0.4) || s.simTime - t > 1.5);
     }, wake.time);
     const sling = await shot("sling");
     assert.equal(sling.slings, 1, "Pulling clear should earn exactly one sling");
