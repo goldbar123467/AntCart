@@ -114,24 +114,57 @@ export const tapeIcon = `<svg class="tape" viewBox="0 0 44 30" fill="currentColo
   <g fill="none" stroke="currentColor" stroke-width="3.4"><circle cx="13" cy="12" r="3.5"/><circle cx="31" cy="12" r="3.5"/></g>
 </svg>`;
 
-// Stencilled masks and running gear from the turntable, drawn for 32px print.
+// Head-on portraits of the four drivers and their running gear, for 32px print.
+// Paints match PAINTS in scripts/racers.py.
+const portrait = (feelers: string, tips: string, tip: string, stem: string, face: string) =>
+  `<g stroke="#110922" stroke-width="2.6" stroke-linejoin="round" paint-order="stroke">
+   <path fill="none" stroke="#110922" stroke-width="7.4" stroke-linecap="round" d="${feelers}"/>
+   <path fill="none" stroke="${stem}" stroke-width="4" stroke-linecap="round" d="${feelers}"/>
+   <path fill="${tip}" d="${tips}"/>${face}</g>`;
 const masks = [
-  `<path fill="#29234c" d="M17 18 13 6 5 3 16 3 22 17 35 17 44 3 56 2 46 7 40 20 56 17 48 27 44 40 30 47 16 40 12 27 4 17Z"/>
-   <path fill="#14f1ff" d="M9 19 30 25 51 19 49 23 30 29 12 23ZM22 37 38 37 30 41Z"/>
-   <path fill="#d8ff00" d="M14 26 30 31 46 26 44 32 30 35 16 32Z"/> `,
-  `<path fill="#232144" d="M14 16 10 4 14 0 20 14H37L43 4 55 1 46 8 43 15 55 20 50 37 38 45 30 40 22 45 10 37 5 20Z"/>
-   <path fill="#ff6534" d="M5 17 15 13 9 24 13 35 2 27ZM55 17 45 13 51 24 47 35 58 27Z"/>
-   <path fill="#ffbb38" d="M14 21 27 27 26 33 15 30ZM46 21 33 27 34 33 45 30Z"/>
-   <path fill="#edfbff" d="M12 33 18 34 26 40 24 46 14 41ZM48 33 42 34 34 40 36 46 46 41ZM38 13 23 36 28 35 42 14Z"/>`,
-  `<path fill="#b4bfee" d="M13 21 21 11 33 2 46 1 26 11 22 16 34 14 46 5 60 3 48 9 43 16 48 22 57 18 40 37 30 46 18 34 4 19Z"/>
-   <path fill="#070929" d="M10 19 30 25 50 19 45 32 30 39 15 32Z"/>
-   <path fill="#03ffeb" d="M13 23 30 28 47 23 43 28 30 33 17 28Z"/>
-   <path fill="white" d="M16 19 22 13 35 14 30 22Z"/>`,
-  `<path fill="#ff542d" d="M15 18 12 2 16 0 21 14 35 16 41 4 47 1 43 12 41 16 49 25 45 37 30 46 14 36 10 26Z"/>
-   <path fill="#0a0e36" d="M8 18 20 12 31 18 43 15 50 22 45 34 30 42 13 34Z"/>
-   <path fill="#736dff" d="M11 20 21 15 27 20 23 26 13 24ZM31 21 42 18 47 22 42 28 32 26Z"/>
-   <path fill="white" d="M13 28 27 33 23 36ZM46 29 33 33 36 37Z"/>
-   <path fill="#ffc54b" d="M13 7H19V11H13ZM38 8H45V12H38Z"/>`,
+  portrait(
+    "M23 17 18 9M37 17 43 8",
+    "M20 11 13 8 13 1 20 4ZM40 9 42 2 50 1 47 9Z",
+    "#c6ff12",
+    "#6a5ab8",
+    `<path fill="#7f62f5" d="M9 29C9 18 18 13 30 13S51 18 51 29 42 46 30 46 9 40 9 29Z"/>
+     <path fill="#c6ff12" stroke="none" d="M26 14H34V23H26Z"/>
+     <path fill="#110922" stroke="none" d="M8 23 30 27 52 23 50 36 30 39 10 36Z"/>
+     <path fill="#d3ff35" stroke="none" d="M12 26 28 30V35L15 33.5ZM48 26 32 30V35L45 33.5Z"/>`,
+  ),
+  portrait(
+    "M19 18C13 14 13 10 15 6M41 18C47 14 47 10 45 6",
+    "M11.5 9 13 1 21 1 18.5 9ZM48.5 9 47 1 39 1 41.5 9Z",
+    "#ffb52e",
+    "#7554b0",
+    `<path fill="#64479c" d="M8 28C8 17 18 13 30 13S52 17 52 28 42 45 30 45 8 39 8 28Z"/>
+     <path fill="#ffb52e" stroke="none" d="M25 14H35L33 23H27Z"/>
+     <path fill="#110922" stroke="none" d="M7 22 30 27 53 22 50 34 30 37 10 34Z"/>
+     <path fill="#ffc52e" stroke="none" d="M11 24.5 28 29.5V34L15 32ZM49 24.5 32 29.5V34L45 32Z"/>
+     <path fill="#fff6e2" d="M13 36C12 43 18 47 27 46 23 44 21 41 21 37ZM47 36C48 43 42 47 33 46 37 44 39 41 39 37Z"/>`,
+  ),
+  portrait(
+    "M25 15C26 9 30 6 36 5M35 16C37 11 41 9 47 9",
+    "M34 2 47 1 38 8ZM45 6 58 7 48 12Z",
+    "#35f0ff",
+    "#4a6fd6",
+    `<path fill="#28a9e8" d="M12 24 3 14 17 17ZM48 24 57 14 43 17Z"/>
+     <path fill="#eaf2ff" d="M9 27C10 18 19 14 30 14S50 18 51 27C49 37 39 46 30 47 21 46 11 37 9 27Z"/>
+     <path fill="#28c8f2" stroke="none" d="M27.5 15H32.5L30 24Z"/>
+     <path fill="#110922" stroke="none" d="M9 25 30 29 51 25C50 31 47 35 44 37L30 36 16 37C13 35 10 31 9 25Z"/>
+     <path fill="#4df4ff" stroke="none" d="M13 28 30 31.5 47 28 44 33 30 34 16 33Z"/>`,
+  ),
+  portrait(
+    "M22 17 17 9M38 17 43 8",
+    "M11 3H20V11H11ZM40 9 43 1 51 0 47 9Z",
+    "#ffe14a",
+    "#5b5494",
+    `<path fill="#d81f52" d="M22 17 25 7 30 13 36 6 39 17Z"/>
+     <path fill="#ff6a24" d="M9 30C9 19 18 14 30 14S51 19 51 30 42 47 30 47 9 41 9 30Z"/>
+     <g fill="#9b86ff" stroke-width="4"><circle cx="20.5" cy="25" r="7"/><circle cx="39.5" cy="25" r="7"/></g>
+     <path fill="#fff" stroke="none" d="M16 24 20 20 22 22 18 26ZM35 24 39 20 41 22 37 26Z"/>
+     <path fill="#fffdf4" stroke-width="2" d="M15 35.5C24 38.5 36 38.5 45 35.5 43 42 37 44 30 44S17 42 15 35.5Z"/>`,
+  ),
 ];
 
 const parts = [
