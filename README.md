@@ -191,14 +191,12 @@ npx gltf-transform meshopt build/roof.glb public/assets/maps/roof.glb --level hi
 npx gltf-transform meshopt build/metro.glb public/assets/maps/metro.glb --level high
 npx gltf-transform meshopt build/yuzu.glb public/assets/maps/yuzu.glb --level high
 npx gltf-transform meshopt build/onsen.glb public/assets/maps/onsen.glb --level high
-node -e "require('fs').mkdirSync('build/packed',{recursive:true})"
-npx gltf-transform meshopt build/foundry.glb build/packed/foundry.glb --level high
-node scripts/pack-racers.mjs build/packed basisu build/atlas
+npx gltf-transform meshopt build/foundry.glb public/assets/karts/foundry.glb --level high
 npx gltf-transform meshopt build/alley.glb public/assets/props/alley.glb --level high
 npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level high
 ```
 
-The final packing step uses Basis Universal 1.16.3 and the Sharp dependency of the glTF tooling. It expects a fresh Meshopt export with six 512 px PNGs, and moves their artwork to two external KTX2 atlases for the runtime racer shader. The standalone legacy roadster can also be packed by placing its original Meshopt export next to the foundry. Dynamic signs and event surfaces are painted in the browser. Basis transcoder files come from the installed Three.js package. The server should serve `.wasm` as `application/wasm` and `.ktx2` as `image/ktx2`.
+`scripts/racers.py` draws the karts and drivers with the forms in `scripts/inkform.py`. Every form is one closed shell with bevelled edges, area-weighted normals and its own contour, and the distant models are built from the same calls with fewer sides instead of being decimated. The contour is stored at zero thickness. `src/render/toon.ts` pushes it out in the vertex shader, so an ink line stays about three pixels wide on your own kart and just over one on a rival 40 m ahead. Racers use plain paint names such as `Body.Razor` or `Skin.Vex` and no textures. `src/render/karts.ts` recolors them by family. Dynamic signs and event surfaces are painted in the browser. The server should serve `.wasm` as `application/wasm`.
 
 ## Quality checks
 

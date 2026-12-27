@@ -167,27 +167,23 @@ def blade(mat, vertices, offset=(0, -0.014, 0)):
         surface(mat, [row, [center for _ in row]])
 
 
-def driver(path):
-    dark = "Ink"
-    lime = "Candy"
-    ice = "Stripe"
-    metal = "Chrome"
-    white = "Ivory"
+def stock():
+    """Paints shared by the shop, the props and the first roadster."""
     for key, color in {
-        dark: "171632",
+        "Ink": "171632",
         "Rubber": "ffffff",
         "Tread": "484663",
         "Shell": "403963",
         "Tip": "bcff00",
         "Rim": "c1ff00",
         "Gold": "bed5ea",
-        metal: "626b95",
+        "Chrome": "626b95",
         "Lamp": "1bffff",
         "Stop": "ff1946",
         "Scarf": "813bff",
-        lime: "c1ff00",
-        ice: "00efff",
-        white: "fffcf0",
+        "Candy": "c1ff00",
+        "Stripe": "00efff",
+        "Ivory": "fffcf0",
         "Carbon": "333448",
         "Jacket": "575573",
         "Tapes": "e6eefa",
@@ -195,6 +191,15 @@ def driver(path):
         "Heat": "6145ea",
     }.items():
         paint(key, color)
+
+
+def driver(path):
+    dark = "Ink"
+    lime = "Candy"
+    ice = "Stripe"
+    metal = "Chrome"
+    white = "Ivory"
+    stock()
     setup_ink(path)
     frame = part("Roadster")
     # Skeletal frame, multi-plane splitter and asymmetrical intake decals.

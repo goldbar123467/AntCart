@@ -4,10 +4,15 @@ import * as THREE from "three";
 // fits in 16 rigid joints (64 vectors) and 48 independent paint controls.
 export const MAX_JOINTS = 16;
 export const MAX_PAINTS = 48;
+/** Ink line half width in metres at one metre from the camera. */
+const LINE = "0.0085";
+/** Above every antenna, so a shadow lookup from here only meets the scenery. */
+const CLEAR_OF_ROOF = "2.3";
 export interface RigidPalette {
   matrices: THREE.Matrix4[];
   paints: THREE.Vector4[];
-  atlas: THREE.Texture;
+  /** Six printed tiles, 3 x 2. Leave it out when no part carries a print. */
+  atlas?: THREE.Texture;
 }
 
 const RIG_DECL = /* glsl */ `
@@ -30,6 +35,32 @@ const RIG_NORMAL = /* glsl */ `
   float cell = max(0., jointPaint.w - 1.);
   vec2 tile = vec2(mod(cell, 3.), floor(cell / 3.));
   vAtlas = (tile + clamp(uv, vec2(.003), vec2(.997))) / vec2(3., 2.);
+`;
+
+// Style 4 is a contour: the plain shape turned inside out, with welded normals
+// and a line weight in its colour. The line is drawn out here instead of being
+// baked into the model. Its world width follows the square root of distance:
+// about 3 pixels on the player at 1080p, still over 1 on a rival 40 m ahead.
+// A baked line of fixed width is thinner than a pixel there and flickers.
+const RIG_POSITION = /* glsl */ `
+  vec3 transformed = (joint * vec4(position, 1.)).xyz;
+  if (jointPaint.z > 3.5) {
+    float away = max(1., -(modelViewMatrix * vec4(transformed, 1.)).z);
+    transformed += normalize(objectNormal) * (color.r * 2. * ${LINE} * sqrt(away));
+    #ifdef USE_COLOR
+      vColor = vec3(1.);
+    #endif
+  }
+`;
+
+// A hard threshold turns every texel of self shadowing into a blotch. Look up
+// the sun above the head instead. Bridges and tunnels still shade a racer, and
+// their edge sweeps across it, but no racer ever shades itself.
+const OVERHEAD = /* glsl */ `
+  #ifdef USE_SHADOWMAP
+    worldPosition.y += ${CLEAR_OF_ROOF};
+  #endif
+  #include <shadowmap_vertex>
 `;
 
 // Retain the renderer's light direction, PCF receiver, fog, color-space and
@@ -56,12 +87,21 @@ const FRAGMENT = /* glsl */ `
     varying mediump vec4 vInk;
     varying highp vec2 vAtlas;
     varying mediump vec2 vStyle;
-    uniform sampler2D inkAtlas;
+    #ifdef INK_ATLAS
+      uniform sampler2D inkAtlas;
+    #endif
   #endif
 
   #ifdef ARMORY
     varying mediump float vMask;
   #endif
+
+  // A band edge one pixel wide at any distance. step() leaves a staircase that
+  // crawls as the kart turns.
+  float band(highp float v, float at) {
+    highp float w = max(fwidth(v), .0005);
+    return clamp((v - at) / w + .5, 0., 1.);
+  }
 
   precision mediump float;
   void main() {
@@ -72,41 +112,66 @@ const FRAGMENT = /* glsl */ `
     #include <normal_fragment_begin>
     vec3 base = diffuseColor.rgb;
     float ink = 0.;
-    float rimWeight = 1.;
+    float gloss = 1.;
     #ifdef ARMORY
       ink = step(1.5, vMask);
-      rimWeight = step(.5, vMask) - ink;
+      gloss = step(.5, vMask) - ink;
     #endif
     #ifdef RIGGED
-      // Style 2 is unlit ink or a graphic lamp, 1 has rim highlights.
+      // Style 2 and up is unlit ink or a graphic lamp, 1 is enamel, 0 is cloth.
       ink = step(1.5, vStyle.x);
-      rimWeight = step(.5, vStyle.x) - ink;
-      if (vStyle.y > .5) {
-        vec3 texel = texture2D(inkAtlas, vAtlas).rgb;
-        // Recolor the lime print only. White decals, scuffs and tape survive.
-        float recolor = vInk.a * step(.35,texel.g) * step(.1,texel.r) * (1.-step(.164,texel.b));
-        base *= mix(texel, vInk.rgb * texel.g, recolor);
-      } else {
-        base *= vInk.rgb;
-      }
+      gloss = step(.5, vStyle.x) - ink;
+      vec3 pigment = vInk.rgb;
+      #ifdef INK_ATLAS
+        if (vStyle.y > .5) {
+          vec3 texel = texture2D(inkAtlas, vAtlas).rgb;
+          // Recolor the lime print only. White decals, scuffs and tape survive.
+          float recolor = vInk.a * step(.35,texel.g) * step(.1,texel.r) * (1.-step(.164,texel.b));
+          pigment = mix(texel, vInk.rgb * texel.g, recolor);
+        }
+      #endif
+      base *= pigment;
     #endif
     #if NUM_DIR_LIGHTS > 0
       vec3 L = directionalLights[0].direction;
     #else
       vec3 L = vec3(.424, .848, .318);
     #endif
-    float nl = dot(normal,L);
-    float lit = step(.23,nl) * step(.5, getShadowMask());
-    float warm = max(0., base.r - max(base.g,base.b));
-    vec3 shade = base * vec3(.21,.16,.42) + warm * vec3(0.,.001,.088);
-    vec3 outgoingLight = mix(shade,base,max(lit,ink)) + emissive;
-    #ifdef INK_HIGHLIGHTS
-      vec3 V = normalize(vViewPosition);
-      float rim = step(dot(V,normal), .1754) * step(-.26,nl);
-      float glint = step(.995, dot(normal,normalize(L+V))) * lit;
-      outgoingLight = mix(outgoingLight, vec3(.02,1.,1.), .74*rim*rimWeight);
-      outgoingLight = mix(outgoingLight, vec3(.58,.97,1.), .58*glint*rimWeight);
+    highp float nl = dot(normal,L);
+    float lit = band(nl, .14);
+    float open = getShadowMask();
+    // Shade is a richer mix of the same paint in cool light, never black: yellow
+    // turns to amber, lime to leaf, red to wine, white to lilac.
+    float value = max(max(base.r, base.g), max(base.b, .001));
+    vec3 hue = base / value;
+    vec3 rich = value * hue * sqrt(hue);
+    #ifdef ACTOR
+      // Under a bridge both bands drop together, so the form survives.
+      vec3 shade = rich * vec3(.47,.44,.66) + vec3(.008,.005,.026);
+      vec3 dusk = base * vec3(.66,.61,.86) + vec3(.004,.004,.014);
+      vec3 tone = mix(mix(shade * .8, dusk, lit), mix(shade, base, lit), open);
+    #else
+      // On scenery a cast shadow and the side facing away are one flat tone.
+      // It stays dark enough on asphalt to plant a kart on the road.
+      vec3 tone = mix(rich * vec3(.32,.28,.5) + vec3(.001,.001,.008), base, lit * open);
     #endif
+    #ifdef INK_HIGHLIGHTS
+      // One flat catchlight where enamel faces the sun. It is tied to the light
+      // and not the eye, so it does not flash as the camera swings.
+      tone += (.16 + .34 * base) * band(nl, .93) * gloss * open;
+      // Sky along the upper edges separates dark paint from dark asphalt. Fade
+      // it out on distant racers, where whole roofs would turn pale.
+      #if NUM_HEMI_LIGHTS > 0
+        vec3 sky = hemisphereLights[0].skyColor;
+      #else
+        vec3 sky = vec3(.42,.55,.78);
+      #endif
+      highp float facing = dot(normalize(vViewPosition), normal);
+      float rim = (1. - band(facing, .34)) * smoothstep(-.05, .3, normal.y)
+        * (1. - smoothstep(10., 17., vViewPosition.z));
+      tone += sky * rim * (.3 + .5 * gloss);
+    #endif
+    vec3 outgoingLight = mix(tone, base, ink) + emissive;
     #include <opaque_fragment>
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -115,10 +180,11 @@ const FRAGMENT = /* glsl */ `
 
 export function inkPaint(color: THREE.ColorRepresentation, accents = false, rig?: RigidPalette, armory = false) {
   const mat = new THREE.MeshLambertMaterial({ color, toneMapped: false });
-  mat.customProgramCacheKey = () => armory ? (accents ? "ink-item-rim-v3" : "ink-item-v3") : rig ? "ink-rig-v3" : accents ? "ink-rim-v3" : "ink-surface-v3";
+  mat.customProgramCacheKey = () => armory ? (accents ? "ink-item-rim-v4" : "ink-item-v4") : rig ? (rig.atlas ? "ink-rig-print-v4" : "ink-rig-v4") : accents ? "ink-rim-v4" : "ink-surface-v4";
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = (rig ? "#define RIGGED\n" : "")
+    shader.fragmentShader = (rig || armory ? "#define ACTOR\n" : "") + (rig ? "#define RIGGED\n" : "") + (rig?.atlas ? "#define INK_ATLAS\n" : "")
       + (accents ? "#define INK_HIGHLIGHTS\n" : "") + FRAGMENT;
+    if (rig || armory) shader.vertexShader = shader.vertexShader.replace("#include <shadowmap_vertex>", OVERHEAD);
     if (armory) {
       shader.fragmentShader = "#define ARMORY\n" + shader.fragmentShader;
       shader.vertexShader = "attribute float styleMask; varying mediump float vMask;\n"
@@ -127,10 +193,10 @@ export function inkPaint(color: THREE.ColorRepresentation, accents = false, rig?
     if (!rig) return;
     shader.uniforms.joints = { value: rig.matrices };
     shader.uniforms.inks = { value: rig.paints };
-    shader.uniforms.inkAtlas = { value: rig.atlas };
+    if (rig.atlas) shader.uniforms.inkAtlas = { value: rig.atlas };
     shader.vertexShader = RIG_DECL + PAINT_DECL + shader.vertexShader
       .replace("#include <beginnormal_vertex>", RIG_NORMAL)
-      .replace("#include <begin_vertex>", "vec3 transformed = (joint * vec4(position,1.)).xyz;");
+      .replace("#include <begin_vertex>", RIG_POSITION);
   };
   return mat;
 }
@@ -139,7 +205,7 @@ export function inkPaint(color: THREE.ColorRepresentation, accents = false, rig?
 // The expanded ink shell must not cast a second, inflated shadow.
 export function rigidDepth(palette: RigidPalette) {
   const mat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });
-  mat.customProgramCacheKey = () => "ink-depth-v3";
+  mat.customProgramCacheKey = () => "ink-depth-v4";
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.joints = { value: palette.matrices };
     shader.vertexShader = RIG_DECL + shader.vertexShader.replace("#include <begin_vertex>", `
@@ -150,8 +216,8 @@ export function rigidDepth(palette: RigidPalette) {
   return mat;
 }
 
-export const unlit = /^(Outline|Iris|Lamp|Stop|Badge|Spark|Axle)(\.|$)/;
-export const polished = /^(Ink|Wing|Candy|Fairing|Vents|Gold|Shell|Chrome|Rim|Tip|Aqua|Rubber|Scarlet)(\.|$)/;
+export const unlit = /^(Contour|Outline|Iris|Lamp|Stop|Badge|Spark|Axle|Bore)(\.|$)/;
+export const polished = /^(Ink|Wing|Candy|Fairing|Vents|Gold|Shell|Chrome|Rim|Tip|Aqua|Rubber|Scarlet|Body|Skin|Trim|Frame|Block|Steel|Horn|Lens)(\.|$)/;
 
 export function toonify(root: THREE.Object3D): void {
   const cache = new Map<THREE.Material, THREE.Material>();

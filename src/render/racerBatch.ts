@@ -1,5 +1,5 @@
 import * as T from "three";
-import { inkPaint, MAX_JOINTS, MAX_PAINTS, polished, rigidDepth, unlit } from "./toon";
+import { inkPaint, MAX_JOINTS, MAX_PAINTS, polished, rigidDepth, unlit, type RigidPalette } from "./toon";
 
 const tiles = ["Iris", "Axle", "Vents", "Badge", "Rubber", "Wing"] as const;
 const outline = new T.Color(0x110c25);
@@ -160,14 +160,15 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
     const attrs = src.attributes;
     const mat = mesh.material as T.MeshStandardMaterial;
     const name = mat.name;
-    const ink = name === "Outline";
+    const contour = name === "Contour";
+    const ink = contour || name === "Outline";
     const paint = ink ? outline : mat.color;
     let paintIndex = 0;
     if (paints) {
       paintIndex = paints.findIndex((p) => p.name === name);
       if (paintIndex < 0) paintIndex = paints.push({ name, color: paint }) - 1;
     }
-    const mode = ink ? 3 : unlit.test(name) ? 2 : polished.test(name) ? 1 : 0;
+    const mode = contour ? 4 : ink ? 3 : unlit.test(name) ? 2 : polished.test(name) ? 1 : 0;
     const tile = tiles.findIndex((t) => t === name) + 1;
     if (tile && !attrs.uv) throw new Error("Missing atlas UVs on " + name);
     const n = attrs.position.count;
@@ -287,8 +288,10 @@ export function batchRacer(
   const parents = bones.map((b) => (b.parent ? bones.indexOf(b.parent) : -1));
   const matrices = Array.from({ length: MAX_JOINTS }, () => new T.Matrix4());
   const paints = Array.from({ length: MAX_PAINTS }, () => new T.Vector4(1, 1, 1, 0));
-  const palette = { matrices, paints, atlas };
+  const palette: RigidPalette = { matrices, paints, atlas };
   const baked = assemble(body, distant, bones, parts);
+  // Only a racer with printed tiles pays for a texture lookup.
+  if (!baked.paints.some(({ name }) => tiles.some((t) => t === name))) palette.atlas = undefined;
   const material = inkPaint(0xffffff, true, palette);
   material.vertexColors = true;
   const shadow = rigidDepth(palette);

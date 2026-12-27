@@ -558,7 +558,8 @@ def setup_preview(path, blend, drivers, cars, fan):
             "foundry.py",
             "foundry_parts.py",
             "kit.py",
-            "foundry_salvage.py",
+            "inkform.py",
+            "racers.py",
             "foundry_mechanic.py",
             "foundry_armory.py",
         ]:
@@ -614,7 +615,9 @@ if __name__ == "__main__":
         raise RuntimeError("Requires a fresh factory-default background session")
     for ob in list(scene.objects):
         bpy.data.objects.remove(ob, do_unlink=True)
-    drivers, cars, _ = lineup.modules(path)
+    drivers, cars, _, distant = lineup.modules()
+    for ob in distant:
+        bpy.data.objects.remove(ob, do_unlink=True)
     first = len(k.kit)
     for i in range(5):
         glider(i)
