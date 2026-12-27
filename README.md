@@ -17,12 +17,12 @@ For a quicker start on the lift, append `?garage=1` to the local game address. T
 | S / Down | Brake, reverse or dive in flight |
 | Up / Shift in flight | Trade airspeed for lift. Level out before contact. |
 | E | Hop on road or underwater. Perform a trick at launch. When **Hop!** lights up under the kart, it clears the Volt behind you. |
-| Shift + steering | Charge drift at speed. Release Shift when the bar turns lime. |
+| Shift + steering | Charge a drift through a bend. Release Shift at lime for a mini boost or at magenta for a full one. |
 | Drag the lift | Rotate the live preview |
 | Q / Space | Cycle / use an item |
 | Esc / R | Pause / restart |
 | Touch | Turn the device sideways. Drag on the left to steer with the floating joystick. It follows long sweeps so you can countersteer immediately. Gas is automatic. |
-| Right thumb | Tap Drift to hop or hold to drift. Release at lime. Hold Brake to reverse. Item fires and Swap cycles your stock. |
+| Right thumb | Tap Drift to hop or hold to drift. Release at lime or magenta. Hold Brake to reverse. Item fires and Swap cycles your stock. |
 | Touch flight | Start at **Drag** for full travel on small screens. Push up for lift and down to dive. Tap Trick on the ramp or in the first half of a glide. |
 | F3 | Toggle frame statistics on desktop. |
 | Gamepad | Left stick or D-pad steers and pitches the glider. RT or A accelerates, LT or B brakes. RB hops, does tricks and holds a drift. LB or X fires, Y swaps, Start pauses. |
@@ -78,7 +78,7 @@ Each circuit and class has its own local tape. Change chassis and driver to chal
 
 Follow a fast rival about 4 to 14 metres behind until the slipstream bar reads **Pull out!**. Steer out of line to earn a brief slingshot. You must move sideways under your own steering. Contact, airborne racers, different decks and a running boost block the reward. Rivals can use the same move.
 
-Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Release when the meter turns lime, or hold for a full charge before releasing for a longer boost.
+Hold drift with about one third of a stick sweep. Feather the slide with less pressure or countersteer briefly to catch it. A committed change of direction starts the next slide. Sparks and meter share three colors. Orange is building. Lime, past the white tick, is worth a 0.45 second mini boost. Magenta is full and worth 1.16 seconds. The charge builds in bends, on the shortcut and through banked water. On a straight it builds at a fifth of that rate, so weaving no longer beats a good line.
 
 Press the throttle while the start count shows **1**, or Drift on a touch screen, for a launch boost. The later you press, the longer it lasts. Holding it from earlier in the count gives an ordinary start.
 

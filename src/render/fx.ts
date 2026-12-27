@@ -75,7 +75,7 @@ export function createFx(scene: THREE.Scene) {
         const tint = charge >= 1 ? 0xff3df0 : charge >= 0.46 ? 0xd8ff18 : 0xff7842;
         for (const s of sides) burst(kart.localToWorld(origin.set(s * 0.85, 0.12, 1)), tint, num, size, carry);
       };
-      if (!grounded || display) flash = 0;
+      if (!grounded || display || reduced) flash = 0;
       if (flash) wheels(flash === 2 ? 14 : 8, flash === 2 ? 2.1 : 1.6);
       flash = 0;
       if (grounded && !display && rate <= 0 && (boost > 0 || charge > 0.05)) {

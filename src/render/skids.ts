@@ -55,9 +55,9 @@ export function createSkids(scene: THREE.Scene) {
           const at = next * 12;
           [from[side], from[side + 1], to[side], to[side + 1]].forEach((p, i) => p.toArray(points, at + i * 3));
           position.addUpdateRange(at, 12);
+          position.needsUpdate = true;
           next = (next + 1) % count;
         }
-      position.needsUpdate = true;
       to.forEach((p, i) => from[i].copy(p));
       drawing = true;
     },
