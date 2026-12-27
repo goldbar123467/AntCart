@@ -82,6 +82,8 @@ export function newTraversal() {
     clearance: 0,
     upperCount: 0,
     hopQueued: false,
+    floor: NaN,
+    climb: 0,
   };
 }
 export type Traversal = ReturnType<typeof newTraversal>;
@@ -206,6 +208,14 @@ export function moveOnSurface(
   const section = s.mode === "air" ? flight : water;
   const m = s.motion;
   s.boost = Math.max(0, s.boost - dt);
+  // The ramp out of the water climbs at 20 m/s and ends in a flat road. The
+  // kart stopped dead against thin air there. Now it pops over the lip.
+  if (s.emerge && s.climb > 6) {
+    m.jumping = true;
+    m.velocityY = Math.max(m.velocityY, Math.min(4.6, s.climb * 0.24));
+  }
+  s.climb = s.floor === s.floor ? (base + h - s.floor) / dt : 0;
+  s.floor = base + h;
   updateFlight(m, dt, {
     mode: s.mode,
     progress: s.progress,

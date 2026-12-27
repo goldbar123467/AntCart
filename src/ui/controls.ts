@@ -287,7 +287,9 @@ export function installControls(o: Options) {
             : cue > 0
               ? lap === 2
                 ? "FINAL LAP"
-                : "LAP " + (lap + 1)
+                : lap >= 3
+                  ? "FINISH"
+                  : "LAP " + (lap + 1)
               : "";
       if (title.textContent !== msg) {
         title.textContent = msg;
