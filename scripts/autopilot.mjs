@@ -24,8 +24,10 @@ export function installAutopilot() {
       d = s.distance - s.lap * s.lapLengthMeters;
     let goal = s.shortcut ? 0 : (here.guide?.lane ?? 0),
       into;
-    // One miss at a gate is enough for a lap.
-    if (s.lost) window.__shy = s.lap;
+    // One miss at a gate is enough for a lap. So is a second and a half along the
+    // wall beside it: a person would see the house and take the road.
+    window.__crawl = v < 9.5 && s.simTime > 3 && !s.shortcut ? (window.__crawl ?? 0) + 1 : 0;
+    if (s.lost || window.__crawl > 90) window.__shy = s.lap;
     if (window.__shy === s.lap && s.simTime > 2) cut = false;
     here.forks.forEach((f, i) => {
       const ahead = f.start - d,

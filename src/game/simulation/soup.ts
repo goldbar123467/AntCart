@@ -13,10 +13,14 @@ export interface Chase {
 /** Seconds a kart is carried along by it, and how fast. */
 export const soakTime = 2.2;
 export const soakPace = 10;
-const near = 12,
-  far = 60;
-const slow = 24,
+const near = 8,
+  far = 42;
+const slow = 21,
   quick = 30.5;
+/** While the player spins it rears up and waits a moment, so that one hit does
+ * not become two. Once it is past them it runs on, and the leaders are next. */
+const patient = 13,
+  past = 32;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** The soup that boiled over. It hurries as long as the player is far ahead and
@@ -53,6 +57,15 @@ export class SoupWave {
   get dread() {
     return this.state === "running" && this.gap > -8 ? clamp(1 - (this.gap - 6) / 54, 0, 1) : 0;
   }
+  /** What a rival at this race distance does about it: `hurry` while it breathes
+   * down their neck, and `limit` for whoever is behind it, because nobody drives
+   * into its back. They follow in its wake and are there when it is gone. */
+  advice(distance: number) {
+    const ahead = distance - this.front;
+    if (this.state !== "running" || ahead > 22 || ahead < -45) return { hurry: 0, limit: Infinity };
+    if (ahead > 0) return { hurry: 1 - ahead / 22, limit: Infinity };
+    return { hurry: 0, limit: Math.max(6, this.speed + (-ahead - 9) * 0.9) };
+  }
   tick(dt: number, riders: readonly Fighter[], caught: (i: number) => void) {
     for (let i = 0; i < this.soaked.length; i++) this.soaked[i] = Math.max(0, this.soaked[i] - dt);
     const { lap, from, to, trigger } = this.chase,
@@ -66,8 +79,8 @@ export class SoupWave {
     if (this.state !== "running") return;
     this.gap = player.distance - this.front;
     const u = clamp((this.gap - near) / (far - near), 0, 1);
-    const pace = this.gap < 0 ? 27 : slow + (quick - slow) * u * u * (3 - 2 * u);
-    this.speed += clamp(pace - this.speed, -12 * dt, 16 * dt);
+    const pace = this.gap < 0 ? past : player.spin > 0 ? patient : slow + (quick - slow) * u * u * (3 - 2 * u);
+    this.speed += clamp(pace - this.speed, -16 * dt, 16 * dt);
     this.front += this.speed * dt;
     riders.forEach((r, i) => {
       if (this.met[i] || r.finished || r.service || r.airborne || r.lift > 1.2) return;

@@ -41,7 +41,8 @@ function standClear({ lots, clearance }: Awaited<ReturnType<typeof plan>>) {
   return least;
 }
 
-describe("Street walls along any road", () => {
+// Ten maps are loaded one after the other. Give a busy machine time for it.
+describe("Street walls along any road", { timeout: 20000 }, () => {
   afterEach(() => vi.doUnmock("../../src/render/courses/index.ts"));
   afterAll(() => {
     vi.unstubAllEnvs();

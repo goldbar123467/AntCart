@@ -87,7 +87,9 @@ export const kittenLandmarks: Landmark[] = all
 export function kittens(scene: T.Scene) {
   const acts = all.map((k) => kitten(scene, k));
   return (dt: number, time: number) => {
-    const { open } = mouthAt(time);
+    // After the race nobody has to be stopped any more, and Bun makes room for
+    // the supper.
+    const open = startClock.over >= 0 ? 1.8 : mouthAt(time).open;
     // Nobody sees what a kitten does two streets away.
     const { x, z } = startClock.kart;
     acts.forEach((act, i) => {

@@ -71,7 +71,7 @@ export interface Kitten {
 }
 
 /** Adds one of them. `free` is 0 while the way behind a "guard" is shut and 1
- * when it is open. */
+ * when it is open, or more to send it further out of the picture. */
 export function kitten(scene: T.Scene, me: Kitten) {
   const { coat, habit, size } = me;
   const rig = new Puppet(neonLight(3), new T.Sphere(v(0, 4, 0), habit === "doze" ? 16 : 14), [170, 300]);
@@ -275,9 +275,9 @@ export function kitten(scene: T.Scene, me: Kitten) {
     if (asleep) B.copy(spot(-5, 2.1 + 0.04 * breathe, 0, 0, 0, -Math.PI / 2)).scale(scale.set(1 + 0.03 * breathe, 1.45, 1));
     else if (habit === "guard") {
       // In the middle it stands tall. Aside it bows like a doorman.
-      const f = mood.free,
+      const f = Math.min(1, mood.free),
         hop = Math.sin(f * Math.PI) * 1.6;
-      B.copy(local((me.aside ?? 7) * f, 2.6 * (1 - f) + hop + 0.25 * Math.abs(beat) * (1 - f), 0, -0.5 * f * Math.sign(me.aside ?? 1), -0.1 + 0.42 * f, 0, 1 + 0.02 * breathe));
+      B.copy(local((me.aside ?? 7) * mood.free, 2.6 * (1 - f) + hop + 0.25 * Math.abs(beat) * (1 - f), 0, -0.5 * f * Math.sign(me.aside ?? 1), -0.1 + 0.42 * f, 0, 1 + 0.02 * breathe));
     } else if (habit === "leap") {
       mood.up += ((close ? 1 : 0.25) - mood.up) * ease(5);
       B.copy(local(0, 2.4 * mood.up + 1.7 * mood.near * Math.abs(Math.sin(t * 5.2)), 0, 0, -0.12 * mood.up, 0.06 * beat * mood.near));
@@ -312,7 +312,7 @@ export function kitten(scene: T.Scene, me: Kitten) {
     aim.copy(kart).applyMatrix4(M.copy(H).invert());
     const bowing = habit === "guard" && mood.free > 0.5;
     look({ head: H, at: aim, shut: mood.shut, wide: mood.awake, moon: !asleep && mood.near > 0.4 && habit !== "cup", glad: bowing || (habit === "cup" && beat > 0.2) });
-    const meow = asleep ? 0 : habit === "guard" ? 0.9 * (1 - mood.free) : habit === "leap" ? mood.near : mood.near * (0.5 + 0.5 * beat) * 0.8;
+    const meow = asleep ? 0 : habit === "guard" ? 0.9 * Math.max(0, 1 - mood.free) : habit === "leap" ? mood.near : mood.near * (0.5 + 0.5 * beat) * 0.8;
     on(mouth, local(0, 0.52 - 0.2 * meow, 3.05, 0, 0.1, 0, meow > 0.08 ? 0.6 + 0.5 * meow : none, meow > 0.08 ? meow : none, 1));
 
     // ---- Paws
@@ -320,8 +320,8 @@ export function kitten(scene: T.Scene, me: Kitten) {
       const s = i ? -1 : 1;
       if (asleep) return put(a, v(i ? 5.6 : 0.6, (i ? -0.4 : -2.9) + 0.12 * Math.sin(t * 0.8 + i), i ? 2.6 : 2), i ? v(1, -0.1, 0.4) : v(0.1, -1, 0.15));
       if (habit === "guard") {
-        const f = mood.free,
-          out = (me.aside ?? 7) * f;
+        const f = Math.min(1, mood.free),
+          out = (me.aside ?? 7) * mood.free;
         // Both palms up means stop. Then one shows the way and one is on its heart.
         const stop = v(s * 4.2, 9.4 + 0.3 * beat, 1.6),
           mine = Math.sign(me.aside ?? 1) !== s;
@@ -347,7 +347,7 @@ export function kitten(scene: T.Scene, me: Kitten) {
     hind.forEach((a, i) => {
       const s = i ? -1 : 1;
       if (asleep) return put(a, v(-3.4 - 1.5 * i, -2.3 + 0.14 * Math.sin(t * 0.7 + 2 + i), 2 - i * 0.4), v(-0.1, -1, 0.1));
-      if (habit === "guard") return put(a, v(s * 1.7 + (me.aside ?? 7) * mood.free, 0.75 + Math.sin(mood.free * Math.PI) * 1.4, 0.8), v(s * 0.2, 0.25, 1));
+      if (habit === "guard") return put(a, v(s * 1.7 + (me.aside ?? 7) * mood.free, 0.75 + Math.sin(Math.min(1, mood.free) * Math.PI) * 1.4, 0.8), v(s * 0.2, 0.25, 1));
       if (habit === "leap") return put(a, v(s * 1.7, 0.75 + 1.7 * mood.near * Math.abs(Math.sin(t * 5.2)), 0.8), v(s * 0.2, 0.25, 1));
       return put(a, v(s * 2.35, 0.85, 2.5), v(s * 0.3, 1, 0.3));
     });

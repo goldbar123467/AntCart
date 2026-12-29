@@ -173,10 +173,10 @@ export function arcadeLife(scene: T.Scene) {
     const d = from + ((i + 0.5) * long) / guests,
       side = i % 2 ? 1 : -1,
       s = onRoad(d),
-      at = s.at(beside(d, side, 1.9), 1.2 + random() * 1.4),
+      at = s.at(beside(d, side, 1.7), 2.3 + random() * 1.3),
       // Some look into the windows, the others look at you.
       look = side * (i % 3 ? -1 : 1);
-    m.compose(at, turn.setFromAxisAngle(up, Math.atan2(s.right.x * look, s.right.z * look) + (random() - 0.5) * 0.8), size.setScalar(1.15));
+    m.compose(at, turn.setFromAxisAngle(up, Math.atan2(s.right.x * look, s.right.z * look) + (random() - 0.5) * 0.8), size.setScalar(1.45));
     ants.setMatrixAt(i, m);
   }
 
@@ -209,8 +209,11 @@ export function arcadeLife(scene: T.Scene) {
     "  if (part == 4.) vColor.rgb *= who < .3 ? vec3(1., .55, .62) : who < .55 ? vec3(.75, 1., .8) : vec3(1.);",
   );
   for (let i = 0; i < 34; i++) {
-    const d = water.start + 14 + random() * (water.end - water.start - 34),
-      e = edges(d / lap);
+    let d = 0;
+    // Only over deep water. Elsewhere they would float at a driver's nose.
+    do d = water.start + random() * (water.end - water.start);
+    while (water.surface - laneHeight(d / lap, 0) < 5.2);
+    const e = edges(d / lap);
     spot(d, -e.left + random() * (e.left + e.right), 0, p);
     m.compose(p.setY(water.surface + 0.02), turn.setFromAxisAngle(up, random() * 6), size.setScalar(0.8 + random() * 0.5));
     wishes.setMatrixAt(i, m);

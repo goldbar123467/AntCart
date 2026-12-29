@@ -2881,7 +2881,10 @@ function updateAiRacers(dt: number) {
       for (const pad of boostPads)
         if (pad.service === r.service && r.group.position.distanceToSquared(pad.position) < 2.6 ** 2 && crew.pad(i, gap)) boast(i, false);
     const swims = !!soup && soup.soaked[i + 1] > 0;
-    const bend = swims ? soakPace : r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold);
+    // In front of the soup they hurry, behind it nobody drives into its back.
+    const wake = soup && !swims && !r.service && s.mode !== "air" ? soup.advice(r.distance) : undefined;
+    if (wake) r.pull = Math.max(r.pull ?? 1, 1 + 0.16 * wake.hurry);
+    const bend = swims ? soakPace : r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold, wake?.limit ?? Infinity);
     const goal =
       s.mode === "air"
         ? Math.max(

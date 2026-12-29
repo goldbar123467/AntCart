@@ -40,9 +40,9 @@ export default {
       ["arcF", 46, -88],
     ]),
     ["back", 178, 60, 9],
-    ["tail", 181, -2, 9],
-    ["scramble", 68, -2, 17],
-    ...walk(68, -2, 130, [
+    ["tail", 181, 0, 9],
+    ["scramble", 68, 0, 17],
+    ...walk(68, 0, 130, [
       ["lowA", 60, 56, 10],
       ["lowB", 38, -94],
       ["lowC", 66, 90],
@@ -58,11 +58,11 @@ export default {
     ["deckA", -166, 60.5, 9],
     ["deckB", -164, 0, 9.5],
   ],
-  props: [["car park", -225.5, 44, 9], ["giant cat", 128, -2, 21], ["lift", -115, 34, 8]],
+  props: [["car park", -225.5, 44, 9], ["giant cat", 128, 0, 21], ["lift", -115, 34, 8]],
   labels: { "Roof Deck": ["10", 0, 24], "Jump at her Face": ["112", 0, -26], "Balcony Leap": ["600", -34, 16], "Flooded Arcade": ["arcD", -10, 30], "Between her Paws": ["1160", 50, 24], "Big Crossing": ["1215", -40, -20], "Karaoke Street": ["lowE", 40, 14], "Round Ramp Up": ["round", 0, -50], "Parking Deck": ["deckB", 0, -30] },
   build(p) {
     const hop = p.face.in - 55;
-    const lipsIn = p.face.in - 17, lipsOut = p.hillJ.out + 33;
+    const lipsIn = p.face.in - 17, lipsOut = p.hillJ.out + 32;
     const ramp = lipsOut + 13, start = ramp + 14, end = start + 72, merge = end + 20;
     const wa = p.arcA.out + 4, wb = p.arcF.in - 3;
     const barIn = p.lowC.out + 12, barOut = p.lowG.out + 10;
@@ -70,7 +70,7 @@ export default {
     const over = p.round.out + 6;
     const round = (list) => list.map(([, x, z]) => [x, z, 0]);
     const shaft = round(loop("s", -115, 34, 13, 13, 236, 450 + 360));
-    const body = round(loop("b", 128, -2, 27, 27, -40, -422));
+    const body = round(loop("b", 128, 0, 27, 27, -40, -422));
     return {
       road: [[0, 10.2, 10.2], [66, 10.2, 10.2], [hop - 6, 8, 8], [hop + 30, 8, 8], ...alley(lipsIn, 1, 6, { reach: 10 }), [p.face.out, 5, 5], [p.hillC.out, 4.8, 4.8], [p.hillD.in, 5.3, 5.3], [p.hillE.out + 20, 5.6, 5.6], [p.hillF.in, 4.8, 4.8], [p.hillG.mid, 4.8, 4.8], [p.hillG.out + 18, 5.6, 5.6], [p.hillH.in, 4.8, 4.8], [p.hillJ.out, 5, 5], ...alley(lipsOut, -1, 5, { reach: 11 }), [ramp + 4, 5.6, 5.6], [end, 5.8, 5.8], [p.belly.in, 4.8, 4.8], [p.arcA.in, 4.8, 4.8], [p.arcA.out + 10, 5.4, 5.4], [p.arcE.out, 5, 5], [p.tail.in, 4.8, 4.8], [p.tail.out + 6, 5.4, 5.4], [p.tail.out + 24, 6, 6], [p.scramble.in - 34, 6, 6], [p.scramble.in - 20, 11, 11], [p.scramble.out + 10, 11, 11], [p.lowA.in - 4, 5.2, 5.2], [p.lowC.mid, 4.8, 4.8], ...alley(barIn, 1, 5), [p.lowD.mid, 4.8, 4.8], [p.lowG.mid, 4.8, 4.8], ...alley(barOut, 1, 5, { reach: 11 }), [p.lowH.mid, 4.8, 4.8], ...alley(liftIn, 1, 5, { reach: 9 }), [p.lowJ.out, 4.8, 4.8], [p.round.at(0.5), 5.2, 5.2], [p.round.out, 6, 6], [p.deckA.in - 2, 6, 6], [p.deckA.mid, 5, 5], ...alley(liftOut, 1, 5, { reach: 11 }), [p.deckB.mid, 5.2, 5.2], [p.L - 41, 10.2, 10.2]],
       height: [[0, 0], [61, 0], [hop - 7, -2.3], [hop, -1.9], [hop + 24, -3.3], ...level(lipsIn, -3.3, 8, 12), [p.hillA.in, -5.2], ...ledge(p.hillA.out + 20, -5.7, 4.2), [p.hillB.out, -11], [p.hillC.mid, -12], [p.hillE.out, -14.2], [p.hillG.in, -15.4], ...ledge(p.hillH.out + 16, -16.2, 3.6), [p.hillI.out, -20.4], ...level(lipsOut, -20.6, 9, 11), [ramp + 2, -20.6], [end, -34], [p.belly.in, -35], [wa, -40], [wb, -40], [p.scramble.out, -40], [p.lowC.in, -38.6], ...level(barIn, -38.2, 9, 10), ...level(barOut, -31.6, 9, 9), ...level(liftIn, -30.6, 6, 12), [p.lowJ.in, -24.6], [p.round.in, -22.6], [p.round.out, -9.6], [p.deckA.in, -8], ...level(liftOut, -4.8, 9, 9), [p.deckB.out + 14, -0.3], [p.L - 41, 0]],
@@ -86,7 +86,7 @@ export default {
         { start: p.belly.out + 9, end: p.belly.out + 14, lane: 0.8, half: 0.7, laps: [3] },
       ],
       forks: [
-        { name: "Cat's Mouth", side: 1, mouth: 3, half: 3, run: 4, entry: lipsIn, exit: lipsOut, gate: { at: 42, beats: [[0, 5, 2.4], [70, 4.4, 2], [140, 3.2, 1.4]] }, bare: [0, 310], gap: { start: 31.5, end: 42, arc: 0.8 }, poly: [["in", 12, 14], [96, -2, 20], [156, -2, 12], ...body, ["out", 20, 11]], rise: (n) => [[0, -3.3], [12, -3.3], [32, -2.3], [42, -1.9], [92, -1.9], [n - 70, -19.4], [n - 24, -20.6], [n, -20.6]] },
+        { name: "Cat's Mouth", side: 1, mouth: 1, half: 4, run: 4, entry: lipsIn, exit: lipsOut, gate: { at: 41, beats: [[0, 1.65, 0.8], [1.6, 3.2, 2.8], [70, 4.4, 2], [140, 3.2, 1.4]] }, bare: [0, 310], gap: { start: 30.5, end: 41, arc: 0.8 }, poly: [["in", 12, 14], [96, 0, 30], [156, 0, 12], ...body, ["out", 22, 11.6]], rise: (n) => [[0, -3.3], [12, -3.3], [32, -2.3], [42, -1.9], [92, -1.9], [n - 70, -19.4], [n - 24, -20.6], [n, -20.6]] },
         { name: "Karaoke Bar", side: 1, mouth: 3, half: 3, run: 4, entry: barIn, exit: barOut, laps: [2, 3], poly: [["in", 24, 14], ["out", 24, 14]], rise: (n) => [[0, -38.2], [n, -31.6]] },
         { name: "Express Lift", side: 1, mouth: 3, half: 3, run: 4, entry: liftIn, exit: liftOut, trick: true, poly: [["in", 24, 16], ...shaft, [-162, 47, 10.4], ["out", 9, 12]], rise: (n) => [[0, -30.6], [16, -30.2], [n - 202, -25], [n - 62, -6.6], [n, -4.8]] },
       ],
@@ -95,11 +95,11 @@ export default {
       water: { start: wa, end: wb, level: -40, depth: 6 },
       // The coins lie on the good line, so whoever follows them learns the bends.
       coins: [
-        ...line(12, [0, 0, 0, 0]),
+        ...line(12, [1, 1, 1, 1]),
         // Left the quick way to the lip, right the coins that lead to her mouth.
         ...line(38, [-4.5, -4.5, -4.5]),
-        ...line(hop - 32, [3, 3, 3]),
-        ...line(hop + 5, [3, 3, 3], { up: [1.6, 2.2, 1.4] }),
+        ...line(hop - 32, [1, 1, 1]),
+        ...line(hop + 5, [1, 1, 1], { up: [1.6, 2.2, 1.4] }),
         ...line(hop + 5, [-3, -3, -3], { up: [1.6, 2.2, 1.4] }),
         // For whoever sits in her garden: a little comfort, and the way out.
         ...line(p.face.out + 14, [10.5, 9, 7]),

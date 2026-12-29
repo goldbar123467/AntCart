@@ -39,6 +39,10 @@ export const catLandmark: Landmark = {
     { from: 1165, to: 1200, low: -36 },
   ],
 };
+/** The end of the story, see tokyoSupper.ts, which moves `since` and `bowl`.
+ * `at` is where she holds it, in her own metres. Seconds since the player crossed the line: her bowl arrives at `served`, and
+ * at `thanks` she has eaten and waves. */
+export const supper = { since: -1, bowl: v(0, 0, 0), at: v(0, 30.8, 21.4), served: 2.05, thanks: 3.25 };
 /** The way under her seat, in her own metres. */
 export const catDoor = { half: 7.6, height: 8.8 };
 /** The way through her head: the tongue lies at `floor`, from the lips to the
@@ -622,16 +626,22 @@ export function giantCat(scene: T.Scene) {
     rig.glow.value += ((clock.wake > -Infinity ? [0.2, 0.34, 0.5, 0.7, 1][clock.strikes] : 1) - rig.glow.value) * ease(9);
 
     // ---- Moods
-    const over = clock.over >= 0;
+    // Without the closing scene she simply has it.
+    const since = supper.since >= 0 ? supper.since : clock.over >= 0 ? clock.over + supper.served : -1,
+      over = since >= 0,
+      served = since >= supper.served,
+      ready = over ? smoothstep(since, supper.served - 0.8, supper.served - 0.15) : 0,
+      thanks = served ? smoothstep(since, supper.thanks, supper.thanks + 0.4) : 0;
     const asleep = lap === 1 && !over;
     mood.awake += ((asleep ? 0 : 1) - mood.awake) * ease(1.6);
-    mood.hunger += ((lap >= 3 && !over ? 1 : 0) - mood.hunger) * ease(2);
-    mood.feast += ((over ? 1 : 0) - mood.feast) * ease(3.4);
+    mood.hunger += (((lap >= 3 || over) && !served ? 1 : 0) - mood.hunger) * ease(served ? 9 : 2);
+    mood.feast += ((served ? 1 : 0) - mood.feast) * ease(9);
     const { awake, hunger, feast } = mood;
-    const munch = feast * Math.abs(Math.sin(t * 7.2));
-    const open = lerp(beat.open, 0.22 + 0.2 * munch, feast),
-      yawn = (1 - hunger) * (1 - feast) * beat.open,
-      swell = beat.breath * (1 - feast),
+    const munch = feast * (1 - thanks) * Math.abs(Math.sin(t * 7.2));
+    // Her mouth waits open for the bowl, chews, and shuts for the smile.
+    const open = over ? lerp(0.6 * ready, (0.22 + 0.2 * munch) * (1 - thanks), feast) : beat.open,
+      yawn = over ? 0 : (1 - hunger) * beat.open,
+      swell = over ? 0 : beat.breath,
       pulse = Math.sin(t * 4.66);
 
     for (const still of [head, inside, tongue, tail]) if (still !== undefined) rig.set(still, N.identity());
@@ -652,7 +662,7 @@ export function giantCat(scene: T.Scene) {
 
     // ---- The mouth
     rig.set(jaw, hinge(N, hingeAt, 0, 0.6 * open, 0));
-const out = smoothstep(open, 0.08, 0.66) * (1 - feast);
+const out = over ? 0 : smoothstep(open, 0.08, 0.66);
     rig.set(taste, local(tasteAt.x, tasteAt.y, tasteAt.z, 0, 0, 0, out > 0.02 ? 1 : none, out > 0.02 ? 1 : none, Math.max(none, out)));
     let close = 99;
     for (const k of clock.karts) close = Math.min(close, Math.hypot(k.x - x, k.z - z));
@@ -667,8 +677,9 @@ const out = smoothstep(open, 0.08, 0.66) * (1 - feast);
       rig.set(e, local(s * 10, 48.1, 0.4, s * 0.34, -0.1 + 0.2 * yawn, -s * (0.42 - 0.06 * awake + 0.16 * twitch + 0.24 * yawn)));
     });
     if (t > blink) blink = t + 2 + ((t * 7.3) % 1) * 3.6;
-    const shut = Math.max(1 - awake, blink - t < 0.16 ? 1 : 0, yawn * 0.95);
+    const shut = Math.max(1 - awake, blink - t < 0.16 && (!over || served) ? 1 : 0, yawn * 0.95);
     mood.shut += (shut - mood.shut) * ease(shut > mood.shut ? 26 : 12);
+    if (over && !served) kart.copy(supper.bowl).applyMatrix4(home);
     look({ head: flat, at: kart, shut: mood.shut, wide: 0.44 + 0.56 * hunger, moon: hunger > 0.5, glad: feast > 0.5 });
     whiskers.forEach((w, i) => {
       const s = i ? -1 : 1;
@@ -677,21 +688,25 @@ const out = smoothstep(open, 0.08, 0.66) * (1 - feast);
     rig.set(bubble, local(1.3, 40.1, 14.4, 0, 0, 0, Math.max(none, 2.1 * swell)));
 
     // ---- The arm. It hangs over the road, so the paw never goes below 34 m.
-    const speed = lerp(3.1, 5.4, hunger);
+    const speed = lerp(lerp(3.1, 5.4, hunger), 7.5, thanks);
     const call = asleep ? 0 : 0.5 + 0.5 * Math.sin(t * speed);
     // Asleep it sinks, and sinks, and comes back up with a start.
     const nap = (t * 0.17) % 1,
       droop = asleep ? 0.5 + 0.5 * smoothstep(nap, 0.2, 0.86) * (1 - smoothstep(nap, 0.88, 0.93)) : 0;
+    // One paw goes out for the bowl, and is free to wave again afterwards.
+    const hold = Math.max(ready, feast) * (1 - thanks);
     const hand = v(15.4 + 0.8 * call, 45.8 - 2.8 * droop - 3.2 * call, 23 + 4.6 * call),
       flop = 0.2 + 1.35 * call + 1.75 * droop;
-    reach(arm, B, hand.lerp(v(7.6, 23.6 + 0.5 * munch, 21), feast), v(0, Math.cos(flop), Math.sin(flop)).lerp(v(-0.75, 0.62, 0.1), feast).normalize());
+    reach(arm, B, hand.lerp(v(7.6, 28.7 + 0.5 * munch, 21), hold), v(0, Math.cos(flop), Math.sin(flop)).lerp(v(-0.75, 0.62, 0.1), hold).normalize());
     [upperPose, forePose, handPose].forEach((pose, i) => rig.set(arm.parts[i], pose));
-    rig.set(bowl, local(0, 25.6 + 0.4 * munch, 21.4, 0, -0.14, 0, Math.max(none, feast)));
-    rig.set(slurp, local(0, 34.2, 14.6 + 0.6 * munch, 0, -0.62, 0, Math.max(none, feast), Math.max(none, feast * (7.6 + 1.2 * Math.sin(t * 7.2))), Math.max(none, feast)));
+    const plump = served ? 1 + 0.24 * Math.exp((supper.served - since) * 6) * Math.cos((since - supper.served) * 20) : none;
+    rig.set(bowl, local(-3.6 * thanks, supper.at.y + 0.4 * munch - 4.5 * thanks, supper.at.z, 0, -0.14, 0, plump, served ? 2 - plump : none, plump));
+    const strand = feast * (1 - thanks);
+    rig.set(slurp, local(0, 34.2, 14.6 + 0.6 * munch, 0, -0.62, 0, Math.max(none, strand), Math.max(none, strand * (3.6 + 0.8 * Math.sin(t * 7.2))), Math.max(none, strand)));
 
     // ---- The lodgers hop, the cloud floats, and says what she thinks of
     folk.forEach((f, i) => rig.set(f, N.makeTranslation(0, 0.34 * Math.abs(Math.sin(t * 5.2 + i * 1.57)), 0)));
-    const now = over ? 3 : lap >= 3 ? 2 : lap - 1;
+    const now = since >= supper.served + 0.45 ? 3 : lap >= 3 || over ? 2 : lap - 1;
     if (now !== mood.topic) [mood.topic, mood.fresh] = [now, 0];
     mood.fresh += dt;
     // A new thought pops up. The hungry one trembles.
@@ -709,7 +724,7 @@ const out = smoothstep(open, 0.08, 0.66) * (1 - feast);
     think(urge, now === 2, 0, 0, 2, 1 + 0.16 * Math.max(0, Math.sin(t * 9)));
     think(love, now === 3, 0, 0, 2, 1 + 0.12 * Math.max(0, Math.sin(t * 7)));
     // On the last lap she has her chopsticks ready.
-    rig.set(sticks, N.copy(handPose).scale(scale.setScalar(Math.max(none, hunger * (1 - feast)))));
+    rig.set(sticks, N.copy(handPose).scale(scale.setScalar(Math.max(none, hunger * (1 - ready) * (1 - feast)))));
 
     // ---- What swings along
     hinge(N, bellAt, 0, 0.05 * Math.sin(t * 1.3) + 0.1 * hunger * pulse, 0.1 * Math.sin(t * 2.2) * awake);

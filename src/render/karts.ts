@@ -761,6 +761,28 @@ function poseDriver(rig: RacerRig, dt: number) {
   rig.gear?.pose(t, pace, corner, rig.gearOpen);
 }
 
+const freed = new THREE.Quaternion();
+/** Lets a driver take both hands off the wheel, after the race. Call it after
+ * animateRacer. "cheer" throws them up, "shrug" turns them out and laughs. */
+export function gesture(group: THREE.Group, kind: "cheer" | "shrug", amount: number): void {
+  const rig = rigs.get(group);
+  if (!rig || amount <= 0) return;
+  const t = rig.time,
+    up = kind === "cheer";
+  for (const { joint, reach } of rig.arms) {
+    const s = Math.sign(joint.position.x) || 1;
+    if (up) goal.set(s * (0.5 + 0.22 * Math.sin(t * 11 + s)), 1, 0.1);
+    else goal.set(s, 0.34 + 0.2 * Math.max(0, Math.sin(t * 3.4)), -0.25);
+    freed.setFromUnitVectors(aimed.copy(reach).normalize(), goal.normalize());
+    joint.quaternion.slerp(freed, amount);
+    joint.scale.setScalar(THREE.MathUtils.lerp(joint.scale.x, 1.2, amount));
+  }
+  rig.torso.position.y += amount * (up ? 0.14 * Math.abs(Math.sin(t * 7)) : 0.05 * Math.max(0, Math.sin(t * 3.4)));
+  rig.head.rotation.x += amount * (up ? 0.2 : -0.06);
+  rig.head.rotation.z += amount * (up ? 0.12 * Math.sin(t * 7) : 0.3);
+  rig.batch.pose();
+}
+
 interface MechanicRig {
   head: THREE.Group;
   torch: THREE.Group;

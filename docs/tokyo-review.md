@@ -52,3 +52,16 @@ Two of my first complaints were wrong. The scripted camera runs the race faster 
 - [ ] Sound. None of us can hear it. Only the owner can.
 - [ ] A real phone in a real hand.
 - [ ] A person who plays badly.
+
+## Where we stopped (29 December, evening, at the owner's wish)
+
+Everything is saved. Each of these pieces was in the middle of something:
+
+- **The cat's mouth on lap 1** *(designer)*. The way in is wider now (alley half 4 m, she sits on the middle line) and the first beats of the gate are new. Not measured yet: when a slow, a normal and a well started kart reaches her lips, and how often one gets in with and without trying. That measurement comes first, the beat follows from it.
+- **The ending** *(cat)*. `src/render/tokyoSupper.ts` is written, the gestures are in `karts.ts` and the cues in `tokyoCat.ts`, but `main.ts` does not call it yet, so nobody sees it. Missing: the few lines in `main.ts` (after the finish, results card waits, any button skips), and pictures from the seat, wide and tall. The kitten Bun sank into the ground when its value went above 1, see whether that is mended.
+- **The soup wave on lap 3** *(engine)*. Rules and tests are in `src/game/simulation/soup.ts`, `main.ts` knows it, and it sleeps until a course has a `chase`. Tokyo has none yet. It may add one hit a race at most.
+- **Far skyline and life under water** *(streets)*. Night train, airship and koi are in. The cranes are built but cannot be seen from the road, find out where they stand.
+- **Not begun:** the karaoke bar one drives through on laps 2 and 3, five dull stretches that want something to do, driving badly on purpose over three laps, phone pictures.
+- **Known:** `tests/roofPost.test.ts` expects 26 m and gets 24, that is the old Rooftop map. At the start we count 595,000 to 722,000 triangles with all karts, more than the 450,000 we want: the player's kart 110,000, guests and cook 99,000, the giant cat 85,000 also from far away, coins 35,000.
+
+`node scripts/stuck-qa.mjs tokyo 1,2` looks for places where a kart gets stuck. On this state: 108 walls in two races, always free again, at worst after 7.3 s.

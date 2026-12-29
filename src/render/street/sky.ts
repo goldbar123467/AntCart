@@ -27,22 +27,22 @@ function beam(skin: Skin, a: P3, b: P3, wide: number, paint: RGB) {
 
 /** A tower crane on the roof of a tall house. */
 function crane(skin: Skin, x: number, y: number, z: number, turn: number) {
-  const red = rgb(0xe0503a),
+  const red = rgb(0xff6a3a),
     [c, s] = [Math.cos(turn), Math.sin(turn)],
     at = (a: number, up: number, o = 0): P3 => [x + c * a - s * o, y + up, z + s * a + c * o];
-  for (const [a, o] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) beam(skin, at(a, -1, o), at(a, 17, o), 0.16, times(red, 0.5));
-  for (let h = 0; h < 16; h += 4) beam(skin, at(-0.8, h, 0.8), at(0.8, h + 4, 0.8), 0.1, times(red, 0.4));
-  for (const o of [-0.7, 0.7]) beam(skin, at(-9, 17, o), at(24, 17, o), 0.18, times(red, 0.6));
-  beam(skin, at(-9, 18.6), at(23, 18.4), 0.16, times(red, 0.5));
-  for (let a = -8; a < 23; a += 3) beam(skin, at(a, 17), at(a + 1.5, 18.5), 0.1, times(red, 0.42));
-  beam(skin, at(0, 22), at(22, 18.4), 0.07, steel);
-  beam(skin, at(0, 22), at(-8, 18.4), 0.07, steel);
+  for (const [a, o] of [[-0.8, -0.8], [0.8, -0.8], [0.8, 0.8], [-0.8, 0.8]]) beam(skin, at(a, -1, o), at(a, 17, o), 0.34, times(red, 0.80));
+  for (let h = 0; h < 16; h += 4) beam(skin, at(-0.8, h, 0.8), at(0.8, h + 4, 0.8), 0.21, times(red, 0.64));
+  for (const o of [-0.7, 0.7]) beam(skin, at(-9, 17, o), at(24, 17, o), 0.38, times(red, 0.95));
+  beam(skin, at(-9, 18.6), at(23, 18.4), 0.34, times(red, 0.80));
+  for (let a = -8; a < 23; a += 3) beam(skin, at(a, 17), at(a + 1.5, 18.5), 0.21, times(red, 0.67));
+  beam(skin, at(0, 22), at(22, 18.4), 0.13, steel);
+  beam(skin, at(0, 22), at(-8, 18.4), 0.13, steel);
   beam(skin, at(0, 17), at(0, 22), 0.3, times(red, 0.55));
-  beam(skin, at(16, 17), at(16, 8), 0.06, steel);
+  beam(skin, at(16, 17), at(16, 8), 0.12, steel);
   block(skin, [at(-8.4, 0)[0] - 1, y + 14.6, at(-8.4, 0)[2] - 1], [at(-8.4, 0)[0] + 1, y + 17, at(-8.4, 0)[2] + 1], [0.2, 0.17, 0.3]);
   // The red eyes that every pilot knows, one at the top and one at the tip.
   for (const [a, up, phase] of [[0, 22.4, 0], [24, 17.6, 0.5]])
-    for (const [da, o] of [[0.55, 0], [0, 0.55]]) skin.quad([at(a - da, up - 0.5, -o), at(a + da, up - 0.5, o), at(a + da, up + 0.6, o), at(a - da, up + 0.6, -o)], "plain", [1, 0.1, 0.16], { dim: 0.85, phase });
+    for (const [da, o] of [[1.1, 0], [0, 1.1]]) skin.quad([at(a - da, up - 1, -o), at(a + da, up - 1, o), at(a + da, up + 1.2, o), at(a - da, up + 1.2, -o)], "plain", [1, 0.1, 0.16], { dim: 0.85, phase });
 }
 
 /** The bridge: a deck, a red lattice on both sides, and legs wherever there is
