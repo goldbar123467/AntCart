@@ -28,6 +28,15 @@ export interface Waiting {
   lift?: number;
 }
 
+/** One arm. `hold` is where its hand sits on the wheel that points straight ahead,
+ * `reach` the way there from the shoulder. Both in the game's axes. */
+interface Arm {
+  joint: THREE.Object3D;
+  hold: THREE.Vector3;
+  reach: THREE.Vector3;
+  /** Along the rim, where the fingers lie. */
+  along: THREE.Vector3;
+}
 interface RacerRig {
   /** The drawn body. Leaning it does not touch anything the race knows about. */
   stance: THREE.Object3D;
@@ -52,6 +61,8 @@ interface RacerRig {
   gearOpen: number;
   wheels: THREE.Object3D[];
   feelers: THREE.Group[];
+  /** Each hangs in its shoulder and reaches for the point of the rim it holds. */
+  arms: Arm[];
   steering: THREE.Object3D;
   torso: THREE.Object3D;
   head: THREE.Object3D;
@@ -77,6 +88,11 @@ interface RacerRig {
 // Animation belongs to the renderer. None of these values affects physics.
 const rigs = new WeakMap<THREE.Group, RacerRig>();
 const steeringAxis = new THREE.Vector3(0, Math.cos(1.02), Math.sin(1.02));
+/** Where every driver sits, the hinge of the torso. */
+const seated = new THREE.Vector3(0, 0.52, 0.208);
+/** Joints that no part can take: car, hull, wheels, wheel, torso, head, feelers,
+ * scarf, arms and what the flight rig needs. */
+const fixed = 19;
 
 /** Wear a single cup prize alongside the current paint and trail. */
 export function setCupGear(group: THREE.Group, id: string | null, foil = false): void {
@@ -191,6 +207,7 @@ function articulate(tree: THREE.Object3D, joints: Map<string, THREE.Object3D>, m
     }
     const pivot = pivotFor(o);
     joints.set(name, pivot);
+    if (o.userData.grip) pivot.userData.grip = o.userData.grip;
     if (o.userData.motion) movers.push({ joint: pivot, spec: o.userData });
   }
 }
@@ -261,10 +278,10 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   // Any part goes with any other, so together they may ask for more joints than
   // a racer has. Whatever is left over stands still, first of all on the wheels.
   movers.push(...onWheels);
-  movers.splice(MAX_JOINTS - 17);
+  movers.splice(MAX_JOINTS - fixed);
   // The player's engine breathes. Two balls of smoke travel in the racer's own
   // draw call, if the parts it wears left joints for them.
-  const room = MAX_JOINTS - 17 - movers.length;
+  const room = MAX_JOINTS - fixed - movers.length;
   const pipe = chassis.slots.exhaust?.at ?? [0, -1.05, 0.4];
   const puffs = color === undefined && room >= 2 ? tailPuffs(new THREE.Vector3(pipe[0], pipe[2] + 0.04, -pipe[1] + 0.2)) : undefined;
   if (puffs) car.add(...puffs.joints);
@@ -278,8 +295,17 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   const feelers = ["L", "R"].map((side) => named((pilot === "Torso" ? "Feeler" : pilot) + side) as THREE.Group);
   const steering = named("Steering");
   const parts = attachFlightRig(group, kit, kart);
+  const arms: Arm[] = [];
+  for (const side of ["L", "R"]) {
+    const joint = named(pilot + "Arm" + side);
+    const [x, y, z] = joint.userData.grip as number[];
+    const hold = new THREE.Vector3(x, z, -y).sub(steering.position);
+    const reach = hold.clone().add(steering.position).sub(seated).sub(joint.position);
+    arms.push({ joint, hold, reach, along: new THREE.Vector3().crossVectors(steeringAxis, hold).normalize() });
+  }
   const actor = [hull, ...wheels, steering, torso, head, ...feelers];
   if (scarf) actor.push(scarf);
+  actor.push(...arms.map((a) => a.joint));
   actor.push(...movers.map((m) => m.joint));
   if (puffs) actor.push(...puffs.joints);
   const tints = Object.fromEntries(Object.entries(chassis.paint).map(([family, hex]) => [family + ".Kit", "#" + hex]));
@@ -290,7 +316,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   const radius = (tag: string) => (chassis.wheels[tag + "L"] ?? chassis.wheels[tag]).r - 0.013;
   const hubs = Object.keys(chassis.wheels).map((tag, i) => ({ tag, at: wheels[i].position.y }));
   return {
-    hull, movers, puffs, hubs, wheels, steering, torso, head, scarf, feelers, batch, parts, stance,
+    hull, movers, puffs, hubs, wheels, steering, torso, head, scarf, feelers, arms, batch, parts, stance,
     frontRadius: radius("Front"), rearRadius: radius("Rear"),
   };
 }
@@ -531,6 +557,28 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   poseDriver(rig, dt);
 }
 
+const goal = new THREE.Vector3(),
+  aimed = new THREE.Vector3(),
+  rimward = new THREE.Vector3(),
+  across = new THREE.Vector3();
+const settle = new THREE.Quaternion(),
+  unseat = new THREE.Quaternion();
+/** Swing an arm from its shoulder to the rim, turn the hand with the rim and
+ * stretch a little. Whatever the body does, the hands stay on the wheel. */
+function holdOn({ steering, torso }: RacerRig, { joint, hold, reach, along }: Arm) {
+  unseat.copy(torso.quaternion).invert();
+  goal.copy(hold).applyQuaternion(steering.quaternion).add(steering.position).sub(torso.position).applyQuaternion(unseat).sub(joint.position);
+  const length = goal.length();
+  joint.scale.setScalar(THREE.MathUtils.clamp(length / reach.length(), 0.8, 1.25));
+  goal.divideScalar(length);
+  joint.quaternion.setFromUnitVectors(aimed.copy(reach).normalize(), goal);
+  // Twist about the arm until the fingers lie along the rim again.
+  aimed.copy(along).applyQuaternion(joint.quaternion).projectOnPlane(goal);
+  rimward.copy(along).applyQuaternion(steering.quaternion).applyQuaternion(unseat).projectOnPlane(goal);
+  const twist = Math.atan2(across.crossVectors(goal, aimed).dot(rimward), rimward.dot(aimed));
+  joint.quaternion.premultiply(settle.setFromAxisAngle(goal, THREE.MathUtils.clamp(twist, -0.5, 0.5)));
+}
+
 function poseDriver(rig: RacerRig, dt: number) {
   const { speed, steer, hit, win, wait } = rig;
   const look = wait?.look ?? 0,
@@ -572,6 +620,7 @@ function poseDriver(rig: RacerRig, dt: number) {
     rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction + 0.42 * rev,
       0, Math.sin(t * (5 + 26 * rev) + i * 2.5) * 0.082 - corner * 0.18);
   }
+  for (const arm of rig.arms) holdOn(rig, arm);
   rig.batch.pose();
   rig.gear?.pose(t, pace, corner, rig.gearOpen);
 }

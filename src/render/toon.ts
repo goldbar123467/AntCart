@@ -1,9 +1,9 @@
 import * as THREE from "three";
 import { PRINT } from "./kartPrint";
 
-// WebGL2's minimum vertex uniform budget is 256 vec4s. 28 rigid joints take 112
+// WebGL2's minimum vertex uniform budget is 256 vec4s. 32 rigid joints take 128
 // and 48 paints the same number again as vectors, which leaves Three its share.
-export const MAX_JOINTS = 28;
+export const MAX_JOINTS = 32;
 export const MAX_PAINTS = 48;
 /** Ink line half width in metres at one metre from the camera. */
 const LINE = "0.0085";
@@ -38,10 +38,10 @@ export const style = {
   rubber: 7, metal: 8, glass: 9, coat: 10, candy: 11,
 } as const;
 const rubber = /^(Tar|Lug|Rubber|Tread|Grip)(\.|$)/;
-const metal = /^(Steel|Chrome|Copper|Brass|Tin|Gold|Block|Coil|Horn\.Copper)(\.|$)/;
+const metal = /^(Steel|Chrome|Copper|Brass|Tin|Gold|Block|Horn\.Copper)(\.|$)/;
 const glass = /^(Glass|Lens|Visor)(\.|$)/;
 /** Boiled-sweet plastic: horns, reflectors, thread, antenna tips. */
-const candy = /^(Horn|Candy|Stop\.Kart|Tip)(\.|$)/;
+const candy = /^(Horn|Coil|Candy|Stop\.Kart|Tip)(\.|$)/;
 export function styleOf(name: string): number {
   if (/^Body(\.|$)/.test(name)) return style.coat;
   if (unlit.test(name)) return style.flat;
@@ -231,6 +231,8 @@ const RACER = /* glsl */ `
         printed(sheetKind, figure_, cover);
         layer = mix(layer, figure_, over > 0. ? cover : 1.);
         over = 1. - (1. - over) * (1. - cover);
+        // A number has to stay readable under the shine.
+        window *= 1. - .8 * cover;
       }
     #endif
 
@@ -245,11 +247,12 @@ const RACER = /* glsl */ `
     if (finish == 3.) {
       // Pearl turns through two neighbouring colours as the panel tips away.
       highp float tip = 1.05 - facing + .55 * level;
-      vec3 warm = mix(base, vec3(1., .3, .68), .72), cool = mix(base, vec3(.2, .8, 1.), .66);
+      // Halfway mixes of lime and pink are grey, so each step is nearly pure.
+      vec3 cool = mix(base, vec3(.14, .76, 1.), .7), lilac = mix(base, vec3(.4, .3, 1.), .88), warm = mix(base, vec3(1., .26, .62), .9);
       paint = mix(paint, cool, smoothstep(.34, .42, tip));
-      paint = mix(paint, mix(warm, cool, .45), smoothstep(.6, .66, tip));
+      paint = mix(paint, lilac, smoothstep(.6, .66, tip));
       paint = mix(paint, warm, smoothstep(.8, .88, tip));
-      paint += .06;
+      paint += .05;
     }
     if (over > 0. && finish > 1.5 && finish != 3.) paint = base;
     paint = finish > 1.5 && finish != 3. ? paint : mix(paint, layer, over);
@@ -266,7 +269,7 @@ const RACER = /* glsl */ `
 
     if (kind != 0. && finish != 1.) tone += (paint * .1 + .025) * top * open;
     if (gloss > .5) {
-      tone = mix(tone, vec3(1., .99, .96), window * (finish == 3. ? .45 : .62 + .2 * detail) * (.35 + .65 * lit));
+      tone = mix(tone, vec3(1., .99, .96), window * (finish == 3. ? .22 : .5 + .2 * detail) * (.35 + .65 * lit));
     } else if (kind == 11.) {
       // A round dot and a small one beside it.
       highp float dot1 = length(pane - vec2(-.05, .05));

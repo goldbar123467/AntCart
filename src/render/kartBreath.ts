@@ -32,7 +32,7 @@ export function tailPuffs(pipe: T.Vector3): Puffs {
     const joint = new T.Group();
     joint.name = "Puff" + i;
     joint.add(smoke.clone(), line.clone());
-    joint.position.copy(pipe);
+    joint.position.set(0, pipe.y + 0.05, pipe.z - 0.75);
     joint.scale.setScalar(gone);
     return joint;
   });
@@ -49,8 +49,16 @@ export function tailPuffs(pipe: T.Vector3): Puffs {
         const out = 1 - (1 - age) ** 3,
           size = Math.min(1, age * 5) * Math.min(1, (1 - age) * 3.2);
         const side = Math.sin(Math.floor(beat) * 2.4 + i) * 0.09;
+        const scale = calm * size * (0.5 + 0.55 * age) * (1 + 0.5 * rev);
+        // The ink line has a width of its own and would stay behind as a dot. So
+        // a ball that is gone waits inside the body.
+        if (scale < 0.06) {
+          joint.position.set(0, pipe.y + 0.05, pipe.z - 0.75);
+          joint.scale.setScalar(gone);
+          return;
+        }
         joint.position.set(pipe.x + side * out, pipe.y + 0.05 + 0.3 * age, pipe.z + 0.06 + 0.42 * out);
-        joint.scale.setScalar(Math.max(gone, calm * size * (0.5 + 0.55 * age) * (1 + 0.5 * rev)));
+        joint.scale.setScalar(scale);
       });
     },
   };

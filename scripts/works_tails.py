@@ -10,7 +10,7 @@ from mathutils import Vector
 from workforms import bolts, knurl
 from works_bench import X, Y, Z, arc, around, cut, disc, ring, rounded, turn, turned
 
-PAINTS = {"Skin.Hair": "7b3ff2", "Horn.Wood": "f0b872"}
+PAINTS = {"Candy.Thread": "ff2a55", "Skin.Hair": "7b3ff2", "Horn.Wood": "f0b872"}
 FOOT = (0.24, 0.08, -0.38)
 
 
@@ -31,11 +31,11 @@ def handles(top, mat="Steel"):
         d = (b - a).normalized()
         long = (b - a).length
         if not f.detail:
-            tube(mat, [a, b], 0.03, low=4, ink=0.6)
+            tube(mat, [a, b], 0.045, low=3, ink=0)
             continue
         lathe("Frame", a, [(0, 0.052), (0.035, 0.052), (0.045, 0.040)], d, n=8, low=5, ink=0.6)
         lathe(mat, a, [(0.03, 0.026), (long, 0.026)], d, n=8, low=5, crease=50, ink=0.75)
-        knurl(mat, a + d * long * 0.28, a + d * long * 0.62, 0.040, n=10, ink=0.6)
+        knurl(mat, a + d * long * 0.28, a + d * long * 0.62, 0.040, n=8, ink=0.6)
         for t in (0.25, 0.65):
             lathe("Horn", a + d * long * t, [(-0.012, 0.045), (0.012, 0.045)], d, n=8, crease=50, ink=0.45)
 
@@ -44,38 +44,39 @@ def sharp():
     """Sharp End. One giant razor blade, bowed as if the razor still held it. The
     edges are taped. Safety first."""
     root = begin("Tail_blade")
-    long, deep = 0.87, 0.315
-    bend = arch(0.70, (0.06, 0.20), -0.24)
+    long, deep = 0.87, 0.285
+    bend = arch(0.60, (0.07, 0.24), -0.22)
     t, n = deep * 0.56, long * 0.85
     notch = [(n, -deep), (n, -t), (long, -t), (long, t), (n, t), (n, deep)]
     outline = notch + [(-x, -y) for x, y in notch]
-    outline = rounded(outline, [0.02, 0.02, 0.05, 0.05, 0.02, 0.02] * 2, 2)
+    outline = rounded(outline, [0.02, 0.02, 0.05, 0.05, 0.02, 0.02] * 2, 2) if f.detail else [(long, -deep), (long, deep), (-long, deep), (-long, -deep)]
     folds = [-0.18, -0.09, 0.0, 0.09, 0.18] if f.detail else [0.0]
     k = 0.030
-    half = [(0.11, -k), (0.35, -k), (0.40, -0.085), (0.52, -0.085), (0.60, 0), (0.52, 0.085), (0.40, 0.085), (0.35, k), (0.11, k), (0.05, 0.105), (-0.05, 0.105)]
+    half = [(0.11, -k), (0.35, -k), (0.40, -0.09), (0.54, -0.09), (0.62, 0), (0.54, 0.09), (0.40, 0.09), (0.35, k), (0.11, k), (0.05, 0.105), (-0.05, 0.105)]
     hole = half + [(-x, -y) for x, y in half]
     cut("Chrome.Blade", outline, bend=bend, d0=-0.010, d1=0.010, holes=[hole] if f.detail else (), folds=folds, crease=30, far=False)
     for s in SIDES:
-        a, b = sorted((s * 0.186, s * 0.20))
+        a, b = sorted((s * 0.171, s * 0.186))
         cut("Frame", [(-0.775, a), (0.775, a), (0.775, b), (-0.775, b)], bend=bend, d0=-0.0125, d1=0.0125, ink=0, near=True)
     # Tape over both edges, torn at the ends.
     for s in SIDES:
-        inner, outer = s * 0.195, s * (deep + 0.022)
+        inner, outer = s * 0.180, s * (deep + 0.022)
         e = 0.775
         torn = [(e, outer), (e - 0.03, outer - s * 0.045), (e + 0.004, outer - s * 0.09), (e - 0.025, inner)]
+        torn = torn if f.detail else [torn[0], torn[-1]]
         strip = torn + [(-x, y) for x, y in reversed(torn)]
-        cut("Body.Kit", strip, bend=bend, d0=-0.024, d1=0.024, folds=[s * 0.265] if f.detail else (), ink=0.8, crease=30)
+        cut("Body.Kit", strip, bend=bend, d0=-0.024, d1=0.024, folds=[s * 0.24] if f.detail else (), ink=0.8 if f.detail else 0, crease=30)
         if s < 0 and f.detail:
             for side in SIDES:
                 for i in range(3):
                     x = side * (0.69 - i * 0.095)
                     y0, y1 = outer + 0.006, inner - 0.004
-                    cut("Trim.Kit", [(x, y0), (x + side * 0.048, y0), (x + side * 0.002, y1), (x - side * 0.046, y1)], bend=bend, d0=0.020, d1=0.0275, folds=[-0.265], ink=0)
-    handles((0.29, 0.02, 0.165))
+                    cut("Trim.Kit", [(x, y0), (x + side * 0.048, y0), (x + side * 0.002, y1), (x - side * 0.046, y1)], bend=bend, d0=0.020, d1=0.0275, folds=[-0.24], ink=0)
+    handles((0.29, 0.04, 0.205))
     # A brake lamp hangs in the shade below.
-    tube("Frame", [(-0.28, 0.02, 0.04), (0.28, 0.02, 0.04)], 0.024, n=6, curve=1, ink=0.6, near=True)
-    box("Frame", (0, -0.03, 0.04), (0.40, 0.09, 0.085), bevel=0.014, ink=0.7)
-    box("Stop.Kart", (0, -0.077, 0.04), (0.33, 0.012, 0.046), bevel=0, ink=0)
+    tube("Frame", [(-0.28, 0.03, 0.075), (0.28, 0.03, 0.075)], 0.024, n=6, curve=1, ink=0.6, near=True)
+    box("Frame", (0, -0.02, 0.075), (0.40, 0.09, 0.085), bevel=0.014, ink=0.7, near=True)
+    box("Stop.Kart", (0, -0.067, 0.075), (0.33, 0.012, 0.046), bevel=0, ink=0)
     finish(root)
 
 
@@ -99,12 +100,12 @@ def comb():
                 else:
                     teeth += [(x + w0, spine), (x + w0 * 0.72, h - w0), (x, h), (x - w0 * 0.72, h - w0), (x - w0, spine)]
     else:
-        teeth = [(x + d, z) for x in (0.6, 0.36, 0.12, -0.2, -0.65) for d, z in ((0.08, spine), (0.06, tip), (-0.06, tip), (-0.08, spine))]
+        teeth = [(x + d, z) for x in (0.55, 0.18, -0.55) for d, z in ((0.08, spine), (0.06, tip), (-0.06, tip), (-0.08, spine))]
     left = [(-x, y) for x, y in reversed(top)]
     foot = [(-0.83, -0.02), (-0.70, -0.05), (0.70, -0.05), (0.83, -0.02)]
     cut("Body.Kit", foot + list(reversed(top)) + teeth + left[::-1], o, X, up, -0.022, 0.022, folds=[spine], far=([Vector(o) + Vector(up).normalized() * b + X * a + Y * d for d in (-0.02, 0.02) for a, b in ((-0.87, -0.04), (0.87, -0.04), (0.87, 0.42), (-0.87, 0.42))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]))
     # A thicker back to hold it by, with a line of gold along it.
-    cut("Trim.Kit", rounded([(-0.79, -0.028), (0.79, -0.028), (0.79, 0.072), (-0.79, 0.072)], 0.04, 2), o, X, up, -0.036, 0.036, ink=0.7)
+    cut("Trim.Kit", rounded([(-0.79, -0.028), (0.79, -0.028), (0.79, 0.072), (-0.79, 0.072)], 0.04, 2), o, X, up, -0.036, 0.036, ink=0.7 if f.detail else 0)
     cut("Body.Kit", rounded([(-0.74, 0.002), (0.74, 0.002), (0.74, 0.044), (-0.74, 0.044)], 0.02, 2), o, X, up, -0.0395, 0.0395, ink=0, near=True)
     for x, tall, way in ((-0.30, 0.34, 1), (0.28, 0.26, -1)):
         p = Vector(o) + X * x
@@ -125,7 +126,7 @@ def fan():
 
     leaf = begin("Tail_fanLeaf", hub, root)
     w.motion(leaf, "flap", axis=[1, 0, 0], angle=0.13, beat=11)
-    folds = 16 if f.detail else 6
+    folds = 16 if f.detail else 5
     lo, hi = radians(9), radians(171)
     lean = 0.16
 
@@ -164,7 +165,65 @@ def fan():
     finish(leaf)
 
 
+def receipt():
+    """Receipt. For one coffee. It would like to talk about your loyalty card."""
+    root = begin("Tail_receipt")
+    handles((0.30, 0.10, 0.02))
+    roll = Vector((0, 0.10, 0.09))
+    turn("Paper", roll, [(-0.50, 0.105), (0.50, 0.105)], "X", 24, 6, ink=0.9, far=False)
+    for s in SIDES:
+        turn("Body.Kit", roll, sorted([(s * 0.50, 0.145), (s * 0.56, 0.145), (s * 0.59, 0.115)][:: 1 if f.detail else 2]), "X", 26, 6, ink=0.9 if f.detail else 0, far=False)
+        turn("Horn", roll, sorted([(s * 0.58, 0.05), (s * 0.615, 0.05), (s * 0.63, 0.034)]), "X", 6, 5, ink=0.5, near=True)
+    finish(root)
+    strip = begin("Tail_receiptStrip", roll, root)
+    w.motion(strip, "flap", axis=[1, 0, 0], angle=0.14, beat=9)
+    # Off the roll and up, like a sail.
+    path = [(0.0, -0.106), (0.07, -0.150), (0.16, -0.190), (0.25, -0.190), (0.33, -0.150), (0.385, -0.085), (0.415, 0.0)]
+    points = [Vector((0, y, z)) for z, y in path]
+    line, _ = f.smooth(points, [1.0] * len(points), 2 if f.detail else 1)
+    if not f.detail:
+        line = line[::2]
+    total = [0.0]
+    for a, b in zip(line, line[1:]):
+        total.append(total[-1] + (b - a).length)
+
+    def sheet(x, s, lift=0.0):
+        """A point on the paper: x across it, s from 0 at the roll to 1 at the end."""
+        d = max(0.0, min(0.9999, s)) * total[-1]
+        i = max(j for j in range(len(line) - 1) if total[j] <= d)
+        t = (d - total[i]) / (total[i + 1] - total[i])
+        way = (line[i + 1] - line[i]).normalized()
+        return roll + X * x + line[i].lerp(line[i + 1], t) + Vector((0, -way.z, way.y)) * lift
+
+    half = 0.485
+    rows = [[sheet(x, t / total[-1], d) for x, d in ((-half, 0.006), (half, 0.006), (half, -0.006), (-half, -0.006))] for t in total]
+    form("Paper", *f.grid(rows), crease=50)
+    if f.detail:
+        # Torn off by somebody in a hurry.
+        teeth = 13
+        end, way = line[-1] + roll, (line[-1] - line[-2]).normalized()
+        zig = [(-half, 0)] + [(-half + half * (i + 1) / teeth, 0.030 * (1 - i % 2)) for i in range(2 * teeth - 1)] + [(half, 0)]
+        cut("Paper", zig, end, X, way, -0.006, 0.006, ink=0.6)
+
+    def printed(x0, x1, s0, s1, mat="Frame"):
+        stops = [s0] + [t / total[-1] for t in total if s0 < t / total[-1] < s1] + [s1]
+        rows = [[sheet(x, s, d) for x, d in ((x0, 0.0095), (x1, 0.0095), (x1, 0.002), (x0, 0.002))] for s in stops]
+        form(mat, *f.grid(rows), crease=50, ink=0, near=True)
+
+    for s, name, price in ((0.86, 0.26, 0.10), (0.785, 0.34, 0.13), (0.71, 0.20, 0.10), (0.635, 0.30, 0.16)):
+        printed(-0.40, -0.40 + name, s, s + 0.028)
+        printed(0.40 - price, 0.40, s, s + 0.028)
+    printed(-0.40, -0.14, 0.50, 0.565, "Candy.Thread")
+    printed(0.10, 0.40, 0.50, 0.565, "Candy.Thread")
+    x = -0.34
+    for wide in (3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 1, 2, 2, 1, 3):
+        printed(x, x + 0.013 * wide, 0.20, 0.41)
+        x += 0.013 * wide + 0.0225
+    finish(strip)
+
+
 def build():
     sharp()
     comb()
     fan()
+    receipt()

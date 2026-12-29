@@ -34,7 +34,7 @@ Somebody left a travel shaving kit in a capsule hotel in Kabukicho. The ants had
 | Photo studio | `scripts/kart-shots.mjs`, `kart-lab.html` |
 | What the racers cost on the grid | `scripts/kart-cost.mjs` |
 
-A part is a Blender object `<Slot>_<id>`, drawn around its own socket. Every object is built twice by the same calls, in full and with `detail = 0`, which adds `Lite` to the names. Lite models are used by rivals further away and for every shadow. Moving pieces are child objects with `works.motion(...)`. A racer has 28 joints and 48 paints at most.
+A part is a Blender object `<Slot>_<id>`, drawn around its own socket. Every object is built twice by the same calls, in full and with `detail = 0`, which adds `Lite` to the names. Lite models are used by rivals further away and for every shadow. Moving pieces are child objects with `works.motion(...)`. A racer has 32 joints and 48 paints at most.
 
 Wheels are drawn once, as the wheel on +X, with radius 0.4 and width 0.36. The game stretches and mirrors them.
 
@@ -44,12 +44,12 @@ Wheels are drawn once, as the wheel on +X, with radius 0.4 and width 0.36. The g
 
 ## Budget
 
-The grid had 645,000 triangles, 219,000 of them racers. Racers may now cost 110,000 on the grid: the player's kart with driver up to 42,000, a Lite racer up to 4,000 with its parts, one draw call each and one for the sun.
+The grid had 645,000 triangles, 219,000 of them racers. Racers may now cost 110,000 on the grid: the player's kart with driver up to 50,000, a Lite racer up to 4,200 with its parts, one draw call each and one for the sun.
 
 | In full, with ink | Triangles |
 | --- | --- |
-| Hull | 11,000 |
-| Driver | 8,000 |
+| Hull | 14,000 |
+| Driver | 9,000 |
 | One wheel | 2,800 |
 | Nose, tail, exhaust | 2,500 each |
 | Engine | 4,000 |

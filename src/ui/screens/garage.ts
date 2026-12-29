@@ -99,14 +99,16 @@ function reading(spec: ReturnType<typeof tune>) {
 
 /** Where the turntable stops and how the camera moves for each bench. The angle
  * is the turntable's: 0 shows the nose, half a turn the tail. */
-const looks: Record<Bench, { angle: number; near: number; high: number }> = {
+const looks: Record<Bench | "flank", { angle: number; near: number; high: number }> = {
   nose: { angle: -0.62, near: 0.82, high: 0.24 },
   wheels: { angle: -1.32, near: 0.74, high: 0.17 },
-  engine: { angle: -2.45, near: 0.72, high: 0.36 },
-  exhaust: { angle: -2.62, near: 0.72, high: 0.22 },
+  engine: { angle: -2.45, near: 0.77, high: 0.36 },
+  exhaust: { angle: -2.62, near: 0.78, high: 0.22 },
   tail: { angle: -2.5, near: 0.8, high: 0.26 },
   topper: { angle: -2.2, near: 0.8, high: 0.25 },
   paint: { angle: -0.79, near: 0.92, high: 0.24 },
+  // Decals sit on the sides.
+  flank: { angle: -1.24, near: 0.76, high: 0.18 },
 };
 const HOP = 0.34;
 
@@ -328,7 +330,7 @@ All ${circuits.length}</button>
     clock = 0;
   let hop = -1,
     landing: (() => void) | undefined,
-    focus: Bench | null = null,
+    focus: Bench | "flank" | null = null,
     near = 0,
     home = false,
     speech = "",
@@ -459,8 +461,8 @@ All ${circuits.length}</button>
     // Paint needs no jack. It shakes where it stands.
     hop = reduced || (bench === "paint" && !shuffled) ? HOP : 0;
   }
-  const spotOf = (bench: Bench) => {
-    const spot = bench === "paint" ? new THREE.Vector3(0, 0.8, -0.5) : slotSpot(setup.kart, bench);
+  const spotOf = (bench: Bench | "flank") => {
+    const spot = bench === "paint" || bench === "flank" ? new THREE.Vector3(0, 0.8, -0.5) : slotSpot(setup.kart, bench);
     // The turntable shows the other rear wheel.
     if (bench === "wheels") spot.x *= -1;
     return spot;
@@ -669,7 +671,8 @@ All ${circuits.length}</button>
     near += ((focus ? 1 : 0) - near) * ease;
     if (focus) {
       const { near: by, high } = looks[focus];
-      const close = innerWidth < innerHeight ? 0.6 + by * 0.4 : by;
+      // A phone has no room to spare between the buttons.
+      const close = Math.min(innerWidth, innerHeight) < 500 ? 0.6 + by * 0.4 : by;
       spot.copy(spotOf(focus)).applyAxisAngle(THREE.Object3D.DEFAULT_UP, looks[focus].angle);
       // The driver stays in the picture. It is about a whole kart, after all.
       spot.set(spot.x * 0.42 - 0.12, frame.target * 0.62 + spot.y * 0.38 + 0.06, 0);

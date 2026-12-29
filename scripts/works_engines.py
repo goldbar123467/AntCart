@@ -10,7 +10,7 @@ from mathutils import Vector
 from workforms import bolts, cable
 from works_bench import X, Y, Z, around, cut, disc, lug, ring, rounded, turn, wavy
 
-PAINTS = {"Candy.Lever": "ff2a3d", "Horn.Copper": "ff7f3f", "Lens.Clear": "d5f1ff", "Lamp.Flame": "ffb02e", "Lamp.Core": "fff6c8", "Gold.Drum": "ffc22e", "Gold.Pin": "fff0a8", "Chrome.Comb": "e6ecff"}
+PAINTS = {"Candy.Coffee": "7a3b1d", "Candy.Lever": "ff2a3d", "Horn.Copper": "ff7f3f", "Lens.Clear": "d5f1ff", "Lamp.Flame": "ffb02e", "Lamp.Core": "fff6c8", "Gold.Drum": "ffc22e", "Block.Pin": "7a4a1c", "Chrome.Comb": "e6ecff"}
 
 
 def motor():
@@ -18,21 +18,21 @@ def motor():
     and a fan in a steel hoop."""
     root = begin("Engine_motor")
     c = (0, 0, 0.15)
-    turn("Block", c, [(-0.20, 0.10), (-0.19, 0.155), (0.12, 0.155)], "Y", 16, 8, ink=0)
+    turn("Block", c, [(-0.20, 0.10), (-0.19, 0.155), (0.12, 0.155)], "Y", 14, 8, ink=0, near=True)
     if f.detail:
         for y in (-0.03, 0.03, 0.09):
             turn("Steel", (0, y, 0.15), [(-0.017, 0.213), (0.017, 0.213)], "Y", 26, ink=0.5)
     else:
-        turn("Steel", (0, 0.015, 0.15), [(-0.07, 0.205), (0.07, 0.205)], "Y", low=8)
+        turn("Steel", (0, 0.015, 0.15), [(-0.07, 0.205), (0.07, 0.205)], "Y", low=7)
     for a in around(8, pi / 8):
         out = X * cos(a) + Z * sin(a)
         p = Z * 0.15
-        tube("Horn.Copper", [p + out * 0.12 + Y * -0.04, p + out * 0.200 + Y * -0.085, p + out * 0.215 + Y * -0.155, p + out * 0.12 + Y * -0.20], [0.04, 0.056, 0.054, 0.03], n=6, curve=2, ink=0.5, near=True)
+        tube("Horn.Copper", [p + out * 0.12 + Y * -0.04, p + out * 0.200 + Y * -0.085, p + out * 0.215 + Y * -0.155, p + out * 0.12 + Y * -0.20], [0.04, 0.056, 0.054, 0.03], n=5, curve=2, ink=0.5, near=True)
     # Front bell in the kart's paint.
-    turn("Body.Kit", c, [(0.12, 0.217), (0.17, 0.217), (0.21, 0.18), (0.23, 0.10)], "Y", 26, 8, ink=0.9, far=False)
+    turn("Body.Kit", c, [(0.12, 0.217), (0.17, 0.217), (0.21, 0.18), (0.23, 0.10)][:: 1 if f.detail else 3], "Y", 26, 6, ink=0.9 if f.detail else 0, far=False)
     # Hoop round the fan on three legs.
     if f.detail:
-        ring("Steel", c, [(-0.315, 0.202), (-0.315, 0.180), (-0.235, 0.180), (-0.235, 0.202), (-0.275, 0.210)], "Y", n=30, low=10, ink=0.75)
+        ring("Steel", c, [(-0.315, 0.202), (-0.315, 0.180), (-0.235, 0.180), (-0.235, 0.202), (-0.275, 0.210)], "Y", n=32, low=10, shut=False, ink=0.75)
     for a in (pi / 2, pi * 7 / 6, pi * 11 / 6):
         out = X * cos(a) + Z * sin(a)
         tube("Steel", [Z * 0.15 + out * 0.222 + Y * -0.26, Z * 0.15 + out * 0.222 + Y * 0.15], 0.018, n=5, curve=1, ink=0.5, near=True)
@@ -59,7 +59,7 @@ def motor():
                 verts.append(p + u * r + v * side + Y * (y + lift))
         n = 6
         form("Rim.Kit", verts, [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], ink=0.4)
-    turn("Horn", (0, -0.275, 0.15), [(0.03, 0.05), (-0.035, 0.05), (-0.055, 0.034), (-0.062, 0.012)], "Y", 14, 6, crease=60, ink=0.5)
+    turn("Horn", (0, -0.275, 0.15), [(0.03, 0.05), (-0.035, 0.05), (-0.055, 0.034), (-0.062, 0.012)][:: 1 if f.detail else 3], "Y", 14, 5, crease=60, ink=0.5 if f.detail else 0)
     finish(fan)
 
 
@@ -155,15 +155,57 @@ def musicbox():
     turn("Gold.Drum", c, [(-0.243, 0.150), (-0.235, 0.163), (0.235, 0.163), (0.243, 0.150)], "X", 28, 9, ink=0.8, far=False)
     if f.detail:
         # Pins in the order of a tune that never existed.
-        for i in range(34):
+        for i in range(32):
             a, x = i * tau * 0.618 * 0.31, -0.205 + (i * 7 % 13) * 0.0342
-            lug("Gold.Pin", x - 0.011, x + 0.011, a, 0.13, 0.162, 0.184, taper=0.7, ink=0)
+            lug("Block.Pin", x - 0.015, x + 0.015, a, 0.17, 0.160, 0.192, taper=0.7, bent=False, ink=0)
         for x in (-0.222, 0.222):
             turn("Horn.Copper", c, [(x - 0.008, 0.1665), (x + 0.008, 0.1665)], "X", 28, ends=False, ink=0)
     finish(drum)
+
+
+def espresso():
+    """Third Coffee. A stovetop pot at a rolling boil. It shakes, and so do you."""
+    root = begin("Engine_espresso")
+    c = Vector((0, -0.03, 0))
+    # Water below, in eight flat sides, as every kitchen has it.
+    turn("Steel", c, [(-0.13, 0.225), (-0.10, 0.235), (0.085, 0.175), (0.10, 0.175)], "Z", 8, 6, crease=20, ink=0.9)
+    turn("Body.Kit", c, [(0.095, 0.185), (0.105, 0.196), (0.135, 0.196), (0.145, 0.185)], "Z", 26, 6, ink=0.7 if f.detail else 0)
+    turn("Horn", c - Z * 0.02, [(0.19, 0.030), (0.235, 0.030), (0.25, 0.018)], (0.9, -0.45, 0), 6, ink=0.5, near=True)
+    # A dial that has been in the red since Tuesday.
+    d = Vector((0, -0.96, 0.28)).normalized()
+    p = c + Vector((0, -0.165, 0.01))
+    turn("Horn", p, [(0, 0.092), (0.042, 0.092), (0.050, 0.080)], d, 24, 7, ink=0.6, near=True)
+    turn("Paper", p, [(0.045, 0.078), (0.053, 0.078)], d, 24, ink=0, near=True)
+    side = X
+    up = d.cross(side).normalized()
+    wedge = [(r * cos(a), r * sin(a)) for r, ways in ((0.068, (-0.6, -0.2, 0.2, 0.6)), (0.040, (0.6, 0.2, -0.2, -0.6))) for a in ways]
+    cut("Stop.Kart", wedge, p, side, up, 0.05, 0.0565, ink=0, near=True)
+    cut("Bore", [(-0.018, -0.012), (0.060, 0.008), (0.058, 0.018), (-0.024, 0.008)], p, side, up, 0.05, 0.0595, ink=0, near=True)
+    box("Frame", (0, -0.03, -0.135), (0.50, 0.46, 0.05), bevel=0.012, ink=0.6, near=True)
+    finish(root)
+
+    pot = begin("Engine_espressoPot", c + Z * 0.14, root)
+    w.motion(pot, "flap", axis=[0.3, 1, 0], angle=0.10, beat=43)
+    turn("Steel", c, [(0.14, 0.150), (0.17, 0.160), (0.375, 0.225), (0.39, 0.225)], "Z", 8, 6, crease=20, ink=0.9)
+    turn("Body.Kit", c, [(0.385, 0.232), (0.402, 0.232), (0.455, 0.075), (0.46, 0.05)], "Z", 8, 6, crease=20, ink=0.8 if f.detail else 0)
+    turn("Horn", c, [(0.45, 0.028), (0.475, 0.030), (0.49, 0.050), (0.52, 0.050), (0.535, 0.030)], "Z", 16, 5, crease=60, ink=0.55, near=True)
+    # Spout to the left, handle to the right.
+    form("Steel", [c + Vector(q) for q in ((-0.185, 0.075, 0.385), (-0.185, -0.075, 0.385), (-0.315, 0, 0.405), (-0.17, 0, 0.255))], [(0, 1, 2), (0, 2, 3), (1, 3, 2), (0, 3, 1)], crease=20, ink=0.7, near=True)
+    tube("Frame", [c + Vector(q) for q in ((0.19, 0, 0.365), (0.29, 0, 0.375), (0.345, 0, 0.33), (0.325, 0, 0.215))], [0.024, 0.030, 0.030, 0.022], n=8, low=3, curve=3, ink=0.7 if f.detail else 0)
+    # It boils over. That is the smell.
+    for y, end, r in ((-0.10, 0.30, 0.020), (0.0, 0.25, 0.024), (0.085, 0.335, 0.018)):
+        a = -pi / 2 + y * 5
+
+        def wall(z, more=0.0):
+            size = 0.160 + (z - 0.17) * 0.317 if z < 0.385 else 0.236
+            return c + Vector((cos(a), sin(a), 0)) * (size * 0.985 + more) + Z * z
+
+        tube("Candy.Coffee", [wall(0.413), wall(0.385, 0.012), wall(end + 0.05, 0.004), wall(end, 0.004)], [r * 0.8, r, r * 0.8, r * 1.25], n=7, curve=2, ink=0.45, near=True)
+    finish(pot)
 
 
 def build():
     motor()
     lighter()
     musicbox()
+    espresso()

@@ -150,8 +150,9 @@ def frame(axis):
     return a, u, a.cross(u)
 
 
-def ring(mat, center, profile, axis="X", n=32, low=12, start=0.0, crease=40, **kw):
-    """Turn a closed (offset, radius) outline, as for a rim or a hoop."""
+def ring(mat, center, profile, axis="X", n=32, low=12, start=0.0, crease=40, shut=True, **kw):
+    """Turn a closed (offset, radius) outline, as for a rim or a hoop. With
+    shut=False the last side is left out, where nobody can see it."""
     a, u, v = frame(axis)
     c = Vector(center)
     count, m = (n if f.detail else low), len(profile)
@@ -163,7 +164,7 @@ def ring(mat, center, profile, axis="X", n=32, low=12, start=0.0, crease=40, **k
     faces = [
         (i * m + j, ((i + 1) % count) * m + j, ((i + 1) % count) * m + (j + 1) % m, i * m + (j + 1) % m)
         for i in range(count)
-        for j in range(m)
+        for j in range(m if shut else m - 1)
     ]
     form(mat, verts, faces, crease=crease, **kw)
 
@@ -193,35 +194,45 @@ def turn(mat, center, profile, axis="X", n=24, low=8, crease=40, **kw):
     wavy(mat, center, profile, lambda r, a, d: r, axis, n, low, crease, **kw)
 
 
-def swirl(mat, o, axis, rolls, n=16, low=6, lean=0.014, ink=0.8):
-    """Whipped cream: rolls of (start, end, radius) that shrink towards a tip."""
-    a, u, v = frame(axis)
-    if not f.detail:
-        r = rolls[0][2]
-        turn(mat, o, [(rolls[0][0], r * 0.7), (rolls[0][1] * 0.6, r), (rolls[-1][1], 0.01)], a, low=low, crease=70, ink=ink)
-        return
-    for k, (d0, d1, r) in enumerate(rolls):
-        c = Vector(o) + (u * cos(k * 2.2) + v * sin(k * 2.2)) * lean * k
-        m = (d0 + d1) / 2
-        h = (d1 - d0) / 2
-        if k == len(rolls) - 1:
-            line = [(d0, r * 0.75), (d0 + (d1 - d0) * 0.18, r), (d0 + (d1 - d0) * 0.5, r * 0.62), (d1, 0.006)]
-        else:
-            line = [(m - h, r * 0.66), (m - h * 0.62, r * 0.93), (m, r), (m + h * 0.62, r * 0.93), (m + h, r * 0.66)]
-        turn(mat, c, line, a, n, low, crease=70, ink=ink, far=False)
+def tyre(mat, profile, hull, n=42, low=12, crease=40, ink=1.0):
+    """A carcass. Both lines run round a simpler `hull` with as many sides, so the
+    silhouette stays round and nothing is spent on walls that the rim hides."""
+    count = n if f.detail else low
+
+    def rows(line):
+        ways = [i * tau / count for i in range(count)]
+        verts, faces = f.grid([[Vector((x, r * cos(t), r * sin(t))) for t in ways] for x, r in line])
+        return verts, faces[:-2]
+
+    line = rows(hull if f.detail else profile)
+    form(mat, *rows(profile), crease=crease, ink=ink, line=line, far=line)
 
 
-def lug(mat, x0, x1, angle, width, r0, r1, skew=0.0, taper=0.8, drop=0.0, **kw):
+def puffy(mat, center, r, n=16, low=6, ink=1.0, squash=1.0, axis="Z", **kw):
+    """A ball with exactly n sides."""
+    steps = max(4, n // 3) if f.detail else 3
+    line = [(-r * squash * cos(pi * (i + 0.25) / (steps + 0.5)), r * sin(pi * (i + 0.25) / (steps + 0.5))) for i in range(steps + 1)]
+    turn(mat, center, line, axis, n, low, crease=80, ink=ink, far=kw.pop("far", False), **kw)
+
+
+def lug(mat, x0, x1, angle, width, r0, r1, skew=0.0, taper=0.8, drop=0.0, bent=True, **kw):
     """One block of tread around the X axis, from x0 to x1. `skew` turns the far
-    end and `drop` lowers it, so the block rolls over a shoulder. No bottom."""
+    end and `drop` lowers it, so the block rolls over a shoulder. Its top is bent
+    with the tyre. No bottom."""
+    parts = (-1, 0, 1) if bent and f.detail else (-1, 1)
+    k = len(parts)
     verts = []
     for r, t, top in ((r0, 1.0, 0), (r1, taper, 1)):
-        for x, turn, far in ((x0, 0, 0), (x1, skew, 1)):
-            for s in (-1, 1):
-                a = angle + turn + s * width / 2 * t
+        for x, way, far in ((x0, 0, 0), (x1, skew, 1)):
+            for s in parts:
+                a = angle + way + s * width / 2 * t
                 h = r - drop * far * top
                 verts.append((x, h * cos(a), h * sin(a)))
-    form(mat, verts, [(4, 5, 7, 6), (0, 1, 5, 4), (2, 3, 7, 6), (0, 2, 6, 4), (1, 3, 7, 5)], **kw)
+    faces = [(2 * k + i, 2 * k + i + 1, 3 * k + i + 1, 3 * k + i) for i in range(k - 1)]
+    near, away = list(range(k)), list(range(k, 2 * k))
+    faces += [(*near, *(2 * k + i for i in reversed(near))), (*away, *(2 * k + i for i in reversed(away)))]
+    faces += [(0, k, 3 * k, 2 * k), (k - 1, 2 * k - 1, 4 * k - 1, 3 * k - 1)]
+    form(mat, verts, faces, **kw)
 
 
 def around(n, start=0.0):

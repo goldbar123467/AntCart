@@ -10,7 +10,7 @@ from mathutils import Matrix, Vector
 from workforms import bolts
 from works_bench import X, Y, Z, around, cut, disc, rounded, turn, turned
 
-PAINTS = {"Lens.Fish": "d5f1ff", "Horn.Soy": "a8431f", "Candy.Cap": "ff2a3d", "Horn.Wood": "f0b872", "Denim": "4e7dff"}
+PAINTS = {"Candy.Gum": "ff4f7b", "Shell.Tooth": "fffaf0", "Candy.Tongue": "d9274f", "Lens.Fish": "d5f1ff", "Horn.Soy": "a8431f", "Candy.Cap": "ff2a3d", "Horn.Wood": "f0b872", "Denim": "4e7dff"}
 
 
 def loft(mat, stations, section, place, **kw):
@@ -101,7 +101,7 @@ def fish():
     form("Horn.Soy", verts, faces, crease=70, ink=0)
     # The red screw cap is its mouth.
     way = tip @ X
-    turn("Candy.Cap", put(0.585, 0, 0), [(0, 0.098), (0.012, 0.108), (0.125, 0.104), (0.15, 0.082)], way, 20, 7, ink=0.9, far=False)
+    turn("Candy.Cap", put(0.585, 0, 0), [(0, 0.098), (0.012, 0.108), (0.125, 0.104), (0.15, 0.082)][:: 1 if f.detail else 2], way, 20, 6, ink=0.9, far=False)
     if f.detail:
         for a in around(10):
             u = tip @ Vector((0, cos(a), sin(a)))
@@ -111,7 +111,7 @@ def fish():
         # Eye, gill and three scales, on both sides.
         look = Vector((0.18, s, 0.18)).normalized()
         p = put(0.395, s * 0.125, 0.085)
-        turn("Paper", p, [(-0.02, 0.058), (0.028, 0.058)], look, 16, 6, ink=0.5)
+        turn("Paper", p, [(-0.02, 0.058), (0.028, 0.058)], look, 16, 5, ink=0.5 if f.detail else 0)
         turn("Bore", p + X * 0.012, [(0, 0.034), (0.034, 0.034)], look, 12, 5, ink=0, near=True)
         tube("Body.Kit", [put(0.27, s * 0.105, 0.155), put(0.225, s * 0.168, 0.06), put(0.225, s * 0.168, -0.07), put(0.27, s * 0.10, -0.165)], 0.017, n=5, curve=3, ink=0.5, near=True)
         # Side fins sweep back like little wings.
@@ -130,7 +130,7 @@ def fish():
     tail = begin("Nose_fishTail", hinge, root)
     w.motion(tail, "flap", axis=[0, 0, 1], angle=0.55, beat=13)
     shape = [(0.03, -0.045), (0.03, 0.045), (-0.10, 0.10), (-0.22, 0.235), (-0.34, 0.27), (-0.30, 0.13), (-0.255, 0.02), (-0.29, -0.09), (-0.32, -0.205), (-0.20, -0.18), (-0.09, -0.08)]
-    cut("Body.Kit", rounded(shape, 0.03, 1), hinge, tip @ X, tip @ Z, -0.024, 0.024, bevel=0.010, ink=0.9)
+    cut("Body.Kit", rounded(shape, 0.03, 1) if f.detail else shape[1::2], hinge, tip @ X, tip @ Z, -0.024, 0.024, bevel=0.010, ink=0.9)
     for a, b in (((-0.12, 0.05), (-0.27, 0.19)), ((-0.12, 0.0), (-0.225, 0.015)), ((-0.12, -0.045), (-0.25, -0.145))):
         p, q = Vector(a), Vector(b)
         n = Vector((p.y - q.y, q.x - p.x)).normalized() * 0.010
@@ -154,30 +154,88 @@ def peg():
             # One lever, seen from above: grip on the left, jaw on the right.
             lever = [(-0.40, 0.088), (-0.40, 0.138), (-0.05, 0.102), (-0.03, 0.082), (0.03, 0.082), (0.05, 0.102), (0.34, 0.076), (0.405, 0.036), (0.405, 0.004)]
             inner = [(0.27, 0.004), (0.235, 0.026), (0.175, 0.026), (0.14, 0.004), (0.03, 0.006), (0.0, 0.020), (-0.03, 0.010)]
-            lever = [(a, t * b) for a, b in (lever + inner if f.detail else lever + [(-0.02, 0.004)])]
+            lever = [(a, t * b) for a, b in (lever + inner if f.detail else [(-0.40, 0.09), (-0.40, 0.138), (0.0, 0.09), (0.405, 0.05), (0.405, 0.004)])]
             cut("Horn.Wood", lever, o, u, v, -0.062, 0.062, bevel=0.010, ink=0.85, far=False)
             dip = [(0.29, t * 0.0015), (0.29, t * 0.0845), (0.34, t * 0.0795), (0.4085, t * 0.038), (0.4085, t * 0.0015)]
             cut("Body.Kit", dip, o, u, v, -0.0655, 0.0655, bevel=0.010, ink=0, near=False)
         # The spring: a coil through the middle and a bow over each lever.
         for i in range(3 if f.detail else 0):
             turn("Steel", o + w_ * (0.075 + i * 0.022), [(-0.0095, 0.043), (0.0095, 0.043)], w_, 12, ink=0.35)
-        turn("Steel", o, [(-0.10, 0.034), (0.075, 0.034)], w_, 10, 5, ink=0.6)
+        turn("Steel", o, [(-0.10, 0.034), (0.075, 0.034)], w_, 10, 5, ink=0.6, near=True)
         for z, t in ((0.09, 1), (0.09, -1)):
             up = w_ * z
             tube("Steel", [o + up, o + up + u * 0.03 + v * t * 0.05, o + up + u * 0.04 * t + v * t * 0.104, o + v * t * 0.104 + u * 0.04 * t], 0.0125, n=5, curve=2, ink=0.45, near=True)
-        tube("Frame", [(s * 0.10, -0.02, -0.05), o + u * -0.20 - w_ * 0.04], 0.045, n=8, low=4, curve=1, ink=0.7)
+        tube("Frame", near=True, points=[(s * 0.10, -0.02, -0.05), o + u * -0.20 - w_ * 0.04], radius=0.045, n=8, low=4, curve=1, ink=0.7)
         if s > 0:
             # A rag of blue jeans, with its button.
             q = o + u * 0.34
             rag = [(-0.10, 0.05), (0.085, 0.06), (0.11, -0.05), (0.075, -0.17), (0.04, -0.135), (0.005, -0.215), (-0.04, -0.15), (-0.085, -0.19), (-0.12, -0.06)]
-            cut("Denim", rag, q, u, Z, -0.011, 0.011, ink=0.7, far=False)
+            cut("Denim", rag if f.detail else rag[::3], q, u, Z, -0.011, 0.011, ink=0.7, far=False)
             turn("Horn", q + Z * -0.095, [(-0.022, 0.026), (0.022, 0.026)], flat, 10, ink=0.3, near=True)
     box("Frame", (0, 0.03, -0.05), (0.32, 0.14, 0.13), top=(0.85, 1), bevel=0.014, ink=0.8)
     turn("Horn", (0, 0.03, 0.01), [(0, 0.045), (0.022, 0.045), (0.03, 0.03)], "Z", 6, 5, ink=0.5, near=True)
     finish(root)
 
 
+def teeth():
+    """Bite Me. Wind-up joke-shop teeth. They chatter, and they mean it."""
+    root = begin("Nose_teeth")
+
+    def bow(a, r=0.0, z=0.0):
+        """A point on the dental arch, a from -1 to 1, r outward from the gum line."""
+        t = a * 1.28
+        return Vector(((0.60 + r) * sin(t), -0.02 + (0.33 + r) * cos(t), z))
+
+    def gum(z, up):
+        n = 17 if f.detail else 5
+        line = [(-0.055, -0.045), (0.028, -0.052), (0.052, 0.0), (0.030, 0.062), (-0.04, 0.072)] if f.detail else [(-0.05, -0.05), (0.05, -0.02), (0.0, 0.07)]
+        form("Candy.Gum", *grid([[bow(-1 + 2 * i / (n - 1), r, z + up * d) for r, d in line] for i in range(n)]), crease=65, far=False)
+
+    def tooth(a, wide, z, up, high, mat="Shell.Tooth"):
+        """A rounded block that stands out of the gum at a. `up` is where it grows."""
+        c = bow(a, 0.012, z)
+        out = (bow(a, 0.1, z) - c).normalized()
+        side = Vector((out.y, -out.x, 0))
+        lines = [(1.0, 0.92, 0.0), (1.04, 1.0, 0.45), (0.94, 0.90, 0.9), (0.72, 0.60, 1.0)] if f.detail else [(1, 1, 0), (0.9, 0.8, 1)]
+        rows = []
+        for sx, sy, h in lines:
+            x, y = wide * sx, 0.050 * sy
+            shape = [(-x, -y), (x, -y), (x, y * 0.45), (x * 0.62, y), (-x * 0.62, y), (-x, y * 0.45)] if f.detail else [(-x, -y), (x, -y), (x, y), (-x, y)]
+            rows.append([c + side * p + out * q + Z * up * h * high for p, q in shape])
+        form(mat, *grid(rows), crease=48, ink=0.55 if f.detail else 0)
+
+    spots = [(-0.80, 0.055), (-0.52, 0.066), (-0.18, 0.082), (0.18, 0.082), (0.52, 0.066), (0.80, 0.055)]
+    if not f.detail:
+        spots = [(-0.6, 0.10), (0.0, 0.19), (0.6, 0.10)]
+    gum(0.195, 1)
+    for i, (a, wide) in enumerate(spots):
+        # Dentists have stories about the gold one.
+        tooth(a, wide, 0.165, -1, 0.150 if abs(a) < 0.3 else 0.125, "Horn" if i == 4 else "Shell.Tooth")
+    # Hinges in the kart's paint, the plate behind, and the key.
+    for s in SIDES:
+        p = bow(s, 0, 0.03)
+        turn("Body.Kit", p, sorted([(s * -0.03, 0.115), (s * 0.05, 0.115), (s * 0.07, 0.09)]), "X", 24, 6, ink=0.9 if f.detail else 0, far=False)
+        turn("Horn", p, sorted([(s * 0.06, 0.045), (s * 0.095, 0.045), (s * 0.107, 0.03)]), "X", 6, 5, ink=0.5, near=True)
+    p = bow(1, 0, 0.03) + X * 0.10
+    for q in (-1, 1):
+        cut("Steel", rounded([(q * 0.005, -0.03), (q * 0.05, -0.065), (q * 0.12, -0.05), (q * 0.12, 0.05), (q * 0.05, 0.065), (q * 0.005, 0.03)], 0.035, 2), p + X * 0.055, Y * 0.6 + Z * 0.8, X, -0.012, 0.012, ink=0.6, near=True)
+    cut("Body.Kit", [(-0.56, 0.0), (0.56, 0.0), (0.40, 0.10), (-0.40, 0.10)], (0, -0.02, 0), X, Y, 0.0, 0.05, bevel=0.01, ink=0.8, near=True)
+    box("Frame", (0, 0.02, -0.02), (0.34, 0.14, 0.12), top=(0.9, 1), bevel=0.012, ink=0.7, near=True)
+    finish(root)
+    hinge = Vector((0, 0.06, 0.03))
+    jaw = begin("Nose_teethJaw", hinge, root)
+    w.motion(jaw, "flap", axis=[1, 0, 0], angle=0.22, beat=34)
+    gum(-0.150, -1)
+    for a, wide in spots:
+        tooth(a, wide * 0.94, -0.125, 1, 0.105)
+    tongue = [(0.0, -0.10, 0.10, 0.02), (0.14, -0.075, 0.17, 0.035), (0.27, -0.065, 0.16, 0.035), (0.345, -0.085, 0.09, 0.022)]
+    if f.detail:
+        form("Candy.Tongue", *grid([[Vector((wx * cos(t), y, z + h * sin(t))) for t in around(10)] for y, z, wx, h in tongue]), crease=70, ink=0.5)
+    finish(jaw)
+
+
 def build():
     guard()
     peg()
     fish()
+    teeth()

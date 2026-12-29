@@ -5,17 +5,17 @@ from math import cos, pi, sin, tau
 
 import inkform as f
 import works as w
-from inkform import begin, finish, form, grid, tube
+from inkform import SIDES, begin, finish, form, grid, tube
 from mathutils import Vector
 from works_bench import X, Y, Z, arc, around, cut, disc, ring, rounded, turn
 
-PAINTS = {"Horn.Wood": "f0b872", "Paper.Rice": "ffffff", "Block.Nori": "2f5a4a", "Gold.Coin": "ffc22e", "Candy.Thread": "ff2a55"}
+PAINTS = {"Candy.Duck": "ffd21f", "Candy.Bill": "ff7a1a", "Paper.Card": "c98f56", "Candy.Cone": "ff6a1f", "Horn.Wood": "f0b872", "Paper.Rice": "ffffff", "Block.Nori": "2f5a4a", "Gold.Coin": "ffc22e", "Candy.Thread": "ff2a55"}
 
 
 def foot(name):
     """A rubber plug, and the mast's own joint above it."""
     root = begin("Topper_" + name)
-    turn("Rim.Kit", (0, 0, -0.02), [(0, 0.062), (0.03, 0.062), (0.05, 0.045)], "Z", 14, 5, ink=0.6)
+    turn("Rim.Kit", (0, 0, -0.02), [(0, 0.062), (0.03, 0.062), (0.05, 0.045)], "Z", 14, 5, ink=0.6 if f.detail else 0)
     if f.detail:
         for z in (0.045, 0.068, 0.091):
             turn("Steel", (0, 0, z), [(-0.008, 0.034), (0.008, 0.034)], "Z", 10, ink=0.35)
@@ -62,13 +62,13 @@ def flag():
 def bell():
     """Cat Alarm. Off a cat's collar, on the kart of an ant. A brave thing to do."""
     mast = foot("bell")
-    tube("Steel", [(0, 0, 0.05), (0, 0.01, 0.55), (0, 0.0, 0.92), (0.05, -0.06, 1.06), (0.12, -0.13, 1.02), (0.135, -0.15, 0.96)], [0.022, 0.018, 0.016, 0.016, 0.016, 0.014], n=6, low=4, curve=2, ink=0.65)
+    tube("Steel", [(0, 0, 0.05), (0, 0.01, 0.55), (0, 0.0, 0.92), (0.05, -0.06, 1.06), (0.12, -0.13, 1.02), (0.135, -0.15, 0.96)], [0.022, 0.018, 0.016, 0.016, 0.016, 0.014], n=6, low=3, curve=2, ink=0.65)
     o = Vector((0.135, -0.15, 0.80))
     # A bow of red collar over the bell.
-    ring("Candy.Thread", o + Z * 0.165, [(-0.022, 0.030), (-0.022, 0.046), (0.022, 0.046), (0.022, 0.030)], "Y", n=14, low=6, ink=0.5)
+    ring("Candy.Thread", o + Z * 0.165, [(-0.022, 0.030), (-0.022, 0.046), (0.022, 0.046), (0.022, 0.030)], "Y", n=14, low=6, ink=0.5, near=True)
     r = 0.155
     ways = [-1.40, -1.0, -0.62, -0.25, 0.25, 0.62, 1.0, 1.40] if f.detail else [-1.2, -0.45, 0.45, 1.2]
-    turn("Gold.Coin", o, [(r * sin(a), r * cos(a)) for a in ways], "Z", 20, 7, crease=60, far=False)
+    turn("Gold.Coin", o, [(r * sin(a), r * cos(a)) for a in ways], "Z", 24, 7, crease=60, far=False)
     ring("Horn", o, [(-0.022, r - 0.01), (-0.018, r + 0.012), (0.018, r + 0.012), (0.022, r - 0.01)], "Z", n=20, low=8, ink=0.5, near=True)
     if f.detail:
         # The smile it rings through: a slit with a round hole at each end.
@@ -123,7 +123,111 @@ def onigiri():
     finish(mast)
 
 
+def duck():
+    """Rubber Duck. It has seen things. It squeaks about them."""
+    mast = foot("duck")
+    tube("Steel", [(0, 0, 0.05), (0, 0, 0.62)], 0.018, n=6, low=3, curve=1, ink=0.6)
+    yaw = 0.55
+    ahead, side = Vector((sin(yaw), cos(yaw), 0)), Vector((cos(yaw), -sin(yaw), 0))
+    c = Vector((0, 0, 0.72))
+
+    def at(a, b, h):
+        return c + ahead * a + side * b + Z * h
+
+    count = 16 if f.detail else 6
+    body = [(-0.245, 0.095, 0.012, 0.016), (-0.20, 0.055, 0.075, 0.062), (-0.10, 0.01, 0.135, 0.105), (0.02, 0.0, 0.150, 0.115), (0.12, 0.005, 0.115, 0.100), (0.18, 0.015, 0.045, 0.045)]
+    form("Candy.Duck", *grid([[at(a, wide * cos(t), h + tall * sin(t)) for t in around(count)] for a, h, wide, tall in (body if f.detail else (body[0], body[3], body[5]))]), crease=75, far=False)
+    head = at(0.075, 0, 0.195)
+    ways = [-1.45, -0.9, -0.4, 0.1, 0.6] if f.detail else [-1.0, 0.2]
+    turn("Candy.Duck", head, [(0.118 * sin(a), 0.118 * cos(a)) for a in ways], "Z", 18, 6, crease=75, far=False)
+    bill = [(0.095, 0.045, 0.030), (0.155, 0.058, 0.020), (0.195, 0.045, 0.010)]
+    form("Candy.Bill", *grid([[head + ahead * a + side * (b * cos(t)) + Z * (h * sin(t) - 0.022 + (a - 0.095) * 0.25) for t in around(10 if f.detail else 4)] for a, b, h in bill]), crease=70, ink=0.6 if f.detail else 0)
+    for s in SIDES:
+        out = (ahead * 0.72 + side * s * 0.62 + Z * 0.22).normalized()
+        turn("Paper", head + out * 0.106, [(0, 0.030), (0.014, 0.030)], out, 12, ink=0.35, near=True)
+        turn("Bore", head + out * 0.106 + ahead * 0.005, [(0, 0.018), (0.018, 0.018)], out, 10, ink=0, near=True)
+        wing = [(0.075, 0.03), (0.0, 0.065), (-0.10, 0.055), (-0.185, 0.095), (-0.135, 0.0), (-0.06, -0.045), (0.04, -0.03)]
+        cut("Candy.Duck", rounded(wing, 0.03, 2), at(0, s * 0.135, 0.015), ahead, Z, -0.018, 0.018, ink=0.6, near=True)
+    # A crash helmet in the kart's colour. Safety matters.
+    dome = [(0.025, 0.133), (0.060, 0.118), (0.095, 0.085), (0.118, 0.045), (0.124, 0.010)]
+    turn("Body.Kit", head, dome if f.detail else dome[::2], "Z", 18, 6, crease=70, ink=0.6)
+    finish(mast)
+
+
+GLYPHS = {
+    "M": [(0, 0, 0, 4), (0, 4, 1.5, 2), (1.5, 2, 3, 4), (3, 4, 3, 0)],
+    "O": [(0, 0, 0, 4), (0, 4, 2.6, 4), (2.6, 4, 2.6, 0), (2.6, 0, 0, 0)],
+    "R": [(0, 0, 0, 4), (0, 4, 2.4, 4), (2.4, 4, 2.4, 2), (2.4, 2, 0, 2), (1.0, 2, 2.6, 0)],
+    "E": [(0, 0, 0, 4), (0, 4, 2.3, 4), (0, 2, 1.9, 2), (0, 0, 2.3, 0)],
+    "C": [(0, 0, 0, 4), (0, 4, 2.4, 4), (0, 0, 2.4, 0)],
+    "U": [(0, 4, 0, 0), (0, 0, 2.6, 0), (2.6, 0, 2.6, 4)],
+    "B": [(0, 0, 0, 4), (0, 4, 2.1, 4), (2.1, 4, 2.1, 2), (0, 2, 2.6, 2), (2.6, 2, 2.6, 0), (2.6, 0, 0, 0)],
+    "S": [(2.5, 4, 0, 4), (0, 4, 0, 2), (0, 2, 2.5, 2), (2.5, 2, 2.5, 0), (2.5, 0, 0, 0)],
+}
+
+
+def write(mat, text, middle, u, v, high, fat, d0, d1):
+    """Letters from a broad brush, a little bar for each stroke."""
+    unit = high / 4
+    widths = [max(max(a, c) for a, _, c, _ in GLYPHS[ch]) for ch in text]
+    x = -(sum(widths) + 1.35 * (len(text) - 1)) / 2
+    for ch, wide in zip(text, widths):
+        for a, b, c, d in GLYPHS[ch]:
+            p, q = Vector(((x + a) * unit, (b - 2) * unit)), Vector(((x + c) * unit, (d - 2) * unit))
+            way = (q - p).normalized() * fat / 2
+            n = Vector((-way.y, way.x))
+            cut(mat, [tuple(p - way - n), tuple(q + way - n), tuple(q + way + n), tuple(p - way + n)], middle, u, v, d0, d1, ink=0, near=True)
+        x += wide + 1.35
+
+
+def protest():
+    """Tiny Protest. The movement has one member, one demand and one marker pen."""
+    mast = foot("protest")
+    tube("Horn.Wood", [(0, 0, 0.05), (0, 0, 1.12)], 0.020, n=4, low=3, curve=1, ink=0.6)
+    u = Vector((0.97, 0.24, 0)).normalized()
+    v = (Z + X * 0.10).normalized()
+    v = (v - u * v.dot(u)).normalized()
+    c = Vector((0, -0.032, 0.92))
+    # Cardboard, cut with something blunt.
+    card = [(-0.275, -0.150), (-0.02, -0.162), (0.270, -0.148), (0.282, 0.02), (0.268, 0.158), (0.05, 0.150), (-0.262, 0.165), (-0.280, 0.03)]
+    cut("Paper.Card", card, c, u, v, -0.011, 0.011, ink=0.9, far=False)
+    cut("Paper", [(x * 0.925, y * 0.88) for x, y in card], c, u, v, 0.0, 0.0135, ink=0)
+    write("Candy.Thread", "MORE", c + v * 0.066, u, v, 0.088, 0.024, 0.0, 0.0165)
+    write("Bore", "CRUMBS", c - v * 0.068, u, v, 0.088, 0.022, 0.0, 0.0165)
+    # Tape, because of the wind.
+    for s in SIDES:
+        cut("Body.Kit", [(-0.05, -0.02), (0.05, -0.02), (0.05, 0.02), (-0.05, 0.02)], c + u * s * 0.245 + v * 0.14, u + v * s * -0.9, v + u * s * 0.9, 0.0, 0.0175, ink=0, near=True)
+    finish(mast)
+
+
+def cone():
+    """Traffic Cone. Nobody knows how it got there. It was a good night."""
+    mast = foot("cone")
+    tube("Steel", [(0, 0, 0.05), (0, 0, 0.60)], 0.020, n=6, low=3, curve=1, ink=0.6)
+    tilt = Vector((0.16, 0.05, 1)).normalized()
+    c = Vector((0, 0, 0.60))
+    a = (X - tilt * X.dot(tilt)).normalized()
+    b = tilt.cross(a)
+    cut("Candy.Cone", rounded([(-0.185, -0.185), (0.185, -0.185), (0.185, 0.185), (-0.185, 0.185)], 0.05, 2), c, a, b, 0, 0.042, bevel=0.008, ink=0.9, far=False)
+
+    def r(h):
+        return 0.142 - (h - 0.04) * 0.262
+
+    turn("Candy.Cone", c, [(0.04, r(0.04)), (0.46, r(0.46)), (0.475, r(0.475) * 0.6)], tilt, 24, 7, ink=0.9, far=False)
+    for h0, h1 in ((0.115, 0.205), (0.275, 0.345)):
+        turn("Paper", c, [(h0, r(h0) + 0.004), (h1, r(h1) + 0.004)], tilt, 24, 7, ends=False, ink=0)
+    turn("Bore", c, [(0.474, 0.017), (0.478, 0.017)], tilt, 10, ink=0, near=True)
+    # A sticker in the kart's paint says who it belongs to now.
+    out = Vector((0.1, -1, 0))
+    out = (out - tilt * out.dot(tilt)).normalized()
+    turn("Body.Kit", c + tilt * 0.238 + out * (r(0.238) - 0.012), [(0, 0.045), (0.020, 0.045)], out + tilt * 0.26, 16, ink=0.4, near=True)
+    finish(mast)
+
+
 def build():
     flag()
     onigiri()
     bell()
+    duck()
+    protest()
+    cone()

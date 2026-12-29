@@ -474,6 +474,9 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
+  .rack .part[aria-pressed="true"] .part-text small {
+    margin-right: 56px;
+  }
   .rack .part-chips {
     margin-top: 0;
   }

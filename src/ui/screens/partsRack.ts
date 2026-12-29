@@ -28,7 +28,7 @@ interface Hooks {
   /** Whether there is a model for it. A part may be on the list before it is built. */
   made(part: KartPart): boolean;
   /** The camera walks round to that side of the kart. */
-  look(bench: Bench): void;
+  look(bench: Bench | "flank"): void;
 }
 type Decal = { id: string; name: string };
 
@@ -314,6 +314,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     const trial = button && wearing(button);
     if (!trial) return;
     hooks.preview(trial.next);
+    if (bench === "paint") hooks.look(button.dataset.decal === undefined ? "paint" : "flank");
     if (trial.line) hooks.say(trial.line);
   }
   const putBack = () => {
@@ -370,6 +371,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     }
     const choice = wearing(button);
     if (!choice) return;
+    if (bench === "paint") hooks.look(d.decal === undefined ? "paint" : "flank");
     bolt(choice.next, { bench, part: choice.part });
     if (choice.line) hooks.say(choice.line);
   }
