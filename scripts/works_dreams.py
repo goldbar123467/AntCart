@@ -140,7 +140,7 @@ def mousetrap():
         for x, y, long in ((-0.72, 0.265, 0.18), (-0.66, 0.050, 0.13), (0.62, 0.275, 0.20), (0.70, 0.065, 0.10)):
             flat("Cake", [Vector((x + a * long / 2, y + b, top)) for a, b in ((-1, 0), (0, -0.009), (1, 0), (0, 0.009))], Z)
         for s in SIDES:
-            write("Stop.Kart", "FREE" if s < 0 else "MEAL", (s * 0.665, 0.165, top), X, Y, 0.075, 0.24)
+            write("Stop.Kart", "FREE" if s > 0 else "MEAL", (s * 0.665, 0.165, top), -X, -Y, 0.075, 0.24)
     for s in SIDES:
         fin = [(-0.045, -0.205), (0.270, -0.205), (0.330, -0.140), (0.255, 0.010), (0.110, 0.070), (-0.045, 0.050)]
         cut("Body.Kit", rounded(fin, 0.045, 2) if F else fin, (s * 0.868 - 0.020, 0, 0), Y, Z, 0, 0.040, bevel=0.010, ink=0.9 if F else 0.8)
@@ -196,23 +196,23 @@ def zipper():
             r = 0.062 * (1 - 0.72 * abs(x / 0.86) ** 2.2)
             path.append(Vector((x, reach(x) + 0.012, curl(x) + up * (0.026 + r * 0.72) + bow)))
             fat.append(r * (1.0 if up > 0 else 1.16))
-        tube("Candy.Red", path, fat, n=12, low=4, curve=2 if F else 1, ink=0.9 if F else 0.7, far=False)
+        tube("Candy.Red", path, fat, n=8, low=4, curve=2 if F else 1, ink=0.9 if F else 0, far=False)
 
     def teeth(up):
-        n = 22
+        n = 18
         for i in range(n) if F else ():
             if i % 2 == (up > 0):
                 continue
             x = -0.68 + 1.36 * i / (n - 1)
             slope = 0.49 * abs(x / 0.86) ** 0.8 * (1 if x > 0 else -1)
-            box("Horn", (x, reach(x) + 0.052, curl(x) + up * 0.008), (0.040, 0.050, 0.042), rot=(0, 0, -slope), bevel=0, ink=0.35)
+            box("Horn", (x, reach(x) + 0.052, curl(x) + up * 0.008), (0.040, 0.050, 0.042), rot=(0, 0, -slope), bevel=0, ink=0)
 
     shell(-1)
     lip(-1)
     teeth(-1)
     tongue = [(-0.17, 0.02), (0.17, 0.02), (0.185, 0.200), (0.10, 0.285), (0.0, 0.265), (-0.10, 0.285), (-0.185, 0.200)]
     cut("Candy.Pink", rounded(tongue, 0.05, 2) if F else tongue, (0, 0, 0.004), X, Y, -0.004, 0.020, ink=0.4, near=True)
-    box("Frame", (0, -0.010, 0.0), (0.30, 0.060, 0.18), bevel=0.010, ink=0.6)
+    box("Frame", (0, -0.010, 0.0), (0.30, 0.060, 0.18), bevel=0.010, ink=0.6, near=True)
     # The slider sits at one end. It nearly made it.
     if F:
         c = Vector((-0.765, reach(-0.765) + 0.040, curl(0.765)))
@@ -345,7 +345,7 @@ def panic():
         box("Body.Kit", (s * 0.248, -0.02, 0.020), (0.040, 0.28, 0.15), bevel=0.010, ink=0.7, near=True)
     # The post at the back of it.
     box("Frame", (0, 0.195, 0.180), (0.090, 0.070, 0.36), top=(0.75, 0.8), bevel=0.010, ink=0.8)
-    box("Frame", (0, -0.02, -0.135), (0.40, 0.36, 0.05), bevel=0, ink=0)
+    box("Frame", (0, -0.02, -0.135), (0.40, 0.36, 0.05), bevel=0, ink=0, near=True)
     finish(root)
     # Standing up while all is well, hammered flat in a boost.
     base = k + Z * 0.150
@@ -356,12 +356,12 @@ def panic():
     pin = Vector((0, 0.195, 0.395))
     hand = begin("Engine_panicFinger", pin, root)
     w.motion(hand, "flap", axis=[1, 0, 0], angle=0.23, beat=8.5)
-    turn("Horn", pin - X * 0.062, [(0, 0.040), (0.124, 0.040)], "X", 14, 5, ink=0.6 if F else 0)
+    turn("Horn", pin - X * 0.062, [(0, 0.040), (0.124, 0.040)], "X", 14, ink=0.6, near=True)
     tube("Body.Kit", [pin, pin + Vector((0, -0.085, 0.055)), pin + Vector((0, -0.150, 0.060))], [0.030, 0.034, 0.036], n=9, low=4, curve=2 if F else 1, ink=0.8, far=False)
     # A white glove, as worn by butlers and by very old cartoons.
     q = pin + Vector((0, -0.150, 0.060))
     turn("Trim.Kit", q, [(-0.018, 0.052), (0.014, 0.052)], "Y", 14, 5, ink=0.6, near=True)
-    puffy("Shell.White", q + Vector((0, -0.070, -0.004)), 0.074, 14, 6, ink=0.9)
+    puffy("Shell.White", q + Vector((0, -0.070, -0.004)), 0.074, 14, 5, ink=0.9 if F else 0)
     tube("Shell.White", [q + Vector((0, -0.112, 0.006)), q + Vector((0, -0.142, -0.036)), q + Vector((0, -0.138, -0.110))], [0.034, 0.034, 0.027], n=10, low=4, curve=2 if F else 1, ink=0.8 if F else 0, far=False)
     if F:
         for s in (-1, 0, 1):
@@ -429,15 +429,15 @@ def trombone():
     bell = [(-0.02, 0.030), (0.130, 0.036), (0.250, 0.058), (0.330, 0.098), (0.382, 0.160), (0.405, 0.215)]
     inner = [(0.412, 0.208), (0.385, 0.148), (0.330, 0.085), (0.270, 0.052)]
     if F:
-        ring(G, o, bell + inner, d, n=32, crease=60)
-        ring("Rim.Kit", o, [(0.396, 0.212), (0.402, 0.226), (0.416, 0.226), (0.420, 0.208)], d, n=32, ink=0.7, shut=False)
+        ring(G, o, bell + inner, d, n=26, crease=60, far=False)
+        ring("Rim.Kit", o, [(0.396, 0.212), (0.402, 0.226), (0.416, 0.226), (0.420, 0.208)], d, n=26, ink=0.6, shut=False)
     else:
         turn(G, o, [bell[0], bell[2], bell[-1]], d, low=9)
     turn("Bore", o, [(0.290, 0.060), (0.296, 0.060)] if F else [(0.405, 0.13), (0.410, 0.13)], d, 16, 7, ink=0)
     # Round the front and back again.
     sx, sz = 0.115, 0.030
-    tube(G, [o + Y * 0.02, o + Y * 0.075, Vector((bx * 0.4, 0.140, 0.090)), Vector((sx, 0.115, sz)), Vector((sx, 0.03, sz)), Vector((sx, -0.17, sz))], 0.027, n=9, low=3, curve=2 if F else 1, ink=0.8 if F else 0)
-    tube(G, [Vector((sx + 0.150, 0.06, sz)), Vector((sx + 0.150, -0.17, sz))], 0.027, n=9, low=4, curve=1, ink=0.8, near=True)
+    tube(G, [o + Y * 0.02, o + Y * 0.075, Vector((bx * 0.4, 0.140, 0.090)), Vector((sx, 0.115, sz)), Vector((sx, 0.03, sz)), Vector((sx, -0.17, sz))], 0.027, n=7, low=3, curve=2 if F else 1, ink=0.8 if F else 0)
+    tube(G, [Vector((sx + 0.150, 0.06, sz)), Vector((sx + 0.150, -0.17, sz))], 0.027, n=7, low=4, curve=1, ink=0.8, near=True)
     for y in (0.045, -0.100):
         tube("Steel", [(sx, y, sz), (sx + 0.150, y, sz)], 0.013, n=6, curve=1, ink=0.5, near=True)
     if F:
@@ -455,7 +455,7 @@ def trombone():
     path = [Vector((sx, -0.105, sz)), Vector((sx, end + 0.16, sz))]
     path += [Vector((sx + 0.075 - 0.075 * cos(pi * i / n), end + 0.16 - 0.20 * sin(pi * i / n), sz)) for i in range(1, n)]
     path += [Vector((sx + 0.150, end + 0.16, sz)), Vector((sx + 0.150, -0.105, sz))]
-    tube("Horn", path, 0.037, n=10, low=4, curve=1, ink=0.9)
+    tube("Horn", path, 0.037, n=8, low=4, curve=1, ink=0.9)
     if F:
         for y in (-0.17, end + 0.22):
             for x in (sx, sx + 0.15):
@@ -508,18 +508,18 @@ def unpaid():
     finish(root)
     top = begin("Tail_unpaidTop", o + n * 0.235 + v * 0.10, root)
     w.motion(top, "flap", axis=[1, 0, 0], angle=0.17, beat=12)
-    bill("Candy.Red", 0.232, -0.15, 0.55, 0.180, lift=0.17, curl=0.012)
+    bill("Candy.Red", 0.232, -0.15, 0.55, 0.180, lift=0.14, curl=0.012)
     if F:
-        bill("Paper", 0.272, 0.14, 0.53, 0.180, (0.01, 0.0), lift=0.20, curl=0.030)
-    spot, u, q = bill("Shell.White", 0.312, -0.05, 0.56, 0.190, lift=0.24, ink=0.95)
+        bill("Paper", 0.272, 0.14, 0.53, 0.180, (0.01, 0.0), lift=0.15, curl=0.030)
+    spot, u, q = bill("Shell.White", 0.312, -0.05, 0.56, 0.190, lift=0.17, ink=0.95)
     if F:
-        write("Stop.Kart", "UNPAID", spot(0.0, -0.075, 0.0085), u, q, 0.100, 0.24)
+        write("Stop.Kart", "UNPAID", spot(0.0, -0.075, 0.0085), u, q, 0.125, 0.24)
         for x0, x1, y in ((-0.28, 0.02, 0.040), (-0.28, -0.08, 0.080), (-0.28, 0.10, 0.120)):
             flat("Lug", [spot(a, b) for a, b in ((x0, y), (x1, y), (x1, y + 0.016), (x0, y + 0.016))], n)
         flat("Candy.Red", spots(spot(0.215, 0.090), u, q, 0.050, 12), n)
         flat("Shell.White", [spot(0.215 + a, 0.090 + b, 0.0090) for a, b in ((-0.030, -0.008), (0.030, -0.008), (0.030, 0.008), (-0.030, 0.008))], n)
     else:
-        flat("Stop.Kart", [spot(a, b, 0.012) for a, b in ((-0.27, -0.125), (0.27, -0.125), (0.27, -0.025), (-0.27, -0.025))], n, near=False)
+        flat("Stop.Kart", [spot(a, b, 0.012 + 0.17) for a, b in ((-0.27, -0.125), (0.27, -0.125), (0.27, -0.025), (-0.27, -0.025))], n, near=False)
     finish(top)
 
 
@@ -528,11 +528,11 @@ def umbrella():
     root = begin("Tail_umbrella")
     F = f.detail
     handles((0.30, 0.03, 0.060))
-    tube("Body.Kit", [(-0.40, 0.03, 0.060), (0.40, 0.03, 0.060)], 0.034, n=9, low=4, curve=1, ink=0.8)
+    tube("Body.Kit", [(-0.40, 0.03, 0.060), (0.40, 0.03, 0.060)], 0.034, n=8, low=4, curve=1, ink=0.8)
     c = Vector((0, 0.03, 0.115))
     tube("Steel", [c - Y * 0.485, c + Y * 0.120], 0.017, n=8, low=3, curve=1, ink=0.6 if F else 0)
     crook = [c + Y * 0.080, c + Y * 0.190, c + Vector((0, 0.250, -0.040)), c + Vector((0, 0.215, -0.120)), c + Vector((0, 0.155, -0.110))]
-    tube("Horn.Wood", crook if F else crook[:4], 0.029, n=9, low=3, curve=3 if F else 1, ink=0.8 if F else 0, far=False)
+    tube("Horn.Wood", crook if F else crook[:4], 0.029, n=7, low=3, curve=3 if F else 1, ink=0.8 if F else 0, far=False)
     turn("Horn", c - Y * 0.440, [(0, 0.030), (0.025, 0.030), (0.085, 0.008)], -Y, 12, 5, ink=0.6, near=True)
     box("Frame", c - Vector((0, 0, 0.040)), (0.10, 0.10, 0.07), bevel=0.008, ink=0.6, near=True)
     if F:
@@ -543,7 +543,7 @@ def umbrella():
         write("Stop.Kart", "VOID", p + Vector((0, -0.0115, -0.050)), X, Z, 0.050, 0.24)
     finish(root)
     top = begin("Tail_umbrellaTop", c, root)
-    w.motion(top, "puff", axis=[1, 0, 1], rest=0.22)
+    w.motion(top, "puff", axis=[1, 0, 1], rest=0.42)
     panels = 8
     R = 0.47
 
@@ -570,6 +570,8 @@ def umbrella():
         faces += [(at(0, r, j), at(1, r, j), at(1, r + 1, j), at(0, r + 1, j)) for r in range(m - 1) for j in (0, 2)]
         faces += [(at(0, r, j), at(1, r, j), at(1, r, j + 1), at(0, r, j + 1)) for r in (0, m - 1) for j in (0, 1)]
         form("Trim.Kit" if i % 2 else "Body.Kit", verts, faces, crease=62, ink=0.9 if F else 0)
+    if not F:
+        turn("Body.Kit", c, [(-0.420, 0.03), (-0.080, 0.445)], "Y", low=8, ink=0.9)
     if F:
         for i in range(panels):
             a = i * tau / panels + tau / 16
@@ -610,7 +612,7 @@ def disco():
     party = ("Lamp.Kart", "Candy.Pink", "Lamp.Flame", "Paper", "Candy.Yellow")
     for j in range(m):
         for i in range(n):
-            mat = party[(i + 2 * j) % 5] if (i * 5 + j * 3) % 7 == 0 else ("Steel", "Chrome.Blade", "Block")[(i * 2 + j) % 3]
+            mat = party[(i + 2 * j) % 5] if (i * 5 + j * 3) % 7 in (0, 3) else ("Steel", "Chrome.Blade", "Block")[(i * 2 + j) % 3]
             if not F:
                 mat = "Lamp.Kart" if (i + j) % 3 == 0 else "Chrome.Blade"
             tiles.setdefault(mat, []).append((i, j))
@@ -625,7 +627,7 @@ def disco():
         form(mat, verts, faces, ink=0, normals=normals)
     # One line round all of them. The mirrors above hide this ball.
     if F:
-        puffy("Frame", c, r * 0.955, 14, ink=1.0)
+        puffy("Frame", c, r * 0.93, 14, ink=1.0)
     turn("Body.Kit", c, [(r - 0.022, 0.066), (r + 0.016, 0.060), (r + 0.030, 0.026)][:: 1 if F else 2], "Z", 14, 5, ink=0.6 if F else 0)
     finish(ball)
 

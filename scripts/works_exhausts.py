@@ -161,9 +161,11 @@ def megaphone():
     if f.detail:
         ring("Body.Kit", o, bell + inner, d, n=34, crease=50, far=False)
     else:
-        turn("Body.Kit", o, [bell[0], bell[-1]], d, low=8)
+        turn("Body.Kit", o, [bell[0], bell[2], bell[-1]], d, low=8)
     ring("Trim.Kit", o, [(0.405, 0.235), (0.415, 0.253), (0.440, 0.253), (0.446, 0.235), (0.430, 0.223)], d, n=34, ink=0.7, near=True)
-    turn("Bore", o, [(0.262, 0.113), (0.268, 0.113)] if f.detail else [(0.43, 0.21), (0.436, 0.21)], d, 18, 8, ink=0)
+    turn("Bore", o, [(0.262, 0.113), (0.268, 0.113)] if f.detail else [(0.43, 0.165), (0.436, 0.165)], d, 18, 8, ink=0)
+    if not f.detail:
+        turn("Horn", o, [(0.43, 0.075), (0.448, 0.075)], d, low=6, ink=0)
     turn("Horn", o, [(0.26, 0.045), (0.35, 0.050), (0.385, 0.080), (0.392, 0.068)], d, 20, ink=0.5, near=True)
     turn("Bore", o, [(0.386, 0.060), (0.3935, 0.060)], d, 14, ink=0, near=True)
     for s in SIDES:

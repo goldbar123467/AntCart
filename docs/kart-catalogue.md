@@ -54,7 +54,7 @@ Each is a body with sockets, so it takes every part below.
 
 ## Built so far
 
-Razor GT, Tape Deck 90, Flint Trike, Clip Rail, Staple Jaw, Rug Pull, Smart Toaster and Wheel Clamp, each with a stock set of its own, and 29 parts on the shelf. A second wave is in `scripts/works_dreams.py`: nine are drawn and not yet listed in `kartParts.ts`, and Umbrella Policy, Disco Ball and Wet Floor are still to do.
+Razor GT, Tape Deck 90, Flint Trike, Clip Rail, Staple Jaw, Rug Pull, Smart Toaster and Wheel Clamp, each with a stock set of its own, and 35 parts on the shelf. The latest twelve are drawn in `scripts/works_dreams.py`: Free Cheese (the mousetrap), Zipper Lip, Rolling Debt, Vinyl Crime, Panic Button, Noodle Reactor, Split Ends (the hair dryer), Sad Trombone, Unpaid, Umbrella Policy, Wet Floor and Disco Ball.
 
 ## Order of work
 

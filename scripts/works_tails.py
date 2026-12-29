@@ -105,7 +105,7 @@ def comb():
                 else:
                     teeth += [(x + w0, spine), (x + w0 * 0.72, h - w0), (x, h), (x - w0 * 0.72, h - w0), (x - w0, spine)]
     else:
-        teeth = [(x + d, z) for x in (0.55, 0.18, -0.55) for d, z in ((0.08, spine), (0.06, tip), (-0.06, tip), (-0.08, spine))]
+        teeth = [(x + d * k, z) for x, k in ((0.69, 1.0), (0.44, 1.0), (0.19, 1.0), (-0.06, 0.7), (-0.26, 0.7), (-0.70, 0.7)) for d, z in ((0.075, spine), (0.045, tip), (-0.045, tip), (-0.075, spine))]
     left = [(-x, y) for x, y in reversed(top)]
     foot = [(-0.83, -0.02), (-0.70, -0.05), (0.70, -0.05), (0.83, -0.02)]
     cut("Body.Kit", foot + list(reversed(top)) + teeth + left[::-1], o, X, up, -0.022, 0.022, folds=[spine], far=([Vector(o) + Vector(up).normalized() * b + X * a + Y * d for d in (-0.02, 0.02) for a, b in ((-0.87, -0.04), (0.87, -0.04), (0.87, 0.42), (-0.87, 0.42))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]))
@@ -158,6 +158,10 @@ def fan():
     if f.detail:
         for r0, r1, wide in ((0.31, 0.39, 4), (0.39, 0.455, 3), (0.455, 0.50, 2)):
             band("Candy.Red", r0, r1, 8 - wide, 8 + wide, 0.0105)
+    if not f.detail:
+        band("Candy.Red", 0.33, 0.49, 1, 4, 0.016)
+        for i in range(1, folds):
+            tube("Horn.Wood", [at(0.0, i), at(0.30, i)], 0.022, low=3, curve=1, ink=0)
     for i in range(0, folds + 1, 2) if f.detail else ():
         end = i in (0, folds)
         r = 0.67 if end else 0.30
@@ -210,10 +214,15 @@ def receipt():
         zig = [(-half, 0)] + [(-half + half * (i + 1) / teeth, 0.030 * (1 - i % 2)) for i in range(2 * teeth - 1)] + [(half, 0)]
         cut("Paper", zig, end, X, way, -0.006, 0.006, ink=0.6)
 
-    def printed(x0, x1, s0, s1, mat="Frame"):
+    def printed(x0, x1, s0, s1, mat="Frame", up=0.0095, near=True):
         stops = [s0] + [t / total[-1] for t in total if s0 < t / total[-1] < s1] + [s1]
-        rows = [[sheet(x, s, d) for x, d in ((x0, 0.0095), (x1, 0.0095), (x1, 0.002), (x0, 0.002))] for s in stops]
-        form(mat, *f.grid(rows), crease=50, ink=0, near=True)
+        rows = [[sheet(x, s, d) for x, d in ((x0, up), (x1, up), (x1, 0.002), (x0, 0.002))] for s in stops]
+        form(mat, *f.grid(rows), crease=50, ink=0, near=near)
+
+    if not f.detail:
+        printed(-0.38, 0.05, 0.72, 0.80, up=0.022, near=False)
+        printed(-0.38, 0.38, 0.50, 0.60, "Candy.Red", 0.022, False)
+        printed(-0.30, 0.30, 0.24, 0.38, up=0.022, near=False)
 
     for s, name, price in ((0.86, 0.26, 0.10), (0.785, 0.34, 0.13), (0.71, 0.20, 0.10), (0.635, 0.30, 0.16)):
         printed(-0.40, -0.40 + name, s, s + 0.028)

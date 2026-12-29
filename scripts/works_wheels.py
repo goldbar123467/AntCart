@@ -159,14 +159,16 @@ def coins():
 def doughnut():
     """Doughnut Touch Me. Somebody did. The bite goes round and round."""
     root = begin("Wheels_doughnut")
-    count, m = (40, 8) if f.detail else (10, 4)
+    count, m = (40, 8) if f.detail else (12, 4)
     # Three teeth took a piece out of the edge around angle 1.
     bite, wide = 1.0, 0.46
 
     def limit(t):
         d = (t - bite + pi) % tau - pi
-        if abs(d) > wide or not f.detail:
+        if abs(d) > wide:
             return 1.0
+        if not f.detail:
+            return 0.275
         return 0.262 + 0.034 * abs(sin((d + wide) / (2 * wide) * 3 * pi)) ** 0.7
 
     def dough(t, q, lift=0.0):
@@ -186,7 +188,7 @@ def doughnut():
         crumb = [dough(t, q, 0.012) for t in stops for q in qs]
         form("Paper", crumb, [(i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + j + 1, i * 4 + j + 1) for i in range(len(stops) - 1) for j in range(3)], crease=60, ink=0)
     # Icing, and it runs.
-    n = 44 if f.detail else 10
+    n = 44 if f.detail else 12
     k, bump = (4, 0.0) if f.detail else (2, 0.012)
     lines = []
     for t in (i * tau / n for i in range(n)):
