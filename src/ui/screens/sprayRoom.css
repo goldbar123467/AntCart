@@ -655,6 +655,12 @@
     padding-top: max(4px, env(safe-area-inset-top));
     padding-bottom: 4px;
   }
+  .sr-views {
+    flex-direction: column;
+    bottom: auto;
+    top: 50%;
+    translate: 0 -50%;
+  }
   .sr-tools {
     display: grid;
     grid-template-columns: 1fr 1fr;

@@ -122,7 +122,7 @@ if (!wanted || wanted === "desktop") {
   await page.click("[data-stick]");
   for (const [name, bytes, word] of [["evil.svg", Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'), /SVG/], ["broken.png", Buffer.from("89504e470d0a1a0a0000000d494844520000010000000100", "hex"), /broken/], ["note.txt", Buffer.from("hello"), /could not read/]]) {
     await page.setInputFiles("input[type=file]", { name, mimeType: "image/png", buffer: bytes });
-    await page.waitForTimeout(250);
+    await page.waitForFunction((w) => new RegExp(w).test(document.querySelector(".sr-tip").textContent), word.source, { timeout: 8000 }).catch(() => {});
     const said = await page.textContent(".sr-tip");
     check("refuses " + name, word.test(said), said);
   }
@@ -150,6 +150,33 @@ if (!wanted || wanted === "desktop") {
   check("nothing was sent", sent.length === 0, sent.join());
   // The worn design has to turn up in a real race of the same browser.
   if (process.argv[3] === "race") {
+    await page.reload();
+    await page.waitForTimeout(1500);
+    await page.click('[data-tool="fill"]');
+    await page.click('[data-color="#8a4dff"]');
+    await page.click("[data-all]");
+    await page.click("[data-save]");
+    await page.waitForFunction(() => document.querySelector("[data-save]").textContent === "Saved", null, { timeout: 30000 });
+    // New parts do not take the paint away, and it goes with the kart.
+    const keys = await page.evaluate(async () => {
+      const [k, p, g, T] = await Promise.all(["/src/render/karts.ts", "/src/render/sprayPaint.ts", "/src/game/kartParts.ts", "/src/render/racerBatch.ts"].map((m) => import(m)));
+      const kit = await k.loadKit(null, false);
+      const racer = k.createRacer(kit, undefined, 0, 0);
+      const wait = () => new Promise((d) => setTimeout(d, 2500));
+      const key = () => { let found; racer.traverse((o) => (found ??= o.isMesh ? o.material.customProgramCacheKey() : undefined)); return found; };
+      await wait();
+      const out = [key()];
+      k.refitRacer(racer, { ...g.stockLoadout(), nose: "fish" });
+      await wait();
+      out.push(key());
+      const rival = k.createRacer(kit, 0xff8800, 1, 0);
+      await wait();
+      rival.traverse((o) => o.isMesh && out.length < 3 && out.push(o.material.customProgramCacheKey()));
+      k.disposeRacer(racer);
+      void p, T;
+      return out;
+    });
+    check("worn by the player, through a refit, and by nobody else", /spray/.test(keys[0]) && /spray/.test(keys[1]) && !/spray/.test(keys[2]), keys.join(" "));
     await page.setViewportSize({ width: 960, height: 540 });
     await page.goto(url.replace("spray-lab.html", "?track=tokyo&start=1&kart=0&driver=0"));
     await page.waitForFunction(() => window.antcartsDebug && !document.querySelector("#loading"), null, { timeout: 90000 });

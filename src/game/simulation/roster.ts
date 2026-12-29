@@ -23,7 +23,7 @@ export const chassis = [
     line: "Banned in four tunnels. We have written to all of them." },
   { name: "Clip Rail", tag: "Launch",
     speed: 26.9, accel: 17.8, turn: 1.78, mass: 112,
-    line: "Borrowed from the office. They may have it back on Monday." },
+    line: "Stolen from work. So was the driver's youth. Only one of them was reported." },
   { name: "Staple Jaw", tag: "Weight",
     speed: 30, accel: 11.6, turn: 1.5, mass: 143,
     line: "HR has been informed. HR has asked not to be involved." },

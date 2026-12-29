@@ -9,6 +9,7 @@ import { loadInventory } from "../../game/economy/inventory";
 import {
   animateRacer, bounceRacer, createRacer, disposeRacer, equipRacer, hasPart, loadoutOf, refitRacer, setCupGear, slotSpot,
 } from "../../render/karts";
+import { wearDesign } from "../../render/sprayPaint";
 import { kartsOut, loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
 import { tapeNote } from "../../game/lapTape";
 import { mountPartsRack, type Bench, type Fitting } from "./partsRack";
@@ -363,6 +364,7 @@ All ${circuits.length}</button>
       currentId = id;
       model = createRacer(kit, undefined, setup.driver, setup.kart, undefined, rack.wear);
       stand.add(model);
+      wearDesign(model, setup.kart, rack.wear, !!kit.userData.mobile);
       if (!focus) angle = -0.79;
       hold = 1;
     } else if (!sameLoadout(loadoutOf(model), rack.wear)) refitRacer(model, rack.wear);
@@ -481,6 +483,7 @@ All ${circuits.length}</button>
       statsBox.classList.toggle("comparing", !!wear);
     },
     fitted,
+    sprayRoom,
     made: (part) => hasPart(kit, part.slot, part.id),
     say: (line) => (line ? say(line) : speechFor === Infinity && say("")),
     look(bench) {
@@ -489,6 +492,38 @@ All ${circuits.length}</button>
     },
   });
   rack.decals = [...(Object.values(prints)[0]?.decals ?? [])];
+  /** Our own scene stops while somebody sprays: the room borrows the renderer. */
+  let room: { readonly open: boolean; close(): void } | undefined,
+    painter: THREE.WebGLRenderer | undefined,
+    opening = false,
+    leaving = false;
+  async function sprayRoom() {
+    if (!painter || opening || room?.open) return;
+    opening = true;
+    try {
+      const { openSprayRoom } = await import("./sprayRoom");
+      if (!el.classList.contains("is-active")) return;
+      hushRack();
+      say("");
+      trying = undefined;
+      room = openSprayRoom({
+        kit, renderer: painter, driver: setup.driver, kart: setup.kart,
+        onClose() {
+          if (leaving) return;
+          room = undefined;
+          viewportHeight = 0;
+          el.classList.add("is-active");
+          update();
+          left.querySelector<HTMLElement>("[data-spray-room]")?.focus({ preventScroll: true });
+          say("Very bold. I shall tell the neighbours to look away.", 4);
+        },
+      });
+      // Out of sight, and out of reach for the keys of the garage.
+      el.classList.remove("is-active");
+    } finally {
+      opening = false;
+    }
+  }
   /** Hang the wanted parts on the kart, once the pointer has rested a moment. */
   function dressModel() {
     const want = trying ?? rack.wear;
@@ -614,6 +649,8 @@ All ${circuits.length}</button>
   let tick: THREE.Object3D | undefined;
   const screen = smoothStage();
   function render(renderer: THREE.WebGLRenderer, dt: number) {
+    painter = renderer;
+    if (room?.open) return;
     if (!hub) {
       setupStand();
       stage.background = new THREE.Color(0x170c27);
@@ -698,6 +735,11 @@ All ${circuits.length}</button>
     screen.render(renderer, stage, lens);
   }
   function release() {
+    const busy = room;
+    room = undefined;
+    leaving = true;
+    busy?.close();
+    leaving = false;
     if (indexBook.open) indexBook.close();
     if (championship.open) championship.close();
     if (model) disposeRacer(model);

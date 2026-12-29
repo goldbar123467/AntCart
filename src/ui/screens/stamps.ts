@@ -157,21 +157,25 @@ const masks = [
   ),
 ];
 
-const parts = [
-  "M2 29 11 22 25 20 37 11 46 14 51 9H44V6H62V10H56L51 19 59 23V29H55L45 25 37 30H22L13 26 8 30Z",
+// Side views, nose to the left: solid shapes, and shapes with holes in them.
+const parts: readonly (readonly [solid: string, open?: string])[] = [
+  ["M2 29 11 22 25 20 37 11 46 14 51 9H44V6H62V10H56L51 19 59 23V29H55L45 25 37 30H22L13 26 8 30Z"],
   // Tape Deck 90: a slab with two reels on the lid and a door that stands open.
-  "M1 19 4 16H31L35 9H39L37 16H43L46 3 58 6 55 16H62V28H1ZM11 3a6 6 0 1 0 .01 0ZM11 7.2a1.8 1.8 0 1 1-.01 0ZM25 3a6 6 0 1 0 .01 0ZM25 7.2a1.8 1.8 0 1 1-.01 0Z",
-  "M3 28 14 13 30 6 25 13 34 19 50 14 58 22 42 26 25 32 13 24ZM24 9 33 10 29 13Z",
-  "M5 22 27 17 34 4H48L54 22H49L45 8H37L32 22 22 32H11V28H21L25 21 9 26ZM21 29H47V33H21Z",
-  "M1 30V21H5L9 14 26 13 35 8H47L49 13H59V25L44 22 35 26H23L11 22 9 32ZM18 27H35V33H18Z",
+  ["", "M1 19 4 16H31L35 9H39L37 16H43L46 3 58 6 55 16H62V28H1ZM11 3a6 6 0 1 0 .01 0ZM11 7.2a1.8 1.8 0 1 1-.01 0ZM25 3a6 6 0 1 0 .01 0ZM25 7.2a1.8 1.8 0 1 1-.01 0Z"],
+  // Flint Trike: the matchbox, a very long match, and a paper flame.
+  ["M4 16 26 8 30 17 9 25ZM20 28 23 16 19 5 22 4 27 15 41 19V29ZM19 6a3.4 3.4 0 1 0-.01 0ZM41 14Q46 9 52 12L49 5 54 8 56 0 59 8 63 4 62 17 57 18 50 16Z"],
+  // Clip Rail: bent wire all round, a paper plane and the emergency exit.
+  ["M0 24 12 18 9 27ZM17 27H60V31H15ZM41 17H45V28H41Z", "M9 26 29 6Q32 3 37 3H44V26ZM17 23H40V7H34ZM46 5H62V17H46ZM49 8H59V14H49ZM20 17H36V24H20ZM23 19.4H33V21.6H23Z"],
+  // Staple Jaw: the jaw, its teeth, and a binder clip on the back.
+  ["M1 13 7 7 27 6 37 14 45 11 56 13 61 19V29H19V20H3ZM3 19H22L20 25 17 20 14 25 11 20 8 25 6 20 4 24ZM45 10H63V14H45Z", "M47 1H53V11H47ZM49 3V9H51V3ZM55 1H61V11H55ZM57 3V9H59V3Z"],
   // Rug Pull: the card over the front axle, the rug, and the line that goes down.
-  "M4 11 25 6 26 12 5 17ZM1 27Q-1 19 3 18 4 24 8 26ZM21 15 27 13 31 22H40V29H20ZM25 29H35V36L33 33 31 36 29 33 27 36 25 33ZM32 10 38 2 45 8 50 3 58 11 61 8 62 18 52 17 55 14 50 9 45 14 38 8 35 12Z",
+  ["", "M4 11 25 6 26 12 5 17ZM1 27Q-1 19 3 18 4 24 8 26ZM21 15 27 13 31 22H40V29H20ZM25 29H35V36L33 33 31 36 29 33 27 36 25 33ZM32 10 38 2 45 8 50 3 58 11 61 8 62 18 52 17 55 14 50 9 45 14 38 8 35 12Z"],
 ];
 export function patch(key: "driver" | "kart", i: number) {
   const mask = key === "driver";
   const glyph = mask
     ? masks[i]
-    : `<path fill-rule="evenodd" d="${parts[i] ?? parts[0]}" fill="currentColor"/>
+    : `<g fill="currentColor"><path d="${(parts[i] ?? parts[0])[0]}"/><path fill-rule="evenodd" d="${(parts[i] ?? parts[0])[1] ?? ""}"/></g>
     <g fill="#110922" stroke="currentColor" stroke-width="3"><circle cx="13" cy="28" r="7"/><circle cx="47" cy="27" r="${i === 2 ? 11 : 8}"/></g>
     <circle fill="currentColor" cx="47" cy="27" r="${i === 1 ? 5 : 3}"/>`;
   return `<svg class="g-patch" viewBox="${mask ? "0 0 60 48" : "0 0 64 40"}" aria-hidden="true">${glyph}</svg>`;

@@ -32,13 +32,13 @@ B, T = "Body.Clip", "Trim.Clip"
 WIRE = 0.036
 
 
-def gem(legs, ends, start, stop, step=8):
+def gem(legs, ends, start, stop, step=5):
     """The path of a paperclip on a flat strip, as (x, s) points.
 
     `legs` are the places of its four straights across, `ends` where its three
     bends reach along s: the inner top, the bottom, the outer top.
     """
-    n = step if f.detail else 3
+    n = step if f.detail else 2
     a, b, c, d = legs
     inner, low, outer = ends
     path = [(a, start)]
@@ -58,7 +58,7 @@ def gem(legs, ends, start, stop, step=8):
     return path
 
 
-def wire(mat, path, place, radius=WIRE, breaks=(), ink=0.9, n=8, low=4):
+def wire(mat, path, place, radius=WIRE, breaks=(), ink=0.9, n=8, low=4, **kw):
     """Bend a flat path through space. `breaks` are places along s that need a point."""
     out = [path[0]]
     for (x0, s0), (x1, s1) in zip(path, path[1:]):
@@ -74,7 +74,7 @@ def wire(mat, path, place, radius=WIRE, breaks=(), ink=0.9, n=8, low=4):
         radii = [radius * 0.55] + [radius] * (len(points) - 2) + [radius * 0.55]
     else:
         radii = [radius * 1.1] * len(points)
-    tube(mat, points, radii, n=n, low=low, curve=1, ink=ink, far=False)
+    tube(mat, points, radii, n=n, low=low, curve=1, ink=ink, far=False, **kw)
 
 
 # ------------------------------------------------------------ the long clip
@@ -92,8 +92,15 @@ def along(x, s):
 
 
 def frame_clip():
-    path = gem((-0.165, 0.215, -0.290, 0.370), (2.32, 0.0, 2.74), 0.92, 0.75, 10)
-    wire(B, path, along, 0.039, BREAKS if f.detail else (0.62, 1.40, 1.66), ink=1.0, low=4)
+    path = gem((-0.165, 0.215, -0.290, 0.370), (2.32, 0.0, 2.74), 0.92, 0.75, 7 if f.detail else 2)
+    wire(B, path, along, 0.039, BREAKS[1:] if f.detail else (1.45,), ink=1.0, low=3)
+
+
+def cage():
+    """The rest of the wire: over the shoulders and down beside the wheel."""
+    for s in SIDES:
+        line = [(s * 0.290, 0.430, 0.250), (s * 0.350, 0.455, 0.520), (s * 0.420, 0.400, 0.800), (s * 0.455, 0.140, 1.040), (s * 0.445, -0.220, 1.230), (s * 0.375, -0.590, 1.345), (s * 0.340, -0.690, 1.350)]
+        tube(B, line if f.detail else line[::2], 0.036, n=7, low=3, curve=2, ink=0.9, far=False)
 
 
 def bonnet_place(x, s):
@@ -105,15 +112,12 @@ def bonnet_place(x, s):
 def bonnet():
     """A pink clip over the driver's feet, and the page it holds."""
     F = f.detail
-    wire("Candy.Pink", gem((-0.130, 0.165, -0.225, 0.275), (0.60, 0.0, 0.74), 0.26, 0.20), bonnet_place, 0.033, (0.18, 0.36, 0.54) if F else (), ink=0.9)
-    # Two legs carry it.
-    for s in SIDES:
-        tube("Candy.Pink", [bonnet_place(s * 0.24, 0.62), Vector((s * 0.300, 0.400, 0.60)), Vector((s * 0.290, 0.400, 0.27))], 0.030, n=8, low=3, curve=3, ink=0.7, near=True)
+    wire("Candy.Pink", near=True, path=gem((-0.130, 0.165, -0.225, 0.275), (0.60, 0.0, 0.74), 0.26, 0.20), place=bonnet_place, radius=0.033, breaks=(0.36,), ink=0.9, n=7, low=3)
     d = Vector((0, -0.560, 0.385)).normalized()
     n = Vector((0, 0.385, 0.560)).normalized()
 
     def page(x, t, lift=0.0):
-        return bonnet_place(x, t) + n * (0.026 + lift)
+        return bonnet_place(x, t) + n * (0.043 + lift)
 
     def sheet(mat, x0, x1, t0, t1, d0, d1, ink=0.0, cuts=(0.24, 0.36, 0.48)):
         ts = [t0] + [t for t in cuts if t0 + 0.01 < t < t1 - 0.01 and F] + [t1]
@@ -126,8 +130,8 @@ def bonnet():
     f.decal("Number", [page(0.17, 0.390, 0.014), page(-0.17, 0.390, 0.014), page(-0.17, 0.635, 0.014), page(0.17, 0.635, 0.014)], on=B, steps=(1, 4))
     if not F:
         return
-    for x in (-0.165, -0.055, 0.055, 0.165):
-        turn("Steel", page(x, 0.655, 0.0), [(-0.016, 0.026), (0.016, 0.026)], X, 10, ink=0.4)
+    for x in (-0.13, 0.13):
+        turn("Steel", page(x, 0.655, 0.0), [(-0.016, 0.026), (0.016, 0.026)], X, 8, ink=0)
     # Every day crossed out. The last one twice.
     lines, normals = [], []
     red, faces = [], []
@@ -150,7 +154,7 @@ def bonnet():
             a = 0.020 + 0.004 * ((i * 3 + j) % 3)
             stroke(red, (x - a, t - a), (x + a, t + a), 0.0062, 0.0105)
             stroke(red, (x - a, t + a), (x + a, t - a), 0.0062, 0.0110)
-    for mat, store in (("Lug", lines), ("Candy.Red", red)):
+    for mat, store in (("Lug", lines), ("Stop.Kart", red)):
         quads = [(i, i + 1, i + 2, i + 3) for i in range(0, len(store), 4)]
         form(mat, store, quads, ink=0, normals=[[n] * 4 for _ in quads])
     write("Bore", "OVERTIME", page(0, 0.342, 0.009), -X, d, 0.042, 0.19, 0.0015)
@@ -167,8 +171,8 @@ def flanks():
             return Vector((s * (0.560 + off + lean * u), 0.275 - t, 0.385 + u))
 
         path = [(q, t) for q, t in gem((-0.085, 0.105, -0.145, 0.175), (0.50, 0.0, 0.66), 0.20, 0.16)]
-        wire("Candy.Blue", path, side, 0.032, (), ink=0.9)
-        card = [side(-0.115, 0.115, 0.016), side(-0.115, 0.545, 0.016), side(0.120, 0.545, 0.016), side(0.120, 0.115, 0.016)]
+        wire("Candy.Blue", path if F else [path[0], *path[1:]], side, 0.032, (), ink=0.9 if F else 0.8, n=7, low=3)
+        card = [side(-0.105, 0.120, 0.044), side(-0.105, 0.540, 0.044), side(0.110, 0.540, 0.044), side(0.110, 0.120, 0.044)]
         out = Vector((s, 0, -lean * s)).normalized()
         lo, hi = [p - out * 0.008 for p in card], [p + out * 0.010 for p in card]
         form(B, lo + hi, [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], ink=0.8)
@@ -179,15 +183,15 @@ def flanks():
         f.decal("Side", corners if s < 0 else [corners[1], corners[0], corners[3], corners[2]], on=B, steps=(1, 1))
         # Struts from the floor, and a pin through each.
         for t in (0.10, 0.52):
-            tube("Steel", [(s * 0.300, 0.275 - t, 0.235), side(-0.10, t, -0.02)], 0.020, n=6, curve=1, ink=0.5)
+            tube("Steel", [(s * 0.300, 0.275 - t, 0.235), side(-0.10, t, -0.02)], 0.020, n=4, curve=1, ink=0.4)
         launcher_ends(s)
 
 
 def launcher_ends(s):
     for y, way in ((0.335, 1), (-0.445, -1)):
         c = Vector((s * 0.455, y, 0.640))
-        turn("Candy.Red" if way > 0 else "Candy.Blue", c, sorted([(0, 0.030), (way * 0.020, 0.030), (way * 0.032, 0.055), (way * 0.052, 0.055), (way * 0.060, 0.042)]), "Y", 16, ink=0.6)
-        tube("Steel", [(s * 0.340, y - way * 0.02, 0.300), (s * 0.440, y - way * 0.02, 0.440), (s * 0.455, y - way * 0.01, 0.620)], 0.020, n=6, curve=2, ink=0.5)
+        turn("Candy.Red" if way > 0 else "Candy.Blue", c, sorted([(0, 0.052), (way * 0.030, 0.052)]), "Y", 14, ink=0.6)
+        tube("Steel", [(s * 0.340, y - way * 0.02, 0.300), (s * 0.440, y - way * 0.02, 0.440), (s * 0.455, y - way * 0.01, 0.620)], 0.020, n=5, curve=1, ink=0.5)
 
 
 def launcher(root, s, tag):
@@ -195,7 +199,7 @@ def launcher(root, s, tag):
     c = Vector((s * 0.455, -0.055, 0.640))
     part = begin("ClipBand" + tag, c, root)
     w.motion(part, "spin", axis=[0, 1, 0], idle=0.25 * s, rev=22 * s)
-    n = 20 if f.detail else 4
+    n = 17 if f.detail else 3
     turns = 2.5
     for k in (0, 1):
         rows = []
@@ -206,7 +210,7 @@ def launcher(root, s, tag):
             d, e = X * cos(a) + Z * sin(a), -X * sin(a) + Z * cos(a)
             p = c + Y * (0.375 - 0.750 * t) + d * r
             rows.append([p + d * 0.018 + e * 0.028, p - d * 0.018 + e * 0.028, p - d * 0.018 - e * 0.028, p + d * 0.018 - e * 0.028])
-        form("Rubber.Band", *grid(rows), crease=60, ink=0.7, far=False)
+        form("Rubber.Band", *grid(rows), crease=60, ink=0.7 if f.detail else 0, far=False)
     finish(part)
 
 
@@ -223,9 +227,9 @@ def floor():
             if s < 0:
                 cut("Lug", [(-0.615, y), (-0.40, y), (-0.40, y + 0.012), (-0.615, y + 0.012)], (0, 0, 0), X, Y, 0.18, 0.1835, ink=0)
     # A ring from the eleventh cup.
-    ring("Lug.Coffee", (0.500, 0.02, 0.183), [(0.0015, 0.112), (0.0015, 0.090)], "Z", 26, shut=False, ink=0)
+    ring("Lug.Coffee", (0.500, 0.02, 0.183), [(0.0015, 0.112), (0.0015, 0.090)], "Z", 22, shut=False, ink=0)
     ring("Lug.Coffee", (0.470, -0.215, 0.183), [(0.0012, 0.086), (0.0012, 0.074)], "Z", 24, shut=False, ink=0)
-    write("Candy.Red", "UNPAID", (-0.515, -0.12, 0.183), Vector((0.1, -1, 0)), Vector((1, 0.1, 0)), 0.095, 0.22, 0.0015)
+    write("Stop.Kart", "UNPAID", (-0.515, -0.12, 0.183), Vector((0.1, -1, 0)), Vector((1, 0.1, 0)), 0.095, 0.22, 0.0015)
 
 
 def pencil(a, b, radius, ink=0.8):
@@ -238,27 +242,28 @@ def pencil(a, b, radius, ink=0.8):
         return
     turn("Horn.Wood", a, [(long - radius * 2.6, radius * 0.98), (long - radius * 0.6, radius * 0.34)], d, 12, crease=40, ink=0.5)
     turn("Bore", a, [(long - radius * 0.62, radius * 0.34), (long + radius * 0.2, 0.003)], d, 10, ink=0)
-    turn("Steel", a, [(-radius * 1.5, radius * 1.04), (0.0, radius * 1.04)], d, 14, ink=0.5)
-    turn("Candy.Pink", a, [(-radius * 2.8, radius * 0.72), (-radius * 2.6, radius * 0.96), (-radius * 1.4, radius * 0.96)], d, 14, ink=0.5)
+    turn("Steel", a, [(-radius * 1.5, radius * 1.04), (0.0, radius * 1.04)], d, 12, ink=0)
+    turn("Candy.Pink", a, [(-radius * 2.8, radius * 0.72), (-radius * 2.6, radius * 0.96), (-radius * 1.4, radius * 0.96)], d, 12, ink=0.4)
 
 
 def front():
     """A pencil for an axle, springs, and the flange that takes the nose."""
-    pencil((-0.420, 0.609, 0.470), (0.440, 0.609, 0.470), 0.044)
-    turn("Steel", (0, 0.94, 0.255), [(0, 0.079), (0.13, 0.079)], "Y", 16, 5, ink=0.6, far=False)
+    if f.detail:
+        pencil((-0.420, 0.609, 0.470), (0.440, 0.609, 0.470), 0.044)
+    turn("Steel", (0, 0.94, 0.255), [(0, 0.079), (0.13, 0.079)], "Y", 16, 5, ink=0.6, far=False, near=True)
     turn("Horn", (0, 0.978, 0.255), [(0, 0.105), (0.03, 0.105)], "Y", 22, ink=0, near=True)
-    box("Frame", (0, 0.800, 0.255), (0.36, 0.30, 0.095), top=(0.9, 0.9), bevel=0.012, ink=0.7)
+    box("Frame", (0, 0.800, 0.255), (0.36, 0.30, 0.095), top=(0.9, 0.9), bevel=0, ink=0.7)
     if f.detail:
         for s in SIDES:
             # Two staples would have done. We took a clip.
-            tube(B, [(s * 0.190, 0.700, 0.27), (s * 0.215, 0.640, 0.42), (s * 0.215, 0.580, 0.42), (s * 0.190, 0.520, 0.27)], 0.022, n=6, curve=2, ink=0.6)
-            h.coil("Candy.Red", (s * 0.310, 0.609, 0.520), (s * 0.430, 0.609, 0.355), 0.045, 0.0150, turns=3, per=6, m=4)
+            tube(B, [(s * 0.190, 0.700, 0.27), (s * 0.215, 0.640, 0.42), (s * 0.215, 0.580, 0.42), (s * 0.190, 0.520, 0.27)], 0.022, n=6, curve=1, ink=0.6)
+            h.coil("Candy.Red", (s * 0.310, 0.609, 0.520), (s * 0.430, 0.609, 0.355), 0.045, 0.0150, turns=3, per=5, m=3)
     # What the driver looks at: one drawing pin, one gauge that says no.
     if f.detail:
         look = Vector((0, -0.80, 0.60)).normalized()
         c = Vector((0, 0.350, 0.760))
-        turn("Tar", c, [(-0.05, 0.045), (0.012, 0.066)], look, 18, ink=0.7)
-        turn("Shell.White", c, [(0.0, 0.056), (0.0145, 0.056)], look, 18, ink=0)
+        turn("Tar", c, [(-0.05, 0.045), (0.012, 0.066)], look, 14, ink=0.6)
+        turn("Shell.White", c, [(0.0, 0.056), (0.0145, 0.056)], look, 14, ink=0)
 
 
 def pillow():
@@ -269,7 +274,7 @@ def pillow():
     back = X.cross(up)
     back = back if back.y < 0 else -back
     size = (tip - foot).length
-    n, m = (20, 5) if F else (6, 2)
+    n, m = (16, 3) if F else (4, 1)
     # Two thin cushions in one: corners out, sides drawn in.
     rows = []
     for j in range(-m, m + 1):
@@ -277,7 +282,7 @@ def pillow():
         grow = (1 - abs(k) ** 2.4) * 0.17 + 0.83
         ring_ = []
         for i in range(n):
-            t = i * tau / n + pi / n
+            t = i * tau / n
             c, q = cos(t), sin(t)
             r = (abs(c) ** 5 + abs(q) ** 5) ** (-1 / 5)
             pinch = 1 - 0.055 * (cos(4 * t) * 0.5 + 0.5)
@@ -291,7 +296,7 @@ def pillow():
         write("Candy.Blue", "Z", foot + up * 0.27 + side * 0.095, side, up, 0.10, 0.2, 0.0745)
         write("Candy.Blue", "Z", foot + up * 0.19 + side * 0.155, side, up, 0.06, 0.2, 0.0745)
     # And a blanket over the lap board.
-    box("Candy.Blue", (0, -0.130, 0.330), (0.52, 0.56, 0.16), top=(0.94, 0.95), bevel=0.02, ink=0.8)
+    box("Candy.Blue", (0, -0.130, 0.330), (0.52, 0.56, 0.16), top=(0.94, 0.95), bevel=0, ink=0.8 if F else 0)
     if F:
         for i in range(3):
             y = 0.020 - i * 0.15
@@ -303,38 +308,38 @@ def rear():
     F = f.detail
     for s in SIDES:
         loop = [(s * 0.290, -0.440, 0.240), (s * 0.290, -0.960, 0.240), (s * 0.335, -1.060, 0.300), (s * 0.345, -1.075, 0.42), (s * 0.325, -1.060, 0.70), (s * 0.302, -0.990, 0.822), (s * 0.300, -0.860, 0.790), (s * 0.345, -0.640, 0.720)]
-        tube(B, loop if F else loop[1::2], WIRE, n=8, low=4, curve=3, ink=0.9, far=False)
-        box(T, (s * 0.302, -0.980, 0.872), (0.100, 0.140, 0.070), top=(0.86, 0.94), bevel=0.012, ink=0.7, near=True)
+        tube(B, loop if F else loop[2::2], WIRE, n=7, low=3, curve=2, ink=0.9, far=False)
+        box(T, (s * 0.302, -0.980, 0.872), (0.100, 0.140, 0.070), top=(0.86, 0.94), bevel=0, ink=0.7, near=True)
         if F:
-            h.bolts("Candy.Red", [(s * 0.350, y, 0.872) for y in (-0.945, -1.015)], (s, 0, 0), 0.018, 0.012, n=10)
+            h.bolts("Candy.Red", [(s * 0.350, -0.98, 0.872)], (s, 0, 0), 0.022, 0.012, n=10)
         # Drawing pins for lamps, on their own stalks.
         c, way = Vector((s * 0.345, -1.135, 0.575)), Vector((0, -1, 0.06))
-        turn("Stop.Kart", c, [(0.0, 0.070), (0.026, 0.074), (0.046, 0.066), (0.056, 0.040)] if F else [(0, 0.08), (0.05, 0.08)], way, 22, 6, ink=0.7)
+        turn("Stop.Kart", c, [(0.0, 0.072), (0.036, 0.072), (0.056, 0.044)] if F else [(0, 0.08), (0.05, 0.08)], way, 18, 5, ink=0.7 if F else 0, far=False)
         if F:
-            turn("Candy.Red", c, [(-0.060, 0.034), (0.0, 0.046)], way, 14, ink=0.5)
+            turn("Candy.Red", c, [(-0.060, 0.034), (0.0, 0.046)], way, 10, ink=0)
             cut("Paper", [(-0.034, 0.016), (-0.014, 0.038), (-0.002, 0.031), (-0.022, 0.007)], c, X, Z, 0.050, 0.062, ink=0)
     # A small loop of wire is the bumper.
-    path = gem((-0.032, 0.040, -0.060, 0.072), (0.86, 0.0, 1.10), 0.16, 0.50, 6)
-    wire("Candy.Pink", path, lambda u, t: Vector((0.55 - t, -1.245, 0.205 + u)), 0.024, (), ink=0.8, n=6, low=3)
+    path = gem((-0.032, 0.040, -0.060, 0.072), (0.86, 0.0, 1.10), 0.16, 0.50, 4)
+    wire("Candy.Pink", path, lambda u, t: Vector((0.55 - t, -1.245, 0.205 + u)), 0.024, (), ink=0.8 if F else 0, n=6, low=3)
     if F:
         for s in SIDES:
             box("Steel", (s * 0.20, -1.185, 0.205), (0.050, 0.120, 0.040), bevel=0, ink=0.5)
     # Cradle of the engine.
-    box("Frame", (0, -0.800, 0.490), (0.50, 0.42, 0.052), top=(0.96, 0.96), bevel=0.012, ink=0.8)
+    box("Frame", (0, -0.800, 0.490), (0.50, 0.42, 0.052), top=(0.96, 0.96), bevel=0, ink=0.7)
     if F:
         for s in SIDES:
             for y in (-0.66, -0.94):
-                tube("Steel", [(s * 0.20, y, 0.475), (s * 0.285, y, 0.255)], 0.022, n=6, curve=1, ink=0.5)
+                box("Steel", (s * 0.24, y, 0.365), (0.040, 0.040, 0.22), rot=(0, s * -0.36, 0), bevel=0, ink=0.4)
     # The eraser. Body of rubber, paper sleeve, and nerves.
     y = -1.075
-    slab = rounded([(-0.420, 0.268), (0.420, 0.268), (0.420, 0.505), (-0.420, 0.505)], 0.055, 3)
-    cut("Candy.Pink", slab if F else [(-0.42, 0.268), (0.42, 0.268), (0.42, 0.505), (-0.42, 0.505)], (0, y, 0), X, Z, -0.065, 0.050, bevel=0.016, ink=0.9)
-    cut("Shell.White", [(-0.235, 0.258), (0.235, 0.258), (0.235, 0.515), (-0.235, 0.515)], (0, y, 0), X, Z, -0.070, 0.057, bevel=0.006, ink=0.7, near=True)
+    slab = rounded([(-0.420, 0.268), (0.420, 0.268), (0.420, 0.505), (-0.420, 0.505)], 0.055, 2)
+    cut("Candy.Pink", slab if F else [(-0.42, 0.268), (0.42, 0.268), (0.42, 0.505), (-0.42, 0.505)], (0, y, 0), X, Z, -0.065, 0.050, bevel=0.016, ink=0.9, far=False)
+    cut("Shell.White", [(-0.235, 0.258), (0.235, 0.258), (0.235, 0.515), (-0.235, 0.515)], (0, y, 0), X, Z, -0.070, 0.057, ink=0.7, near=True)
     if F:
         for s in SIDES:
             cut("Candy.Blue", [(s * 0.205, 0.2575), (s * 0.236, 0.2575), (s * 0.236, 0.5155), (s * 0.205, 0.5155)][:: s], (0, y, 0), X, Z, 0.05, 0.0595, ink=0)
             c = Vector((s * 0.322, y - 0.050, 0.400))
-            turn("Paper", c, [(-0.01, 0.062), (0.014, 0.062)], (0, -1, 0), 20, ink=0.6)
+            turn("Paper", c, [(-0.01, 0.062), (0.014, 0.062)], (0, -1, 0), 16, ink=0.5)
             turn("Bore", c + Vector((-s * 0.012, 0, 0.012)), [(0.0, 0.026), (0.019, 0.026)], (0, -1, 0), 12, ink=0)
             # Eyebrows of somebody who has just read the time.
             brow = [(-0.052, 0.012), (0.052, -0.014), (0.054, 0.004), (-0.050, 0.032)]
@@ -352,7 +357,7 @@ def topper_post():
 def chassis():
     h.thrifty()
     root = begin("Clip")
-    for piece in (frame_clip, bonnet, flanks, floor, front, pillow, rear):
+    for piece in (frame_clip, cage, bonnet, flanks, floor, front, pillow, rear):
         piece()
     if f.detail:
         topper_post()
@@ -376,16 +381,17 @@ def clock():
     if not f.detail:
         for i, mat in enumerate(("Rubber.Band", "Candy.Yellow", "Candy.Blue")):
             x = -0.115 + i * 0.115
-            turn(mat, c, [(x - 0.0575, 0.40), (x + 0.0575, 0.40)], low=11, ink=0.8 if i != 1 else 0)
+            turn(mat, c, [(x - 0.0575, 0.40), (x + 0.0575, 0.40)], low=10, ink=0.8 if i != 1 else 0)
         turn("Rim.Kit", c, [(0.165, 0.34), (0.178, 0.34)], low=10, ink=0)
         turn("Shell.White", c, [(0.170, 0.27), (0.184, 0.27)], low=9, ink=0)
         cut("Bore", [(-0.02, -0.02), (0.02, -0.02), (0.02, 0.21), (-0.02, 0.21)], c, Y, Z, 0.18, 0.188, ink=0)
         return finish(root)
-    # Five fat bands. Two of them are not quite straight.
+    # Five fat bands over a dark core, which also carries the line.
+    tyre("Frame", [(-0.168, 0.330), (-0.160, 0.378), (0.160, 0.378), (0.168, 0.330)], [(-0.172, 0.355), (-0.150, 0.394), (0.150, 0.394), (0.172, 0.355)], n=38)
     for i, mat in enumerate(bands):
         x = -0.138 + i * 0.069
-        r = 0.398 if i % 2 else 0.390
-        turn(mat, c, [(x - 0.034, r - 0.020), (x - 0.018, r), (x + 0.018, r), (x + 0.034, r - 0.020)], n=36, crease=60, ink=0.7, far=False)
+        r = 0.399 if i % 2 else 0.393
+        turn(mat, c, [(x - 0.031, r - 0.024), (x - 0.017, r), (x + 0.017, r), (x + 0.031, r - 0.024)], n=36, crease=60, ends=False, ink=0)
     # And one across, where somebody lost patience.
     for a in (0.5, 0.5 + tau / 3, 0.5 + 2 * tau / 3):
         rows = []
@@ -403,7 +409,7 @@ def clock():
     marks = []
     for i in range(12):
         a = i * tau / 12
-        d, e = Z * cos(a) - Y * sin(a), Y * cos(a) + Z * sin(a)
+        d, e = Z * cos(a) + Y * sin(a), Y * cos(a) - Z * sin(a)
         r0, half = (0.225, 0.013) if i % 3 == 0 else (0.250, 0.007)
         marks += [X * 0.1735 + d * r + e * q for r, q in ((r0, -half), (0.288, -half), (0.288, half), (r0, half))]
     quads = [(i, i + 1, i + 2, i + 3) for i in range(0, len(marks), 4)]
@@ -411,7 +417,7 @@ def clock():
 
     def hand(mat, hours, long, half, x):
         a = hours * tau / 12
-        d, e = Z * cos(a) - Y * sin(a), Y * cos(a) + Z * sin(a)
+        d, e = Z * cos(a) + Y * sin(a), Y * cos(a) - Z * sin(a)
         cut(mat, [(-half * 1.3, -0.055), (half * 1.3, -0.055), (half, long * 0.82), (0, long), (-half, long * 0.82)], c, -e, d, *((x, x + 0.012) if (-e).cross(d).x > 0 else (-x - 0.012, -x)), ink=0.5)
 
     hand("Bore", 4.92, 0.150, 0.017, 0.176)
@@ -442,23 +448,13 @@ def plane():
         fold("Shell.White", [(s * 0.034, tip, z), (s * 0.055, -0.03, z + 0.003), (0, -0.03, z - 0.190), (0, tip - 0.075, z - 0.085)], ink=0.9 if F else 0)
         # Winglets in the kart's colour, as if it had to land somewhere.
         fold("Body.Kit", [(s * 0.900, -0.012, z + 0.112), (s * 0.760, 0.062, z + 0.098), (s * 0.800, 0.020, z + 0.285), (s * 0.910, -0.040, z + 0.265)], 0.009, ink=0.8)
-        if F:
-            # Lines of the letter run on over the fold.
-            a, b = Vector((s * 0.30, 0.235, z + 0.0632)), Vector((s * 0.72, 0.040, z + 0.1062))
-            n = Vector((0, 0, 1))
-            for i in range(3):
-                p = Vector((s * (0.30 + 0.07 * i), 0.110 - 0.045 * i, z + 0.055 + 0.010 * i))
-                q = Vector((s * (0.62 + 0.04 * i), 0.050 - 0.030 * i, z + 0.093 + 0.005 * i))
     turn("Horn", (0, 0.030, z + 0.018), [(0, 0.045), (0.018, 0.045), (0.028, 0.030)], "Z", 12, 5, ink=0.5, near=True)
     # A paperclip holds it on, what else.
     path = gem((-0.045, 0.055, -0.080, 0.100), (0.27, 0.0, 0.36), 0.09, 0.08, 6)
-    wire("Rim.Kit", path, lambda x, t: Vector((x, -0.040 + t, z + 0.036 + (0.0 if t > 0.02 else 0.0))), 0.0165, (), ink=0.6, n=6, low=3)
+    wire("Rim.Kit", path, lambda x, t: Vector((x, -0.040 + t, z + 0.036)), 0.0165, (), ink=0.6, n=6, near=True)
     if F:
         # Signed.
-        c = Vector((0.500, 0.050, z + 0.0775))
-        u, v = Vector((-0.985, 0.0, -0.128)).normalized(), Vector((0.02, 1.0, 0.0))
-        n = u.cross(v).normalized()
-        write("Candy.Red", "BYE", Vector((0.430, 0.060, z + 0.0760)), Vector((-0.94, 0.33, -0.09)), Vector((-0.33, -0.94, 0.0)), 0.085, 0.22, 0.012)
+        write("Stop.Kart", "BYE", Vector((0.420, 0.075, z + 0.0775)), Vector((-0.99, 0.12, -0.127)), Vector((-0.12, -0.99, 0.0)), 0.075, 0.24, 0.020)
     box("Frame", (0, 0.010, -0.050), (0.20, 0.10, 0.17), bevel=0.010, ink=0.6)
     finish(root)
 
@@ -470,7 +466,7 @@ def ball():
     c = Vector((0, -0.01, 0.225))
     # A bracket of bent wire, a pin through the middle.
     for s in SIDES:
-        tube("Body.Kit", [(s * 0.185, 0.130, 0.012), (s * 0.236, 0.045, 0.130), (s * 0.240, -0.010, 0.245), (s * 0.236, -0.065, 0.130), (s * 0.185, -0.150, 0.012)], 0.024, n=8, low=4, curve=3, ink=0.8)
+        tube("Body.Kit", near=True, points=[(s * 0.185, 0.130, 0.012), (s * 0.236, 0.045, 0.130), (s * 0.240, -0.010, 0.245), (s * 0.236, -0.065, 0.130), (s * 0.185, -0.150, 0.012)], radius=0.024, n=8, curve=2, ink=0.8)
         turn("Horn", c + X * s * 0.236, sorted([(0, 0.044), (s * 0.026, 0.044), (s * 0.036, 0.030)]), "X", 8, 5, ink=0.5, near=True)
     box("Frame", (0, -0.01, 0.010), (0.40, 0.34, 0.030), bevel=0, ink=0.7)
     if F:
@@ -481,15 +477,15 @@ def ball():
     part = begin("Engine_ballCore", c, root)
     w.motion(part, "spin", axis=[1, 0, 0], idle=1.6, rev=20)
     r = 0.196
-    puffy("Rubber.Band", c, r - 0.012, 22, 8, ink=1.0, axis="X")
+    puffy("Rubber.Band", c, r - 0.012, 20, 6, ink=1.0, axis="X")
     colours = ("Candy.Yellow", "Candy.Blue", "Candy.Pink", "Rubber.Teal", "Shell.White", "Candy.Yellow", "Rubber.Teal", "Candy.Blue", "Candy.Pink")
     axes = [(1, 0.1, 0), (0.3, 1, 0.2), (0.1, 0.3, 1), (1, 1, 0.3), (-1, 1, 0.5), (0.6, -0.3, 1), (-0.7, 0.4, 1), (1, 0.5, -0.8), (0.2, 1, -0.9)]
-    for i in range(9 if F else 3):
+    for i in range(8 if F else 2):
         a = Vector(axes[i]).normalized()
         off = (0.0, 0.05, -0.06, 0.03, -0.04, 0.07, -0.02, 0.05, -0.07)[i]
         q = (r * r - off * off) ** 0.5
         lift = 0.004 + 0.0035 * (i % 3)
-        ring(colours[i], c + a * off, [(-0.021, q - 0.014), (-0.017, q + lift), (0.017, q + lift), (0.021, q - 0.014)], a, 22, 8, shut=False, ink=0.5 if F else 0)
+        ring(colours[i], c + a * off, [(-0.021, q - 0.014), (-0.017, q + lift), (0.017, q + lift), (0.021, q - 0.014)], a, 18, 7, shut=False, ink=0.5 if F else 0)
     finish(part)
 
 
@@ -502,11 +498,11 @@ def extinguisher():
     line = [(0.0, 0.060), (0.018, 0.088), (0.300, 0.088), (0.345, 0.070), (0.372, 0.036)]
     turn("Candy.Red", c, line if F else line[1::2], "X", 24, 7, ink=1.0, far=False)
     if F:
-        turn("Shell.White", c, [(0.085, 0.0895), (0.215, 0.0895)], "X", 24, ends=False, ink=0)
+        turn("Shell.White", c, [(0.070, 0.0895), (0.230, 0.0895)], "X", 24, ends=False, ink=0)
         turn("Rim.Kit", c, [(0.050, 0.0905), (0.070, 0.0905)], "X", 24, ends=False, ink=0)
         turn("Rim.Kit", c, [(0.230, 0.0905), (0.250, 0.0905)], "X", 24, ends=False, ink=0)
         way = Vector((0, -0.90, 0.43)).normalized()
-        write("Candy.Red", "RUN", c + X * 0.150 + way * 0.0905, X, X.cross(way) * -1, 0.052, 0.22, 0.0015)
+        write("Stop.Kart", "RUN", c + X * 0.150 + way * 0.0905, X, X.cross(way) * -1, 0.046, 0.22, 0.0015)
         # Valve, lever and the pin with its ring. The pin is out.
         turn("Steel", c, [(0.360, 0.032), (0.405, 0.032)], "X", 12, ink=0.6)
         box("Bore", c + Vector((0.405, 0, 0.050)), (0.035, 0.040, 0.070), bevel=0, ink=0.5)
@@ -520,16 +516,16 @@ def extinguisher():
     ring("Trim.Kit", o, [(0.222, 0.099), (0.246, 0.104), (0.246, 0.082)], d, 22, 7, shut=False, ink=0)
     turn("Bore", o, [(0.236, 0.086), (0.2455, 0.086)], d, 16, 6, ink=0)
     for s in SIDES:
-        ring("Steel", c + X * (0.165 + s * 0.105), [(-0.012, 0.092), (-0.012, 0.099), (0.012, 0.099), (0.012, 0.092)], "X", 20, ink=0, near=True)
+        ring("Steel", c + X * (0.150 + s * 0.112), [(-0.012, 0.092), (-0.012, 0.099), (0.012, 0.099), (0.012, 0.092)], "X", 20, ink=0, near=True)
     box("Frame", (-0.055, 0.075, 0.000), (0.30, 0.060, 0.10), bevel=0, ink=0.6)
     finish(root)
     tip = o + d * 0.235
     cloud = begin("Exhaust_extinguisherCloud", tip, root)
     w.motion(cloud, "puff", axis=[1, 1, 1], rest=-0.66)
     a, u, v = frame(d)
-    spots = [(0.12, 0.0, 0.0, 0.105), (0.25, 0.06, 0.05, 0.150), (0.27, -0.10, -0.03, 0.135), (0.42, 0.02, -0.02, 0.200), (0.46, 0.18, 0.06, 0.130), (0.48, -0.17, 0.06, 0.140)]
+    spots = [(0.25, 0.06, 0.05, 0.150), (0.27, -0.10, -0.03, 0.135), (0.42, 0.02, -0.02, 0.200), (0.46, 0.18, 0.06, 0.130), (0.48, -0.17, 0.06, 0.140)]
     for t, x, y, r in spots if F else spots[3:4]:
-        puffy("Shell.White", tip + a * t + X * x + Z * y, r, 14, 5, ink=0.9, axis=a)
+        puffy("Shell.White", tip + a * t + X * x + Z * y, r, 12, 5, ink=0.9, axis=a)
     finish(cloud)
 
 
@@ -543,7 +539,7 @@ def way_out():
     v = Vector((0, 0.12, 0.99)).normalized()
     o = Vector((0, -0.010, 0.045))
     # The box of the lamp, and its glowing face, the same on the other side.
-    outer = [(-0.70, 0.0), (0.70, 0.0), (0.70, 0.385), (-0.70, 0.385)]
+    outer = [(-0.70, 0.022), (0.70, 0.022), (0.70, 0.363), (-0.70, 0.363)]
     cut("Body.Kit", rounded(outer, 0.045, 3) if F else outer, o, X, v, -0.052, 0.052, bevel=0.010, ink=1.0)
     face = [(-0.655, 0.042), (0.655, 0.042), (0.655, 0.343), (-0.655, 0.343)]
     cut("Lamp.Exit", rounded(face, 0.022, 2) if F else face, o, X, v, -0.057, 0.057, ink=0)
@@ -553,9 +549,9 @@ def way_out():
         # Seen from behind for flip 1, from in front for -1. The runner heads for the door.
         lift = 0.0585
 
-        def ink(mat, shape):
+        def ink(mat, shape, more=0.0):
             q = [(x, y) for x, y in shape]
-            c = o + n * flip * lift
+            c = o + n * flip * (lift + more)
             verts = [c + X * x + v * y for x, y in q]
             m = n * flip
             area = sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(q, q[1:] + q[:1]))
@@ -570,7 +566,7 @@ def way_out():
 
         # A door with light behind it.
         ink("Shell.White", [(0.330, 0.062), (0.610, 0.062), (0.610, 0.325), (0.330, 0.325)])
-        ink("Lamp.Exit", [(0.362, 0.062), (0.480, 0.085), (0.480, 0.300), (0.362, 0.295)])
+        ink("Lamp.Exit", [(0.362, 0.062), (0.480, 0.085), (0.480, 0.300), (0.362, 0.295)], 0.0015)
         # The ant, late, happy.
         head = [(0.085 + 0.048 * cos(t), 0.268 + 0.042 * sin(t)) for t in around(12)]
         ink("Shell.White", head)
@@ -591,7 +587,7 @@ def way_out():
             turn("Horn", o + X * s * 0.70 + v * 0.19, sorted([(0, 0.034), (s * 0.022, 0.034), (s * 0.032, 0.022)]), "X", 8, ink=0.5)
         # It hangs from two chains that belong to nothing.
         for s in SIDES:
-            tube("Steel", [o + X * s * 0.47 + v * 0.385, o + X * s * 0.47 + v * 0.430, o + X * s * 0.43 + v * 0.455, o + X * s * 0.39 + v * 0.430, o + X * s * 0.39 + v * 0.385], 0.014, n=6, curve=2, ink=0.5)
+            tube("Steel", [o + X * s * 0.47 + v * 0.363, o + X * s * 0.47 + v * 0.405, o + X * s * 0.43 + v * 0.430, o + X * s * 0.39 + v * 0.405, o + X * s * 0.39 + v * 0.363], 0.014, n=6, curve=2, ink=0.5)
     finish(root)
 
 

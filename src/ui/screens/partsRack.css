@@ -234,6 +234,56 @@
   background: var(--acid);
   color: var(--ink);
 }
+.rack-heading {
+  grid-column: 1 / -1;
+  margin: 10px 0 1px;
+  font: 800 12px/1 "Barlow", sans-serif;
+  letter-spacing: 0.14em;
+  color: #c8bcde;
+}
+.hangar .to-spray-room {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 68px;
+  padding: 8px 14px 8px 10px;
+  margin-bottom: 14px;
+  text-align: left;
+  white-space: normal;
+  background: var(--pink);
+  color: #fff;
+  transform: skewX(-5deg);
+  box-shadow: 0 5px 0 #7d0f3a;
+}
+.hangar .to-spray-room:is(:hover, :focus-visible) {
+  background: var(--acid);
+  color: var(--ink);
+  box-shadow: 0 5px 0 #6d8a00;
+}
+.to-spray-room svg {
+  --hole: #7d0f3a;
+  flex: none;
+  width: 38px;
+  fill: currentColor;
+}
+.to-spray-room span {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+.to-spray-room b {
+  font: var(--face);
+  font-size: 27px;
+}
+.hangar .rack .to-spray-room small {
+  font: 600 13px/1.2 "Barlow", sans-serif;
+  text-transform: none;
+  color: inherit;
+}
+.to-spray-room > i {
+  font-size: 26px;
+}
 .rack-later {
   grid-column: 1 / -1;
   margin: 0;
@@ -260,9 +310,7 @@
   color: #ff7cb4;
   margin: 12px 0 7px;
 }
-.spray:first-child h3 {
-  margin-top: 2px;
-}
+
 .spray > div {
   display: flex;
   flex-wrap: wrap;

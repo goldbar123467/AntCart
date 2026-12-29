@@ -41,8 +41,9 @@ function lick() {
 }
 
 export const fireInks = { orange: 0xff6a1e, lime: 0xccff18, magenta: 0xff3df0 };
-/** Exhausts behind the rear axle, in the kart's own coordinates. */
-const pipes = [-0.36, 0.36];
+/** Exhausts behind the rear axle, left and right, in the kart's own coordinates.
+ * A racer that knows better says so in `userData.pipes`. */
+const pipes = [new T.Vector3(-0.36, 0.42, 1.02), new T.Vector3(0.36, 0.42, 1.02)];
 /** Angle from upright towards the outside, length and place of each lick. */
 const licks = [
   [1.42, 1, 0],
@@ -83,11 +84,12 @@ export function createFire(scene: T.Scene, karts: number) {
       // No channel may be empty, or the white core would take the tint.
       tint.setHex(ink);
       tint.setRGB(Math.max(0.22, tint.r), Math.max(0.22, tint.g), Math.max(0.22, tint.b));
-      pipes.forEach((x, p) =>
+      const mouths = (kart.userData.pipes as T.Vector3[] | undefined) ?? pipes;
+      mouths.forEach((mouth, p) =>
         licks.forEach(([angle, long, back], i) => {
-          const side = Math.sign(x);
+          const side = p ? 1 : -1;
           const jitter = Math.sin(drawing * 12.9 + p * 4.1 + i * 7.7);
-          node.position.set(x, 0.42, 1.02 + back + 0.12 * size);
+          node.position.set(mouth.x, mouth.y, mouth.z + back + 0.12 * size);
           node.rotation.set(0.5, 0, -side * (angle + jitter * 0.16));
           const reach = size * long * (1 + 0.2 * Math.sin(drawing * 7.3 + i * 2.9 + p));
           node.scale.set(reach * (0.82 + 0.16 * jitter) * ((drawing + i) % 2 ? 1 : -1), reach, reach);

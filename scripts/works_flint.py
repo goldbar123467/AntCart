@@ -316,7 +316,7 @@ def book():
     bow = 0.15
     back = [(-0.005, -0.175), (0.205, -0.175), (0.215, -0.150), (0.055, -0.140), (0.030, -0.100), (0.015, 0.045), (-0.020, 0.075), (-0.030, 0.060), (-0.030, -0.140)]
     sweep("Body.Kit", back if f.detail else back[::2], 0.84, bow, crease=30, ink=0.79 if f.detail else 1)
-    sweep("Trim.Kit", [(0.045, -0.135), (0.200, -0.146), (0.197, -0.090), (0.055, -0.060)], 0.80, bow, ink=0.6 if f.detail else 0)
+    sweep("Trim.Kit", [(0.045, -0.135), (0.200, -0.150), (0.206, -0.142), (0.204, -0.092), (0.190, -0.080), (0.055, -0.056)] if f.detail else [(0.045, -0.135), (0.200, -0.146), (0.197, -0.090), (0.055, -0.060)], 0.80, bow, ink=0.6 if f.detail else 0)
     if f.detail:
         sweep("Striker", [(0.165, -0.174), (0.2175, -0.174), (0.2175, -0.152), (0.165, -0.152)], 0.78, bow, ink=0)
     n = 11
@@ -324,11 +324,11 @@ def book():
         x = -0.744 + 1.488 * i / (n - 1)
         y = 0.13 - bow * (x / 0.84) ** 2
         if i == 7:
-            f.tube(WOOD, [(x, y, -0.118), (x * 1.01, y + 0.085, -0.100)], 0.030, n=4, curve=1, ink=0.6)
+            f.tube(WOOD, [(x, y, -0.118), (x * 1.01, y + 0.100, -0.116)], 0.028, n=4, curve=1, ink=0.6)
             continue
         used = i == 2
-        end = (x * 1.03, y + (0.205 if not used else 0.170), -0.076 + (0.0 if not used else 0.055))
-        match((x, y - 0.03, -0.118), end, 0.026, "Burnt" if used else "Candy.Head", "Burnt" if used else WOOD, size=1.65, n=9, ink=0.6)
+        end = (x * 1.03, y + (0.205 if not used else 0.170), -0.116 + (0.0 if not used else 0.050))
+        match((x * 1.012, y + 0.035, -0.117), end, 0.023, "Burnt" if used else "Candy.Head", "Burnt" if used else WOOD, size=1.9, n=9, ink=0.6)
     if not f.detail:
         sweep("Candy.Head", [(0.27, -0.10), (0.36, -0.10), (0.36, -0.03), (0.27, -0.03)], 0.76, bow, ink=0.6)
     for s in SIDES:

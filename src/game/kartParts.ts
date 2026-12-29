@@ -82,6 +82,10 @@ export const kartParts: readonly KartPart[] = [
     line: "One is missing and one has been to a wedding. The others are, I am afraid, very keen.",
   },
   {
+    slot: "nose", id: "plane", rarity: "base", name: "Two Weeks' Notice", was: "A letter of resignation, folded",
+    line: "It was accepted at some speed. Do mind the point.",
+  },
+  {
     slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs",
     line: "Borrowed from a washing line. The trousers are still at large.",
     traits: { turn: 0.02, accel: -0.12 },
@@ -115,6 +119,10 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "wheels", id: "striker", rarity: "base", name: "Striking Distance", was: "The striking strip of a matchbox",
     line: "Please do not brake near curtains. Or do. It is your evening.",
+  },
+  {
+    slot: "wheels", id: "clock", rarity: "base", name: "Five to Five", was: "Office clocks and rubber bands",
+    line: "It has been five to five since March. We admire your patience.",
   },
   {
     slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread",
@@ -162,6 +170,10 @@ export const kartParts: readonly KartPart[] = [
     line: "It has asked for a moment to calm down. I would give it the moment.",
   },
   {
+    slot: "engine", id: "ball", rarity: "base", name: "Stress Ball", was: "Eleven years of rubber bands",
+    line: "Perfectly calm. Please do not touch it, look at it or ask how it is.",
+  },
+  {
     slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full",
     line: "Perfectly safe, the label said. We have since lost the label.",
     traits: { speed: 0.16, boost: 0.24, accel: -0.3 },
@@ -195,6 +207,10 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "exhaust", id: "sparkler", rarity: "base", name: "Party Trick", was: "Two sparklers",
     line: "They light up when you do. The fire brigade sends its regards, and an invoice.",
+  },
+  {
+    slot: "exhaust", id: "extinguisher", rarity: "base", name: "In Case of Overtime", was: "A fire extinguisher",
+    line: "For small fires, and for large meetings.",
   },
   {
     slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen",
@@ -235,6 +251,10 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "tail", id: "flame", rarity: "base", name: "Fake It", was: "A flame cut from paper",
     line: "It is only paper. Do be kind and look frightened.",
+  },
+  {
+    slot: "tail", id: "exit", rarity: "base", name: "Fire Exit", was: "An emergency exit sign",
+    line: "It was lit the whole time. Nobody liked to be the first.",
   },
   {
     slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing",

@@ -217,6 +217,44 @@ function articulate(tree: THREE.Object3D, joints: Map<string, THREE.Object3D>, m
 
 const modelOf = (slot: Slot, id: string) => slot[0].toUpperCase() + slot.slice(1) + "_" + id;
 
+/** Where an exhaust lets go of its fire: the rearmost edge of the model, once
+ * left and once right of its middle. Measured, so a new part needs no numbers. */
+const mouths = new WeakMap<THREE.Object3D, [THREE.Vector3, THREE.Vector3]>();
+function mouthOf(source: THREE.Object3D) {
+  const known = mouths.get(source);
+  if (known) return known;
+  const model = source.clone();
+  model.position.setScalar(0);
+  model.updateMatrixWorld(true);
+  const p = new THREE.Vector3(),
+    edge: THREE.Vector3[] = [];
+  let rear = -Infinity;
+  // Foam and confetti are modelled as far as they fly. The fire starts before that.
+  const thrown: THREE.Object3D[] = [];
+  model.traverse((o) => void (o.userData.motion === "puff" && thrown.push(o)));
+  if (thrown.length && model.children.length + 1 > thrown.length) for (const o of thrown) o.removeFromParent();
+  for (const reach of [0, 0.06])
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).name.startsWith("Contour")) return;
+      const at = o.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+        if (!reach) rear = Math.max(rear, p.z);
+        else if (p.z > rear - reach) edge.push(p.clone());
+      }
+    });
+  const mean = (list: THREE.Vector3[]) => list.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(Math.max(1, list.length));
+  const middle = mean(edge);
+  const pair = [-1, 1].map((side) => {
+    const half = mean(edge.filter((v) => (v.x - middle.x) * side > 0));
+    // A single thin pipe still gets a flame to each side.
+    half.x = middle.x + side * Math.max(0.05, Math.abs(half.x - middle.x));
+    return half;
+  }) as [THREE.Vector3, THREE.Vector3];
+  mouths.set(source, pair);
+  return pair;
+}
+
 function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Loadout) {
   const { kit, color, driver, kart, atlas } = build;
   const chassis = chassisList[kart] ?? chassisList[0];
@@ -273,6 +311,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
     car.add(hub!);
     return hub!;
   });
+  let pipes = [-1, 1].map((side) => new THREE.Vector3(side * 0.36, 0.42, 1.12));
   for (const slot of slots) {
     const place = chassis.slots[slot];
     const id = fit(slot);
@@ -282,7 +321,11 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
     mount.scale.setScalar(place.scale);
     hull.add(mount);
     put(modelOf(slot, id), mount);
+    if (slot === "exhaust")
+      pipes = mouthOf(node(kit, modelOf(slot, id))).map((v) => v.clone().multiplyScalar(place.scale).add(mount.position));
   }
+  // For fire, sparks and smoke, left and right, in the kart's own coordinates.
+  group.userData.pipes = pipes;
   // Any part goes with any other, so together they may ask for more joints than
   // a racer has. Whatever is left over stands still, first of all on the wheels.
   movers.push(...onWheels);
@@ -290,8 +333,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   // The player's engine breathes. Two balls of smoke travel in the racer's own
   // draw call, if the parts it wears left joints for them.
   const room = MAX_JOINTS - fixed - movers.length;
-  const pipe = chassis.slots.exhaust?.at ?? [0, -1.05, 0.4];
-  const puffs = color === undefined && room >= 2 ? tailPuffs(new THREE.Vector3(pipe[0], pipe[2] + 0.04, -pipe[1] + 0.2)) : undefined;
+  const puffs = color === undefined && room >= 2 ? tailPuffs(pipes[1]) : undefined;
   if (puffs) car.add(...puffs.joints);
   const named = (name: string) => {
     const joint = joints.get(name);
@@ -507,6 +549,13 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: r
   }
 }
 
+/** Ids are only unique within a slot. The tails called blade and comb say nothing. */
+const voiceIn = (rig: RacerRig, slot: Slot) => fittedIn(rig.build.kart, slot, rig.loadout);
+
+/** How far up and back a kart holds its luggage, so that it clears the tail. The
+ * Flint Trike has its tail far out on the mudguard. */
+const racks = [[0, 0.24], [0, 0.24], [0.02, 0.54], [0, 0.24], [0, 0.24], [0, 0.24]];
+
 /** Something carried on the kart belongs here. It leans and trembles with it. */
 export function luggage(group: THREE.Group): THREE.Object3D | undefined {
   const rig = rigs.get(group);
@@ -562,7 +611,7 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   rig.rearSpin = (rig.rearSpin - (speed + 17 * (wait?.rev ?? 0)) * dt / rig.rearRadius) % (2 * Math.PI);
   // A tape ghost and a rival never get here with a boost and a save.
   if (boost > 0 && !rig.boosting && rig.saved)
-    speakUp(fittedIn(rig.build.kart, "exhaust", rig.loadout), fittedIn(rig.build.kart, "engine", rig.loadout));
+    speakUp(...(["exhaust", "engine", "tail"] as const).map((slot) => voiceIn(rig, slot)));
   rig.boosting = boost > 0;
   rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
   if (rig.gear) {
@@ -614,7 +663,10 @@ function poseDriver(rig: RacerRig, dt: number) {
     afloat: rig.parts.wing || rig.parts.prop, tags: rig.hubs,
   });
   rig.puffs?.pose(dt, rig.parts.wing || rig.parts.prop ? 9 : speed, rev);
+  const [up, back] = racks[rig.build.kart] ?? racks[0];
   rig.rack.position.copy(rig.hull.position);
+  rig.rack.position.y += up;
+  rig.rack.position.z += back;
   rig.rack.quaternion.copy(rig.hull.quaternion);
   poseWheels(rig, steer);
   rig.steering.quaternion.setFromAxisAngle(steeringAxis, steer * 0.35);

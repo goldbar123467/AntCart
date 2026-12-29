@@ -87,6 +87,44 @@ export const partVoices: Record<string, Voice> = {
     tone(d, now + 0.21, 0.22, 150, 52, 0.9, "sine");
     noise(d, now, 0.2, 1400, 2, 0.18, 4200);
   },
+  // Two sparklers: a crackle that never repeats and one bright star.
+  sparkler: (d, now, k) => {
+    noise(d, now, 0.55, 6800, 0.8, 0.3, 4200);
+    for (let i = 0; i < 16; i++) noise(d, now + Math.random() * 0.5, 0.012, 5200 + Math.random() * 3000, 5, 0.9);
+    tone(d, now + 0.5, 0.2, 2900 * k, 3500 * k, 0.05, "sine");
+  },
+  // Four crackers. After you. No, after you.
+  cracker: (d, now, k) => {
+    noise(d, now, 0.14, 5600, 2, 0.16);
+    for (const [at, loud] of [[0.14, 1.1], [0.22, 0.7], [0.36, 1.2], [0.41, 0.6]] as const) {
+      noise(d, now + at, 0.05, 1500 * k, 0.6, loud, 500);
+      tone(d, now + at, 0.06, 210 * k, 70, loud * 0.5, "sine");
+    }
+  },
+  // The shredder bites, chews and swallows.
+  shredder: (d, now, k) => {
+    flutter(d, now, { from: 88 * k, to: 128 * k, beat: [38, 58], length: 0.5, loud: 0.45, dull: 900 });
+    for (let i = 0; i < 9; i++) noise(d, now + 0.05 + i * 0.045, 0.03, 3400 + (i % 3) * 500, 1.5, 0.45);
+  },
+  // Clack, and everybody gets confetti.
+  punch: (d, now, k) => {
+    noise(d, now, 0.02, 2600, 2, 1.2);
+    tone(d, now, 0.09, 190 * k, 80, 0.8, "sine");
+    noise(d, now + 0.075, 0.016, 3600, 3, 0.7);
+    for (let i = 0; i < 10; i++) tone(d, now + 0.13 + i * 0.028, 0.03, (2600 + Math.random() * 1500) * k, 2400, 0.05, "triangle");
+  },
+  // One long breath out, and a cough of powder.
+  extinguisher: (d, now, k) => {
+    noise(d, now, 0.02, 2400, 2, 0.9);
+    noise(d, now + 0.03, 0.5, 1500 * k, 0.5, 0.5, 3600);
+    noise(d, now + 0.5, 0.12, 700, 0.8, 0.35, 400);
+  },
+  // The cassette door flies open.
+  deck: (d, now, k) => {
+    noise(d, now, 0.014, 3100 * k, 3, 1.1);
+    tone(d, now + 0.05, 0.05, 330 * k, 210, 0.5, "triangle");
+    noise(d, now + 0.11, 0.05, 900, 1.2, 0.7);
+  },
   plug: (d, now, k) => {
     for (const at of [0, 0.05, 0.13, 0.16, 0.27]) noise(d, now + at, 0.022, 4300 * k, 2, 0.7);
     flutter(d, now, { from: 100, to: 100, beat: [50, 50], length: 0.32, loud: 0.45, dull: 1300 });
@@ -96,15 +134,15 @@ export const partVoices: Record<string, Voice> = {
 /** Once a part has spoken it holds its tongue for a while, in milliseconds. */
 const MANNERS = 1400;
 let last = -MANNERS;
-/** The exhaust speaks first, and the engine only if the exhaust has nothing to say. */
-export function speakUp(exhaust: string | null, engine: string | null): void {
-  const voice = partVoices[exhaust ?? ""] ?? partVoices[engine ?? ""];
-  // The stock foam is modest. A coffee pot behind it gets the word.
-  const loudest = exhaust === "foam" && engine && partVoices[engine] ? partVoices[engine] : voice;
-  if (!loudest || typeof performance === "undefined") return;
+let turn = 0;
+/** All parts with something to say take turns, one for each boost. */
+export function speakUp(...ids: (string | null)[]): void {
+  const voices = ids.flatMap((id) => (id && partVoices[id] ? [partVoices[id]] : []));
+  if (!voices.length || typeof performance === "undefined") return;
   const now = performance.now();
   if (now - last < MANNERS) return;
   last = now;
+  const loudest = voices[turn++ % voices.length];
   const tilt = 0.94 + Math.random() * 0.12;
   atDesk(0.13, (desk, at) => loudest(desk, at + 0.09, tilt));
 }

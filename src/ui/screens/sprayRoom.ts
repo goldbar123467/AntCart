@@ -1044,7 +1044,7 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
 
   dress();
   el.focus({ preventScroll: true });
-  if (bare) say("The panels of this kart are not ready for paint yet. The Razor GT is.", 1000);
+  if (bare) say("The panels of this kart are not ready for paint yet.", 1000);
   else say(phone ? "Spray with one finger. Two fingers turn the kart." : "Point and spray. Drag beside the kart to walk round it.", 7);
   void (async () => {
     try {

@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import {
-  finishes, fittedIn, isUnlocked, kartParts, loadLoadout, partOf, sameLoadout, saveLoadout, slots, slotsOf,
+  chassisIds, finishes, fittedIn, partRarities, isUnlocked, kartParts, loadLoadout, partOf, sameLoadout, saveLoadout, slots, slotsOf,
   stockLoadout, stockOf, traitNames, type Finish, type KartPart, type Loadout, type Slot, type Traits,
 } from "../../game/kartParts";
 import { districtPaint } from "../../game/economy/districtPaint";
@@ -29,6 +29,7 @@ interface Hooks {
   made(part: KartPart): boolean;
   /** The camera walks round to that side of the kart. */
   look(bench: Bench | "flank"): void;
+  sprayRoom(): void;
 }
 type Decal = { id: string; name: string };
 
@@ -81,13 +82,13 @@ const chipText = (traits?: Traits) =>
 
 const first: Record<string, string> = {
   guard: "Close", peg: "Pegleg", fish: "Soy", blade: "Sharp", button: "Loose", cap: "Last", coin: "Lucky",
-  book: "Striking", striker: "Flammable",
+  plane: "Resigned", clock: "Overdue", book: "Striking", striker: "Flammable",
   fangs: "Honest", stamp: "Denied", dial: "Mixed", reel: "Rewound", bull: "Bullish", case: "Hot-Air",
   teeth: "Toothy", dice: "Risky", doughnut: "Sticky",
 };
 const last: Record<string, string> = {
   motor: "Shave", lighter: "Flame", musicbox: "Lullaby", foam: "Lather", pens: "Signature", horn: "Birthday", comb: "Hairdo", fan: "Matsuri",
-  cracker: "Temper", sparkler: "Party", flame: "Alibi",
+  ball: "Stress", extinguisher: "Overtime", exit: "Exit", cracker: "Temper", sparkler: "Party", flame: "Alibi",
   shredder: "Evidence", punch: "Meeting", binder: "Regards", walkman: "Silence", speaker: "Complaint", deck: "Breakup", heater: "Heating", plug: "Blackout", crash: "Crash",
   espresso: "Caffeine", megaphone: "Opinion", whoopee: "Apology", receipt: "Refund",
 };
@@ -202,7 +203,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
   }
   const stripes = (inks: readonly string[]) =>
     `linear-gradient(105deg, ${inks.map((c, i) => `${c} ${(i * 100) / inks.length}% ${((i + 1) * 100) / inks.length}%`).join(", ")})`;
-  function paintShop() {
+  function paintShop(): HTMLElement[] {
     const { ownedCosmetics } = loadInventory();
     stock = ownedCosmetics.join();
     const all = [
@@ -220,7 +221,12 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     const more = document.createElement("p");
     more.textContent = `${mine.length} of ${all.length} paints are yours. Finish races or visit Tick’s Parts for the others.`;
     inks.append(more);
+    const room = document.createElement("button");
+    room.className = "to-spray-room";
+    room.dataset.sprayRoom = "";
+    room.innerHTML = `${benches.paint.icon}<span><b>Spray room</b><small>Paint it yourself. Stickers and your own pictures, too.</small></span><i aria-hidden="true">››</i>`;
     const list = [
+      room,
       inks,
       group("Finish", finishes.map((f) => `<button data-finish="${f}"><i></i>${finishNames[f]}</button>`).join("")),
       group(
@@ -278,7 +284,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       note.textContent = "Not yet";
       const p = document.createElement("p");
       p.className = "rack-later";
-      p.innerHTML = `<b>Comes with this kart’s rebuild</b>This one is still welded together. Its wheels and its topper come off today. The Razor GT takes every part there is.`;
+      p.innerHTML = `<b>Comes with this kart’s rebuild</b>This one is still welded together. Its wheels and its topper come off today. Other karts take every part there is.`;
       shelf.append(p);
     } else {
       note.textContent = "Everything is unlocked for now. Help yourself.";
@@ -286,7 +292,17 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       // First the part this kart came with, or the bare slot.
       const stock = stockOf(kart, slot);
       shelf.append(partCard(slot, stock));
-      for (const part of offered(slot)) if (part.id !== stock) shelf.append(partCard(slot, part.id));
+      const others = offered(slot).filter((part) => part.id !== stock);
+      const borrowed = others.filter((part) => chassisIds.some((_, i) => i !== kart && stockOf(i, slot) === part.id));
+      // Then the shop window, the rarest in front, and the spare parts at the back.
+      const rank = (part: KartPart) => partRarities.indexOf(part.rarity);
+      for (const part of others.filter((p) => !borrowed.includes(p)).sort((a, b) => rank(b) - rank(a))) shelf.append(partCard(slot, part.id));
+      if (borrowed.length) {
+        const heading = document.createElement("h3");
+        heading.className = "rack-heading";
+        heading.textContent = "Off other karts";
+        shelf.append(heading, ...borrowed.map((part) => partCard(slot, part.id)));
+      }
     }
     mark();
   }
@@ -347,6 +363,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       hooks.look(bench);
       return;
     }
+    if ("sprayRoom" in d) return hooks.sprayRoom();
     if ("shuffle" in d) {
       const next = { ...wear };
       for (const slot of slotsOf(kart)) {
