@@ -48,7 +48,7 @@ The web pages below were read as search extracts, because the session's network 
 - *Chopsticks* (right, 266-517, laps 2 and 3, saves 74 m). Two sticks laid end to end over the bowl, 8 m wide, with a 15 m leap where they do not quite meet, then a tight right hook. Seen from Lantern Corner on lap 1 as two sticks standing in the cook's jar.
 - *Cat Flap* (right, 732-932, laps 1 and 2, saves 77 m). In through her side, over a blind ledge at 42 m, a 5 m fall in the dark, a spiral out under her belly. On lap 3 she sits on it.
 - *Coin Return* (left, 1196-1332, lap 3 only, saves 47 m). Up through the slot of the toppled vending machine, one second of air, down the chute with a pad at the end.
-- *Verge cuts*: the stools at 89-141 (left), the broth at 396-467 (right, laps 1 and 2).
+- *Verge cuts*: the stools at 104-141 (left), the broth at 396-467 (right, laps 1 and 2).
 
 **Set pieces.**
 1. **Ramen bowl.** Porcelain bowl centred (52, 124), inside radius 51 at road level, rim radius 57 at y 11, foot at y -4. Broth surface y 0.8 inside radius 27, with egg halves and noodles 6-9 m across. The road enters over the rim from the north-east at (93, 55) and runs round the inside wall. Lap 1 steams gently, lap 2 broth bubbles, lap 3 the surface rises to y 1.2, foam spills over the inner edge of the road and fish cakes 5 m wide stand where the islands are.
