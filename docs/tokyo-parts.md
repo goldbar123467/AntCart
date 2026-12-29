@@ -12,7 +12,7 @@ A part is done when:
 
 | Part | Metres | Idea | State |
 | --- | --- | --- | --- |
-| 1 | 0-105 | The grid under the Night Noodle gate: order up, ten seconds of promise | brief written, waiting for the studies |
+| 1 | 0-105 | The grid under the Night Noodle gate: order up, ten seconds of promise | planned, building starts when the skills are pushed |
 | 2 | 105-203 | The queue: weave past the hungry customers | rough version |
 | 3 | 203-265 | Lantern Corner, the first real drift | rough version |
 | 4 | 265-374 | Along the noodle counter and off the end of it | rough version |
@@ -52,3 +52,28 @@ Looked at the starting line of about twenty Mario Kart 7 and 8 courses next to o
 6. **The first ten seconds.** Coins in a line you can follow, the curtain, the pad, the boxes: something at least every three seconds.
 7. **The floor.** Lift the asphalt out of the dark and let the lanterns shine in it.
 8. **Laps two and three.** The chopsticks fall past the gate on lap two. On lap three the pot has boiled over and the start is awash with soup and fish cakes.
+
+### Joined with the study
+`docs/mario-kart-essence.md`, part 1, looked at the same ten seconds frame by frame and has the numbers. The two fit together: the cook strikes the order bell (1.1), the shop and the street wake up with it, and the bowl goes on your kart while everybody waits (1.2). Build in this order:
+
+1. Nobody hits a new player before ten seconds are over (1.5).
+2. The count as one moment: three bells, the street lights up, engines and ants alive, big numbers, a launch worth learning (1.1 to 1.4), with the cook at his bell and the bowl landing on the kart.
+3. The gate with its curtain, and the floor out of the dark.
+4. Coins that stand up and lead to the green pad (1.6).
+5. The street notices you (1.7), customers at the grid.
+6. A quiet picture before GO (1.9).
+7. Laps two and three (1.10).
+8. The look around at the beginning (1.8), last, when there is something worth showing.
+
+### Who does what
+Everybody has files of their own, so nobody gets in anybody's way. `src/main.ts` belongs to the lead, who connects the pieces. Hand over a function to call instead of editing it.
+
+| Who | Piece | Files |
+| --- | --- | --- |
+| Lead | Count, launch, first-box kindness, lights waking up, numbers, coins in the engine, lap ceremony, sound | `main.ts`, `arcadeKart.ts`, `sound.ts`, `ui/controls.ts`, `overdrive.css`, the shared paints in `alleyGeometry.ts` and `stage.ts` |
+| Map builder | Gate, curtain, rail lanterns, floor | new `tokyoGate.ts`, `underpass.ts`, `roads/night.ts`, `kit/` |
+| Track designer | Coin lines, camera flight for the opening, the gap in the roofs that shows the cat, what laps two and three move | `docs/layouts/tokyo.json`, the shop placement in `tokyoWorld.ts` |
+| Course researcher | The cook and his bell, the customers at the grid, balconies that notice you | new `tokyoKitchen.ts`, `tokyoRadio.ts`, `alleyNoodles.ts` |
+| Deep-study agent | The bowl on the kart, waiting karts and drivers, and the honest judge at the end | new `tokyoBowl.ts`, `karts.ts` |
+
+The part is ready to show when somebody can play the start ten times in a row and still press the throttle a little too early out of excitement.

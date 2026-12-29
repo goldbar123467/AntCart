@@ -30,12 +30,10 @@ Most pieces take `laps`, the laps they exist on. A shut branch disappears comple
 ## Changing a layout
 ```bash
 node scripts/layout.mjs docs/layouts/tokyo.json
-node scripts/map-export.mjs tokyo
-python scripts/road.py -- build tokyo
-npx gltf-transform meshopt build/tokyo.glb public/assets/maps/tokyo.glb --level high
+.claude/skills/build-kart-map/scripts/rebuild-road.sh tokyo
 npx vitest run tests/courses/tokyo.test.ts
 ```
-`python` needs the `bpy` package (`pip install bpy`), which is Blender as a module.
+Run `setup-blender.sh` from the same folder once per machine. It installs Blender as a Python module.
 
 ## Checking
 - `npx vitest run tests/courses/<id>.test.ts` holds a layout and its mesh to the rules in `tests/helpers/course.ts`.
