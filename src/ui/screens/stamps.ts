@@ -181,6 +181,10 @@ const parts: readonly (readonly [solid: string, open?: string])[] = [
   ["M1 13 7 7 27 6 37 14 45 11 56 13 61 19V29H19V20H3ZM3 19H22L20 25 17 20 14 25 11 20 8 25 6 20 4 24ZM45 10H63V14H45Z", "M47 1H53V11H47ZM49 3V9H51V3ZM55 1H61V11H55ZM57 3V9H59V3Z"],
   // Rug Pull: the card over the front axle, the rug, and the line that goes down.
   ["", "M4 11 25 6 26 12 5 17ZM1 27Q-1 19 3 18 4 24 8 26ZM21 15 27 13 31 22H40V29H20ZM25 29H35V36L33 33 31 36 29 33 27 36 25 33ZM32 10 38 2 45 8 50 3 58 11 61 8 62 18 52 17 55 14 50 9 45 14 38 8 35 12Z"],
+  // Smart Toaster: a round loaf, two slices on their way up and the bad reception.
+  ["M4 27V17Q4 11 11 11H30Q36 11 36 17V20H60V28H20V31H4ZM9 17V24H19V17ZM40 14H60V17H40Z", "M9 9V4Q6 0 11 0H16Q20 0 18 4V9ZM22 9V3Q19 -1 24 -1H29Q33 -1 31 3V9ZM42 11Q51 1 60 11L57 13Q51 7 45 13ZM11 19H17V22H11Z"],
+  // Wheel Clamp: one giant claw over the rear wheel, and what is left of a car.
+  ["M2 24 7 20 33 11 36 24ZM0 19H4V31H0ZM24 10 28 5 31 15 25 15Z", "M30 26Q28 4 47 3 64 4 62 24L58 33 57 20Q56 13 47 13 40 13 38 26ZM34 13 40 17 42 14 37 9ZM46 4V12H49V4ZM54 6 51 13 54 14 58 9Z"],
 ];
 export function patch(key: "driver" | "kart", i: number) {
   const mask = key === "driver";

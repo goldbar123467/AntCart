@@ -52,6 +52,10 @@ Each is a body with sockets, so it takes every part below.
 
 **Toppers.** Lunch Flag, Cat Alarm, Spare Lunch, White Flag (for rivals, politely offered), Traffic Cone, Tiny Protest (a placard, "MORE CRUMBS"), Disco Ball, Rubber Duck, Cocktail Umbrella, Lie Detector (a needle that swings), Wet Floor (a warning sign), Participation Trophy.
 
+## Built so far
+
+Razor GT, Tape Deck 90, Flint Trike, Clip Rail, Staple Jaw, Rug Pull, Smart Toaster and Wheel Clamp, each with a stock set of its own, and 29 parts on the shelf. A second wave is in `scripts/works_dreams.py`: nine are drawn and not yet listed in `kartParts.ts`, and Umbrella Policy, Disco Ball and Wet Floor are still to do.
+
 ## Order of work
 
 1. Razor GT with the first 19 parts, shown to the owner.

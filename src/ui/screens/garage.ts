@@ -181,7 +181,7 @@ export function createGarage(
    <header><button data-exit aria-label="Back to title">‹</button><h1>Tab 13</h1><span class="g-mark">CHOP<br>SHOP</span></header>
    <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true"><span class="tab-narrow"><i>01 / </i>Driver</span><span class="tab-wide">Driver &amp; Kart</span><small></small></button><button data-pagepick="kart" aria-pressed="false"><i>02 / </i>Chassis<small></small></button><button data-pagepick="parts" aria-pressed="false"><span class="tab-narrow"><i>03 / </i>Parts</span><span class="tab-wide">Parts &amp; Paint</span><small>Build it</small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
-   <h2>02 &nbsp; / &nbsp; Chassis</h2><div class="g-bay">${options("kart", chassis)}</div>
+   <h2>02 &nbsp; / &nbsp; Chassis<span class="g-below" aria-hidden="true"></span></h2><div class="g-bay">${options("kart", chassis)}</div>
    <div class="g-reward g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
    <div class="g-reward g-thread" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
  </div>
@@ -345,6 +345,27 @@ All ${circuits.length}</button>
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
   let inventory = loadInventory(),
     locker = loadTrails();
+  // The heading says how many karts lie below the edge of the bay.
+  const bay = el.querySelector<HTMLElement>(".g-bay")!,
+    below = el.querySelector<HTMLElement>(".g-below")!;
+  function peekBay() {
+    const end = bay.scrollTop + bay.clientHeight;
+    const n = [...bay.children].filter((c) => (c as HTMLElement).offsetTop - bay.offsetTop + 12 > end).length;
+    below.textContent = n && bay.clientHeight ? `${n} more ▾` : "";
+  }
+  /** Bring the chosen kart into view, without moving anything but the bay. */
+  function showKart() {
+    const row = bay.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && bay.clientHeight) {
+      const top = row.offsetTop - bay.offsetTop;
+      if (top < bay.scrollTop) bay.scrollTop = top;
+      else if (top + row.offsetHeight > bay.scrollTop + bay.clientHeight)
+        bay.scrollTop = top + row.offsetHeight - bay.clientHeight + 4;
+    }
+    peekBay();
+  }
+  bay.addEventListener("scroll", peekBay, { passive: true });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(showKart).observe(bay);
   function update() {
     inventory = loadInventory();
     locker = loadTrails();
@@ -359,6 +380,7 @@ All ${circuits.length}</button>
     trying = undefined;
     printStats(dress(setup));
     const id = setup.driver * chassis.length + setup.kart;
+    if (id !== currentId) showKart();
     if (id !== currentId || !model) {
       if (model) disposeRacer(model);
       currentId = id;

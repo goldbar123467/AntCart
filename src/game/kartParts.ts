@@ -22,7 +22,7 @@ export const chassisIds = ["razor", "tape", "flint", "clip", "jaw", "rugpull", "
  * the grid or on rivals. Only the last ones of the list above can wait here. Take
  * the id out when the kart is finished, and it is for sale everywhere. A link
  * with its number drives it before that. */
-export const unfinished: readonly string[] = ["toaster", "clamp"];
+export const unfinished: readonly string[] = [];
 /** How many karts the garage and the grid have today. */
 export const kartsOut = (): number => chassisIds.filter((id) => !unfinished.includes(id)).length;
 

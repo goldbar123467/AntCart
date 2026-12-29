@@ -1511,3 +1511,9 @@ body[data-phase="trackSelect"] .ac-toast {
     left: max(42%, calc(var(--tl) + 352px));
   }
 }
+.g-below {
+  float: right;
+  margin-right: 2.6em;
+  letter-spacing: 0.04em;
+  color: var(--acid);
+}
