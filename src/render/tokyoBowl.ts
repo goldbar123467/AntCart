@@ -14,12 +14,15 @@ const cherry = 0xd9304a,
   soup = 0xffa733,
   noodle = 0xffe28a;
 
+/** A small sprung rack above the tail, the way noodle couriers carry soup on
+ * their bikes. From behind, engine, exhaust and wing are what the player chose
+ * for the kart, so the bowl stays above them and below the driver's head. */
+const behind = 1.3,
+  shelf = 1.16,
+  size = 0.55;
 /** Where the cook lets go of it, and how big a giant's bowl is there. */
 const hand = new T.Vector3(56, 13, 7),
-  giant = 10;
-/** A rack behind the tail, low enough that the driver's head stays in sight. */
-const behind = 1.62,
-  shelf = 0.86;
+  giant = 10 / size;
 /** The spoonful that flies off when it slops. */
 export const soupInk = soup;
 
@@ -159,6 +162,7 @@ export function createBowl(carrier: T.Object3D) {
   const root = new T.Group();
   root.name = "Order";
   root.position.set(0, shelf, behind);
+  root.scale.setScalar(size);
   const sway = new T.Group(),
     flying = new T.Group(),
     slosh = new T.Group();
