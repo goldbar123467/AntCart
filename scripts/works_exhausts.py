@@ -10,7 +10,6 @@ from mathutils import Vector
 from workforms import bolts
 from works_bench import X, Y, Z, around, cut, disc, frame, puffy, ring, rounded, turn
 
-PAINTS = {"Candy.Bag": "ff5d8f", "Candy.Cheek": "e0215c", "Lamp.Shout": "ffd23c", "Paper.Foam": "ffffff", "Candy.Blue": "2f6bff", "Candy.Green": "19c46b", "Candy.Red": "ff2a3d", "Candy.Black": "4a4170", "Candy.Thread": "ff2a55"}
 
 
 def foam():
@@ -32,11 +31,11 @@ def foam():
         blob = begin("Exhaust_foam" + "LR"[s < 0], tip, root)
         w.motion(blob, "puff", axis=[1, 1, 1], rest=0.02)
         a, u, v = frame(d)
-        puffy("Paper.Foam", tip + a * 0.13, 0.185, 18, 5, squash=0.86, axis=a)
+        puffy("Shell.White", tip + a * 0.13, 0.185, 18, 5, squash=0.86, axis=a)
         if f.detail:
             # A lump each way, like the real thing.
-            puffy("Paper.Foam", tip + a * 0.19 + u * s * 0.115 + v * 0.05, 0.112, 13, ink=0.8, axis=a)
-            puffy("Paper.Foam", tip + a * 0.235 - u * s * 0.075 + v * 0.085, 0.100, 12, ink=0.8, axis=a)
+            puffy("Shell.White", tip + a * 0.19 + u * s * 0.115 + v * 0.05, 0.112, 13, ink=0.8, axis=a)
+            puffy("Shell.White", tip + a * 0.235 - u * s * 0.075 + v * 0.085, 0.100, 12, ink=0.8, axis=a)
         finish(blob)
 
 
@@ -45,7 +44,7 @@ def pens():
     out. They fan out like organ pipes."""
     root = begin("Exhaust_pens")
     way = [((-0.36, -0.02), (-0.20, -0.62, 1.0), 0.60, "Candy.Blue"), ((-0.125, 0.0), (-0.10, -1.0, 0.42), 0.52, "Candy.Green"),
-           ((0.125, 0.0), (0.10, -1.0, 0.42), 0.52, "Candy.Red"), ((0.36, -0.02), (0.20, -0.62, 1.0), 0.60, "Candy.Black")]
+           ((0.125, 0.0), (0.10, -1.0, 0.42), 0.52, "Candy.Red"), ((0.36, -0.02), (0.20, -0.62, 1.0), 0.60, "Frame")]
     for (x, z), d, long, mat in way:
         o, d = Vector((x, 0.0, z)), Vector(d).normalized()
         r = 0.068
@@ -92,7 +91,7 @@ def horn():
             r = 0.125 * (1 - 0.70 * t)
             path.append((0.155 + r * cos(a), 0.075 + r * sin(a)))
         wide = 0.062
-        colours = ("Candy.Thread", "Paper", "Horn", "Paper")
+        colours = ("Candy.Red", "Paper", "Horn", "Paper")
         step = 3 if f.detail else len(path) - 1
         for k, i in enumerate(range(0, len(path) - 1, step)):
             part = path[i : i + step + 1]
@@ -126,7 +125,7 @@ def whoopee():
     line = [(0.0, 0.10, 0.06), (0.03, 0.21, 0.12), (0.12, 0.315, 0.185), (0.24, 0.345, 0.205), (0.36, 0.30, 0.175), (0.45, 0.195, 0.115), (0.50, 0.105, 0.066), (0.545, 0.088, 0.055), (0.62, 0.125, 0.058), (0.68, 0.165, 0.050)]
     if not f.detail:
         line = [line[i] for i in (0, 2, 4, 6, 9)]
-    form("Candy.Bag", *f.grid([[o + d * t + u * (a * cos(i * tau / count)) + v * (b * sin(i * tau / count)) for i in range(count)] for t, a, b in line]), crease=70, far=False)
+    form("Candy.Pink", *f.grid([[o + d * t + u * (a * cos(i * tau / count)) + v * (b * sin(i * tau / count)) for i in range(count)] for t, a, b in line]), crease=70, far=False)
     # The dark mouth, wide and flat.
     t, a, b = line[-1]
     form("Bore", *f.grid([[o + d * q + u * (a * 0.80 * cos(i * tau / 16)) + v * (b * 0.62 * sin(i * tau / 16)) for i in range(16)] for q in (t - 0.004, t + 0.005)]), ink=0, near=True)
@@ -143,7 +142,7 @@ def whoopee():
         for s in SIDES:
             tube("Bore", [skin(s * 0.055, 0.165), skin(s * 0.105, 0.135), skin(s * 0.155, 0.165)], 0.014, n=5, curve=3, ink=0)
             c = skin(s * 0.17, 0.26, 0)
-            turn("Candy.Cheek", c, [(-0.02, 0.050), (0.006, 0.050)], v + u * s * 0.45, 14, ink=0)
+            turn("Candy.Red", c, [(-0.02, 0.050), (0.006, 0.050)], v + u * s * 0.45, 14, ink=0)
         turn("Bore", skin(0, 0.27, 0), [(-0.02, 0.036), (0.007, 0.036)], v - d * 0.1, 12, ink=0)
     turn("Rim.Kit", o + d * 0.50, [(0.0, 0.112), (0.04, 0.112)], d, 20, 6, ink=0.55, near=True)
     finish(bag)
@@ -176,7 +175,7 @@ def megaphone():
     w.motion(shout, "puff", axis=[1, 1, 1], rest=-0.50)
     a, u, v = frame(d)
     n = 9 if f.detail else 5
-    for mat, r0, r1, t0, t1 in (("Lamp.Shout", 0.28, 0.47, 0.42, 0.44), ("Paper", 0.16, 0.28, 0.43, 0.455)):
+    for mat, r0, r1, t0, t1 in (("Lamp.Flame", 0.28, 0.47, 0.42, 0.44), ("Paper", 0.16, 0.28, 0.43, 0.455)):
         star = [(r * cos(t), r * sin(t)) for i, t in enumerate(around(2 * n, 0.2)) for r in [r1 if i % 2 else r0]]
         cut(mat, star, tip, u, v, t0, t1, ink=0.8 if mat != "Paper" else 0, near=mat == "Paper", far=False)
     finish(shout)

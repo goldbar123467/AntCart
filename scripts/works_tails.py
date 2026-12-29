@@ -10,7 +10,6 @@ from mathutils import Vector
 from workforms import bolts, knurl
 from works_bench import X, Y, Z, arc, around, cut, disc, ring, rounded, turn, turned
 
-PAINTS = {"Candy.Thread": "ff2a55", "Skin.Hair": "7b3ff2", "Horn.Wood": "f0b872"}
 FOOT = (0.24, 0.08, -0.38)
 
 
@@ -109,7 +108,7 @@ def comb():
     cut("Body.Kit", rounded([(-0.74, 0.002), (0.74, 0.002), (0.74, 0.044), (-0.74, 0.044)], 0.02, 2), o, X, up, -0.0395, 0.0395, ink=0, near=True)
     for x, tall, way in ((-0.30, 0.34, 1), (0.28, 0.26, -1)):
         p = Vector(o) + X * x
-        tube("Skin.Hair", [p + Z * 0.13 + Y * -0.03, p + Z * tall + Y * -0.10 + X * way * 0.04, p + Z * (tall + 0.13) + Y * -0.16 + X * way * 0.14, p + Z * (tall + 0.07) + Y * -0.24 + X * way * 0.24, p + Z * (tall - 0.03) + Y * -0.22 + X * way * 0.20], [0.010, 0.011, 0.011, 0.010, 0.004], n=4, curve=3, ink=0.5, near=True)
+        tube("Frame", [p + Z * 0.13 + Y * -0.03, p + Z * tall + Y * -0.10 + X * way * 0.04, p + Z * (tall + 0.13) + Y * -0.16 + X * way * 0.14, p + Z * (tall + 0.07) + Y * -0.24 + X * way * 0.24, p + Z * (tall - 0.03) + Y * -0.22 + X * way * 0.20], [0.010, 0.011, 0.011, 0.010, 0.004], n=4, curve=3, ink=0.5, near=True)
     handles((0.30, 0.0, 0.0))
     finish(root)
 
@@ -152,7 +151,7 @@ def fan():
     band("Trim.Kit", 0.268, 0.31, 0, folds, 0.0105)
     if f.detail:
         for r0, r1, wide in ((0.31, 0.39, 4), (0.39, 0.455, 3), (0.455, 0.50, 2)):
-            band("Candy.Thread", r0, r1, 8 - wide, 8 + wide, 0.0105)
+            band("Candy.Red", r0, r1, 8 - wide, 8 + wide, 0.0105)
     for i in range(0, folds + 1, 2) if f.detail else ():
         end = i in (0, folds)
         r = 0.67 if end else 0.30
@@ -160,8 +159,8 @@ def fan():
         tube("Horn.Wood", [a, b], [0.013, 0.020 if end else 0.015], n=4, low=4, curve=1, ink=0.6)
     # A tassel on the rivet.
     p = hub + Y * -0.085
-    tube("Candy.Thread", [p, p + Vector((0.03, -0.03, -0.09)), p + Vector((0.01, -0.02, -0.15))], [0.012, 0.012, 0.022], n=5, curve=2, ink=0.5, near=True)
-    tube("Candy.Thread", [p + Vector((0.01, -0.02, -0.15)), p + Vector((0.01, -0.025, -0.27))], [0.022, 0.042], n=7, curve=1, ink=0.5, near=True)
+    tube("Candy.Red", [p, p + Vector((0.03, -0.03, -0.09)), p + Vector((0.01, -0.02, -0.15))], [0.012, 0.012, 0.022], n=5, curve=2, ink=0.5, near=True)
+    tube("Candy.Red", [p + Vector((0.01, -0.02, -0.15)), p + Vector((0.01, -0.025, -0.27))], [0.022, 0.042], n=7, curve=1, ink=0.5, near=True)
     finish(leaf)
 
 
@@ -213,8 +212,8 @@ def receipt():
     for s, name, price in ((0.86, 0.26, 0.10), (0.785, 0.34, 0.13), (0.71, 0.20, 0.10), (0.635, 0.30, 0.16)):
         printed(-0.40, -0.40 + name, s, s + 0.028)
         printed(0.40 - price, 0.40, s, s + 0.028)
-    printed(-0.40, -0.14, 0.50, 0.565, "Candy.Thread")
-    printed(0.10, 0.40, 0.50, 0.565, "Candy.Thread")
+    printed(-0.40, -0.14, 0.50, 0.565, "Candy.Red")
+    printed(0.10, 0.40, 0.50, 0.565, "Candy.Red")
     x = -0.34
     for wide in (3, 1, 2, 1, 1, 3, 2, 1, 3, 1, 1, 2, 2, 1, 3):
         printed(x, x + 0.013 * wide, 0.20, 0.41)

@@ -81,9 +81,11 @@ const chipText = (traits?: Traits) =>
 
 const first: Record<string, string> = {
   guard: "Close", peg: "Pegleg", fish: "Soy", blade: "Sharp", button: "Loose", cap: "Last", coin: "Lucky",
+  teeth: "Toothy", dice: "Risky", doughnut: "Sticky",
 };
 const last: Record<string, string> = {
   motor: "Shave", lighter: "Flame", musicbox: "Lullaby", foam: "Lather", pens: "Signature", horn: "Birthday", comb: "Hairdo", fan: "Matsuri",
+  espresso: "Caffeine", megaphone: "Opinion", whoopee: "Apology", receipt: "Refund",
 };
 /** Every combination has a name, so two friends can tell their karts apart. */
 export function rideName(kart: number, wear: Loadout): string {

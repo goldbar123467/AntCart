@@ -10,7 +10,6 @@ from mathutils import Vector
 from workforms import bolts, cable
 from works_bench import X, Y, Z, around, cut, disc, lug, ring, rounded, turn, wavy
 
-PAINTS = {"Candy.Coffee": "7a3b1d", "Candy.Lever": "ff2a3d", "Horn.Copper": "ff7f3f", "Lens.Clear": "d5f1ff", "Lamp.Flame": "ffb02e", "Lamp.Core": "fff6c8", "Gold.Drum": "ffc22e", "Block.Pin": "7a4a1c", "Chrome.Comb": "e6ecff"}
 
 
 def motor():
@@ -76,7 +75,7 @@ def lighter():
     cut("Trim.Kit", fuel, (0, y0, 0), X, Y, 0.115, 0.128, ink=0, crease=40, near=True)
     # Dip tube and three bubbles, right behind the plastic.
     back = y0 - 0.128
-    cut("Chrome.Comb", [(-0.215, -0.085), (-0.195, -0.085), (-0.195, 0.20), (-0.215, 0.20)], (0, back, 0), X, Z, -0.004, 0.006, ink=0, near=True)
+    cut("Chrome.Blade", [(-0.215, -0.085), (-0.195, -0.085), (-0.195, 0.20), (-0.215, 0.20)], (0, back, 0), X, Z, -0.004, 0.006, ink=0, near=True)
     for x, z, r in ((0.215, 0.085, 0.022), (0.175, 0.04, 0.015), (0.222, 0.01, 0.011)):
         turn("Lens.Clear", (x, back, z), [(0, r), (0.006, r)], (0, -1, 0), 10, ink=0, near=True)
     # A sticker with a flame on it. It is a warning. Nobody read it.
@@ -92,20 +91,20 @@ def lighter():
     cut("Steel", [(-0.205, 0.25), (0.147, 0.25), (0.147, 0.40), (-0.205, 0.40)], (0, y0 + 0.10, 0), X, Z, -0.02, 0.0, holes=[disc(0.022, 8, at=(x, 0.33)) for x in (-0.12, -0.03, 0.06)] if f.detail else (), ink=0.7)
     # The lever that keeps the gas coming.
     lever = [(-0.095, 0.262), (-0.02, 0.262), (-0.02, 0.29), (-0.07, 0.305), (-0.145, 0.315), (-0.165, 0.285)]
-    cut("Candy.Lever", rounded(lever, 0.014, 2), (-0.085, y0, 0), Y, Z, 0, 0.115, bevel=0.006, ink=0.7, near=True)
+    cut("Candy.Red", rounded(lever, 0.014, 2), (-0.085, y0, 0), Y, Z, 0, 0.115, bevel=0.006, ink=0.7, near=True)
     turn("Horn", (0.0, y0 + 0.055, 0), [(0.25, 0.030), (0.32, 0.030), (0.335, 0.02)], "Z", 10, 5, ink=0.5, near=True)
     # The flame, leaning back as if it were already late.
     flame = [(0, 0.028), (0.045, 0.072), (0.10, 0.082), (0.17, 0.058), (0.24, 0.026), (0.30, 0.003)]
     lean = Vector((0, -0.10, 1)).normalized()
     turn("Lamp.Flame", (0, y0 + 0.055, 0.345), flame if f.detail else flame[1::2], lean, 14, 5, crease=70, ink=0.7)
-    turn("Lamp.Core", (0, y0 + 0.018, 0.36), [(0, 0.02), (0.04, 0.05), (0.09, 0.048), (0.15, 0.003)], lean, 10, 4, crease=70, ink=0, near=True)
+    turn("Paper", (0, y0 + 0.018, 0.36), [(0, 0.02), (0.04, 0.05), (0.09, 0.048), (0.15, 0.003)], lean, 10, 4, crease=70, ink=0, near=True)
     for s in SIDES:
         box("Frame", (s * 0.20, y0, -0.115), (0.11, 0.30, 0.07), top=(0.9, 0.9), bevel=0.01, ink=0.6, near=True)
     finish(root)
     at = Vector((-0.03, y0 - 0.055, 0.365))
     wheel = begin("Engine_lighterWheel", at, root)
     w.motion(wheel, "spin", axis=[1, 0, 0], idle=3, rev=30)
-    turn("Chrome.Dark", at, [(-0.095, 0.060), (0.095, 0.060)], "X", 12, 6, ink=0, near=True)
+    turn("Steel", at, [(-0.095, 0.060), (0.095, 0.060)], "X", 12, 6, ink=0, near=True)
     for x in (-0.062, 0.062) if f.detail else (0,):
         wavy("Steel", at + X * x, [(-0.030, 0.086), (0.030, 0.086)], lambda r, a, d: r * (1 if round(a * 28 / tau) % 2 else 0.86), "X", n=28, low=7, crease=20, ink=0.5)
     finish(wheel)
@@ -138,7 +137,7 @@ def musicbox():
             outline += [(x + pitch * 0.34, foot), (x + pitch * 0.30, tip), (x - pitch * 0.30, tip), (x - pitch * 0.34, foot)]
     else:
         outline += [(0.235, 0.21), (-0.235, 0.21)]
-    cut("Chrome.Comb", outline, o, X, up, -0.010, 0.010, ink=0.6)
+    cut("Chrome.Blade", outline, o, X, up, -0.010, 0.010, ink=0.6)
     cut("Rim.Kit", rounded([(-0.245, -0.01), (0.245, -0.01), (0.245, 0.055), (-0.245, 0.055)], 0.016, 1), o, X, up, -0.028, 0.028, bevel=0.006, ink=0.7, near=True)
     turn_at = o + up * 0.024 + X.cross(up) * 0.030
     bolts("Horn", [turn_at + X * x for x in (-0.18, 0, 0.18)], X.cross(up), r=0.022)
@@ -152,12 +151,12 @@ def musicbox():
     finish(root)
     drum = begin("Engine_musicboxDrum", c, root)
     w.motion(drum, "spin", axis=[1, 0, 0], idle=1.4, rev=13)
-    turn("Gold.Drum", c, [(-0.243, 0.150), (-0.235, 0.163), (0.235, 0.163), (0.243, 0.150)], "X", 28, 9, ink=0.8, far=False)
+    turn("Gold.Coin", c, [(-0.243, 0.150), (-0.235, 0.163), (0.235, 0.163), (0.243, 0.150)], "X", 28, 9, ink=0.8, far=False)
     if f.detail:
         # Pins in the order of a tune that never existed.
         for i in range(32):
             a, x = i * tau * 0.618 * 0.31, -0.205 + (i * 7 % 13) * 0.0342
-            lug("Block.Pin", x - 0.015, x + 0.015, a, 0.17, 0.160, 0.192, taper=0.7, bent=False, ink=0)
+            lug("Horn.Soy", x - 0.015, x + 0.015, a, 0.17, 0.160, 0.192, taper=0.7, bent=False, center=c, ink=0)
         for x in (-0.222, 0.222):
             turn("Horn.Copper", c, [(x - 0.008, 0.1665), (x + 0.008, 0.1665)], "X", 28, ends=False, ink=0)
     finish(drum)
@@ -200,7 +199,7 @@ def espresso():
             size = 0.160 + (z - 0.17) * 0.317 if z < 0.385 else 0.236
             return c + Vector((cos(a), sin(a), 0)) * (size * 0.985 + more) + Z * z
 
-        tube("Candy.Coffee", [wall(0.413), wall(0.385, 0.012), wall(end + 0.05, 0.004), wall(end, 0.004)], [r * 0.8, r, r * 0.8, r * 1.25], n=7, curve=2, ink=0.45, near=True)
+        tube("Horn.Soy", [wall(0.413), wall(0.385, 0.012), wall(end + 0.05, 0.004), wall(end, 0.004)], [r * 0.8, r, r * 0.8, r * 1.25], n=7, curve=2, ink=0.45, near=True)
     finish(pot)
 
 

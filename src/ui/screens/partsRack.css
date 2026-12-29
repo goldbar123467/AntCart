@@ -474,9 +474,6 @@
     white-space: nowrap;
     text-overflow: ellipsis;
   }
-  .rack .part[aria-pressed="true"] .part-text small {
-    margin-right: 56px;
-  }
   .rack .part-chips {
     margin-top: 0;
   }
@@ -488,7 +485,7 @@
     clip-path: polygon(0 0, 100% 0, 100% 100%, 7px 100%);
   }
   .part[aria-pressed="true"]::after {
-    top: 21px;
+    inset: auto auto 0 0;
     font-size: 10px;
   }
 }

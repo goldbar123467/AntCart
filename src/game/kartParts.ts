@@ -63,6 +63,11 @@ export const kartParts: readonly KartPart[] = [
     traits: { turn: 0.02, accel: -0.12 },
   },
   {
+    slot: "nose", id: "teeth", rarity: "rare", name: "Bite Me", was: "Chattering teeth from a joke shop",
+    line: "They do not bite, they negotiate. Please keep your ankles in.",
+    traits: { turn: 0.03, boost: 0.24, accel: -0.24 },
+  },
+  {
     slot: "nose", id: "fish", rarity: "epic", name: "Soy Racer", was: "A soy sauce fish from a bento",
     line: "He gave everything for a bento. Kindly do not squeeze him.",
     traits: { turn: 0.04, drift: 0.025, accel: -0.36 },
@@ -82,6 +87,16 @@ export const kartParts: readonly KartPart[] = [
     traits: { turn: 0.035, accel: 0.12, speed: -0.12 },
   },
   {
+    slot: "wheels", id: "dice", rarity: "rare", name: "Dice With Death", was: "Two pairs of rounded dice",
+    line: "Perfectly fair dice, I assure you. The house simply always wins.",
+    traits: { boost: 0.84, drift: 0.016, turn: -0.015 },
+  },
+  {
+    slot: "wheels", id: "doughnut", rarity: "epic", name: "Doughnut Touch Me", was: "Doughnuts, one of them bitten",
+    line: "Somebody had a bite. HR would like a quiet word with them.",
+    traits: { drift: 0.05, accel: 0.24, speed: -0.12 },
+  },
+  {
     slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole",
     line: "Worth more than my flat. So is the pothole outside it.",
     traits: { speed: 0.24, boost: 0.6, mass: 5, turn: -0.02 },
@@ -94,6 +109,11 @@ export const kartParts: readonly KartPart[] = [
     slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full",
     line: "Perfectly safe, the label said. We have since lost the label.",
     traits: { speed: 0.24, boost: 0.4, accel: -0.36 },
+  },
+  {
+    slot: "engine", id: "espresso", rarity: "rare", name: "Third Coffee", was: "A stovetop espresso pot",
+    line: "It has not slept since Tuesday. Overtime is voluntary, naturally.",
+    traits: { accel: 0.6, turn: -0.015 },
   },
   {
     slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box",
@@ -110,9 +130,19 @@ export const kartParts: readonly KartPart[] = [
     traits: { accel: 0.3, speed: -0.06 },
   },
   {
+    slot: "exhaust", id: "megaphone", rarity: "rare", name: "Hot Take", was: "A pair of megaphones",
+    line: "Everybody is entitled to your opinion. I have turned it up for you.",
+    traits: { boost: 0.84, accel: -0.18 },
+  },
+  {
     slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers",
     line: "There was going to be a party. The landlord sends his regrets.",
     traits: { boost: 1.1, accel: 0.36, turn: -0.02 },
+  },
+  {
+    slot: "exhaust", id: "whoopee", rarity: "legendary", name: "Whoopee", was: "A whoopee cushion, still full",
+    line: "I do beg your pardon. That was the exhaust. It was not the exhaust.",
+    traits: { boost: 1, accel: 0.48, speed: -0.12 },
   },
   {
     slot: "tail", id: "blade", rarity: "base", name: "Sharp End", was: "A razor blade, both edges taped",
@@ -129,6 +159,11 @@ export const kartParts: readonly KartPart[] = [
     traits: { drift: 0.045, turn: 0.015, mass: -4, speed: -0.09 },
   },
   {
+    slot: "tail", id: "receipt", rarity: "epic", name: "Receipt", was: "A very long till receipt",
+    line: "One chewing gum, two metres of receipt. Kindly keep it for your records.",
+    traits: { speed: 0.2, drift: 0.03, turn: -0.02 },
+  },
+  {
     slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu",
     line: "Under fives eat free. Over fives may be overtaken.",
   },
@@ -138,9 +173,24 @@ export const kartParts: readonly KartPart[] = [
     traits: { mass: 3, accel: -0.06 },
   },
   {
+    slot: "topper", id: "cone", rarity: "common", name: "Traffic Cone", was: "A traffic cone, briefly unattended",
+    line: "The roadworks were delayed by nine years. Nobody will miss it.",
+    traits: { mass: 4, speed: -0.04 },
+  },
+  {
     slot: "topper", id: "bell", rarity: "rare", name: "Cat Alarm", was: "The bell from a cat's collar",
     line: "Now the cat knows where you are. Fairness is everything.",
     traits: { accel: 0.12, drift: 0.01, speed: -0.04 },
+  },
+  {
+    slot: "topper", id: "duck", rarity: "rare", name: "Rubber Duck", was: "A rubber duck from a hotel bath",
+    line: "He listens to all my problems. He has asked for a transfer.",
+    traits: { drift: 0.016, turn: 0.006, accel: -0.1 },
+  },
+  {
+    slot: "topper", id: "protest", rarity: "epic", name: "Tiny Protest", was: "A placard on an ice lolly stick",
+    line: "Management has heard your demands. Management sends one crumb.",
+    traits: { accel: 0.18, boost: 0.3, speed: -0.05 },
   },
 ];
 export const partOf = (slot: Slot, id: string | null) => kartParts.find((p) => p.slot === slot && p.id === id);

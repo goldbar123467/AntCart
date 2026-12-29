@@ -11,15 +11,6 @@ from inkform import begin, finish, form, tube
 from mathutils import Vector
 from works_bench import X, Y, Z, around, blade, cut, disc, lug, ring, rounded, slot, turn, tyre, wavy
 
-PAINTS = {"Cake": "f0a24a", "Paper.Crumb": "ffe3a6", "Candy.Blue": "2f9bff", "Shell.Dice": "fffaf0",
-    
-    "Chrome.Blade": "e6ecff",
-    "Chrome.Dark": "9aa6d6",
-    "Candy.Thread": "ff2a55",
-    "Gold.Coin": "ffc22e",
-    "Relief.Deep": "e0861a", "Relief.Gold": "ffcf4a",
-    "Paper.Wall": "fff6e2",
-}
 
 
 SQUARE = [(-0.178, 0.335), (-0.138, 0.38), (0.138, 0.38), (0.178, 0.335)]
@@ -28,7 +19,7 @@ SQUARE = [(-0.178, 0.335), (-0.138, 0.38), (0.138, 0.38), (0.178, 0.335)]
 def back():
     """The side that looks at the kart: a plain drum."""
     turn("Frame", (0, 0, 0), [(-0.150, 0.300), (-0.144, 0.300)], n=20, ink=0)
-    ring("Chrome.Dark", (0, 0, 0), [(-0.150, 0.20), (-0.160, 0.185), (-0.160, 0.13)], n=16, shut=False, ink=0)
+    ring("Steel", (0, 0, 0), [(-0.150, 0.20), (-0.160, 0.185), (-0.160, 0.13)], n=16, shut=False, ink=0)
 
 
 def spin(angle):
@@ -67,13 +58,13 @@ def blades():
             lug("Lug", s * 0.034, s * 0.160, a + (s > 0) * tau / 24, 0.36, 0.372, 0.402, skew=-0.12, taper=0.84, drop=0.014, ink=0.5)
     ring("Rim.Kit", (0, 0, 0), [(-0.024, 0.379), (-0.014, 0.394), (0.014, 0.394), (0.024, 0.379)], n=42, shut=False, ink=0)
     lug("Steel", -0.03, 0.03, 0.4, 0.2, 0.37, 0.404, ink=0.4)
-    marks("Paper.Wall", 0.312, 0.332, 0.176, [(0.55 + i * 0.17, 0.11) for i in range(4)] + [(pi + 0.55 + i * 0.17, 0.11) for i in range(4)], 1)
+    marks("Paper", 0.312, 0.332, 0.176, [(0.55 + i * 0.17, 0.11) for i in range(4)] + [(pi + 0.55 + i * 0.17, 0.11) for i in range(4)], 1)
     ring("Rim.Kit", (0, 0, 0), [(0.16, 0.294), (0.190, 0.286), (0.190, 0.258), (0.04, 0.238)], n=38, shut=False, ink=0)
     turn("Bore", (0, 0, 0), [(0.03, 0.24), (0.042, 0.24)], n=16, ink=0)
     for way, d in ((pi / 2, 0.062), (0, 0.112)):
         u, v = spin(way + 0.5)
         top = not way
-        cut("Chrome.Blade" if top else "Chrome.Dark", blade(0.236), (0, 0, 0), u, v, d, d + 0.014, holes=[slot(0.236, 1.5)] if top else (), ink=0.5 if top else 0.4)
+        cut("Chrome.Blade" if top else "Steel", blade(0.236), (0, 0, 0), u, v, d, d + 0.014, holes=[slot(0.236, 1.5)] if top else (), ink=0.5 if top else 0.4)
     turn("Horn", (0, 0, 0), [(0.05, 0.036), (0.14, 0.036), (0.15, 0.024)], n=6, ink=0.5)
     finish(root)
 
@@ -83,15 +74,15 @@ def buttons():
     thread. The same thread runs round the tyre."""
     root = begin("Wheels_button")
     if not f.detail:
-        far("Tar", "Paper.Wall", 0.33, shape=0.09)
+        far("Tar", "Paper", 0.33, shape=0.09)
         turn("Rim.Kit", (0, 0, 0), [(0.176, 0.25), (0.19, 0.25)], low=10, ink=0)
         return finish(root)
     tyre("Tar", [(-0.16, 0.29), (-0.182, 0.33), (-0.15, 0.372), (-0.08, 0.396), (0.08, 0.396), (0.15, 0.372), (0.178, 0.34)], [(-0.182, 0.325), (-0.15, 0.372), (-0.08, 0.396), (0.08, 0.396), (0.15, 0.372), (0.187, 0.325)], n=42, crease=60)
     back()
-    ring("Paper.Wall", (0, 0, 0), [(0.155, 0.369), (0.181, 0.346), (0.189, 0.31), (0.172, 0.262)], n=42, shut=False, ink=0, crease=60)
+    ring("Paper", (0, 0, 0), [(0.155, 0.369), (0.181, 0.346), (0.189, 0.31), (0.172, 0.262)], n=42, shut=False, ink=0, crease=60)
     for a in around(10):
         u, v = spin(a)
-        tube("Candy.Thread", [u * 0.385 - v * 0.060 - X * 0.035, u * 0.411, u * 0.385 + v * 0.060 + X * 0.035], [0.012, 0.021, 0.012], n=5, curve=1, ink=0.45)
+        tube("Candy.Red", [u * 0.385 - v * 0.060 - X * 0.035, u * 0.411, u * 0.385 + v * 0.060 + X * 0.035], [0.012, 0.021, 0.012], n=5, curve=1, ink=0.45)
     turn("Rim.Kit", (0, 0, 0), [(0.14, 0.262), (0.19, 0.27), (0.216, 0.252), (0.216, 0.222), (0.180, 0.192)], n=32, ink=0.7)
     holes = [(0.104 * cos(a), 0.104 * sin(a)) for a in around(4, pi / 4 + 0.3)]
     for y, z in holes:
@@ -102,7 +93,7 @@ def buttons():
         for s in (-1, 1):
             ends = [(y0 + s * side_y, z0 + s * side_z), (y1 + s * side_y, z1 + s * side_z)]
             path = [(0.178 if t in (0, 1) else lift, ends[0][0] + (ends[1][0] - ends[0][0]) * t, ends[0][1] + (ends[1][1] - ends[0][1]) * t) for t in (0, 0.2, 0.8, 1)]
-            tube("Candy.Thread", path, 0.0135, n=5, curve=1, ink=0.4)
+            tube("Candy.Red", path, 0.0135, n=5, curve=1, ink=0.4)
     finish(root)
 
 
@@ -125,10 +116,10 @@ def caps():
 
     wavy("Horn", (0, 0, 0), [(0.070, 0.380), (0.10, 0.386), (0.165, 0.335), (0.208, 0.285), (0.222, 0.262)], flute, n=teeth * 4, crease=16, ink=0.6)
     turn("Rim.Kit", (0, 0, 0), [(0.215, 0.255), (0.227, 0.25)], n=32, ink=0)
-    ring("Paper.Wall", (0, 0, 0), [(0.224, 0.222), (0.231, 0.222), (0.231, 0.198), (0.224, 0.198)], n=32, ink=0)
+    ring("Paper", (0, 0, 0), [(0.224, 0.222), (0.231, 0.222), (0.231, 0.198), (0.224, 0.198)], n=32, ink=0)
     star = [(r * cos(a), r * sin(a)) for i, a in enumerate(around(10, pi / 2)) for r in [0.17 if i % 2 == 0 else 0.078]]
-    cut("Paper.Wall", star, (0, 0, 0), Y, Z, 0.224, 0.234, ink=0)
-    turn("Candy.Thread", (0, 0, 0), [(0.226, 0.044), (0.25, 0.044), (0.262, 0.028)], n=12, ink=0.4)
+    cut("Paper", star, (0, 0, 0), Y, Z, 0.224, 0.234, ink=0)
+    turn("Candy.Red", (0, 0, 0), [(0.226, 0.044), (0.25, 0.044), (0.262, 0.028)], n=12, ink=0.4)
     finish(root)
 
 
@@ -141,7 +132,7 @@ def coins():
             turn("Gold.Coin", (x, 0, 0), [(-0.038, 0.40), (0.038, 0.40)], low=12, ink=0.8 if x else 0)
         turn("Bore", (0, 0, 0), [(0.165, 0.10), (0.172, 0.10)], low=8, ink=0)
         return finish(root)
-    turn("Candy.Thread", (0, 0, 0), [(-0.13, 0.368), (0.11, 0.368)], n=30, ends=False, ink=0)
+    turn("Candy.Red", (0, 0, 0), [(-0.13, 0.368), (0.11, 0.368)], n=30, ends=False, ink=0)
     for x in (-0.126, 0.008):
         turn("Gold.Coin", (x, 0, 0), [(-0.048, 0.386), (-0.036, 0.40), (0.036, 0.40), (0.048, 0.386)], n=40, ink=0.6)
     # The one you look at has a real hole.
@@ -161,7 +152,7 @@ def coins():
         cut("Relief.Gold", [(-w, z - 0.013), (w, z - 0.013), (w, z + 0.013), (-w, z + 0.013)], (0, 0, 0), Y, Z, 0.158, 0.176, ink=0)
     # The cord goes through the hole and once round the edge.
     u, v = spin(2.2)
-    tube("Candy.Thread", [u * 0.07 + X * 0.12, u * 0.10 + X * 0.200, u * 0.25 + X * 0.196, u * 0.385 + X * 0.200, u * 0.418 + X * 0.15, u * 0.418 - X * 0.14, u * 0.39 - X * 0.19], 0.019, n=6, curve=2, ink=0.45)
+    tube("Candy.Red", [u * 0.07 + X * 0.12, u * 0.10 + X * 0.200, u * 0.25 + X * 0.196, u * 0.385 + X * 0.200, u * 0.418 + X * 0.15, u * 0.418 - X * 0.14, u * 0.39 - X * 0.19], 0.019, n=6, curve=2, ink=0.45)
     finish(root)
 
 
@@ -192,8 +183,8 @@ def doughnut():
         # What it looks like inside.
         stops = [bite + wide * (i / 8 - 1) for i in range(1, 16)]
         qs = [pi / 2 + d for d in (-0.95, -0.35, 0.35, 0.95)]
-        crumb = [dough(t, q, 0.005) for t in stops for q in qs]
-        form("Paper.Crumb", crumb, [(i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + j + 1, i * 4 + j + 1) for i in range(len(stops) - 1) for j in range(3)], crease=60, ink=0)
+        crumb = [dough(t, q, 0.012) for t in stops for q in qs]
+        form("Paper", crumb, [(i * 4 + j, (i + 1) * 4 + j, (i + 1) * 4 + j + 1, i * 4 + j + 1) for i in range(len(stops) - 1) for j in range(3)], crease=60, ink=0)
     # Icing, and it runs.
     n = 44 if f.detail else 10
     k, bump = (4, 0.0) if f.detail else (2, 0.012)
@@ -213,7 +204,7 @@ def doughnut():
         out = (X * cos(q) + u * sin(q)).normalized()
         along = v * cos(a) + X.cross(v) * sin(a)
         along = (along - out * along.dot(out)).normalized()
-        cut(("Paper.Wall", "Candy.Thread", "Candy.Blue", "Horn")[i % 4], [(-0.028, -0.0095), (0.028, -0.0095), (0.028, 0.0095), (-0.028, 0.0095)], p, along, out.cross(along), -0.004, 0.012, ink=0)
+        cut(("Paper", "Candy.Red", "Candy.Blue", "Horn")[i % 4], [(-0.028, -0.0095), (0.028, -0.0095), (0.028, 0.0095), (-0.028, 0.0095)], p, along, out.cross(along), -0.004, 0.012, ink=0)
     turn("Bore", (0, 0, 0), [(0.0, 0.15), (0.03, 0.15)], n=14, low=6, ink=0)
     turn("Steel", (0, 0, 0), [(0.02, 0.055), (0.13, 0.055), (0.145, 0.038)], n=6, low=5, ink=0.6 if f.detail else 0)
     finish(root)
@@ -229,7 +220,7 @@ def dice():
         return r * 0.354 / (abs(cos(t)) ** p + abs(sin(t)) ** p) ** (1 / p)
 
     line = [(-0.175, 0.80), (-0.155, 0.93), (-0.11, 1.0), (0.11, 1.0), (0.155, 0.93), (0.175, 0.80)] if f.detail else [(-0.16, 0.92), (0.16, 0.92)]
-    wavy("Shell.Dice", (0, 0, 0), line, square, n=44, low=12, crease=50)
+    wavy("Shell.White", (0, 0, 0), line, square, n=44, low=12, crease=50)
 
     def pip(mat, side, a, b, r):
         """A dot on the rolling side number `side`, a across the tyre, b along it."""
@@ -237,7 +228,7 @@ def dice():
         t = pi / 2 * side - 0.35 + b / 0.36
         turn(mat, X * a + v * b + u * (square(1, t, 0) * cos(b / 0.36) - 0.008), [(0, r), (0.0125, r)], u + v * b * 0.35, 12, 5, ink=0, near=True)
 
-    pip("Candy.Thread", 0, 0, 0, 0.078)
+    pip("Candy.Red", 0, 0, 0, 0.078)
     for a, b in ((-0.085, -0.11), (0.085, 0.11)):
         pip("Bore", 1, a, b, 0.045)
     for a in (-0.085, 0.085):

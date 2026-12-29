@@ -215,7 +215,7 @@ def puffy(mat, center, r, n=16, low=6, ink=1.0, squash=1.0, axis="Z", **kw):
     turn(mat, center, line, axis, n, low, crease=80, ink=ink, far=kw.pop("far", False), **kw)
 
 
-def lug(mat, x0, x1, angle, width, r0, r1, skew=0.0, taper=0.8, drop=0.0, bent=True, **kw):
+def lug(mat, x0, x1, angle, width, r0, r1, skew=0.0, taper=0.8, drop=0.0, bent=True, center=(0, 0, 0), **kw):
     """One block of tread around the X axis, from x0 to x1. `skew` turns the far
     end and `drop` lowers it, so the block rolls over a shoulder. Its top is bent
     with the tyre. No bottom."""
@@ -227,7 +227,7 @@ def lug(mat, x0, x1, angle, width, r0, r1, skew=0.0, taper=0.8, drop=0.0, bent=T
             for s in parts:
                 a = angle + way + s * width / 2 * t
                 h = r - drop * far * top
-                verts.append((x, h * cos(a), h * sin(a)))
+                verts.append(Vector(center) + Vector((x, h * cos(a), h * sin(a))))
     faces = [(2 * k + i, 2 * k + i + 1, 3 * k + i + 1, 3 * k + i) for i in range(k - 1)]
     near, away = list(range(k)), list(range(k, 2 * k))
     faces += [(*near, *(2 * k + i for i in reversed(near))), (*away, *(2 * k + i for i in reversed(away)))]

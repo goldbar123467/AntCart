@@ -14,7 +14,29 @@ import works_toppers
 import works_wheels
 
 SLOTS = (works_noses, works_wheels, works_engines, works_exhausts, works_tails, works_toppers)
-PAINTS = {name: rgb for slot in SLOTS for name, rgb in slot.PAINTS.items()}
+
+# One palette for all parts. A racer has room for 48 paints in all, hull, driver,
+# prints and flight gear included, and any part may meet any other. So take a
+# paint from here or from works.py before you add one.
+PAINTS = {
+    "Chrome.Blade": "e6ecff",
+    "Shell.White": "fffdf6",
+    "Lens.Clear": "d5f1ff",
+    "Gold.Coin": "ffc22e",
+    "Relief.Gold": "ffcf4a",
+    "Relief.Deep": "e0861a",
+    "Horn.Copper": "ff7f3f",
+    "Horn.Wood": "f0b872",
+    "Horn.Soy": "9a4420",
+    "Cake": "f0a24a",
+    "Candy.Red": "ff2a48",
+    "Candy.Pink": "ff5583",
+    "Candy.Orange": "ff6a1f",
+    "Candy.Yellow": "ffd21f",
+    "Candy.Green": "19c46b",
+    "Candy.Blue": "2f7bff",
+    "Lamp.Flame": "ffc02e",
+}
 
 
 def build():
