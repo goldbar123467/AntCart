@@ -462,7 +462,9 @@ def paper_flame():
     f.tube("Steel", [(-0.36, 0.085, 0.045), (0.36, 0.085, 0.045)], 0.026, n=7, low=3, curve=1, ink=0.6 if f.detail else 0)
     half = [(0.0, -0.06), (0.36, -0.075), (0.66, -0.02), (0.80, 0.13), (0.82, 0.36), (0.68, 0.20), (0.58, 0.19), (0.545, 0.44), (0.42, 0.24), (0.31, 0.23), (0.235, 0.39), (0.13, 0.33), (0.0, 0.535)]
     shape = half + [(-x * (1.0 if i % 3 else 0.97), z * (0.94 if i % 2 else 1.04)) for i, (x, z) in reversed(list(enumerate(half[1:-1], 1)))]
-    line = flow(shape, 3) if f.detail else shape[::2]
+    # From afar it keeps every tongue and every gap, and only loses the curves.
+    k = len(shape)
+    line = flow(shape, 3) if f.detail else [shape[i] for i in (0, 2, 4, 6, 7, 9, 10, 11, 12, k - 11, k - 10, k - 9, k - 7, k - 6, k - 4, k - 2)]
     folds = [-0.62, -0.42, -0.21, 0.0, 0.21, 0.42, 0.62] if f.detail else [0.0]
     def curl(p):
         """Paper never stays flat: the ends come round."""
@@ -477,7 +479,7 @@ def paper_flame():
         leaf = begin("Tail_flame" + "Mid Core".split()[i], hinge, root)
         w.motion(leaf, "flap", axis=[1, 0, 0], angle=angle, beat=beat)
         inner = [(x * size, z * size * (1.0 if i else 1.02) + dz) for x, z in line]
-        sheet(mat, inner, d, size, ink=0.7)
+        sheet(mat, inner, d, size, ink=0.7 if f.detail else 0)
         if i and f.detail:
             # The fold down the middle, and where the scissors slipped.
             slab("Candy.Flame", [o + out * (d + 0.010) + X * x + lean * z for x, z in ((-0.004, -0.02), (0.004, -0.02), (0.003, 0.17), (-0.003, 0.17))], out, 0.002)

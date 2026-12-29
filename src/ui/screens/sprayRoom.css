@@ -95,11 +95,11 @@
   text-transform: uppercase;
   min-width: 142px;
 }
-.sr .sr-save:not(:disabled):hover,
+.sr .sr-save:not(:disabled, .is-done):hover,
 .sr .is-go:hover {
   background: #e4ff70;
 }
-.sr .sr-save.is-done {
+.sr .sr-save.is-done:not(:disabled) {
   background: var(--board);
   color: var(--acid);
 }

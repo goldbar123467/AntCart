@@ -5,7 +5,7 @@ import { cleanName, inventName, isDesign, refusal, shrunk, sniff, stickerOf, tro
 import { stockLoadout } from "../src/game/kartParts";
 import { createRacer, disposeRacer } from "../src/render/karts";
 import { skinOf } from "../src/render/racerBatch";
-import { artOf, boxOf, cast, drip, healEdges, layoutOf, piecesOn, regions, Sight, SprayPaint, type Region, type Vec } from "../src/render/sprayPaint";
+import { artOf, boxOf, cast, covered, drip, healEdges, layoutOf, piecesOn, regions, Sight, SprayPaint, type Region, type Vec } from "../src/render/sprayPaint";
 
 const bytes = (hex: string, more = 0) => new Uint8Array([...(hex.match(/../g) ?? []).map((h) => parseInt(h, 16)), ...new Array(more).fill(0)]);
 
@@ -167,6 +167,15 @@ describe("paint on the Razor GT", () => {
     expect(paint.colorAt(above)).toEqual([0, 255, 0]);
     expect(paint.colorAt(below)).toEqual([0, 0, 255]);
     paint.cancel();
+  });
+  it("lays a new picture over two thirds of the bonnet and sees the number under it", () => {
+    const hit = cast(paint.skin, [0, 3, -0.6], [0, -1, 0], true)!;
+    const art = artOf(new Uint8ClampedArray(64 * 64 * 4).fill(255), 64, 64);
+    const lay = paint.centre(hit, art, [0, 0, 1]);
+    expect(lay.width).toBeGreaterThan(0.28);
+    expect(lay.width).toBeLessThan(0.55);
+    expect(covered(paint.skin, lay, "number")).toBe(true);
+    expect(covered(paint.skin, { ...lay, at: side().at, normal: side().normal, up: [0, 1, 0] }, "number")).toBe(false);
   });
   it("lets a drop run down and dry", () => {
     const hit = side();

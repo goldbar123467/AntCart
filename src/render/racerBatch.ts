@@ -207,7 +207,8 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
       // preserves byte order without assuming little-endian storage.
       tags.setXYZW(start, joint, paintIndex, mode, tile);
       words.fill(words[start], start + 1, start + n);
-      if (tile && attrs.uv) {
+      // A print on card or metal has no place on the sheet, and must not show any.
+      if (tile && attrs.uv && (!print || print.on.startsWith("Body"))) {
         const tex = attrs.uv;
         if (
           tex instanceof T.BufferAttribute &&
@@ -260,7 +261,7 @@ export interface FoldableParts {
   prop: boolean;
 }
 
-/** One index buffer: [simple body, for the sun only] [fan] [body] [wings]. */
+/** One index buffer: [fan] [body] [wings] [simple body, for the sun only]. */
 interface DrawSet {
   geometry: T.BufferGeometry;
   simple: number;
@@ -292,7 +293,7 @@ function assemble(
     wing = size(wings);
   function level(sources: Source[], simple: Source[]): DrawSet {
     // One contiguous draw range covers any of body, body+wing, fan+body or all three.
-    const geometry = merge([...simple, ...fan, ...sources, ...wings], paints);
+    const geometry = merge([...fan, ...sources, ...wings, ...simple], paints);
     geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0.4), 3.4);
     return { geometry, simple: size(simple), hydro, wing };
   }
@@ -420,9 +421,9 @@ export function batchRacer(
         count = 0;
       mesh.onBeforeShadow = () => {
         ({ start, count } = drawRange);
-        // Open wings and the propeller cast their own shadow. Then the sun gets
-        // the whole of it.
-        if (!parts.wing && !parts.prop) input.geometry.setDrawRange(0, input.simple);
+        // Open wings lie right before the simple body, so they come along.
+        const wings = parts.wing ? input.wing : 0;
+        input.geometry.setDrawRange(input.geometry.index!.count - input.simple - wings, input.simple + wings);
       };
       mesh.onAfterShadow = () => input.geometry.setDrawRange(start, count);
     }
@@ -471,8 +472,8 @@ export function batchRacer(
       // The folded chassis has no extended wingtips. Avoid drawing a near
       // opponent whose enlarged flight bound grazes the rear of the camera.
       set.geometry.boundingSphere!.radius = parts.wing ? 3.4 : 2.15;
-      const start = set.simple + (parts.prop ? 0 : set.hydro);
-      const end = set.geometry.index!.count - (parts.wing ? 0 : set.wing);
+      const start = parts.prop ? 0 : set.hydro;
+      const end = set.geometry.index!.count - set.simple - (parts.wing ? 0 : set.wing);
       set.geometry.setDrawRange(start, end - start);
     }
   }
@@ -517,7 +518,7 @@ export function batchRacer(
     const index = geometry.index!;
     const corners: number[] = [],
       patches = { number: [] as number[], decal: [] as number[] };
-    for (let i = simple + hydro, end = index.count - wing; i < end; i += 3) {
+    for (let i = hydro, end = index.count - wing - simple; i < end; i += 3) {
       const a = index.getX(i),
         look = jointPaint.getZ(a),
         tile = jointPaint.getW(a);

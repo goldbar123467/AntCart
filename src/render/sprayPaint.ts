@@ -539,8 +539,9 @@ export class SprayPaint {
     return found;
   }
   /** Lay a picture on the panel that was hit: in the middle, and two thirds of its
-   * width, unless that is higher than the panel. */
-  centre(hit: Hit, art: Art, up: Vec): Lay {
+   * width, unless that is higher than the panel. With a `sight` only the part counts
+   * that can be seen, and not what lies behind a tyre. */
+  centre(hit: Hit, art: Art, up: Vec, sight?: Sight): Lay {
     const n = unit(hit.normal);
     const right = unit(cross(up, n)), above = cross(n, right);
     const p = this.skin.position;
@@ -556,6 +557,21 @@ export class SprayPaint {
         range[2] = Math.min(range[2], v);
         range[3] = Math.max(range[3], v);
       }
+    }
+    if (sight) {
+      const [u0, u1, v0, v1] = range;
+      const shown = [Infinity, -Infinity, Infinity, -Infinity];
+      for (let i = 0; i < 15; i++)
+        for (let j = 0; j < 9; j++) {
+          const u = u0 + ((i + 0.5) / 15) * (u1 - u0), v = v0 + ((j + 0.5) / 9) * (v1 - v0);
+          const on = cast(this.skin, plus(plus(plus(hit.at, right, u), above, v), n, 0.12), [-n[0], -n[1], -n[2]], true);
+          if (!on || on.distance > 0.3 || dot(on.normal, n) < 0.5 || !sight.sees(...on.at)) continue;
+          shown[0] = Math.min(shown[0], u - (u1 - u0) / 30);
+          shown[1] = Math.max(shown[1], u + (u1 - u0) / 30);
+          shown[2] = Math.min(shown[2], v - (v1 - v0) / 18);
+          shown[3] = Math.max(shown[3], v + (v1 - v0) / 18);
+        }
+      if (shown[1] > shown[0]) range.splice(0, 4, ...shown);
     }
     const width = Math.min(1.2, Math.max(0.1, Math.min(((range[1] - range[0]) * 2) / 3, ((range[3] - range[2]) * art.width) / art.height)));
     const middle = plus(plus(hit.at, right, (range[0] + range[1]) / 2), above, (range[2] + range[3]) / 2);
@@ -714,6 +730,9 @@ class FlatSight {
     this.depth = new Float32Array(size * size).fill(Infinity);
     const p = skin.position, s = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     for (let i = 0; i < skin.count; i++) {
+      // A tyre in front does not cut a sticker, it goes on behind it. Another panel
+      // in front does.
+      if (!skin.sprayable[i]) continue;
       for (let c = 0; c < 3; c++) this.place(p[i * 9 + c * 3], p[i * 9 + c * 3 + 1], p[i * 9 + c * 3 + 2], s, c * 3);
       const [ax, ay, az, bx, by, bz, cx, cy, cz] = s;
       if (Math.min(az, bz, cz) < 0) continue;
@@ -744,7 +763,6 @@ class FlatSight {
     let far = -Infinity;
     for (let j = Math.max(0, cy - 1); j <= Math.min(159, cy + 1); j++)
       for (let i = Math.max(0, cx - 1); i <= Math.min(159, cx + 1); i++) far = Math.max(far, this.depth[j * 160 + i]);
-    // Lines, wires and bolts are thin. Paint does not stop for them.
     return this.spot[2] <= far + 0.02;
   }
 }

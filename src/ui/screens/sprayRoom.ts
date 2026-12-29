@@ -473,24 +473,32 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     // On a lid the other one would lie on top of the first.
     if (mirror && (Math.abs(sticker.lay.at[0]) > sticker.lay.width * 0.55 || Math.abs(sticker.lay.normal[0]) > 0.7)) paint.press(sticker.lay, true);
   }
-  /** The spot nearest to the middle of the view with a good piece of panel round it. */
-  function middle(): Hit | null {
+  /** Where a new picture goes: on the panel that shows it best from here. */
+  function place(art: Art): Lay | null {
     const box = stage.getBoundingClientRect();
-    const cx = box.x + box.width / 2, cy = box.y + box.height * 0.6, step = box.height * 0.05;
-    let best: Hit | null = null, most = 0;
-    for (let r = 0; r < 9; r++)
+    const cx = box.x + box.width / 2, cy = box.y + box.height * 0.6, step = box.height * 0.06;
+    const view = sight(), known = new Set<number>();
+    let best: Lay | null = null, most = 0;
+    for (let r = 0; r < 8; r++)
       for (let a = 0; a < Math.max(1, r * 6); a++) {
-        const x = cx + Math.cos((a / (r * 6 || 1)) * 6.283) * r * step, y = cy + Math.sin((a / (r * 6 || 1)) * 6.283) * r * step;
-        const hit = hitAt(x, y);
-        if (!hit?.sprayable) continue;
-        const wide = pixelsPerMetre(hit.at) * 0.09;
-        let room = 1;
-        for (let k = 0; k < 8; k++) {
-          const next = hitAt(x + Math.cos(k * 0.785) * wide, y + Math.sin(k * 0.785) * wide);
-          if (next?.sprayable && next.normal[0] * hit.normal[0] + next.normal[1] * hit.normal[1] + next.normal[2] * hit.normal[2] > 0.8) room++;
-        }
-        // Near the middle counts, but a sliver between two wheels does not.
-        if (room - r * 0.35 > most) (most = room - r * 0.35), (best = hit);
+        const hit = hitAt(cx + Math.cos((a / (r * 6 || 1)) * 6.283) * r * step, cy + Math.sin((a / (r * 6 || 1)) * 6.283) * r * step);
+        if (!hit?.sprayable || known.has(hit.face)) continue;
+        for (const face of paint.panel(hit.face)) known.add(face);
+        const lay = paint.centre(hit, art, upFor(hit.normal), view);
+        const high = (lay.width * art.height) / art.width, k = pixelsPerMetre(lay.at);
+        // How much of it can be seen: nine rays at the picture, as large as it looks.
+        const away = lens.position.clone().sub(finger.set(...lay.at)).normalize();
+        const flat = Math.abs(away.dot(finger.set(...lay.normal)));
+        const [x, y] = onScreen(lay.at);
+        let seen = 0;
+        for (const i of [-0.3, 0, 0.3])
+          for (const j of [-0.3, 0, 0.3]) {
+            const next = hitAt(x + i * lay.width * k, y + j * high * k * flat);
+            if (next?.sprayable && next.normal[0] * lay.normal[0] + next.normal[1] * lay.normal[1] + next.normal[2] * lay.normal[2] > 0.7) seen++;
+          }
+        if (!view.sees(...lay.at)) seen /= 3;
+        const score = (seen / 9) ** 2 * Math.sqrt(lay.width * high) * k * flat * (1 - r * 0.05);
+        if (score > most) (most = score), (best = lay);
       }
     return best;
   }
@@ -504,13 +512,13 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     settle();
     const art = source.house ? await houseArt(source.house, rgbOf(color)) : await pictureArt(source.picture!, asSticker);
     if (!open || !art) return;
-    const hit = sticker ? null : middle();
-    if (!sticker && !hit) return say("Turn the kart until you see a panel first.");
+    const spot = sticker ? null : place(art);
+    if (!sticker && !spot) return say("Turn the kart until you see a panel first.");
     const old = sticker?.lay;
     paint.begin();
     sticker = {
       art, source, name,
-      lay: old ? { ...old, art } : { ...paint.centre(hit!, art, upFor(hit!.normal)), forwards: !!source.house && hasFront(source.house) },
+      lay: old ? { ...old, art } : { ...spot!, forwards: !!source.house && hasFront(source.house) },
     };
     if (!old) held = hides;
     pressSticker();

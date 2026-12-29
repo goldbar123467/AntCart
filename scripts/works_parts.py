@@ -3,9 +3,11 @@
 Each part is drawn around its own socket: (0, 0, 0) is where it bolts on, +Y is
 forward, Z is up. Wheels are drawn once, as a left wheel (+X is the outside) with
 radius 0.4 and width 0.36, and the game stretches and mirrors them to fit.
-Names are `<Slot>_<id>`, with the ids of src/game/kartParts.ts. One file a slot.
+Names are `<Slot>_<id>`, with the ids of src/game/kartParts.ts. One file a slot,
+and works_dreams.py for the second wave.
 """
 
+import works_dreams
 import works_engines
 import works_exhausts
 import works_noses
@@ -13,7 +15,7 @@ import works_tails
 import works_toppers
 import works_wheels
 
-SLOTS = (works_noses, works_wheels, works_engines, works_exhausts, works_tails, works_toppers)
+SLOTS = (works_noses, works_wheels, works_engines, works_exhausts, works_tails, works_toppers, works_dreams)
 
 # One palette for all parts. A racer has room for 48 paints in all, hull, driver,
 # prints and flight gear included, and any part may meet any other. So take a

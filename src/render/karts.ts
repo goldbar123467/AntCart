@@ -175,7 +175,7 @@ const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 export async function loadKit(_renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [bundle, ...more] = await Promise.all(
-    ["foundry", "wings", "razor", "tape", "rugpull", "flint", "jaw", "clip", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
+    ["foundry", "wings", "razor", "tape", "rugpull", "flint", "jaw", "clip", "toaster", "clamp", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
   );
   for (const { scene } of more) bundle.scene.add(scene);
   // Racers are painted by shape alone. Previews and teardown still pass a
@@ -463,11 +463,12 @@ function chooseModel(rig: RacerRig, lod: THREE.LOD) {
       looking.setFromMatrixColumn(camera.matrixWorld, 2);
       // A kart behind the camera takes nobody's place.
       rig.away = between.dot(looking) > 1.5 ? Infinity : away;
-      // Two that drive side by side must not swap models all the time.
+      // The second has to come closer than the first to be worth it. And two that
+      // drive side by side must not swap models all the time.
       const edge = lod.getCurrentLevel() === 0 ? away - 1.2 : away;
       let closer = 0;
       for (const other of crowd) if (other !== rig && other.away < edge) closer++;
-      rig.cut = near.distance = closer < rig.fullModels ? rig.farFrom : 0.01;
+      rig.cut = near.distance = closer < rig.fullModels ? rig.farFrom - closer : 0.01;
     }
     return THREE.LOD.prototype.update.call(this, camera);
   };

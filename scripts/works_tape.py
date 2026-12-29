@@ -473,6 +473,16 @@ def deck():
             slab("Candy.Rec", [p(x, z, 0.1130) for x, z in heart(0.062, (0, 0.055), half)], out, 0.004)
         for i, x in enumerate((-0.27, -0.09, 0.09, 0.27)):
             slab("Bore", [p(x + a, 0.194 + b, 0.112) for a, b in ((-0.07, -0.004), (0.07, -0.004), (0.07 - 0.02 * (i % 3), 0.004), (-0.07, 0.004))], out, 0.0015)
+    else:
+        # Two reels and the heart are what makes it a cassette, at any distance.
+        def printed(mat, points, d):
+            f.form(mat, [p(x, z, d) for x, z in points], [tuple(range(len(points)))], ink=0, normals=[[out] * len(points)])
+        for s in SIDES:
+            printed("Paper", [(s * 0.168 + 0.074 * cos(t), 0.055 + 0.074 * sin(t)) for t in around(8)], 0.115)
+            printed("Bore", [(s * 0.168 + 0.030 * cos(t), 0.055 + 0.030 * sin(t)) for t in around(5)], 0.118)
+        printed("Candy.Rec", [(0.0, 0.004), (0.054, 0.062), (0.044, 0.104), (0.018, 0.108), (0.0, 0.086)], 0.118)
+        printed("Candy.Rec", [(0.0, 0.004), (0.0, 0.086), (-0.018, 0.108), (-0.044, 0.104), (-0.054, 0.062)], 0.118)
+        printed("Rim.Kit", [(-0.350, 0.168), (0.350, 0.168), (0.350, 0.225), (-0.350, 0.225)], 0.112)
     finish(door)
 
     # The tape itself.

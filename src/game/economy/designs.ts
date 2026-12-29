@@ -316,7 +316,7 @@ export function stickerOf(data: Uint8ClampedArray, width: number, height: number
       }
     kind = next;
   }
-  const edge = Math.max(5, Math.round(Math.max(width, height) * 0.035));
+  const edge = Math.max(5, Math.round(Math.max(width, height) * 0.055));
   const w = width + edge * 2, h = height + edge * 2;
   const out = new Uint8ClampedArray(w * h * 4);
   // How far each pixel is from the shape, in two sweeps (after Felzenszwalb and

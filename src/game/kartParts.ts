@@ -17,12 +17,12 @@ export type Slot = (typeof slots)[number];
 export const finishes = ["gloss", "matte", "metal", "pearl", "chrome", "glow"] as const;
 export type Finish = (typeof finishes)[number];
 /** The order is in saves, links, tapes and cups. New karts go to the end. */
-export const chassisIds = ["razor", "tape", "flint", "clip", "jaw", "rugpull"] as const;
+export const chassisIds = ["razor", "tape", "flint", "clip", "jaw", "rugpull", "toaster", "clamp"] as const;
 /** Still on the bench: these karts and their own parts are not in the garage, on
  * the grid or on rivals. Only the last ones of the list above can wait here. Take
  * the id out when the kart is finished, and it is for sale everywhere. A link
  * with its number drives it before that. */
-export const unfinished: readonly string[] = [];
+export const unfinished: readonly string[] = ["toaster", "clamp"];
 /** How many karts the garage and the grid have today. */
 export const kartsOut = (): number => chassisIds.filter((id) => !unfinished.includes(id)).length;
 
@@ -87,6 +87,14 @@ export const kartParts: readonly KartPart[] = [
     line: "It was accepted at some speed. Do mind the point.",
   },
   {
+    slot: "nose", id: "tray", rarity: "base", name: "Crumb Policy", was: "The crumb tray of a toaster",
+    line: "We value your crumbs. We share them with four hundred partners.",
+  },
+  {
+    slot: "nose", id: "barrier", rarity: "base", name: "Raise the Bar", was: "The barrier of a car park",
+    line: "It was closed at the time. We do apologise, and we have kept it.",
+  },
+  {
     slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs",
     line: "Borrowed from a washing line. The trousers are still at large.",
     traits: { turn: 0.02, accel: -0.12 },
@@ -124,6 +132,14 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "wheels", id: "clock", rarity: "base", name: "Five to Five", was: "Office clocks and rubber bands",
     line: "It has been five to five since March. We admire your patience.",
+  },
+  {
+    slot: "wheels", id: "egg", rarity: "base", name: "Full English", was: "Bacon and a fried egg",
+    line: "Breakfast is served at seventy. Kindly keep your elbows off the road.",
+  },
+  {
+    slot: "wheels", id: "sign", rarity: "base", name: "No Stopping", was: "Four road signs and a double yellow line",
+    line: "We have followed the instructions to the letter. Do let them know.",
   },
   {
     slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread",
@@ -175,6 +191,14 @@ export const kartParts: readonly KartPart[] = [
     line: "Perfectly calm. Please do not touch it, look at it or ask how it is.",
   },
   {
+    slot: "engine", id: "router", rarity: "base", name: "Buffering", was: "A home router with four antennas",
+    line: "It would go faster, but it is thinking about it. Please do not unplug the kart.",
+  },
+  {
+    slot: "engine", id: "meter", rarity: "base", name: "Time Expired", was: "A parking meter",
+    line: "It ran out at four o'clock. It has been running ever since.",
+  },
+  {
     slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full",
     line: "Perfectly safe, the label said. We have since lost the label.",
     traits: { speed: 0.16, boost: 0.24, accel: -0.3 },
@@ -212,6 +236,14 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "exhaust", id: "extinguisher", rarity: "base", name: "In Case of Overtime", was: "A fire extinguisher",
     line: "For small fires, and for large meetings.",
+  },
+  {
+    slot: "exhaust", id: "kettle", rarity: "base", name: "Terms of Steam", was: "A whistling kettle",
+    line: "By listening to the whistle you agree to everything. How kind of you.",
+  },
+  {
+    slot: "exhaust", id: "potato", rarity: "base", name: "Small Potatoes", was: "A car exhaust with a potato in it",
+    line: "Somebody put a potato up it. We have left the potato a ticket.",
   },
   {
     slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen",
@@ -256,6 +288,14 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "tail", id: "exit", rarity: "base", name: "Fire Exit", was: "An emergency exit sign",
     line: "It was lit the whole time. Nobody liked to be the first.",
+  },
+  {
+    slot: "tail", id: "signal", rarity: "base", name: "One Bar", was: "The sign for a good connection",
+    line: "Excellent reception, provided you stay exactly where you are.",
+  },
+  {
+    slot: "tail", id: "tow", rarity: "base", name: "Towing the Line", was: "The light bar of a tow truck",
+    line: "It came to collect us. It really was most kind of them to bring lights.",
   },
   {
     slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing",

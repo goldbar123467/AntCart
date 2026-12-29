@@ -95,6 +95,19 @@ export async function takePicture(file: Blob & { name?: string }): Promise<Pictu
   return { id: newId(), name: (file.name ?? "").replace(/\.[^.]*$/, "").slice(0, 40) || "Picture", added: Date.now(), width: w, height: h, picture };
 }
 
+/** Cut the empty rim off, so that the picture itself fills its frame. */
+function trimmed(data: Uint8ClampedArray, w: number, h: number): Art {
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++)
+      if (data[(y * w + x) * 4 + 3] > 8) (x0 = Math.min(x0, x)), (x1 = Math.max(x1, x)), (y0 = Math.min(y0, y)), (y1 = y);
+  if (x1 < 0 || (x1 - x0 + 1 === w && y1 - y0 + 1 === h)) return artOf(data, w, h);
+  const wide = x1 - x0 + 1, high = y1 - y0 + 1;
+  const out = new Uint8ClampedArray(wide * high * 4);
+  for (let y = 0; y < high; y++) out.set(data.subarray(((y + y0) * w + x0) * 4, ((y + y0) * w + x1 + 1) * 4), y * wide * 4);
+  return artOf(out, wide, high);
+}
+
 /** Make a kept picture ready to be stuck on, plain or as a sticker. */
 export async function pictureArt(picture: Picture, sticker: boolean): Promise<Art> {
   const image = await createImageBitmap(picture.picture);
@@ -105,9 +118,9 @@ export async function pictureArt(picture: Picture, sticker: boolean): Promise<Ar
   pen.drawImage(image, 0, 0, w, h);
   image.close();
   const { data } = pen.getImageData(0, 0, w, h);
-  if (!sticker) return artOf(data, w, h);
+  if (!sticker) return trimmed(data, w, h);
   const made = stickerOf(data, w, h);
-  return artOf(made.data, made.width, made.height);
+  return trimmed(made.data, made.width, made.height);
 }
 
 /** A small canvas with the picture on it, for a button. */

@@ -571,5 +571,199 @@
    "engine": "heater",
    "topper": null
   }
+ },
+ "toaster": {
+  "node": "Toaster",
+  "file": "toaster",
+  "paint": {
+   "Body": "ffeccb",
+   "Rim": "ff6a1f",
+   "Trim": "7fd3e6"
+  },
+  "wheels": {
+   "FrontL": {
+    "at": [
+     0.669,
+     0.609,
+     0.354
+    ],
+    "r": 0.345,
+    "w": 0.3
+   },
+   "FrontR": {
+    "at": [
+     -0.669,
+     0.609,
+     0.354
+    ],
+    "r": 0.345,
+    "w": 0.3
+   },
+   "RearL": {
+    "at": [
+     0.648,
+     -0.777,
+     0.432
+    ],
+    "r": 0.418,
+    "w": 0.41
+   },
+   "RearR": {
+    "at": [
+     -0.648,
+     -0.777,
+     0.432
+    ],
+    "r": 0.418,
+    "w": 0.41
+   }
+  },
+  "slots": {
+   "nose": {
+    "at": [
+     0,
+     1.02,
+     0.26
+    ],
+    "scale": 1
+   },
+   "engine": {
+    "at": [
+     0,
+     -0.8,
+     0.52
+    ],
+    "scale": 1
+   },
+   "exhaust": {
+    "at": [
+     0,
+     -1.14,
+     0.36
+    ],
+    "scale": 1
+   },
+   "tail": {
+    "at": [
+     0,
+     -0.98,
+     0.92
+    ],
+    "scale": 1
+   },
+   "topper": {
+    "at": [
+     0.42,
+     -0.6,
+     0.62
+    ],
+    "scale": 1
+   }
+  },
+  "stock": {
+   "nose": "tray",
+   "wheels": "egg",
+   "tail": "signal",
+   "exhaust": "kettle",
+   "engine": "router",
+   "topper": null
+  }
+ },
+ "clamp": {
+  "node": "Clamp",
+  "file": "clamp",
+  "paint": {
+   "Body": "ffc814",
+   "Rim": "ff2a48",
+   "Trim": "f4f1ff"
+  },
+  "wheels": {
+   "FrontL": {
+    "at": [
+     0.682,
+     0.609,
+     0.369
+    ],
+    "r": 0.355,
+    "w": 0.32
+   },
+   "FrontR": {
+    "at": [
+     -0.682,
+     0.609,
+     0.369
+    ],
+    "r": 0.355,
+    "w": 0.32
+   },
+   "RearL": {
+    "at": [
+     0.655,
+     -0.777,
+     0.434
+    ],
+    "r": 0.42,
+    "w": 0.4
+   },
+   "RearR": {
+    "at": [
+     -0.655,
+     -0.777,
+     0.434
+    ],
+    "r": 0.42,
+    "w": 0.4
+   }
+  },
+  "slots": {
+   "nose": {
+    "at": [
+     0,
+     1.02,
+     0.26
+    ],
+    "scale": 1
+   },
+   "engine": {
+    "at": [
+     0,
+     -0.8,
+     0.52
+    ],
+    "scale": 1
+   },
+   "exhaust": {
+    "at": [
+     0,
+     -1.14,
+     0.36
+    ],
+    "scale": 1
+   },
+   "tail": {
+    "at": [
+     0,
+     -0.98,
+     0.92
+    ],
+    "scale": 1
+   },
+   "topper": {
+    "at": [
+     -0.42,
+     -0.6,
+     0.62
+    ],
+    "scale": 1
+   }
+  },
+  "stock": {
+   "nose": "barrier",
+   "wheels": "sign",
+   "tail": "tow",
+   "exhaust": "potato",
+   "engine": "meter",
+   "topper": null
+  }
  }
 }

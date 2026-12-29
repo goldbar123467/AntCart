@@ -513,8 +513,15 @@ def rebel():
             slab("Stripe.Rebel", [at(x, z) for x, z in red], e, 0.024, ink=0.79)
             slab("Tip.Rebel", [at(x, z) for x, z in tip], e, 0.020, ink=0.79)
     else:
-        crest = [(0.14, 1.46, 0.07), (0.10, 1.66, 0.10), (-0.18, 1.73, 0.11), (-0.42, 1.58, 0.10), (-0.52, 1.36, 0.08), (-0.30, 1.38, 0.07)]
-        side("Stripe.Rebel", crest)
+        # Three tufts are enough for a brush, as long as their tips are ragged and yellow.
+        for t, long in ((78, 0.215), (108, 0.250), (138, 0.235)):
+            q, d = skull.at(0, t, 0.020), skull.normal(0, t)
+            e = (skull.at(0, t + 4) - skull.at(0, t - 4)).normalized()
+            e = (e - d * e.dot(d)).normalized()
+            w = d.cross(e)
+            at = lambda x, z: q + d * long * z + w * x
+            slab("Stripe.Rebel", [at(x, z) for x, z in ((-0.058, 0.0), (0.058, 0.0), (0.118, 0.72), (-0.118, 0.72))], e, 0.034, ink=0.79)
+            slab("Tip.Rebel", [at(x, z) for x, z in ((-0.115, 0.60), (0.115, 0.60), (0.150, 1.06), (0.078, 0.84), (0.0, 1.14), (-0.078, 0.84), (-0.150, 1.06))], e, 0.040, ink=0.79)
     # The handle lies down the back of the head.
     a, b = skull.at(0, 160, 0.055), skull.at(0, 207, 0.075)
     along = (b - a).normalized()

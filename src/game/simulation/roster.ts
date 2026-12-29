@@ -36,6 +36,14 @@ export const chassis = [
   { name: "Rug Pull", tag: "Volatile",
     speed: 31.4, accel: 9.8, turn: 1.52, mass: 62,
     line: "Worth a flat in 2021, worth a kart now. The landlord has asked for neither." },
+  // Gets away like toast, needs a moment to think about bends.
+  { name: "Smart Toaster", tag: "Launch",
+    speed: 29.6, accel: 14.4, turn: 1.6, mass: 88,
+    line: "Needs an update before it brakes. Toast is included in the premium plan." },
+  // Shoves everybody aside. It has been told to stay where it is.
+  { name: "Wheel Clamp", tag: "Unstoppable",
+    speed: 29.6, accel: 11, turn: 1.47, mass: 158,
+    line: "The fine is still unpaid. It moves anyway. We are all very proud." },
 ] as const;
 export const circuits = [
   { id: "tokyo", name: "Midnight Tokyo", tag: "Back alley" },

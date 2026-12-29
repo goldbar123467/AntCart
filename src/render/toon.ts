@@ -229,6 +229,10 @@ const RACER = /* glsl */ `
         vec3 figure_ = base;
         float cover = 0.;
         printed(sheetKind, figure_, cover);
+        #ifdef SPRAYED
+          // The panel below knows its own paint better than a blank patch does.
+          if (cover < .004) discard;
+        #endif
         layer = mix(layer, figure_, over > 0. ? cover : 1.);
         over = 1. - (1. - over) * (1. - cover);
         // A number has to stay readable under the shine.
