@@ -18,6 +18,7 @@ Our own spin on the kart race. You bring three cards to the grid. They lie at th
 
 - **Starter hand.** Three common cards are yours from the first minute.
 - **Takeout boxes.** Three cards in a folded paper box, at least one of them rare or better. You earn them by racing: finishing, stamps, cups, and with Crumb Coins you collected on the road.
+- **Kart parts come out of the same boxes.** Wheels, spoilers, engines and the rest have rarities too and change how the kart drives, see `docs/kart-parts.md`.
 - **Never for real money.** Nothing in this game is, and it stays that way. Children play it.
 - **The odds are printed on the box**, the same ones the draw uses. After four boxes without an epic or legendary card the fifth holds one.
 - **A card you already have** makes yours prettier, not stronger: print, then foil, then gold edge.

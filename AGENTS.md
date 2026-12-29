@@ -14,6 +14,7 @@ These are the owner's wishes. They come before everything below.
 - It is supposed to be fun. No ovals, no realistic race tracks, no dull shortcuts.
 - The kart goes where the player steers it. Never bring back anything that turns it towards the middle of the road. `node scripts/steering-qa.mjs` proves it.
 - Learn technique and style from Mario Kart. Never copy its courses, characters, names, music or art.
+- Karts are built from parts that fit every kart, and the parts change speed, handling and acceleration, like in an RPG. Parts and race cards come out of the same earned boxes and have rarities. The owner's words and our plan are in `docs/kart-parts.md` and `docs/race-cards.md`.
 - Show the owner pictures of a part before calling it done. Commit and push finished steps so nothing gets lost.
 
 ### Skills
