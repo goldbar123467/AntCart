@@ -85,7 +85,42 @@ export function driveAudio() {
     osc.start(now);
     osc.stop(now + seconds);
   }
+  let growl: { gain: GainNode; pass: BiquadFilterNode } | undefined;
+  /** Something heavy and wet that comes closer: brown noise behind a door that
+   * opens. Made once, and only when it is needed. */
+  function growling() {
+    if (growl || !ctx?.createBuffer) return growl;
+    const seconds = 3,
+      buffer = ctx.createBuffer(1, ctx.sampleRate * seconds, ctx.sampleRate),
+      data = buffer.getChannelData(0);
+    let v = 0;
+    for (let i = 0; i < data.length; i++) {
+      v = (v + 0.02 * (2 * Math.random() - 1)) / 1.02;
+      // Slow swells, so that it rolls. They fit the loop.
+      data[i] = v * 3.2 * (0.7 + 0.3 * Math.sin((i / data.length) * Math.PI * 14));
+    }
+    const pass = ctx.createBiquadFilter(),
+      gain = ctx.createGain();
+    pass.type = "lowpass";
+    gain.gain.value = 0;
+    pass.connect(gain).connect(ctx.destination);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    source.connect(pass);
+    source.start();
+    return (growl = { gain, pass });
+  }
   return {
+    /** How close whatever is behind the player sounds, 0 to 1. */
+    rumble(level: number) {
+      if (!ctx || (!growl && level <= 0)) return;
+      const g = growling();
+      if (!g) return;
+      const now = ctx.currentTime;
+      g.gain.gain.setTargetAtTime(quiet || document.hidden ? 0 : 0.75 * level ** 1.4, now, 0.12);
+      g.pass.frequency.setTargetAtTime(90 + 620 * level * level, now, 0.15);
+    },
     dispose() {
       void ctx?.close();
       stems.length = pack.length = 0;

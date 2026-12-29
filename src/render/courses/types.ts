@@ -1,4 +1,6 @@
 import type { Gate } from "../../game/simulation/gate";
+import type { Chase } from "../../game/simulation/soup";
+import type { Light } from "../../game/startClock";
 
 /** Everything that makes one circuit. All distances are metres along the lap
  * from the start line, lanes are metres right of the centre line (left is
@@ -35,6 +37,13 @@ export interface CourseDef {
    * it the road runs, 10 m if left out. A flooded passage of 60 m wants about 5.
    * The way out is 1.9 times as long as the water is deep. */
   water: { start: number; end: number; level: number; depth?: number };
+  /** The street before the start is asleep, and each bell wakes a part of it.
+   * World X that the light has reached before the first bell, after each of the
+   * three and after GO. Begin with what stands furthest ahead of the grid. */
+  start?: { light: Light };
+  /** Something that runs down the road behind the player on one lap, such as
+   * soup that boiled over. See `SoupWave`. */
+  chase?: Chase;
   /** Missing road. The kart sails across on an arc this many metres high. */
   gaps?: { start: number; end: number; arc: number }[];
   /** How far the road curls up into a half-pipe, 0 to 1. */

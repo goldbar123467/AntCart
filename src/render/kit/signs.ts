@@ -221,6 +221,8 @@ export function cornerSigns(style: KitStyle, mold: Mold, pin: Pin) {
     for (const x of w > 2.6 ? [-w * 0.36, w * 0.36] : [0])
       mold.stick(new T.Vector3(x, -0.9, -0.12).applyMatrix4(m), new T.Vector3(x, y, -0.12).applyMatrix4(m), 0.14, 0.12, 6, (j) => (j % 2 ? CREAM : style.accent[1]));
   };
+  // In a town the best house of the corner shows the way, see street/night.ts.
+  if (style.town) return;
   for (const c of corners) {
     const side = -c.way;
     if (c.radius < 58) {

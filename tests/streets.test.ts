@@ -217,8 +217,10 @@ describe("what a wall costs", () => {
   }
   it("is nothing for a brush, a moment for a glance and two seconds for a crash", () => {
     expect(lost(5).seconds).toBeLessThan(0.05);
-    expect(lost(20).seconds).toBeGreaterThan(0.2);
-    expect(lost(20).seconds).toBeLessThan(0.5);
+    expect(lost(15).seconds).toBeLessThan(0.1);
+    expect(lost(20).seconds).toBeGreaterThan(0.08);
+    expect(lost(30).seconds).toBeGreaterThan(0.3);
+    expect(lost(30).seconds).toBeLessThan(0.6);
     expect(lost(85).seconds).toBeGreaterThan(1.2);
     expect(lost(85, 1).seconds).toBeLessThan(2.4);
     for (const angle of [10, 30, 60, 85]) expect(lost(angle, 1).slowest).toBeGreaterThanOrEqual(7.9);

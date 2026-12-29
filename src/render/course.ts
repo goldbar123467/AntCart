@@ -278,6 +278,9 @@ export const cutIn = forks[0].cutIn,
 export const pads = def.pads.map(([distance, lane]) => ({ distance, lane }));
 export const cones = def.hazards.map(([distance, lane, laps]) => ({ distance, lane, laps }));
 export const story = def.story;
+export const start = def.start;
+export const chase = def.chase;
+export const coins = def.coins ?? [];
 export const itemRows = def.items.map((d) => d / total);
 /** Lanes of one row of boxes: seven where the road is wide, four where it is
  * tight, two or three in a street, always spread over the paved width. */

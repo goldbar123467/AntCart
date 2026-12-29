@@ -143,12 +143,6 @@ export function stepArcadeKart(
   };
 }
 
-/** How hard the kart met a wall, from 0 for a brush to 1 for driving into it.
- * `out` is the speed straight at the wall in m/s. */
-export function wallForce(out: number): number {
-  return clamp((out - 2.4) / 8, 0, 1);
-}
-
 // Walls. A wall costs speed and a little space, and nothing else. The nose stays
 // where the player points it: the kart slides along with it, however steep it
 // drives in, and never comes to a stop as long as the throttle is held.
@@ -160,12 +154,20 @@ export const wallCrawl = 8;
  * angle, 0 alongside to a quarter turn head on. */
 export const wallBerth = (into: number) =>
   Math.max(half.width, half.width * Math.cos(into) + half.length * Math.sin(into));
+const degree = Math.PI / 180;
+/** How bad it is to meet a wall at this angle, 0 for a brush to 1 for a crash.
+ * Between houses a kart touches a wall now and then, and that is part of the
+ * game. So the angle counts, and speed only makes a crash of a slow bump. */
+export function wallForce(into: number, speed: number): number {
+  const u = clamp((into - 13 * degree) / (37 * degree), 0, 1);
+  return u * u * (3 - 2 * u) * clamp((speed * Math.sin(into)) / 9, 0, 1);
+}
 /** Speed after one step against a wall. `fresh` is the moment of contact. */
 export function wallSlide(speed: number, into: number, fresh: boolean, dt: number): number {
   const along = Math.cos(into),
     out = Math.sin(into);
   const crawl = Math.min(speed, wallCrawl);
-  if (fresh) return Math.max(crawl, speed * along * (1 - 0.32 * wallForce(speed * out)));
+  if (fresh) return Math.max(crawl, speed * Math.sqrt(along) * (1 - 0.42 * wallForce(into, speed)));
   // A brush barely slows a kart. Leaning on the wall wears it down to a crawl.
   const least = Math.max(crawl, speed * along ** 2);
   return Math.max(least, speed - (6 + 46 * out) * dt);
@@ -186,12 +188,6 @@ export function launchTiming(pressedAt: number): number {
 export function launchBoost(pressedAt: number): number {
   const timing = launchTiming(pressedAt);
   return timing < 0 ? 0 : 0.4 + 0.9 * timing;
-}
-
-/** Keeps a single race together. `gap` is how far a rival is ahead in metres. */
-export function packPace(gap: number, ease: number): number {
-  if (gap > 0) return 1 - ease * clamp((gap - 35) / 165, 0, 1);
-  return 1 + 0.05 * clamp((-gap - 60) / 140, 0, 1);
 }
 
 export function approach(current: number, target: number, up: number, down: number): number {

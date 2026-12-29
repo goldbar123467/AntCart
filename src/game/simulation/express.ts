@@ -32,6 +32,8 @@ export class Express {
   /** Share of the tries at a gate that end in front of it, about. */
   blunder = 0.25;
   seed = 0;
+  /** The player, while in a branch. Whoever is close behind wants the same. */
+  lead: { start: number; distance: number } | null = null;
   /** Drivers who sometimes believe that every alley is a short cut. */
   dreamers: readonly number[] = [];
   constructor(private readonly forks: readonly Split[], private readonly lapLength: number) {
@@ -88,7 +90,8 @@ export class Express {
     // rather than letting one fast starter take every cut.
     const reachable = Math.abs(mouth - self.lane) < (ahead / Math.max(18, speed) - 0.45) * agility;
     const willing = c.approach || this.tempted(c, fork, turn, id, ahead, speed);
-    if (!c.approach && willing && this.reserved[turn] < 2 && turn - c.lastCut > 1 && ahead > (alley ? 16 : 38) &&
+    const room = this.follows(fork, self.distance, lap) ? 4 : 2;
+    if (!c.approach && willing && this.reserved[turn] < room && (turn - c.lastCut > 1 || room > 2) && ahead > (alley ? 16 : 38) &&
         !self.spin && !self.airborne && across(self.lane) > (alley ? -4 : -0.5) && reachable) {
       // Two cars heading into the same narrowing side by side can shut
       // both out. The driver closest to it gets first choice in each cluster.
@@ -125,10 +128,14 @@ export class Express {
     const arrival = this.clock + (ahead + fork.gate!.at - nose) / Math.max(12, speed);
     return lets(fork, arrival - 0.15) && lets(fork, arrival + 0.12);
   }
+  private follows(fork: Split, distance: number, lap: number) {
+    const { lead } = this;
+    return !!lead && Math.abs(lead.start - (lap * this.lapLength + fork.start)) < 1 && lead.distance - distance < 75;
+  }
   /** Good drivers read a gate and know which way is long. Some forget. */
   private tempted(c: Command, fork: Split, turn: number, id: number, ahead: number, speed: number) {
     const dice = this.chance(turn, id);
-    if (fork.trick) return c.fool = this.dreamers.includes(id) && !c.fooled && dice < 0.4;
+    if (fork.trick) return c.fool = this.dreamers.includes(id) && !c.fooled && dice < 0.28;
     if (!fork.gate) return true;
     // Far more drivers come at a bad moment than at a good one, and most of
     // those see it.

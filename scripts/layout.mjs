@@ -2,7 +2,7 @@
 //   node scripts/layout.mjs docs/layouts/tokyo.json
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-const order = ["name", "points", "road", "height", "bank", "verges", "islands", "forks", "flight", "water", "gaps", "pipe", "kickers", "currents", "movers", "tunnel", "pads", "coins", "hazards", "items", "features", "story"];
+const order = ["name", "points", "road", "height", "bank", "verges", "islands", "forks", "start", "chase", "flight", "water", "gaps", "pipe", "kickers", "currents", "movers", "tunnel", "pads", "coins", "hazards", "items", "features", "story"];
 /** One key per line would run to thousands of lines, so rows are packed. */
 function pack(list, indent) {
   const lines = [""];

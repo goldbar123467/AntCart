@@ -49,7 +49,6 @@ import {
   wallCrawl,
   wallForce,
   wallSlide,
-  packPace,
   stepArcadeKart,
   type ArcadeKartState,
 } from "./game/arcadeKart";
@@ -142,6 +141,8 @@ import {
   currents,
   movers,
   story as beats,
+  start as dawn,
+  chase,
   curve as trackCurve,
   centerline,
   width as roadWidth,
@@ -205,8 +206,12 @@ import "./ui/touch.css";
 import { graphics, renderRatio } from "./render/quality";
 import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
 import { instancePickups, groundShadows } from "./render/trackBatches";
-import { flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
+import { ember, flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
 import { createFire, createSmoke, fireInks } from "./render/fire";
+import { Crew } from "./game/simulation/crew";
+import { SoupWave, soakPace } from "./game/simulation/soup";
+import { soupWave } from "./render/tokyoSoup";
+import { standingCoins } from "./render/coins";
 import { createBowl, soupInk } from "./render/tokyoBowl";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
@@ -314,6 +319,8 @@ interface GameSfx {
 }
 
 interface AiRacer extends Competitor {
+  /** Share of its pace, see `Crew`. */
+  pull?: number;
   service: boolean;
   heading: number;
   surface: Traversal;
@@ -429,7 +436,12 @@ interface CoinMesh {
   base: THREE.Vector3;
   pull: number;
 }
-const coinStates: CoinState[] = singleKart || story ? [] : createCoinStates(createCoinPlacements());
+/** Lines of standing coins, where a course has them. Elsewhere there are 15
+ * single ones painted on the road. */
+const coinLines = singleKart || story ? null : standingCoins(scene);
+/** Coins that reach the wallet in one race. The rest are for joy and points. */
+const paidCoins = 75;
+const coinStates: CoinState[] = singleKart || story || coinLines ? [] : createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
@@ -461,6 +473,8 @@ const input: InputState = {
 };
 const aiConfigs = entries.map(tune);
 const raceState = createRaceState();
+/** Keeps the rivals with the player, honestly. */
+const crew = new Crew(aiConfigs.length, course.id, course.ease, aiConfigs.map((_, i) => rivalSpeed(i)), itemSeed);
 
 let circuitKey = [course.id, trackTemplateId, seed].join("-");
 
@@ -487,7 +501,7 @@ const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
 const danger = cones.map((c) => ({ at: lanePose(c.distance, c.lane).position.clone(), laps: c.laps }));
 const fx = createFx(scene);
 const skids = createSkids(scene);
-const fire = createFire(scene, 3),
+const fire = createFire(scene, 8),
   smoke = createSmoke(scene);
 const beforeWorld = new Set(scene.children);
 const [tickWorld, road, plan, roadArt] = await Promise.all([
@@ -533,7 +547,7 @@ const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = singleKart ? [] : makeAiRacers();
 if (!workshopOnly) makeTrackPickups();
 const boxView = singleKart ? null : createMysteryBoxes(scene, mysteryBoxes, lanePose, respawnSeconds, reduced);
-const coinBatch = singleKart || story ? null : instancePickups(scene, coinMeshes);
+const coinBatch = singleKart || story || coinLines ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 const sailTails = sailRun ? roadArt?.attachSpoils?.(kart, sailRun) : undefined;
 const storyPaint = paintFor(storyKit?.paint ?? null);
@@ -557,6 +571,9 @@ let playerHeading = startPose.heading;
 kart.rotation.order = "YXZ";
 kart.rotation.y = playerHeading;
 scene.add(kart);
+/** The soup that boils over and chases the player on the last lap. */
+const soup = chase ? new SoupWave(chase, lapLengthMeters, aiConfigs.length + 1) : undefined;
+const soupPicture = chase && !workshopOnly ? soupWave(scene, reduced) : undefined;
 // Tokyo's order rides on the back of the player's kart.
 const bowl = sleepy ? createBowl(luggage(kart)!) : undefined;
 
@@ -1094,6 +1111,9 @@ renderer.setAnimationLoop((time) => {
     if (!paused) updateCamera(dt);
     view.snap();
   }
+  if (live) bob(viewTime);
+  showSoup(viewTime);
+  drive.rumble(racing ? startClock.soup.dread : 0);
   tellTime(racing || (paused && phaseBeforePause === "race"), viewTime);
   aimSun();
   drawn.kart.copy(kart.position);
@@ -1105,6 +1125,7 @@ renderer.setAnimationLoop((time) => {
     tickRoad?.(viewTime, raceState.lap + 1, traversal.d);
     tickExpress?.(viewTime);
     battleFrame(battle, viewTime, lag);
+    coinLines?.frame(viewTime - countdown, raceState.lap);
     boxView?.frame(viewTime - countdown, viewTime, kart.position, camera);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     fire.begin();
@@ -1148,13 +1169,19 @@ renderer.setAnimationLoop((time) => {
           dt,
           racing && countdown <= 0 ? ai.speed : 0,
           tactics.commands[index].steer,
-          ai.nitro,
+          Math.max(ai.nitro, crew.turbo[index]),
           ai.stun,
           false,
           false,
           atTheLine(index, dt, viewTime),
         );
     }
+    // Rivals on a boost have real flames, so nobody wonders how they got there.
+    aiRacers.forEach((ai, i) => {
+      const left = Math.max(crew.turbo[i], Math.min(1, ai.nitro));
+      if (left > 0 && ai.group.visible && countdown <= 0 && viewTime > 1.2)
+        fire.burn(ai.group, 0.45 + 0.5 * Math.min(1, left * 2), ai.nitro > 0 ? fireInks.orange : left > 0.5 ? fireInks.magenta : fireInks.lime, viewTime + i);
+    });
     fire.end();
     smoke.frame(dt);
     fx.frame(
@@ -1217,7 +1244,7 @@ renderer.setAnimationLoop((time) => {
 
 /** Lets everybody at the start know what time it is. */
 function tellTime(started: boolean, time: number) {
-  setCount(!started ? countSeconds + breath : countdown > 0 ? countdown : -time, sleepy && started);
+  setCount(!started ? countSeconds + breath : countdown > 0 ? countdown : -time, sleepy && started, startClock, dawn?.light);
   wake.value = Math.max(-1e5, startClock.wake);
   // On GO a wave of light runs ahead of the field, out of the start and away.
   flash.value = sleepy && startClock.strikes === 4 && startClock.since < 2.2 && !reduced ? -118 + 120 * startClock.since : -1e5;
@@ -1319,6 +1346,53 @@ function carryBowl(dt: number, time: number) {
 }
 const inkFor = (timing: number) => (timing > 0.7 ? fireInks.magenta : timing > 0.35 ? fireInks.lime : fireInks.orange);
 
+/** Lets the soup run, and swim whoever it caught. It never touches the wheel. */
+function chaseOn(dt: number) {
+  if (!soup || raceFinished) return;
+  soup.tick(dt, battle.riders, (i) => {
+    const p = cars[i].position;
+    if (p.distanceToSquared(kart.position) > 70 ** 2) return;
+    fx.burst(p, 0xffa733, 26);
+    sfxAudio.play("submerge", THREE.MathUtils.clamp((p.x - kart.position.x) / 20, -1, 1));
+    if (i) return;
+    panels.punch("SLURP!!", p, 0xffa733);
+    raceUI.pulse(30);
+    drift.charge = 0;
+    jolt = 0.6;
+  });
+  if (soup.soaked[0] > 0) {
+    boostTimer = surge = 0;
+    raceState.speed = Math.max(soakPace, raceState.speed - 46 * dt);
+  }
+  jolt = Math.max(jolt, 0.16 * soup.dread ** 3);
+}
+/** Whoever swims bobs up and down. Only the picture does. */
+function bob(time: number) {
+  if (!soup) return;
+  soup.soaked.forEach((left, i) => {
+    if (left <= 0) return;
+    const deep = Math.min(1, left * 2.4, (2.2 - left) * 6);
+    cars[i].position.y += deep * (0.62 + 0.2 * Math.sin(time * 7 + i));
+    if (reduced) return;
+    cars[i].rotateZ(deep * 0.16 * Math.sin(time * 5.3 + i * 2));
+    cars[i].rotateX(deep * 0.1 * Math.sin(time * 6.1 + i));
+  });
+}
+const crest = { position: vec(), heading: 0 };
+function showSoup(time: number) {
+  if (!soup) return;
+  const s = startClock.soup;
+  s.on = soup.state === "running";
+  s.front = soup.front % lapLengthMeters;
+  s.speed = soup.speed;
+  s.gap = soup.gap;
+  s.dread = soup.dread;
+  s.held = soup.soaked[0];
+  if (s.on) lanePose(soup.front, 0, crest);
+  ember.value.set(crest.position.x, crest.position.z, 46, s.on ? 1.15 + (reduced ? 0 : 0.2 * Math.sin(time * 9)) : 0);
+  soupPicture?.(s, time);
+}
+
 function countOff(dt: number) {
   const pad = raceUI.held;
   const gas = either("KeyW", "ArrowUp") || pad.gas || pad.drift;
@@ -1370,7 +1444,11 @@ function stepRace(dt: number) {
   chargeCue = Math.max(0, chargeCue - dt);
   updatePowerups(dt);
   if (!timeAttack) {
-    tactics.gates = { clock: simTime, blunder: blunders[course.id] ?? 0.2, seed: itemSeed };
+    const branch = shortcut ? splits[forks.indexOf(forkNear(player.distance / lapLengthMeters))] : undefined;
+    tactics.gates = {
+      clock: simTime, blunder: blunders[course.id] ?? 0.2, seed: itemSeed,
+      lead: branch ? { start: Math.floor(player.distance / lapLengthMeters) * lapLengthMeters + branch.start, distance: player.distance } : null,
+    };
     const rush = tactics.tick(
       dt,
       battle.riders,
@@ -1388,6 +1466,7 @@ function stepRace(dt: number) {
       raceUI.pulse(11);
     }
   }
+  chaseOn(dt);
   updateKart(dt);
   updateAiRacers(dt);
   physicsWorld.step(dt);
@@ -1677,6 +1756,8 @@ function updatePowerups(dt: number) {
   mouth: { ...mouthAt(simTime) },
   gatePassed,
   lost,
+  crew: aiRacers.map((r, i) => ({ slot: crew.slot(i), gap: r.distance - player.distance, turbo: crew.turbo[i], pull: r.pull })),
+  soup: soup && { state: soup.state, front: soup.front % lapLengthMeters, speed: soup.speed, gap: soup.gap, soaked: [...soup.soaked] },
   /** What the next metres of an alley allow, for scripted drivers. */
   alleyPace: shortcut ? alleyPace() : undefined,
   rank: place(player, aiRacers),
@@ -1787,7 +1868,7 @@ let sightOf: ReturnType<typeof import("./render/corridorProbe").sight> | undefin
   camera.updateMatrixWorld();
   const eye = camera.position,
     hidden: string[] = [];
-  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.1, 1.6], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
+  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.3, 1.3], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
   const by: Record<string, number> = {};
   for (const [name, at] of Object.entries(parts)) {
     const hit = sightOf.block(eye, kart.localToWorld(vec().fromArray(at)));
@@ -1917,6 +1998,19 @@ function grantMysteryBoxPowerup(kind: number) {
   powerupHud.reveal();
 }
 function handleCoins(): void {
+  if (coinLines) {
+    // They hang at the height of the driver, on the road or on the way of a jump.
+    const { count, note, at } = coinLines.take(kart.position, pilot.phase > 0 ? 8 : 1.85, raceState.lap, simTime);
+    if (!count) return;
+    addCoins(2 * Math.max(0, Math.min(count, paidCoins - coinsCollectedThisRace)));
+    coinsCollectedThisRace += count;
+    score += 40 * count;
+    fx.burst(at, 0xffec2e, 7);
+    updateCoinHud();
+    // One line, one tune: a semitone higher with every coin.
+    sfxAudio.play("coin", 0, 2 ** (Math.min(note, 14) / 12));
+    return;
+  }
   for (let i = 0; i < coinStates.length; i += 1) {
     const state = coinStates[i];
     const coinMesh = coinMeshes[i];
@@ -2624,8 +2718,14 @@ function againstWall(n: ReturnType<typeof projection>, side: number, shift: numb
   const hit = speed * Math.sin(into);
   if (fresh) {
     pilot.push -= side * wallBounce(hit);
-    const force = wallForce(hit);
-    if (force > 0) bump(1, side * 0.8, force, true);
+    const force = wallForce(into, speed);
+    if (force > 0.12) bump(1, side * 0.8, force, true);
+    else if (hit > 1.5) {
+      // A brush: sparks and a scrape, and on it goes.
+      fx.burst(rubPoint.set(p.x, kart.position.y + 0.3, p.z).addScaledVector(n.normal, side * 0.9), 0xffc46b, 7);
+      sfxAudio.play("tap", side * 0.8, 0.9);
+      raceUI.pulse(6);
+    }
   }
   raceState.speed = sign * wallSlide(speed, into, fresh, dt);
   // Head on, the throttle still pushes it along, whichever way it leans.
@@ -2747,6 +2847,13 @@ function makeAiRacers(): AiRacer[] {
   });
 }
 
+/** A rival's boost looks and sounds like one of the player's, only further away. */
+function boast(i: number, slide: boolean) {
+  const { position } = aiRacers[i].group;
+  if (position.distanceToSquared(kart.position) > 34 ** 2) return;
+  fx.burst(position, slide ? 0x33faff : 0x21f6ef, 14);
+  sfxAudio.play("turbo", THREE.MathUtils.clamp((position.x - kart.position.x) / 20, -1, 1), slide ? 1.12 : 0.94);
+}
 function updateAiRacers(dt: number) {
   aiRacers.forEach((r, i) => {
     if (r.finish !== null) {
@@ -2762,8 +2869,15 @@ function updateAiRacers(dt: number) {
     const s = r.surface;
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
-    const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
-    const bend = r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold);
+    const gap = r.distance - player.distance,
+      left = lapLengthMeters * totalRaceLaps - player.distance;
+    r.pull = raceFinished ? 1 : crew.pull(i, gap, left);
+    if (crew.tick(dt, i, gap, left, simTime, cmd.exit, s.mode === "road" && r.stun <= 0 && !r.service && !raceFinished)) boast(i, true);
+    if (s.mode !== "air" && r.stun <= 0)
+      for (const pad of boostPads)
+        if (pad.service === r.service && r.group.position.distanceToSquared(pad.position) < 2.6 ** 2 && crew.pad(i, gap)) boast(i, false);
+    const swims = !!soup && soup.soaked[i + 1] > 0;
+    const bend = swims ? soakPace : r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold);
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2774,15 +2888,15 @@ function updateAiRacers(dt: number) {
           ? 4
           : r.nitro > 0 || s.boost > 0
             ? Math.min(spec.boostSpeed, bend)
-            : cmd.sling > 0
+            : cmd.sling > 0 || crew.turbo[i] > 0
               ? Math.min(spec.boostSpeed, bend, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
                   bend,
                   cmd.limit,
-                  (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
+                  (cmd.cruise + (state.phase > 0 ? 2 : 0)) *
                     Math.min(1, ((quick.includes(i) ? 1.6 : 1) * simTime * spec.acceleration) / 23),
                 );
-    const braking = r.stun > 0 ? 120 : goal >= cmd.limit || goal >= cmd.hold ? 60 : 18;
+    const braking = r.stun > 0 ? 120 : swims || goal >= cmd.limit || goal >= cmd.hold ? 60 : 18;
     const speed = (r.speed = approach(r.speed, goal, (state.grace > 0 ? recovery : 40) * dt, braking * dt));
     const flow = r.service || s.mode === "air" ? undefined : currentAt(r.distance, r.laneOffset, s.lap);
     r.distance = tactics.advance(i, r.distance, dt * (speed + (flow?.along ?? 0)), r.offset);
@@ -2865,6 +2979,7 @@ function positionRival(r: AiRacer, dt: number) {
 }
 
 function resetRivals() {
+  crew.reset();
   tactics.reset();
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
@@ -3148,7 +3263,7 @@ function createCoinHud(): HTMLDivElement {
   const element = document.createElement("div");
   element.className = "coin-hud";
   element.innerHTML =
-    '<span class="coin-hud__icon">◆</span>' + `<span class="coin-hud__count">0/${MAX_COINS_PER_RACE}</span>`;
+    '<span class="coin-hud__icon">◆</span>' + `<span class="coin-hud__count">${coinLines ? 0 : "0/" + MAX_COINS_PER_RACE}</span>`;
   document.body.appendChild(element);
   return element;
 }
@@ -3156,7 +3271,7 @@ function createCoinHud(): HTMLDivElement {
 function updateCoinHud(): void {
   const countEl = coinHud.querySelector(".coin-hud__count");
   if (countEl) {
-    countEl.textContent = `${coinsCollectedThisRace}/${MAX_COINS_PER_RACE}`;
+    countEl.textContent = coinLines ? String(coinsCollectedThisRace) : `${coinsCollectedThisRace}/${MAX_COINS_PER_RACE}`;
   }
 }
 
@@ -3363,6 +3478,7 @@ function resetRaceForNextRace(): void {
   launched = -1;
   thrown.setScalar(0);
   gatePassed = lost = false;
+  soup?.reset();
   offWall = 1;
   smoke.clear();
   simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
@@ -3412,6 +3528,7 @@ function resetRaceForNextRace(): void {
   for (const box of mysteryBoxes) box.cooldown = 0;
   boxView?.reset();
   resetCoinStates(coinStates);
+  coinLines?.reset();
   coinsCollectedThisRace = 0;
   updateCoinHud();
   for (const coinMesh of coinMeshes) {

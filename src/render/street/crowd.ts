@@ -84,7 +84,7 @@ export function crowd(scene: T.Scene, stands: Stand[]) {
         );
   };
   paint.customProgramCacheKey = () => "crossing crowd";
-  const poses = stands.map(({ x, y, z, yaw }) => new T.Matrix4().makeRotationY(yaw).setPosition(x, y, z));
+  const poses = stands.map(({ x, y, z, yaw }) => new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(1.3, 1.3, 1.3)).setPosition(x, y, z));
   if (poses.length) installDistrict(scene, paint, [{ name: "Crossing crowd", geometry: shape(true), far: shape(false), poses, reach: 120, swap: 34 }]);
   return (now: number) => {
     time.value = now;

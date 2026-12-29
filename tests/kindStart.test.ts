@@ -1,16 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { Battle, kindStart, items, type Event } from "../src/game/simulation/battle";
+import { Battle, kindStart, items, mercy, type Event } from "../src/game/simulation/battle";
 
 const dt = 1 / 60;
 /** The player at 20 m with a rival right in front and one right behind, all at
  * the same speed. Every rival gets a new item as soon as it has used the last. */
-function race(kinds: number[]) {
+function race(kinds: number[], seconds = 8) {
   const events: (Event & { at_: number })[] = [];
   let time = 0;
   const battle = new Battle([95, 95, 95], 1421, (e) => events.push({ ...e, at_: time }));
   battle.riders.forEach((r, i) => Object.assign(r, { distance: [20, 32, 8][i], lane: [0, 1, -1][i] }));
   let next = 0;
-  for (; time < kindStart + 8; time += dt) {
+  for (; time < kindStart + seconds; time += dt) {
     battle.riders.forEach((r, i) => {
       r.distance += 28 * dt;
       if (i && r.held < 0) Object.assign(r, { held: kinds[next++ % kinds.length], delay: 0.8 });
@@ -31,6 +31,12 @@ describe("the first ten seconds", () => {
   });
   it("the race gets rough again afterwards", () => {
     expect(race([1, 3]).some((e) => e.type === "hit" && e.who === 0)).toBe(true);
+  });
+  it("nobody picks on the player again right after a hit", () => {
+    // Two rivals who always have a Volt or a Bass in hand, for two minutes.
+    const hits = race([1, 3], 120).filter((e) => e.type === "hit" && e.who === 0);
+    expect(hits.length).toBeGreaterThan(4);
+    hits.slice(1).forEach((e, i) => expect(e.at_ - hits[i].at_).toBeGreaterThan(mercy));
   });
   it("a restart is kind again", () => {
     const battle = new Battle([95, 95], 1421, () => {});

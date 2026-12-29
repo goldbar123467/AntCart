@@ -7,9 +7,11 @@ export const breath = 1;
 /** The cook throws the bowl and it lands on the kart, with these counts left. */
 export const bowlThrown = 2.5;
 export const bowlLands = 1.5;
-/** Where the light reaches after each bell, as a world X in Midnight Tokyo. The
- * cook stands at about x 70, the grid ends at -110. */
-const reach = [300, -6, -54, -98, -420];
+/** How far the light has come before the first bell and after each of the four,
+ * as world X. It runs from high numbers towards the grid, which ends at -110. A
+ * course may bring its own, see `start.light`. */
+export type Light = readonly [before: number, three: number, two: number, one: number, go: number];
+const dusk: Light = [300, -6, -54, -98, -420];
 const sweep = 0.42;
 
 /** What everybody at the start needs to know: the cook, the guests, the gate,
@@ -22,12 +24,17 @@ export const startClock = {
   strikes: 0,
   /** Seconds since the last bell. */
   since: 99,
-  /** The street is lit from the cook back to this world X. It runs from him
-   * towards the grid, and is -Infinity once everything is awake. */
+  /** The street is lit from its far end back to this world X. It runs towards the
+   * grid, and is -Infinity once everything is awake. */
   wake: -Infinity,
   /** The player's lap, 1 to 3, and seconds since it began. */
   lap: 1,
   lapSince: 99,
+  /** What chases the player down the road, for whoever draws, lights and plays
+   * it. `on` while it runs, `front` its front in lap metres, `gap` metres from
+   * there to the player, `dread` 0 to 1 how close it feels, `held` seconds the
+   * player is still carried along by it. */
+  soup: { on: false, front: 0, speed: 0, gap: Infinity, dread: 0, held: 0 },
   /** Seconds since the player crossed the finish line, -1 while they race. */
   over: -1,
   /** The player's kart. */
@@ -44,7 +51,7 @@ export const strikesAt = (count: number) =>
 
 /** Sets the moment. `dark` streets sleep until they are rung awake, all others
  * are lit from the beginning. */
-export function setCount(count: number, dark: boolean, clock = startClock) {
+export function setCount(count: number, dark: boolean, clock = startClock, reach = dusk) {
   clock.count = count;
   const n = (clock.strikes = strikesAt(count));
   clock.since = n ? countSeconds + 1 - n - Math.max(0, count) + Math.max(0, -count) : 99;
@@ -52,7 +59,7 @@ export function setCount(count: number, dark: boolean, clock = startClock) {
   else {
     const t = Math.min(1, clock.since / (n === 4 ? 0.9 : sweep));
     const from = reach[Math.max(0, n - 1)];
-    // The light leaves the cook at once and slows down as it arrives.
+    // The light sets off at once and slows down as it arrives.
     clock.wake = n ? from + (reach[n] - from) * (1 - (1 - t) ** 3) : reach[0];
   }
   return n;

@@ -1,8 +1,9 @@
 import * as T from "three";
 import { mulberry32 } from "../../game/random";
 import { startClock } from "../../game/startClock";
-import { clearance, curve, edges, flight, gaps, laneHeight, routeLength, verge, water } from "../course";
+import { clearance, curve, edges, flight, forks, gaps, laneHeight, routeLength, verge, water } from "../course";
 import { luckyCats, type Seat } from "./cats";
+import { districts, townPlan, type District, type DistrictName, type Town } from "./district";
 import { crowd, type Stand } from "./crowd";
 import { floorHeight, planStreet, type Corner, type Lot, type Quarter, type StreetPlan, type Wishes } from "./plan";
 import { columnNames, PAIR, paintStreet, shopNames, type Tile } from "./sheet";
@@ -30,23 +31,18 @@ interface Beat {
   phase?: number;
 }
 
-/** One corner's own light, so that you always know where you are. */
-interface Theme {
-  star: "lanterns" | "karaoke" | "pharmacy" | "cats" | "capsule" | "pachinko";
-  light: number;
-  shops: string[];
-  signs: string[];
+/** One part of town, and the front its best house wears. */
+interface Theme extends District {
+  name: DistrictName;
+  star: "ramen" | "lanterns" | "karaoke" | "pharmacy" | "cats" | "capsule" | "pachinko";
 }
-const themes: Theme[] = [
-  { star: "lanterns", light: 0xff4a2a, shops: ["izakaya", "ramen", "shutter", "arcade"], signs: ["izakaya", "skewers", "ramen"] },
-  { star: "karaoke", light: 0xff3f9f, shops: ["karaoke", "arcade", "ramen", "radio"], signs: ["karaoke", "arcade", "diner"] },
-  { star: "pharmacy", light: 0x35f08e, shops: ["pharmacy", "radio", "mart", "izakaya"], signs: ["pharmacy", "bath"] },
-  { star: "cats", light: 0xffb92e, shops: ["cats", "ramen", "izakaya", "shutter"], signs: ["cats", "coffee"] },
-  { star: "capsule", light: 0x4c8dff, shops: ["capsule", "arcade", "laundry", "shutter"], signs: ["capsule", "bath", "sushi"] },
-  { star: "pachinko", light: 0xb95cff, shops: ["pachinko", "arcade", "karaoke", "mart"], signs: ["pachinko", "shoes", "arcade"] },
-];
+const fronts: Record<DistrictName, Theme["star"]> = {
+  ramen: "ramen", karaoke: "karaoke", pharmacy: "pharmacy", cats: "cats", sake: "lanterns", capsule: "capsule", pachinko: "pachinko",
+  plaza: "karaoke", park: "capsule", roof: "ramen",
+};
+const themeOf = (name: DistrictName): Theme => ({ ...districts[name], name, star: fronts[name] });
 /** Under water everything goes on, only bluer. */
-const drowned: Theme = { star: "karaoke", light: 0x3fd6e8, shops: ["karaoke", "ramen", "arcade", "cats", "radio", "laundry", "pachinko"], signs: ["bath", "sushi", "karaoke"] };
+const drowned: Theme = { ...themeOf("karaoke"), light: 0x3fd6e8, shops: ["karaoke", "ramen", "arcade", "cats", "radio", "laundry", "pachinko"], signs: ["bath", "sushi", "karaoke"] };
 /** The light that falls out of each shop, and off each sign. */
 const glow: Record<string, number> = {
   ramen: 0xff9a45, izakaya: 0xff7a3a, pachinko: 0xffb060, karaoke: 0xff62b0, pharmacy: 0x7dffb8, cats: 0xffc24a,
@@ -229,6 +225,11 @@ class House {
     this.deep = Math.min(...lot.front.map((p) => Math.hypot(p.backX - p.x, p.backZ - p.z)));
     this.top = lot.street + lot.floors * floorHeight + 0.2 + (lot.seed % 7) * 0.1;
   }
+  /** Whether something this tall may stand on the roof. Often a road or a view
+   * passes above. */
+  above(high: number) {
+    return this.top + high < this.lot.ceiling;
+  }
   /** Whatever this builds is gone from afar. */
   small(build: () => void) {
     const { into } = this.skin;
@@ -380,18 +381,21 @@ class House {
       if (wide < 5) continue;
       // Where a neighbour stands back you see the side: a painted advert near
       // the street, small windows further in.
-      const hang = (s: number, w: number, y0: number, y1: number, tile: string, k: number) => {
+      const hang = (s: number, w: number, y0: number, y1: number, tile: string, k: number, cut?: Cut) => {
         const p = (d: number, y: number): P3 => [a[0] + ((b[0] - a[0]) * d) / wide + nx * 0.06, y, a[1] + ((b[1] - a[1]) * d) / wide + nz * 0.06];
-        skin.quad([p(s, y0), p(s + w, y0), p(s + w, y1), p(s, y1)], tile, times(WHITE, k));
+        skin.quad([p(s, y0), p(s + w, y0), p(s + w, y1), p(s, y1)], tile, times(WHITE, k), undefined, cut);
       };
       const first = a === back[0],
         advert = this.pick(columnNames),
         tall = Math.min(13, top - street - 7),
         w = tall * 0.209,
         edge = (d: number, w: number) => (first ? wide - d - w : d);
-      if (tall > 5) hang(edge(0.7, w), w, street + 5.8, street + 5.8 + tall, "sign " + advert, 0.5);
+      if (tall > 5) hang(edge(0.7, w), w, street + 5.8, street + 5.8 + tall, "sign " + advert, 0.6);
+      // At street level somebody was here with a spray can, or with paste.
+      if (this.random() < 0.6) hang(edge(0.8, 6), 6, street + 0.3, street + 3.2, "shop shutter", 0.42, [0.06, 0.94, 0.06, 0.66]);
+      else for (const d of [0.7, 3.5]) hang(edge(d, 2.4), 2.4, street + 0.9, street + 3.3, "posters", 0.62);
       for (let y = street + 5.6; y < top - 3; y += floorHeight)
-        for (let d = 0.7 + Math.max(w, 0) + 1; d < wide - 2; d += 2.8) if (this.random() < 0.6) hang(edge(d, 1.5), 1.5, y, y + 1.9, this.random() < 0.4 ? this.pick(["curtain", "blind", "telly", "paper"]) : "dark", 0.5);
+        for (let d = 0.7 + Math.max(w, 0) + 1; d < wide - 2; d += 2.8) if (this.random() < 0.75) hang(edge(d, 1.5), 1.5, y, y + 1.9, this.random() < 0.45 ? this.pick(["curtain", "blind", "telly", "paper"]) : "dark", 0.6);
     }
     for (let i = 0; i < n; i++) {
       const [a, b] = [back[i + 1], back[i]],
@@ -509,7 +513,7 @@ class House {
     const { random, top } = this,
       { wide } = this.front;
     this.ledge(0, wide, top - 0.45, top, 0.28, trim);
-    if (this.lot.floors > 11 || wide < 6) return;
+    if (this.lot.floors > 11 || wide < 6 || !this.above(6)) return;
     // Water tank and aerial.
     const s = 1.5 + random() * (wide - 4.5);
     if (random() < 0.6) this.crate(s, s + 2.4, top, top + 1.7, -3.6, -1.4, "metal", rgb(0x9fb4d8), rgb(0x7f93b8), undefined, [0, 0.6, 0, 0.5]);
@@ -694,7 +698,8 @@ function dress(h: House, theme: Theme | null, shops: string[]) {
 }
 
 const stars: Record<Theme["star"], { wall: string; paint: number; shop: string; badge: string }> = {
-  lanterns: { wall: "wood", paint: 0xa85a3f, shop: "izakaya", badge: "badge bowl" },
+  ramen: { wall: "wood", paint: 0xc9653f, shop: "ramen", badge: "badge bowl" },
+  lanterns: { wall: "wood", paint: 0xa85a3f, shop: "izakaya", badge: "" },
   karaoke: { wall: "metal", paint: 0x7a4fc4, shop: "karaoke", badge: "badge note" },
   pharmacy: { wall: "tile", paint: 0xf4fff8, shop: "pharmacy", badge: "badge cross" },
   cats: { wall: "plaster", paint: 0xd9523f, shop: "cats", badge: "badge face" },
@@ -720,17 +725,21 @@ function star(h: House, theme: Theme) {
   for (let j = 0; j < floors; j++) {
     const y = street + ground + j * high;
     h.wall(look.wall, paint, y, y + high, Math.max(1, Math.round(wide / 4)));
-    const row = (size: number, y0: number, y1: number, tile: (i: number) => string, beat?: (i: number) => Beat) => {
+    const row = (size: number, y0: number, y1: number, tile: (i: number) => string, beat?: (i: number) => Beat, cut?: Cut) => {
       const m = across(size),
         w = (wide - 0.6) / m;
-      for (let i = 0; i < m; i++) h.crate(0.42 + i * w, 0.18 + (i + 1) * w, y0, y1, 0, 0.22, tile(i), null, dark, beat?.(i));
+      for (let i = 0; i < m; i++) h.crate(0.42 + i * w, 0.18 + (i + 1) * w, y0, y1, 0, 0.22, tile(i), null, dark, beat?.(i), cut);
     };
     const inTurn = (i: number): Beat => ({ pair: true, phase: ((i + j) % 2) / 2 });
     if (theme.star === "karaoke") row(4.4, y + 0.3, y + high - 0.25, (i) => "room" + ((i + j) % 2), inTurn);
     else if (theme.star === "pachinko") row(5, y + 0.3, y + high - 0.25, () => "machines", inTurn);
     else if (theme.star === "capsule") row(2.7, y + 0.35, y + high - 0.3, (i) => ["pod", "podBlue", "podShut", "pod"][(i * 3 + j * 5) % 4]);
     else if (theme.star === "pharmacy") row(3, y + 0.8, y + high - 0.5, (i) => ((i + j) % 3 ? "garden" : "dark"));
-    else if (theme.star === "lanterns") {
+    else if (theme.star === "ramen") {
+      // A counter on every floor, and all of them full.
+      row(8, y + 0.5, y + high - 0.4, () => "shop ramen", undefined, [0, 1, 0, 0.7]);
+      h.awning(0.3, wide - 0.3, y + high - 0.1, 0xfff3d6, 0xd5203c);
+    } else if (theme.star === "lanterns") {
       row(3.2, y + 0.4, y + high - 0.9, () => "paper");
       h.ledge(0, wide, y - 0.15, y + 0.15, 1.1, rgb(0x8f3f30));
       const m = across(1.9);
@@ -747,10 +756,11 @@ function star(h: House, theme: Theme) {
   }
   h.roof(light);
   // The arcade has a ceiling, there is no room for a sign on top.
-  if (lot.place === "water") return;
+  if (lot.place === "water" || !h.above(8)) return;
   // Its sign on the roof, nearly as large as the house is wide.
   const size = Math.min(6.5, wide * 0.72);
-  h.crate(wide / 2 - size / 2, wide / 2 + size / 2, top + 0.5, top + 0.5 + size, -0.5, 0.1, look.badge, null, INK, { dim: 0.45 });
+  if (look.badge) h.crate(wide / 2 - size / 2, wide / 2 + size / 2, top + 0.5, top + 0.5 + size, -0.5, 0.1, look.badge, null, INK, { dim: 0.45 });
+  else for (const k of [-1, 0, 1]) h.lantern(front.p(wide / 2 + k * size * 0.42, top + 2.4 + (k ? 0 : 0.7), -0.4), k ? 2.4 : 3.2, k ? 0xffd9a0 : 0xff3a24);
   h.shine(wide / 2, top + 0.5 + size / 2, 0.5, size, size, times(light, 0.3), 14);
   h.shine(wide / 2, street + 9.5, 1.2, wide * 0.55, 8.5, times(light, 0.18), 14);
   const tall = Math.min(top - street - ground - 0.5, 9);
@@ -763,14 +773,14 @@ const lap = routeLength();
 const mod = (d: number) => ((d % lap) + lap) % lap;
 /** What the light is like beside the road at `d`: warm lamps, or the colour of
  * the bend it belongs to. */
-function lightAt(plan: StreetPlan, d: number): { theme: Theme | null; color: RGB; near: number } {
+function lightAt(plan: StreetPlan, names: DistrictName[], d: number): { theme: Theme | null; color: RGB; near: number } {
   let [near, index] = [0, -1];
   plan.bends.forEach((b, i) => {
     const away = mod(d - b.from) <= b.to - b.from ? 0 : Math.min(mod(b.from - d), mod(d - b.to)),
       k = 1 - away / 26;
     if (k > near) [near, index] = [k, i];
   });
-  const theme = index < 0 ? null : themes[index % themes.length],
+  const theme = index < 0 ? null : themeOf(names[index]),
     lamps = rgb(0xffa060);
   return { theme, near, color: theme ? mix(lamps, rgb(theme.light), Math.min(1, near * 1.6)) : lamps };
 }
@@ -798,13 +808,13 @@ function wallAt(plan: StreetPlan, d: number, side: -1 | 1) {
 }
 
 /** Cables from house to house, and lanterns where a corner has a party. */
-function overhead(plan: StreetPlan, skin: Skin, halo: Glow, seats: Seat[]) {
+function overhead(plan: StreetPlan, names: DistrictName[], skin: Skin, halo: Glow, seats: Seat[]) {
   const random = mulberry32(77);
   for (let d = 26; d < lap - 24; d += 8 + random() * 9) {
     if ((d > flight.ramp - 30 && d < flight.end + 40) || (d > water.start - 20 && d < water.end + 12)) continue;
     const [a, b] = [wallAt(plan, d, -1), wallAt(plan, d + (random() - 0.5) * 6, 1)];
     if (!a || !b) continue;
-    const { theme, near } = lightAt(plan, d),
+    const { theme, near } = lightAt(plan, names, d),
       party = theme && near > 0.7 && (theme.star === "lanterns" || theme.star === "cats" || random() < 0.4) ? theme : null;
     const y = laneHeight(mod(d) / lap, 0) + (party ? 9.6 : 10.5) + random() * 3;
     if (Math.min(...[a, b].map(({ lot }) => lot.street + lot.floors * floorHeight)) < y + 0.5) continue;
@@ -833,6 +843,31 @@ const line = (front: Corner[], side: -1 | 1, street: number, foot: number, seed:
   place: "street", front, side, street, foot, ceiling: Infinity, floors: 2, deck: 0, turn: 0, wide: 0, yard: 0, crossing: false, bend: -1, star: false, d: front[0].d, seed,
 });
 
+/** The floors of the car park below `top`, seen from the streets: open to the
+ * outside, lamps on, somebody's kart in every bay. */
+function decks(h: House, top: number) {
+  const { random, lot } = h,
+    { wide } = h.front,
+    grey = rgb(0xb8b0d8),
+    stripe = [0xff4f7a, 0xffc23a, 0x35d0c0, 0x8f6bff];
+  for (let low = top - 3.4, j = 0; low > lot.foot; low -= 3.4, j++) {
+    // Seen from outside, so whatever is nearer to the road lies further in.
+    h.band(0, wide, low + 2.7, low + 3.4, -0.35, "concrete", grey, undefined, [0, Math.min(1, wide / 8), 0, 0.18], 0.62);
+    h.band(0, wide, low, low + 0.95, -0.35, "concrete", grey, undefined, [0, Math.min(1, wide / 8), 0.3, 0.54], 0.5);
+    h.band(0, wide, low + 0.62, low + 0.8, -0.38, "plain", rgb(stripe[j % 4]), undefined, undefined, 1.6);
+    h.flat(0, wide, low + 0.95, low + 2.7, 1.2, rgb(0x9a90d8), 0.62);
+    h.band(0.6, wide - 0.6, low + 2.4, low + 2.56, 1.1, "plain", null, undefined, undefined, 0.92);
+    for (let s = 0.9; s < wide - 1.8; s += 2.7) {
+      if (random() > 0.6) continue;
+      const c = rgb(h.pick([0xff5c4a, 0x35c0d8, 0xffc23a, 0x9a5cff, 0x4fc46a]));
+      h.flat(s, s + 1.5, low + 0.95, low + 1.42, 0.5, c, 0.9);
+      h.flat(s + 0.4, s + 1.1, low + 1.42, low + 1.9, 0.6, times(c, 0.5), 0.8);
+      for (const at of [0.12, 1.14]) h.band(s + at, s + at + 0.24, low + 1.12, low + 1.28, 0.44, "plain", null, undefined, undefined, 0.85);
+    }
+    for (let s = 0; s < wide - 0.4; s += 4) h.flat(s, s + 0.45, low + 0.95, low + 2.7, -0.3, grey, 0.45);
+  }
+}
+
 /** The roof of the car park, where the race starts: a parapet, the things that
  * stand on every roof in Tokyo, and the city below and behind. */
 function roofDeck(h: House, i: number, view: StreetPlan["view"]) {
@@ -848,12 +883,7 @@ function roofDeck(h: House, i: number, view: StreetPlan["view"]) {
     h.band(s, s + 0.34, y + 0.62, y + 0.86, 0.03, "plain", gold, undefined, undefined, 6);
     h.halo.disc(front.p(s + 0.17, y + 0.1, 0.6), [front.at(s).nz * 1.7, 0, -front.at(s).nx * 1.7], [front.at(s).nx * 1.3, 0.05, front.at(s).nz * 1.3], [0.3, 0.19, 0.07]);
   }
-  // Below it the floors of the car park, lit, for those who look up.
-  for (let low = y - 3.7; low > lot.foot - 3; low -= 3.4) {
-    h.band(0, wide, low + 2.2, low + 3.4, -0.35, "concrete", grey, undefined, [0, Math.min(1, wide / 8), 0, 0.3], 0.7);
-    h.flat(0, wide, low, low + 2.2, -1.1, rgb(0x2a2550), 0.6);
-    h.band(0.8, wide - 0.8, low + 1.75, low + 1.9, -1, "plain", null, undefined, undefined, 0.62);
-  }
+  decks(h, y - 0.3);
   const room = view(at[0], at[2], 5) - y,
     kind = i % 7;
   if ((kind === 0 || kind === 4) && room > 11 && wide > 9) {
@@ -909,7 +939,7 @@ function parked(h: House, s: number, y: number, o: number) {
 /** Inside the car park, round and round: a low wall, columns with the colour of
  * the floor, and light from the ceiling. */
 function carPark(h: House, i: number) {
-  const { front, street: y, lot } = h,
+  const { front, street: y } = h,
     { wide } = front,
     grey = rgb(0xb0a8cc),
     // Each floor has its colour, so that you know how far up you are.
@@ -923,10 +953,9 @@ function carPark(h: House, i: number) {
     h.band(s + 0.14, s + 0.8, y + 1.86, y + 2.52, 0.61, ["badge face", "badge note", "badge bowl"][i % 3], null, undefined, undefined, 0.85);
   }
   if (i % 3 === 1 && wide > 7) h.crate(wide * 0.3, wide * 0.3 + 1.3, y + 0.1, y + 2.35, 0.05, 0.7, "plain", rgb(0xd92a45), rgb(0x8f1c30));
-  for (let low = y - 4; low > lot.foot - 3; low -= 3.4) {
-    h.band(0, wide, low + 2.2, low + 3.5, -0.3, "concrete", grey, undefined, [0, Math.min(1, wide / 8), 0, 0.3], 0.7);
-    h.flat(0, wide, low, low + 2.2, -1.1, rgb(0x2a2550), 0.6);
-  }
+  // A cat keeps an eye on every second bay.
+  if (i % 2) h.seat(Math.min(wide - 0.8, 3.4), y + 1.05, -0.15, 1.5);
+  decks(h, y - 0.5);
 }
 /** The ceiling of the car park, wherever nothing drives or flies there. */
 function ceiling(quarter: Quarter, skin: Skin, halo: Glow) {
@@ -947,6 +976,20 @@ function ceiling(quarter: Quarter, skin: Skin, halo: Glow) {
     skin.quad([a.at(a.left, 5.7), a.at(a.right, 5.7), b.at(b.right, 5.7), b.at(b.left, 5.7)], "concrete", [0.115, 0.1, 0.19]);
     skin.quad([a.at(a.left, 6.3), a.at(a.right, 6.3), b.at(b.right, 6.3), b.at(b.left, 6.3)], "roof", dark);
     for (const [k, r] of [[a.left, b.left], [a.right, b.right]]) skin.quad([a.at(k, 5.7), b.at(r, 5.7), b.at(r, 6.3), a.at(k, 6.3)], "plain", [0.2, 0.17, 0.32]);
+    // A beam, two pipes, and arrows of light that run ahead of you.
+    const beam: RGB = [0.15, 0.125, 0.26],
+      [l, r] = [a.left, a.right];
+    skin.quad([a.at(l, 5.25), a.at(r, 5.25), a.at(r, 5.7), a.at(l, 5.7)], "concrete", beam, undefined, [0, 1, 0, 0.12]);
+    const inner = (lane: number, up: number, k: number) => a.at(lane, up).map((v, i) => v + (b.at(lane, up)[i] - v) * k) as P3;
+    skin.quad([a.at(l, 5.25), a.at(r, 5.25), inner(r, 5.25, 0.12), inner(l, 5.25, 0.12)], "plain", times(beam, 0.5));
+    for (const [lane, dye] of [[l + 1.5, 0xc4453c], [l + 2.05, 0xd9a03a], [r - 1.7, 0x2f8fa8]]) {
+      const c = rgb(dye);
+      skin.quad([a.at(lane, 5.02), a.at(lane + 0.3, 5.02), b.at(lane + 0.3, 5.02), b.at(lane, 5.02)], "plain", times(c, 0.3));
+      skin.quad([a.at(lane, 5.02), b.at(lane, 5.02), b.at(lane, 5.3), a.at(lane, 5.3)], "plain", times(c, 0.55));
+      skin.quad([a.at(lane + 0.3, 5.02), b.at(lane + 0.3, 5.02), b.at(lane + 0.3, 5.3), a.at(lane + 0.3, 5.3)], "plain", times(c, 0.55));
+    }
+    const lit = { dim: 0.8, phase: (Math.round((d - quarter.from) / step) % 2) / 2 };
+    for (const s of [-1, 1]) skin.quad([inner(s * 1.35, 5.6, 0.25), inner(s * 1.35, 5.6, 0.5), inner(0, 5.6, 0.85), inner(0, 5.6, 0.6)], "plain", rgb(0xffc53a), lit);
     for (const lane of [-2.6, 2.6]) {
       skin.quad([a.at(lane - 0.22, 5.62), a.at(lane + 0.22, 5.62), b.at(lane + 0.22, 5.62), b.at(lane - 0.22, 5.62)].map((p, i): P3 => (i > 1 ? [p[0] * 0.75 + a.at(lane, 5.62)[0] * 0.25, p[1], p[2] * 0.75 + a.at(lane, 5.62)[2] * 0.25] : p)), "plain", [0.9, 0.95, 1]);
       halo.strip([[{ p: a.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: a.at(lane, 0.13), c: [0.05, 0.06, 0.08] }, { p: a.at(lane + 1.6, 0.13), c: [0, 0, 0] }], [{ p: b.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: b.at(lane, 0.13), c: [0.05, 0.06, 0.08] }, { p: b.at(lane + 1.6, 0.13), c: [0, 0, 0] }]]);
@@ -1011,6 +1054,64 @@ function cab(h: House, s: number, o: number) {
   for (const at of [0.02, 4.1]) h.band(s + at, s + at + 0.28, y + 0.62, y + 0.86, o + 1.75, "plain", null, undefined, undefined, at < 1 ? 1 : 0.5);
   h.shine(s + 2.2, y + 1.7, o + 0.9, 1.8, 1, [0.12, 0.1, 0.03]);
 }
+/** The one arrow of a bend, made by the best house of its corner, right where a
+ * driver looks on the way in. Without such a house it stands on two posts. */
+function pointer(plan: StreetPlan, i: number, name: DistrictName, skin: Skin, video: Skin, halo: Glow, owners: Map<Lot, House>) {
+  const bend = plan.bends[i],
+    lot = plan.lots.find((l) => l.star && l.bend === i),
+    tile = "arrow " + (video.tiles.has("arrow " + name) ? name : name === "roof" ? "ramen" : "karaoke"),
+    cut: Cut = bend.degrees > 0 ? [0, 1, 0, 1] : [1, 0, 0, 1],
+    light = times(rgb(districts[name].light), 0.16);
+  const h = lot && owners.get(lot);
+  if (h) {
+    const { wide } = h.front,
+      w = Math.min(12.5, Math.max(8.6, wide + 1)),
+      high = w * 0.365,
+      y = h.street + 4.9,
+      [a, b] = [wide / 2 - w / 2, wide / 2 + w / 2],
+      glow = districts[name].light,
+      big = new House(video, halo, [], h.lot, WHITE);
+    // The front behind it is bright and busy. A dark board keeps it quiet.
+    h.crate(a - 0.5, b + 0.5, y - 0.45, y + high + 0.45, 0.5, 1.5, "plain", INK, INK);
+    for (const at of [y - 0.42, y + high + 0.24]) h.band(a - 0.45, b + 0.45, at, at + 0.18, 1.53, "plain", rgb(glow), undefined, undefined, 7);
+    for (const s of [a - 0.45, b + 0.27]) h.band(s, s + 0.18, y - 0.4, y + high + 0.4, 1.53, "plain", rgb(glow), undefined, undefined, 7);
+    big.band(a, b, y, y + high, 1.56, tile, null, { pair: true }, cut);
+    h.shine(wide / 2, y + high / 2, 1.7, w * 0.72, high * 1.25, light, 14);
+    return;
+  }
+  // The spot on the outer kerb that lies straight ahead, and clear of every
+  // alley, its mouth included.
+  const t = mod(bend.from - 6) / lap,
+    eye = curve.getPointAt(t),
+    f = curve.getTangentAt(t),
+    side = bend.degrees > 0 ? -1 : 1;
+  let [best, most]: [P3 | null, number] = [null, 0.86];
+  for (let d = bend.from; d <= bend.to + 12; d += 2) {
+    const u = mod(d) / lap,
+      p = curve.getPointAt(u),
+      g = curve.getTangentAt(u),
+      e = edges(u),
+      v = verge(u),
+      lane = side < 0 ? -(e.left + v.left + 1.5) : e.right + v.right + 1.5,
+      at: P3 = [p.x - g.z * lane, laneHeight(u, lane), p.z + g.x * lane],
+      far = Math.hypot(at[0] - eye.x, at[2] - eye.z),
+      ahead = ((at[0] - eye.x) * f.x + (at[2] - eye.z) * f.z) / far;
+    const alley = forks.some((f) => Array.from({ length: 61 }, (_, k) => f.point(k / 60)).some((q) => Math.abs(q.y - at[1]) < 8 && Math.hypot(q.x - at[0], q.z - at[2]) < f.half + 4.5));
+    if (ahead > most && !alley) [best, most] = [at, ahead];
+  }
+  if (!best) return;
+  const [x, y, z] = best,
+    n = Math.hypot(eye.x - x, eye.z - z),
+    [nx, nz] = [(eye.x - x) / n, (eye.z - z) / n],
+    w = 6.2,
+    high = w * 0.365,
+    // Left to right as the driver sees it.
+    at = (a: number, up: number, o = 0): P3 => [x + nz * a + nx * o, y + up, z - nx * a + nz * o];
+  for (const a of [-w * 0.3, w * 0.24]) for (const [da, o] of [[0.16, 0], [0, 0.16]]) skin.quad([at(a - da, -0.6, -0.1 - o), at(a + da, -0.6, -0.1 + o), at(a + da, 2.4, -0.1 + o), at(a - da, 2.4, -0.1 - o)], "plain", INK);
+  video.quad([at(-w / 2, 1.7), at(w / 2, 1.7), at(w / 2, 1.7 + high), at(-w / 2, 1.7 + high)], tile, WHITE, { pair: true }, cut);
+  halo.disc(at(0, 1.7 + high / 2, 0.15), [nz * w * 0.6, 0, -nx * w * 0.6], [0, high * 0.9, 0], light, 12);
+}
+
 /** Zebra stripes on all sides of the crossing, and two that run across it. */
 function zebra(quarter: Quarter, skin: Skin) {
   const paint = (d: number, lane: number, along: number, across: number, slant: number) => {
@@ -1123,9 +1224,9 @@ function shutters(plan: StreetPlan, skin: Skin, paint: T.Material, scene: T.Scen
 
 /** The corners' light on the road itself: a breath of colour, strongest at the
  * outside, where the best front stands. The road stays calm. */
-function roadLight(plan: StreetPlan, halo: Glow) {
+function roadLight(plan: StreetPlan, names: DistrictName[], halo: Glow) {
   plan.bends.forEach((b, i) => {
-    const color = rgb(themes[i % themes.length].light),
+    const color = rgb(districts[names[i]].light),
       rows: { p: P3; c: RGB }[][] = [],
       [from, to] = [b.from - 16, b.to + 14];
     for (let d = from; d <= to; d += 2.5) {
@@ -1149,11 +1250,11 @@ function roadLight(plan: StreetPlan, halo: Glow) {
   });
 }
 
-function ground(plan: StreetPlan, skin: Skin) {
+function ground(plan: StreetPlan, names: DistrictName[], skin: Skin) {
   for (const { edge, deck, place } of plan.paving)
     for (let i = 1; i < edge.length; i++) {
       const [a, b] = [edge[i - 1], edge[i]],
-        light = deck ? rgb(0xff7a52) : place === "park" ? rgb(0xa8a0c8) : lightAt(plan, a.d).color,
+        light = deck ? rgb(0xff7a52) : place === "park" ? rgb(0xa8a0c8) : lightAt(plan, names, a.d).color,
         // The canyon's street is wide and seen from above, by its own lamps.
         wide = Math.hypot(a.toX - a.x, a.toZ - a.z) > 5;
       const near = times([light[0] + 0.08, light[1] + 0.06, light[2] + 0.12], wide ? 0.42 : 0.3),
@@ -1218,23 +1319,25 @@ function skyline(plan: StreetPlan, skin: Skin) {
   }
 }
 
-export async function nightStreet(scene: T.Scene, wishes: Wishes = {}) {
+export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town> = {}) {
   scene.background = new T.Color(0x362b61);
   scene.fog = new T.Fog(0x362b61, 31, 214);
-  const plan = planStreet(wishes),
+  const { names } = townPlan({ quarters: wishes.quarters ?? [], streets: wishes.streets }),
+    plan = planStreet(wishes),
     { map, tiles } = paintStreet();
   const skin = new Skin(tiles),
     halo = new Glow(),
     kerb = new Kerb(),
     seats: Seat[] = [],
     stands: Stand[] = [],
-    // The programme of the big crossing has a sheet of its own.
-    shows = plan.lots.some((lot) => lot.crossing) ? paintShows() : null,
-    video = new Skin(shows?.tiles ?? tiles, shows?.pair);
-  ground(plan, skin);
+    // Screens and arrows have a sheet of their own.
+    shows = paintShows(),
+    video = new Skin(shows.tiles, shows.pair);
+  ground(plan, names, skin);
   skyline(plan, skin);
+  const owners = new Map<Lot, House>();
   for (const lot of plan.lots) {
-    const { theme, near, color } = lot.deck ? { theme: null, near: 0, color: rgb(0xff7a52) } : lightAt(plan, lot.d),
+    const { theme, near, color } = lot.deck ? { theme: null, near: 0, color: rgb(0xff7a52) } : lightAt(plan, names, lot.d),
       wet = lot.place === "water",
       mine = wet && !lot.star ? drowned : near > 0.35 ? theme : null;
     const random = mulberry32(lot.seed + 1),
@@ -1248,9 +1351,10 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes = {}) {
       dress(h, mine, shops);
       if (!lot.crossing) h.small(() => things(h));
     }
+    owners.set(lot, h);
     if (lot.crossing) screens(h, new House(video, halo, seats, lot, WHITE), stands);
     // Now and then a big cat sits up on the edge of a roof.
-    if (lot.seed % 7 === 0 && lot.floors < 8) h.seat(h.front.wide * 0.5, h.top, -0.7, 2.6);
+    if (lot.seed % 7 === 0 && lot.floors < 8 && h.above(3.4)) h.seat(h.front.wide * 0.5, h.top, -0.7, 2.6);
   }
   for (const [i, { place, side, line: front, foot }] of plan.rims.entries()) {
     const h = new House(skin, halo, seats, line(front, side, front[0].street, foot, 40 + i * 7), rgb(place === "roof" ? 0xffb070 : 0xb0a8ff), WHITE, true);
@@ -1261,9 +1365,10 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes = {}) {
     if (quarter.kind === "park") ceiling(quarter, skin, halo);
     if (quarter.kind === "crossing") zebra(quarter, skin);
   }
+  names.forEach((name, i) => pointer(plan, i, name, skin, video, halo, owners));
   market(plan, skin, halo);
-  overhead(plan, skin, halo, seats);
-  roadLight(plan, halo);
+  overhead(plan, names, skin, halo, seats);
+  roadLight(plan, names, halo);
 
   const now = { value: 0 };
   const paper = (map: T.Texture) => {
@@ -1280,11 +1385,12 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes = {}) {
     return m;
   };
   const paint = paper(map);
-  if (shows) {
-    const mesh = new T.Mesh(video.houses.finish(), paper(shows.map));
-    mesh.name = "Screens at the crossing";
-    scene.add(mesh);
-  }
+  const screen = paper(shows.map);
+  // Arrows are cut out of their field.
+  screen.alphaTest = 0.5;
+  const signs = new T.Mesh(video.houses.finish(), screen);
+  signs.name = "Screens and arrows";
+  scene.add(signs);
   const roll = shutters(plan, skin, paint, scene);
   const houses = new T.Mesh(skin.houses.finish(), paint),
     small = new T.Mesh(skin.small.finish(), paint);

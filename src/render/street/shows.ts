@@ -2,8 +2,9 @@ import * as T from "three";
 import { ant, bowl, box, disc, fade, INK, line, word, type Pen, type Tile } from "./sheet";
 
 // What the big crossing watches: four programmes of two pictures each. They
-// change on the beat, all screens at once. On a sheet of their own, because
-// they are ten metres wide.
+// change on the beat, all screens at once. And the arrows, one for each part of
+// town, that show the way into a corner. All of them are ten metres wide, so
+// they have a sheet of their own.
 
 const WIDE = 504,
   HIGH = 376,
@@ -97,29 +98,159 @@ const shows: Record<string, Show> = {
 };
 export const showNames = Object.keys(shows);
 
+// --- Arrows. They point to the right, for a left-hander they are turned over,
+// so nothing on them may be a letter.
+const ARROW = 192;
+/** The outline every arrow shares, `grow` pixels fatter. */
+const shaft = (c: Pen, grow: number) => {
+  c.beginPath();
+  c.moveTo(22 - grow, 58 - grow);
+  c.lineTo(318 - grow * 0.4, 58 - grow);
+  c.lineTo(318 - grow * 0.4, 20 - grow * 1.7);
+  c.lineTo(484 + grow * 1.5, 96);
+  c.lineTo(318 - grow * 0.4, 172 + grow * 1.7);
+  c.lineTo(318 - grow * 0.4, 134 + grow);
+  c.lineTo(22 - grow, 134 + grow);
+  c.closePath();
+};
+const body = (c: Pen, rim: string, face: string) => {
+  for (const [grow, dye] of [[13, INK], [7, rim], [-3, INK], [-7, face]] as const) {
+    c.fillStyle = dye;
+    shaft(c, grow);
+    c.fill();
+  }
+};
+/** Three hooks that run to the right. */
+const hooks = (c: Pen, now: number, on: string, off: string, thick = 17) => {
+  for (let k = 0; k < 4; k++) line(c, (k + now) % 2 ? on : off, thick, [62 + k * 86, 72, 94 + k * 86, 96, 62 + k * 86, 120]);
+};
+const arrows: Record<string, Show> = {
+  // Two chopsticks hold it, and there is a fishcake on it.
+  ramen(c, _w, _h, now) {
+    body(c, "#ffc53a", "#c8203c");
+    for (const y of [82, 110]) line(c, "#fff3d6", 11, [52, y, 300, y + (y > 96 ? -4 : 4)]);
+    for (const [r, dye] of [[42, INK], [37, "#fff8ee"], [25, "#ff4f8a"], [16, "#fff8ee"], [8, "#ff4f8a"]] as const) disc(c, dye, 372, 96, r);
+    for (let k = 0; k < 4; k++) disc(c, (k + now) % 2 ? "#ffe14a" : "#a8542a", 52 + k * 82, 58, 8);
+    for (let k = 0; k < 4; k++) disc(c, (k + now) % 2 ? "#a8542a" : "#ffe14a", 52 + k * 82, 134, 8);
+  },
+  karaoke(c, _w, _h, now) {
+    body(c, now ? "#ff4fa8" : "#38efff", "#1f1147");
+    hooks(c, now, "#ff4fa8", "#38efff");
+    line(c, "#ffffff", 5, [64 + now * 86, 78, 88 + now * 86, 96, 64 + now * 86, 114]);
+  },
+  pharmacy(c, _w, _h, now) {
+    body(c, "#eafff2", "#0a3d2c");
+    // Lamps in rows, like over every pharmacy.
+    for (let i = 0; i < 24; i++)
+      for (let j = 0; j < 5; j++) {
+        const on = (i + Math.abs(j - 2) + now * 3) % 6 < 3;
+        disc(c, on ? "#2cff94" : "#125a40", 44 + i * 15, 68 + j * 14, 5.4);
+      }
+    box(c, INK, 366, 58, 76, 76, 6);
+    box(c, "#2cf08a", 392, 66, 24, 60);
+    box(c, "#2cf08a", 374, 84, 60, 24);
+  },
+  // A sleeve, an arm and a paw.
+  cats(c, _w, _h, now) {
+    const y = 96 + (now ? 9 : -6);
+    for (const [grow, dye] of [[11, INK], [0, "#fffaf0"]] as const) {
+      line(c, dye, 78 + grow * 2, [92, 100, 356, y]);
+      disc(c, dye, 398, y, 68 + grow);
+    }
+    disc(c, "#f0892c", 196, 88, 26, 0.7);
+    disc(c, "#2d2440", 288, 112, 20, 0.7);
+    for (const [grow, dye] of [[9, INK], [0, "#c92a44"]] as const) box(c, dye, 34 - grow, 46 - grow, 74 + grow * 2, 104 + grow * 2, 16);
+    disc(c, INK, 122, 100, 25);
+    disc(c, "#ffc53a", 122, 100, 18);
+    disc(c, "#ff8fa3", 392, y + 6, 26, 0.84);
+    for (const [dx, dy] of [[30, -38], [56, -12], [56, 20], [26, 42]]) disc(c, "#ff8fa3", 392 + dx, y + dy, 12);
+    // It shows where to go, for whoever only sees a paw.
+    for (const k of [0, 1]) line(c, k === now ? "#c92a44" : "#ffb8c4", 13, [176 + k * 60, 72, 202 + k * 60, 98, 176 + k * 60, 124]);
+  },
+  // A board with a rope over it, and two lanterns.
+  sake(c, _w, _h, now) {
+    body(c, "#c92a3a", "#c98a5a");
+    c.fillStyle = "#a56a44";
+    for (const y of [82, 108]) c.fillRect(34, y, 284, 4);
+    for (const x of [96, 214]) {
+      disc(c, INK, x, 96, 42, 1.08);
+      disc(c, now === Number(x > 100) ? "#ff5a3a" : "#b32a24", x, 96, 36, 1.08);
+      disc(c, "#fff0c4", x, 96, 17, 1.5);
+    }
+    line(c, "#fff3d6", 15, [300, 74, 336, 60, 336, 132, 300, 118]);
+    line(c, "#ffe1a0", 17, [352, 70, 412, 96, 352, 122]);
+  },
+  capsule(c, _w, _h, now) {
+    body(c, "#8fd0ff", "#17308f");
+    for (let k = 0; k < 4; k++) {
+      const x = 66 + k * 76;
+      disc(c, "#dfe9ff", x, 96, 32);
+      disc(c, (k + now) % 2 ? "#ffe09a" : "#4c8dff", x, 96, 23);
+      if ((k + now) % 2) ant(c, x, 98, 8, "#4a2f6b", { arms: [0, 0] });
+    }
+    line(c, "#c9f6ff", 18, [372, 66, 420, 96, 372, 126]);
+  },
+  pachinko(c, _w, _h, now) {
+    body(c, "#ff3f6c", "#4b1a86");
+    // Golden bulbs all the way round.
+    const path = [[34, 70], [322, 70], [322, 42], [450, 96], [322, 150], [322, 122], [34, 122], [34, 70]];
+    let i = 0;
+    for (let k = 1; k < path.length; k++) {
+      const [[ax, ay], [bx, by]] = [path[k - 1], path[k]],
+        n = Math.max(1, Math.round(Math.hypot(bx - ax, by - ay) / 25));
+      for (let j = 0; j < n; j++, i++) disc(c, (i + now) % 2 ? "#ffe14a" : "#ff8a3d", ax + ((bx - ax) * j) / n, ay + ((by - ay) * j) / n, 9);
+    }
+    for (let k = 0; k < 3; k++) line(c, "#fff7b0", 15, [96 + k * 78 + now * 22, 82, 116 + k * 78 + now * 22, 96, 96 + k * 78 + now * 22, 110]);
+  },
+  park(c, _w, _h, now) {
+    body(c, "#fff3d6", "#ffc23a");
+    c.save();
+    shaft(c, -7);
+    c.clip();
+    c.fillStyle = INK;
+    for (let k = -1; k < 8; k++) {
+      const x = k * 76 + now * 38;
+      c.beginPath();
+      c.moveTo(x, 0);
+      c.lineTo(x + 38, 0);
+      c.lineTo(x + 96, 96);
+      c.lineTo(x + 38, 192);
+      c.lineTo(x, 192);
+      c.lineTo(x + 58, 96);
+      c.fill();
+    }
+    c.restore();
+  },
+};
+export const arrowNames = Object.keys(arrows);
+
 export function paintShows() {
-  const el = document.createElement("canvas");
-  el.width = (WIDE + GAP) * 2;
-  el.height = showNames.length * (HIGH + GAP);
-  const c = el.getContext("2d")!,
-    tiles = new Map<string, Tile>();
-  showNames.forEach((name, i) => {
-    const y = i * (HIGH + GAP) + GAP / 2;
+  const el = document.createElement("canvas"),
+    tiles = new Map<string, Tile>(),
+    [w, h] = [WIDE + GAP, HIGH + GAP];
+  // Two pairs in a row: the programmes above, the arrows below.
+  el.width = w * 4;
+  el.height = Math.ceil(showNames.length / 2) * h + Math.ceil(arrowNames.length / 2) * ARROW;
+  const c = el.getContext("2d")!;
+  const put = (name: string, draw: Show, i: number, top: number, high: number) => {
+    const [x, y] = [(i % 2) * w * 2, top + Math.floor(i / 2) * high];
     for (const now of [0, 1]) {
       c.save();
       c.beginPath();
-      // The background runs on into the gap, so that no neighbour shines in.
-      c.rect(now * (WIDE + GAP), y - GAP / 2, WIDE + GAP, HIGH + GAP);
+      // What fills its field runs on into the gap, so that nothing shines in.
+      c.rect(x + now * w, y, w, high);
       c.clip();
-      c.translate(now * (WIDE + GAP), y - GAP / 2);
-      shows[name](c, WIDE + GAP, HIGH + GAP, now);
+      c.translate(x + now * w, y);
+      draw(c, w, high, now);
       c.restore();
     }
-    tiles.set(name, { u: GAP / 2 / el.width, v: 1 - (y + HIGH) / el.height, w: WIDE / el.width, h: HIGH / el.height });
-  });
+    tiles.set(name, { u: (x + GAP / 2) / el.width, v: 1 - (y + high - GAP / 2) / el.height, w: WIDE / el.width, h: (high - GAP) / el.height });
+  };
+  showNames.forEach((name, i) => put(name, shows[name], i, 0, h));
+  arrowNames.forEach((name, i) => put("arrow " + name, arrows[name], i, Math.ceil(showNames.length / 2) * h, ARROW));
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  /** The second picture of a pair lies half the sheet to the right. */
-  return { map, tiles, pair: 0.5 };
+  /** The second picture of a pair lies this far to the right. */
+  return { map, tiles, pair: 0.25 };
 }

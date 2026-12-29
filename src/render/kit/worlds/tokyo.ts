@@ -1,5 +1,8 @@
 import { belt, checks, planks, slats, strands } from "../floors";
 import { INK, bottle, bowl, can, cup, lantern, mast, stack, stake, type Prop } from "../props";
+import { districts, type DistrictName } from "../../street/district";
+import { tokyoTown } from "../../tokyoTown";
+import { ballBucket, beerCrate, capsuleBall, laundryBasket, picket, riceSack, sakeBarrel, speaker, tyres } from "../goods";
 import type { Floor, KitStyle } from "../style";
 
 const red = 0xff3d3a,
@@ -42,16 +45,37 @@ const shopBoards: Floor = (c, random) => {
   }
 };
 
+const noodles = [cup(cream, [red, 0x2a8f8c, gold], 0xf4e7cb), bottle([0x5a2030], cream, red, 2.2), cup(cream, [0x2a8f8c, red], 0xf4e7cb), can([0x2453a8, 0x8c2f3a], gold)];
+/** What stands along the kerb in each part of town. */
+const goods: Record<DistrictName, Prop[]> = {
+  ramen: noodles,
+  roof: noodles,
+  karaoke: [speaker],
+  pharmacy: [beerCrate],
+  cats: [riceSack],
+  sake: [sakeBarrel],
+  capsule: [capsuleBall, capsuleBall, laundryBasket],
+  pachinko: [ballBucket],
+  plaza: [beerCrate, laundryBasket, riceSack],
+  park: [tyres],
+};
+
 /** Midnight Tokyo: a ramen counter at closing time. */
 export const kit: KitStyle = {
+  town: {
+    at: tokyoTown.at,
+    kerb: (d) => districts[tokyoTown.at(d)].kerb,
+    // Under the cat's tongue lies a garden, see tokyoGarden.ts.
+    row: (d) => (d > 138 && d < 192 ? [picket] : goods[tokyoTown.at(d)]),
+  },
   accent: [gold, red],
-  // Strip lights off the shopfronts, cyan on the left and rose on the right.
+  // Strip lights off the shopfronts, in the colours of the district.
   rail: {
     radius: 0.24,
     height: 0.66,
     sides: 6,
     glow: true,
-    paint: (i, _, side) => (i % 8 === 0 ? INK : side < 0 ? 0x21eeff : 0xff2461),
+    paint: (i, _, side, d) => (i % 8 === 0 ? INK : districts[tokyoTown.at(d)].rail[side < 0 ? 0 : 1]),
     size: (i) => (i % 8 < 2 ? 1.35 : 1),
   },
   curb: { top: 0x6d5f86, face: 0x3d3658 },
@@ -59,8 +83,9 @@ export const kit: KitStyle = {
   line: [0xe0313a, cream],
   cord: gold,
   row: {
-    props: [cup(cream, [red, 0x2a8f8c, gold], 0xf4e7cb), bottle([0x5a2030], cream, red, 2.2), cup(cream, [0x2a8f8c, red], 0xf4e7cb), can([0x2453a8, 0x8c2f3a], gold)],
+    props: noodles,
     spacing: 1.9,
+    low: true,
   },
   post: stake([red, red, red, 0x2a1530, cream], cream, 1.75, 0.15),
   // The small lanterns behind the rail are alive. See tokyoGate.ts.

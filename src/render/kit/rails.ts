@@ -25,12 +25,14 @@ interface Row {
   lane: number;
   /** Counts steps from the start of the lap, so that patterns never jump. */
   i: number;
+  /** Lap metre, on a branch that of its mouth. */
+  d: number;
 }
 function rows([, side, from, to, laps, fork]: Run): Row[] {
   if (!fork)
     return Array.from({ length: to - from + 1 }, (_, j) => {
       const station = sample(from + j);
-      return { station, lane: rail(station.d, side, Number(laps[0] ?? 0)), i: from + j };
+      return { station, lane: rail(station.d, side, Number(laps[0] ?? 0)), i: from + j, d: station.d };
     });
   const f = forks[fork - 1],
     metres = (f.length * (to - from)) / 96;
@@ -39,6 +41,7 @@ function rows([, side, from, to, laps, fork]: Run): Row[] {
     station: onBranch(f, (f.length * (from + ((to - from) * j) / n)) / 96),
     lane: side * f.half,
     i: j,
+    d: f.cutIn * lap,
   }));
 }
 
@@ -75,7 +78,7 @@ function bar(style: KitStyle, x: number, y: number, scale = 1, shift = 0) {
       return Array.from({ length: sides + 1 }, (_, j): [number, number, number?] => {
         const a = -Math.PI * 0.75 - (2 * Math.PI * j) / sides;
         const hidden = sides > 5 && j === sides - 1;
-        return [x + r * Math.cos(a), y + r * Math.sin(a), hidden ? undefined : paint(row.i + shift, j, side)];
+        return [x + r * Math.cos(a), y + r * Math.sin(a), hidden ? undefined : paint(row.i + shift, j, side, row.d)];
       });
     },
   };
@@ -147,8 +150,9 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run, props = mold) {
     if (tight < 0.5) march(mold, side, path, 1.5, -0.4, 36, style.mast, 0.6, 14);
   } else if (kind === "wall") {
     // Low enough between houses that you look over it into the corner.
-    const size = 1 - 0.46 * tight;
+    const size = 1 - 0.46 * (style.row.low ? 1 : tight),
+      goods = style.town?.row(path[path.length >> 1].d) ?? style.row.props;
     loft(mold, side, path, () => plinth(style, 0.3 * size, 2 * size));
-    march(props, side, path, 1.06 * size, 0.3 * size, style.row.spacing * size, (m, at, i) => style.row.props[i % style.row.props.length](m, at, i), 0.9 * size, undefined, size);
+    march(props, side, path, 1.06 * size, 0.3 * size, style.row.spacing * size, (m, at, i) => goods[i % goods.length](m, at, i), 0.9 * size, undefined, size);
   }
 }

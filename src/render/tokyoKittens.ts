@@ -221,6 +221,8 @@ export function kitten(scene: T.Scene, me: Kitten) {
 
   const place = spot(me.x, me.y, me.z, me.yaw).scale(v(size, size, size));
   const mesh = rig.mesh(`Kitten ${me.name}`);
+  // It is meant to be in the way, and hops aside in time.
+  if (habit === "guard") mesh.userData.passable = true;
   mesh.applyMatrix4(place);
   mesh.updateMatrixWorld(true);
   scene.add(mesh);

@@ -8,6 +8,8 @@ import { tune, type Build } from "./roster";
 type Point = { x: number; z: number };
 type Hazard = { distance: number; lane: number; laps?: readonly number[] };
 type Opponent = {
+  /** Share of its usual pace a rival uses, to stay with the pack. */
+  pull?: number;
   speed: number;
   baseSpeed: number;
   surface: { mode: string; boost: number };
@@ -122,6 +124,8 @@ function command(i: number) {
     corner: Infinity,
     /** What the karts in front allow, even with a boost. Only streets set it. */
     hold: Infinity,
+    /** On the way out of a bend, where a slide pays its boost. */
+    exit: false,
   };
 }
 
@@ -217,7 +221,7 @@ export class Racecraft {
 
   /** What the rivals need to know about gates: the race second, how often one of
    * them misjudges it, and the seed of this race. */
-  set gates(g: { clock: number; blunder: number; seed: number }) {
+  set gates(g: { clock: number; blunder: number; seed: number; lead?: { start: number; distance: number } | null }) {
     if (this.express) Object.assign(this.express, g);
   }
 
@@ -256,7 +260,13 @@ export class Racecraft {
       const d = positive(me.distance, this.length);
       const corner = this.corners[Math.floor(d * this.corners.length / this.length)];
       const street = this.read(this.street, d);
-      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035), corner);
+      // Hurrying ends at what the kart can do. Waiting works in bends as well.
+      const pull = r.pull ?? 1, base = r.baseSpeed * (1 + lap * 0.035);
+      c.cruise = Math.min(p.top, base * pull, corner * Math.min(1, pull));
+      const later = this.corners[Math.floor(positive(d + 11, this.length) * this.corners.length / this.length)];
+      // On a wide road a bend slows nobody down, and still ends somewhere.
+      const bending = Math.abs(this.bend(me.distance));
+      c.exit = (corner < 27.5 && later > corner + 2.5) || (bending > 0.22 && Math.abs(this.bend(me.distance + 14)) < bending * 0.6);
       c.corner = street > 0.5 ? corner * 1.1 : Infinity;
       const wake = this.wakes[i + 1];
       const launch = wake.tick(dt, i + 1, pack, this.speeds, c.steer,

@@ -159,6 +159,8 @@ interface Way {
   at(d: number): { x: number; z: number; rx: number; rz: number; y(lane: number): number; left: number; right: number };
   /** Nobody drives here, everybody flies. */
   air(d: number): boolean;
+  /** The scenery draws this stretch itself, houses and pavement keep out. */
+  bare?(d: number): boolean;
   /** Under a leap the houses stand on a street of their own, this deep. */
   floor(d: number): number;
 }
@@ -204,6 +206,7 @@ function branchWay(f: (typeof forks)[number]): Way {
       return { x: p.x, z: p.z, rx: -(b.z - a.z) / n, rz: (b.x - a.x) / n, y: () => p.y, left: f.half, right: f.half };
     },
     air,
+    bare: (d) => !!f.bare && d >= f.bare[0] && d <= f.bare[1],
     floor: () => (f.gap ? Math.min(f.height(f.gap.start), f.height(f.gap.end)) - 4 : 0),
   };
 }
@@ -363,7 +366,7 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean, quarters: Qua
       if (forward < 0.05) [spot.x, spot.z] = [last.x, last.z];
     }
     Object.assign(spot, roads.room(spot.x, spot.z, y, CLOSE));
-    if (place === "roof" || place === "park") spot.free = false;
+    if (place === "roof" || place === "park" || way.bare?.(d)) spot.free = false;
     if (place === "water") spot.high = Math.min(spot.high, water.surface + ARCADE.high);
     // The gate stands on the line.
     if (main && place === "street" && trackId === "tokyo" && Math.min(d, lap - d) < 5) spot.free = false;
@@ -621,7 +624,11 @@ export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes 
       const spots = walk(way, side, roads, deck === 0, quarters);
       let rim: Spot[] = [];
       const edge = () => {
-        if (rim.length > 2) rims.push({ place: rim[0].place as Rim["place"], side, line: rim, foot: bedrock(roads, rim[0].x, rim[0].z, rim[0].street - 4) });
+        if (rim.length > 2) {
+          // Never down into a street that runs below, its own next turn included.
+          const low = Math.max(...rim.map((p) => roads.room(p.x, p.z, p.street, 2.5, true).low));
+          rims.push({ place: rim[0].place as Rim["place"], side, line: rim, foot: low > -Infinity ? low : bedrock(roads, rim[0].x, rim[0].z, rim[0].street - 4) });
+        }
         rim = [];
       };
       for (const p of spots) {
@@ -655,7 +662,8 @@ export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes 
       let laid: Place = "street";
       for (const p of spots) {
         const r = way.at(p.d);
-        if (p.place !== laid) lay();
+        if (p.place !== laid || way.bare?.(p.d)) lay();
+        if (way.bare?.(p.d)) continue;
         laid = p.place;
         if (p.place === "leap") {
           // The street far below, from its middle to the houses.
@@ -715,7 +723,7 @@ export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes 
 }
 
 /** The corners of the main road, measured like shape.mjs does it. */
-function findBends(): Bend[] {
+export function findBends(): Bend[] {
   const step = 1.5,
     n = Math.round(lap / step),
     turn = Array.from({ length: n }, (_, i) => {
@@ -802,7 +810,7 @@ function raiseTowers(roads: Roads, random: () => number, limit: ReturnType<typeo
         } else if (g < gap) [gap, street] = [g, y];
       });
       if (gap < half * 1.42 + PAVEMENT + DEEP * 0.62 || gap > 74) continue;
-      const top = Math.min(high, street + (open(px, pz) ? -16 + random() ** 1.5 * 58 : 26 + random() ** 1.6 * 48), limit(px, pz, half * 1.42));
+      const top = Math.min(high, street + (open(px, pz) ? -16 + random() ** 1.5 * 58 : 26 + random() ** 1.6 * 48), limit(px, pz, half * 1.42) - 4);
       const foot = bedrock(roads, px, pz, street);
       if (!(top > foot + 10)) continue;
       towers.push({ x: px, z: pz, half, foot, top, seed: Math.floor(random() * 1e6) });
