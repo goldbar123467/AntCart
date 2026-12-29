@@ -7,7 +7,8 @@ These rules apply inside `/home/clark/code/AntCarts`. They extend the workspace-
 These are the owner's wishes. They come before everything below.
 
 - Be polite. Very, very polite, to the owner, to each other and to the websites we read.
-- One map at a time, and one small part of that map at a time. Right now that is Midnight Tokyo. `docs/tokyo-parts.md` lists the parts, says which one is being worked on and when a part is done. Every agent works on the same part. Leave the other nine maps alone until Tokyo is finished.
+- **The roads come first.** The layouts of all ten maps get redrawn, the assets are reused. `docs/course-redesign.md` says why and how. Dressing up a road that is no fun to drive is wasted work.
+- One map at a time, starting with Midnight Tokyo: a tight street race with tight corners, drifting, big buildings right at the kerb, flashing lights, ramen, karaoke bars and lucky cats with their little arms going up and down. It must not be easy to manoeuvre. Every agent works on the same map. `docs/tokyo-parts.md` keeps the plan for the details, which wait until the road is right.
 - Don't rush. The goal is to put the soul of the best kart games into our ant game and make it something special.
 - Story first. A map tells a small story over the three laps, and the road, the shortcuts and the giant things along it are built around that story.
 - It is supposed to be fun. No ovals, no realistic race tracks, no dull shortcuts.

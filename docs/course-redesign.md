@@ -23,7 +23,46 @@ A corner here is a bend one way of 25 degrees or more. The studies in `mario-kar
 
 So the number of corners is the smaller half of it. The bigger half is this: **their courses are chains of places, ours are ribbons.** A hall, a plank, a slope, a fork round a pillar, a ledge, a spiral: each is a different kind of road and asks for a different kind of driving. Ours keep one width, one height and one feeling, run along right angles, and are joined by the same big U-turn.
 
-## What a road has to be now
+## Midnight Tokyo: a tight street race
+
+This is the owner's picture of it, and it decides everything on this map, also where it goes against the general rules further down:
+
+> "When I think of the streets of Tokyo, I think of tight corners, drifting, big buildings, flashing lights, ramen, karaoke bars, cats with the little arms that go up and down. What I don't think about is driving around a map that I'm going to be able to maneuver easily, drift wherever I want. It should be tight. It should feel like a Tokyo street race. The in water part, the jumping parts can all be integrated within a nice texturalized tight city environment too."
+
+**Why it is not tight today.** The design tool finds the best line round the lap and says which corners cannot be taken flat out with grip. On today's Tokyo that is five corners in 48 seconds, most of them one long steady slide, with 15 to 24 m of road and seconds of nothing in between. And the corner a city is made of, the right angle, asks for nothing at all at that width. The kart turns inside about 20 m at full speed, 17 in a drift, 13 at 20 m/s. This is the widest single arc round a building corner of 6 m radius, an estimate to design with, `design.mjs` has the last word:
+
+| Street | 90 degrees | 120 | 150 | 180 |
+| --- | --- | --- | --- | --- |
+| 24 m, like our start and halls | 80 m | 50 m | 36 m | 29 m |
+| 18 m, like most of today's lap | 60 m | 38 m | 28 m | 23 m |
+| 13 m | 43 m | 28 m | 21 m | 18 m |
+| 11 m | 36 m | 24 m | 19 m | 16 m |
+| 9 m | 29 m | 20 m | 16 m | 14 m |
+
+Everything above 20 m is flat out without a slide. **A narrow street alone does not cure it:** one right angle is easy even at 9 m. Tight means one of these:
+- the corner turns 120 degrees or more,
+- the next corner comes at once and the other way, so the wide line out of the first is the wrong line into the second,
+- something stands where the wide line would go: a parked ramen cart, a stack of crates, a sign, a post on the outside of the entry,
+- you arrive too fast, off a jump, downhill or out of a boost.
+
+**The streets.** (These replace rules 2, 3 and 4 below for this map.)
+- Streets 10 to 12 m, back alleys 8 to 9 m. The grid needs its 20 m, but it squeezes into the first street before 110 m.
+- One single open place in the whole lap, the big crossing, at most 22 m, with all lights flashing. It is there so that the alleys feel narrow again afterwards.
+- 16 to 22 corners of 25 degrees or more. At least twelve of them ask for a drift or the brake according to `design.mjs` (today five), many of them short, one after the other. At most three hairpins.
+- No straight over 80 m (3 s) apart from the start and the leap. Shorter is better.
+- Buildings stand right at the kerb on both sides, four to ten floors, corner houses included. You do not see round a corner, you see what shines out of it. Sky is a strip.
+- Every corner can be told apart by its light: the pink karaoke corner, the green pharmacy corner, the red lantern corner, the corner with the cat.
+- Fair all the same: a clear arrow or a light leads into every corner, a wall costs about two seconds and never stops you dead, two karts can pass each other everywhere, eight can live on it.
+
+**What shines.** Karaoke bars with singing ants in the windows, ramen counters open to the street, vending machines, pachinko, capsule hotels, stacks of vertical signs that blink in time with the song, and lucky cats with the little arm going up and down: small ones in shop windows, on counters and roofs all along the lap, and the giant one as the goal.
+
+**Water and leaps belong to the city.** No open pool and no open sky. A flooded shopping arcade or underground passage with shops still lit under water, bends included. A leap from roof to roof through a gap between two towers, or off a multi-storey car park down into a street canyon between the signs, short, with the landing in a street.
+
+**The story stays:** the last ramen has to reach the giant cat. Now it is a street race through the back alleys of Tokyo.
+
+## What a road has to be on the other maps
+
+Each map gets a character of its own first, as Tokyo has now. Where that says nothing else, these hold.
 
 1. **Six to eight places, each a different kind of road.** Name each in two or three words, and say in one sentence what your hands do there. If two sentences are the same, one place goes.
 2. **The road breathes.** At least one hall of 28 to 40 m with something standing in it and no given line. At least one squeeze of 11 to 14 m. Widest against narrowest at least 2.5.
@@ -43,14 +82,16 @@ Fixed by the engine: the lap starts at (-93, 0) towards +X, level and at least 2
 
 ## How we go about it
 
-1. **Sketches.** Two designers draw two clearly different roads each for Midnight Tokyo. Only the road: outline, places, widths, heights, second ways, three laps in three sentences. No scenery, no polish.
-2. **Grey boxes.** Every sketch gets driven, with plain blocks for the big things, before anybody dresses it. A road that is no fun in grey will be no fun in neon.
+1. **Sketches.** Two designers draw two clearly different street races each for Midnight Tokyo. Only the road: outline, corners, widths, heights, second ways, three laps in three sentences. No scenery, no polish.
+2. **Grey streets.** Every sketch gets driven between plain grey houses that stand right at the kerb, before anybody dresses it. A street that is no fun in grey will be no fun in neon.
 3. **Choose.** The four roads are shown to the owner side by side. The best one is drawn out, and good ideas of the others move in.
 4. **Drive, change, drive.** At least ten rounds. Only then do the assets move to their new places.
 5. **Then the next map.** All ten get this, one after the other, in this order: Tokyo, Rooftop, Metro, and after that the seven old rings.
 
 ## Pieces the engine gets for it
 
-- **Halls** up to 40 m wide.
-- **Open edges** without a rail: past the edge the kart drops, lands on a lower piece of road or is set down a little further back.
-- **Shorter glides** from 70 m, so that a glide need not cost 250 m of straight road.
+- **Narrow streets.** 8 to 12 m wide all the way, with rivals who can race there and a wall you glance off.
+- **Alley mouths.** Today a second way needs 12 m of road on its side for 50 m, which kills every narrow street. It has to open out of a street of 12 to 14 m, like a real side alley.
+- **Short leaps and short water**, both between walls, both with bends.
+- **Street walls.** Houses, signs and corner buildings that line up along any road by themselves, right at the kerb, so that a new layout is a city within a minute.
+- Later, for other maps: halls up to 40 m, edges without a rail.

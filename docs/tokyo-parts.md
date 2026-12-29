@@ -1,5 +1,7 @@
 # Midnight Tokyo, one part at a time
 
+> **On hold since 29 December 2026.** The road itself gets redrawn first, see `docs/course-redesign.md`. The gate, the cook, the count and the guests are kept. Everything here with a metre in it will change.
+
 We work on this one circuit until it is special, and on one small part of it at a time. Everybody works on the same part. No other map gets touched until Tokyo is done.
 
 A part is done when:
