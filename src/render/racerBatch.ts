@@ -193,12 +193,17 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
         else for (let i = 0; i < n; ++i) uv.setXY(start + i, tex.getX(i), tex.getY(i));
       }
     } else tags.array.fill(mode, start, start + n);
+    const first = cursor;
     if (src.index) {
       const data = src.index.array;
       for (let i = 0; i < data.length; ++i) indices[cursor++] = start + data[i];
     } else {
       for (let i = 0; i < n; ++i) indices[cursor++] = start + i;
     }
+    // A wheel is drawn once and mirrored for the other side, which would turn
+    // its skin inside out.
+    if (bind.determinant() < 0)
+      for (let i = first; i < cursor; i += 3) [indices[i + 1], indices[i + 2]] = [indices[i + 2], indices[i + 1]];
     start += n;
   }
   geometry.setIndex(new T.BufferAttribute(indices, 1));
@@ -228,8 +233,10 @@ export interface FoldableParts {
   prop: boolean;
 }
 
+/** One index buffer: [simple body, for the sun only] [fan] [body] [wings]. */
 interface DrawSet {
   geometry: T.BufferGeometry;
+  simple: number;
   hydro: number;
   wing: number;
 }
@@ -240,56 +247,82 @@ interface Assembly {
   paints: Painted[];
 }
 
+const identity = new T.Matrix4();
+const isLite = (m: T.Mesh) => !!m.userData.lite;
+
 function assemble(
   body: T.Object3D,
-  distant: T.Object3D | undefined,
   bones: T.Object3D[],
   parts: FoldableParts,
+  far: boolean,
+  tints: Record<string, string>,
 ): Assembly {
   const paints: Painted[] = [];
   const fan = collect(parts.fan, bones);
   const wings = parts.wings.flatMap((wing) => collect(wing.inner, bones));
-  const hydro = fan.reduce((sum, p) => sum + indexCount(p.mesh), 0);
-  const wing = wings.reduce((sum, p) => sum + indexCount(p.mesh), 0);
-  function level(sources: Source[]): DrawSet {
+  const size = (list: Source[]) => list.reduce((sum, p) => sum + indexCount(p.mesh), 0);
+  const hydro = size(fan),
+    wing = size(wings);
+  function level(sources: Source[], simple: Source[]): DrawSet {
     // One contiguous draw range covers any of body, body+wing, fan+body or all three.
-    const geometry = merge([...fan, ...sources, ...wings], paints);
+    const geometry = merge([...simple, ...fan, ...sources, ...wings], paints);
     geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0.4), 3.4);
-    return { geometry, hydro, wing };
+    return { geometry, simple: size(simple), hydro, wing };
   }
-  const chassis = collect(body, bones);
-  const near = level(chassis);
-  const far = distant ? level(collect(distant, [])) : undefined;
+  const chassis = collect(body, bones, (m) => !isLite(m)),
+    simple = collect(body, bones, isLite);
+  // The sun sees the simple body. Nobody can tell from the shadow, and it saves
+  // the whole detailed model a second trip.
+  const near = level(chassis, simple.filter(({ mesh }) => (mesh.material as T.Material).name !== "Contour"));
+  const distant = far ? level(simple, []) : undefined;
   if (paints.length > MAX_PAINTS) throw new Error("Racer paint palette exceeds uniform budget");
+  for (const paint of paints) if (paint.name in tints) paint.color = new T.Color(tints[paint.name]);
   // Only discard cloned primitive leaves. Keep authored frames, socket
   // markers and all moving joints for wearables and other attachments.
   // Geometry and materials belong to the original kit and stay untouched.
-  for (const primitives of [chassis, wings, fan]) {
+  for (const primitives of [chassis, simple, wings, fan]) {
     for (const { mesh } of primitives) {
       if (!mesh.children.length && !mesh.userData.name && !mesh.userData.socket && !bones.includes(mesh))
         mesh.removeFromParent();
     }
   }
-  return { near, far, paints };
+  return { near, far: distant, paints };
 }
 
 export function batchRacer(
   kit: T.Group,
   racer: T.Group,
   body: T.Object3D,
-  distant: T.Group | undefined,
+  /** Rivals also get the simple body as a level of its own. */
+  far: boolean,
   actor: T.Object3D[],
   parts: FoldableParts,
   key: string,
+  /** Colours for paints that end in .Kit, which take after the chassis. */
+  tints: Record<string, string> = {},
   atlas: T.Texture = kit.userData.racerAtlas,
 ) {
   const bones = [body, ...actor, parts.fan, ...parts.wings.flatMap((w) => [w.inner, w.outer])];
   if (bones.length > MAX_JOINTS) throw new Error("Racer hinge count exceeds uniform budget");
-  const parents = bones.map((b) => (b.parent ? bones.indexOf(b.parent) : -1));
+  // A joint may hang on a mount or on a drawn shape. Whatever lies between it and
+  // the next joint above never moves, so it is folded into one matrix.
+  const between: (T.Matrix4 | undefined)[] = [];
+  const parents = bones.map((b, i) => {
+    let above = b.parent;
+    const fixed = new T.Matrix4();
+    while (above && !bones.includes(above)) {
+      above.updateMatrix();
+      fixed.premultiply(above.matrix);
+      above = above.parent;
+    }
+    if (!above) return -1;
+    if (!fixed.equals(identity)) between[i] = fixed;
+    return bones.indexOf(above);
+  });
   const matrices = Array.from({ length: MAX_JOINTS }, () => new T.Matrix4());
   const paints = Array.from({ length: MAX_PAINTS }, () => new T.Vector4(1, 1, 1, 0));
   const palette: RigidPalette = { matrices, paints, atlas };
-  const baked = assemble(body, distant, bones, parts);
+  const baked = assemble(body, bones, parts, far, tints);
   // Only a racer with printed tiles pays for a texture lookup.
   if (!baked.paints.some(({ name }) => tiles.some((t) => t === name))) palette.atlas = undefined;
   const material = inkPaint(0xffffff, true, palette);
@@ -302,6 +335,18 @@ export function batchRacer(
     mesh.name = key;
     mesh.castShadow = mesh.receiveShadow = true;
     mesh.customDepthMaterial = shadow;
+    if (input.simple) {
+      const { drawRange } = input.geometry;
+      let start = 0,
+        count = 0;
+      mesh.onBeforeShadow = () => {
+        ({ start, count } = drawRange);
+        // Open wings and the propeller cast their own shadow. Then the sun gets
+        // the whole of it.
+        if (!parts.wing && !parts.prop) input.geometry.setDrawRange(0, input.simple);
+      };
+      mesh.onAfterShadow = () => input.geometry.setDrawRange(start, count);
+    }
     return mesh;
   }
   const lod = baked.far ? new T.LOD() : undefined;
@@ -319,8 +364,6 @@ export function batchRacer(
   function reset() {
     defaults.forEach(({ color }, i) => paints[i].set(color.r, color.g, color.b, 0));
   }
-  // Distant bodies are baked to joint 0 and have no moving axles or heads.
-  // Attachments remain animated at both distances, independently of the driver.
   const fanIndex = actor.length + 1;
   function move(first: number, end: number) {
     for (let i = first; i < end; ++i) {
@@ -328,7 +371,11 @@ export function batchRacer(
         parent = parents[i];
       bone.updateMatrix();
       if (parent < 0) matrices[i].copy(bone.matrix);
-      else matrices[i].multiplyMatrices(matrices[parent], bone.matrix);
+      else {
+        matrices[i].copy(matrices[parent]);
+        if (between[i]) matrices[i].multiply(between[i]!);
+        matrices[i].multiply(bone.matrix);
+      }
     }
   }
   function pose() {
@@ -345,7 +392,7 @@ export function batchRacer(
       // The folded chassis has no extended wingtips. Avoid drawing a near
       // opponent whose enlarged flight bound grazes the rear of the camera.
       set.geometry.boundingSphere!.radius = parts.wing ? 3.4 : 2.15;
-      const start = parts.prop ? 0 : set.hydro;
+      const start = set.simple + (parts.prop ? 0 : set.hydro);
       const end = set.geometry.index!.count - (parts.wing ? 0 : set.wing);
       set.geometry.setDrawRange(start, end - start);
     }
@@ -353,10 +400,16 @@ export function batchRacer(
   reset();
   move(0, bones.length);
   poseFlight();
+  /** The live transform of a joint, in kart space. */
+  const matrixOf = (bone: T.Object3D) => matrices[bones.indexOf(bone)];
+  /** Finish 0 is enamel. The others are listed in kartParts.ts and drawn in toon.ts. */
+  function coat(finish: number) {
+    for (const [name, ink] of inks) if (name.startsWith("Body")) ink.w = finish;
+  }
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();
     material.dispose();
     shadow.dispose();
   }
-  return { pose, poseFlight, lod, inks, reset, dispose };
+  return { pose, poseFlight, lod, inks, reset, coat, matrixOf, dispose };
 }

@@ -38,8 +38,13 @@ def paints(colors):
 
 
 def begin(name, pivot=(0, 0, 0), parent=None):
-    """Start a hinged part. Shapes are given in kart space, not relative to it."""
+    """Start a hinged part. Shapes are given in kart space, not relative to it.
+
+    The distant model gets the same tree of names with "Lite" at the end, so the
+    game can hang both on one set of joints.
+    """
     global origin
+    name += "" if detail else "Lite"
     forms.clear()
     origin = Vector(pivot)
     obj = bpy.data.objects.new(name, bpy.data.meshes.new(name))

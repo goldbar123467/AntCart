@@ -82,7 +82,7 @@ describe("racer vertex packing", () => {
       kit,
       racer,
       driver,
-      undefined,
+      false,
       [socket],
       { fan: new T.Group(), wings: [], prop: false, wing: false },
       "debug",

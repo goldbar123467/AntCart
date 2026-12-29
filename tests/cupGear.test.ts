@@ -1,24 +1,12 @@
-import { readFileSync } from "node:fs";
 import * as T from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { beforeAll, describe, expect, it } from "vitest";
 import { animateRacer, createRacer, disposeRacer, equipRacer, setCupGear } from "../src/render/karts";
+import { shippedKit } from "./helpers/kit";
 import { cups } from "../src/game/simulation/cups";
 
 let kit: T.Group;
 beforeAll(async () => {
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const load = async (name: string) =>
-    (
-      await loader.parseAsync(
-        Uint8Array.from(readFileSync("public/assets/karts/" + name + ".glb")).buffer,
-        "",
-      )
-    ).scene;
-  kit = await load("foundry");
-  kit.add(await load("wings"));
-  kit.userData.racerAtlas = new T.Texture();
+  kit = await shippedKit();
 });
 
 // Read the same current transform palette uploaded to the sun depth pass.
@@ -105,8 +93,8 @@ describe("cup gear", () => {
         const racer = createRacer(kit, undefined, driver, frame);
         const [body] = activeMesh(racer);
         const matrices = joints(body);
-        // Body joint 0, 3 or 4 wheels, steering, torso, head, L/R feelers.
-        const head = frame === 2 ? 6 : 7;
+        // Car, hull, 3 or 4 wheels, steering, torso, head, L/R feelers.
+        const head = frame === 2 ? 7 : 8;
         for (const [id, name] of trophies) {
           setCupGear(racer, id);
           expect(activeMesh(racer)).toHaveLength(2);
@@ -214,7 +202,7 @@ it.each([0, 1, 2, 3])("clears both moving feelers on driver %i", (driver) => {
     const gear = racer.getObjectByName(name) as T.Mesh;
     for (let i = 0; i < 16; i++) {
       animateRacer(racer, 1 / 10, 40, i % 2 ? 1 : -1, i < 10 ? 1 : 0, i % 3 ? 0 : 1, false);
-      expect(clearance(body, 7, palette, gear), name + " frame " + i).toBeNull();
+      expect(clearance(body, 8, palette, gear), name + " frame " + i).toBeNull();
     }
   }
   disposeRacer(racer);
