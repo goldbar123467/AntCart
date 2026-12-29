@@ -1,0 +1,129 @@
+"""Toppers: thin at the bottom, up to 1.25 high, beside the seat. Everything above
+the foot sways."""
+
+from math import cos, pi, sin, tau
+
+import inkform as f
+import works as w
+from inkform import begin, finish, form, grid, tube
+from mathutils import Vector
+from works_bench import X, Y, Z, arc, around, cut, disc, ring, rounded, turn
+
+PAINTS = {"Horn.Wood": "f0b872", "Paper.Rice": "ffffff", "Block.Nori": "2f5a4a", "Gold.Coin": "ffc22e", "Candy.Thread": "ff2a55"}
+
+
+def foot(name):
+    """A rubber plug, and the mast's own joint above it."""
+    root = begin("Topper_" + name)
+    turn("Rim.Kit", (0, 0, -0.02), [(0, 0.062), (0.03, 0.062), (0.05, 0.045)], "Z", 14, 5, ink=0.6)
+    if f.detail:
+        for z in (0.045, 0.068, 0.091):
+            turn("Steel", (0, 0, z), [(-0.008, 0.034), (0.008, 0.034)], "Z", 10, ink=0.35)
+    finish(root)
+    mast = begin("Topper_" + name + "Mast", (0, 0, 0.05), root)
+    w.motion(mast, "sway", gain=0.3)
+    return mast
+
+
+def flag():
+    """Lunch Flag. From the top of a mound of rice, with the house ant on it."""
+    mast = foot("flag")
+    tube("Horn.Wood", [(0, 0, 0.05), (0, 0, 0.98), (0, 0, 1.05)], [0.017, 0.017, 0.005], n=6, low=4, curve=1, ink=0.6)
+    # It hangs across the wind a little, so you can read it from behind too.
+    u = Vector((0.72, -0.69, 0)).normalized()
+    side = Vector((u.y, -u.x, 0))
+    n = 8 if f.detail else 3
+    long, high, top = 0.40, 0.27, 0.985
+
+    def cloth(a, b, d=0.0):
+        """a runs along the flag, b up it, both from 0 to 1."""
+        wave = 0.045 * sin(a * 7.0 + 0.3) * a**0.7
+        return u * (a * long) + side * (wave + d) + Z * (top - high + b * high - 0.05 * a * a)
+
+    rows = [[cloth(i / n, b, d) for b, d in ((0, -0.006), (1, -0.006), (1, 0.006), (0, 0.006))] for i in range(n + 1)]
+    form("Paper", *grid(rows), crease=60, ink=0.9, far=False)
+
+    def printed(mat, shape, lift=0.0085):
+        """Ink on both sides, following the wave."""
+        verts = [cloth(a, b, s * lift) for s in (-1, 1) for a, b in shape]
+        m = len(shape)
+        form(mat, verts, [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], ink=0, near=True)
+
+    k = high / long
+    for a0 in (0.0, 0.90):
+        printed("Rim.Kit", [(a0 + 0.012, 0.01), (a0 + 0.095, 0.01), (a0 + 0.095, 0.99), (a0 + 0.012, 0.99)])
+    printed("Candy.Thread", [(0.50 + 0.30 * cos(t) * k, 0.40 + 0.26 * sin(t)) for t in around(12)])
+    for q in (-1, 1):
+        printed("Candy.Thread", [(0.50 + q * x * k, y) for x, y in ((0.10, 0.60), (0.17, 0.60), (0.36, 0.84), (0.33, 0.93), (0.24, 0.90))])
+        printed("Paper", [(0.50 + (q * 0.115 + 0.055 * cos(t)) * k, 0.41 + 0.085 * sin(t)) for t in around(6)], 0.0115)
+    finish(mast)
+
+
+def bell():
+    """Cat Alarm. Off a cat's collar, on the kart of an ant. A brave thing to do."""
+    mast = foot("bell")
+    tube("Steel", [(0, 0, 0.05), (0, 0.01, 0.55), (0, 0.0, 0.92), (0.05, -0.06, 1.06), (0.12, -0.13, 1.02), (0.135, -0.15, 0.96)], [0.022, 0.018, 0.016, 0.016, 0.016, 0.014], n=6, low=4, curve=2, ink=0.65)
+    o = Vector((0.135, -0.15, 0.80))
+    # A bow of red collar over the bell.
+    ring("Candy.Thread", o + Z * 0.165, [(-0.022, 0.030), (-0.022, 0.046), (0.022, 0.046), (0.022, 0.030)], "Y", n=14, low=6, ink=0.5)
+    r = 0.155
+    ways = [-1.40, -1.0, -0.62, -0.25, 0.25, 0.62, 1.0, 1.40] if f.detail else [-1.2, -0.45, 0.45, 1.2]
+    turn("Gold.Coin", o, [(r * sin(a), r * cos(a)) for a in ways], "Z", 20, 7, crease=60, far=False)
+    ring("Horn", o, [(-0.022, r - 0.01), (-0.018, r + 0.012), (0.018, r + 0.012), (0.022, r - 0.01)], "Z", n=20, low=8, ink=0.5, near=True)
+    if f.detail:
+        # The smile it rings through: a slit with a round hole at each end.
+        for turn_, long in ((0.6, 1.0),):
+            u = Vector((cos(turn_), sin(turn_), 0))
+            v = Vector((-u.y, u.x, 0))
+            pts = [(-1.25, 0), (-0.95, 0), (-0.6, 0), (-0.3, 0), (0, 0), (0.3, 0), (0.6, 0), (0.95, 0), (1.25, 0)]
+            verts = []
+            for lift in (0.0, 0.006):
+                for a, _ in pts:
+                    for s in (-1, 1):
+                        half = 0.016
+                        d = u * sin(a) - Z * cos(a)
+                        verts.append(o + d * (r + lift + 0.002) + v * s * half)
+            m = len(pts)
+            faces = []
+            for i in range(m - 1):
+                for b in (0, 2 * m):
+                    faces.append((b + 2 * i, b + 2 * i + 1, b + 2 * i + 3, b + 2 * i + 2))
+                faces += [(2 * i, 2 * i + 2, 2 * m + 2 * i + 2, 2 * m + 2 * i), (2 * i + 1, 2 * i + 3, 2 * m + 2 * i + 3, 2 * m + 2 * i + 1)]
+            form("Bore", verts, faces, ink=0)
+            for a in (-1.2, 1.2):
+                d = u * sin(a) - Z * cos(a)
+                turn("Bore", o + d * r, [(-0.01, 0.034), (0.009, 0.034)], d, 12, ink=0)
+    finish(mast)
+
+
+def onigiri():
+    """Spare Lunch. A rice ball on a cocktail stick. Somebody could not wait."""
+    mast = foot("onigiri")
+    tube("Horn.Wood", [(0, 0, 0.05), (0, 0, 1.10), (0, 0, 1.17)], [0.017, 0.017, 0.004], n=6, low=4, curve=1, ink=0.6)
+    turn("Candy.Thread", (0, 0, 1.075), [(-0.045, 0.02), (-0.03, 0.046), (0.03, 0.046), (0.045, 0.02)], "Z", 12, 5, crease=70, ink=0.6)
+    u = Vector((0.92, -0.40, 0)).normalized()
+    c = Vector((0, 0, 0.78))
+    tri = rounded([(-0.245, -0.19), (0.245, -0.19), (0, 0.25)], 0.13, 5, 1)
+    if f.detail:
+        # The bite, out of the upper right flank.
+        bite = [(0.245, 0.035), (0.165, 0.005), (0.145, 0.055), (0.095, 0.050), (0.092, 0.105), (0.045, 0.115), (0.060, 0.175)]
+        tri = [p for p in tri if not (p[0] > 0.055 and -0.03 < p[1] < 0.20)]
+        at = next(i for i, p in enumerate(tri) if p[0] > 0.10 and (tri[(i + 1) % len(tri)][1] > 0.1))
+        tri = tri[: at + 1] + [(0.196, 0.0), (0.150, -0.018), (0.128, 0.035), (0.078, 0.030), (0.074, 0.090), (0.035, 0.105), (0.052, 0.165)] + tri[at + 1 :]
+    cut("Paper.Rice", tri, c, u, Z, -0.085, 0.085, bevel=0.028, crease=45, far=False)
+    nori = [(-0.105, -0.196), (0.105, -0.196), (0.105, -0.02), (-0.105, -0.02)]
+    cut("Block.Nori", nori, c, u, Z, -0.0925, 0.0925, bevel=0.012, ink=0.6)
+    # A few grains that stand proud, and the plum inside, now that we can see it.
+    for x, z, a in ((-0.03, 0.12, 0.6), (0.01, 0.055, 2.0), (-0.145, -0.115, 0.2), (0.165, -0.125, 1.1), (-0.055, 0.04, 2.8)):
+        for s in (-1, 1):
+            p = [(x + 0.020 * cos(t) * cos(a) - 0.010 * sin(t) * sin(a), z + 0.020 * cos(t) * sin(a) + 0.010 * sin(t) * cos(a)) for t in around(6)]
+            d0, d1 = sorted((s * 0.08, s * 0.0885))
+            cut("Trim.Kit", p, c, u, Z, d0, d1, ink=0, near=True)
+    turn("Candy.Thread", c + u * 0.095 + Z * 0.06, [(-0.052, 0.045), (0.052, 0.045)], u.cross(Z), 10, ink=0.4, near=True)
+    finish(mast)
+
+
+def build():
+    flag()
+    onigiri()
+    bell()

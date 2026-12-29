@@ -1,13 +1,17 @@
 import { releaseGraph } from "../../render/dispose";
 import * as THREE from "three";
-import { drivers, chassis, circuits, tune, type Build } from "../../game/simulation/roster";
+import { drivers, chassis, circuits, traitBars, tune, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
 import { districtPaint } from "../../game/economy/districtPaint";
 import { loadTrails, trails } from "../../game/economy/trails";
 import { trailPrint } from "./trailInk";
 import { loadInventory } from "../../game/economy/inventory";
-import { disposeRacer, createRacer, animateRacer, equipRacer, setCupGear } from "../../render/karts";
-import { getSpeedGaugeState } from "../../game/speedGauge";
+import {
+  animateRacer, bounceRacer, createRacer, disposeRacer, equipRacer, hasPart, loadoutOf, refitRacer, setCupGear, slotSpot,
+} from "../../render/karts";
+import { loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
+import { mountPartsRack, type Bench, type Fitting } from "./partsRack";
+import { hushRack, playFit, playShuffle, playSpray } from "./ratchet";
 import { patch, tickets, ticketMap, trace, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
@@ -27,6 +31,7 @@ const art: Partial<Record<(typeof circuits)[number]["id"], string>> = {
   maki: makiArt,
 };
 
+const prints = import.meta.glob<{ decals?: readonly { id: string; name: string }[] }>("../../render/kartPrint.ts", { eager: true });
 import { loadTrophies, wearsGold, type CupId } from "../../game/simulation/cups";
 import { tabCup } from "./cupArt";
 import { mountPickerKeys } from "./pickerKeys";
@@ -79,14 +84,68 @@ function podium() {
   return mesh;
 }
 
+const MPH = 2.2369362921;
+/** What the bars say. Speeds as the gauge shows them, the rest out of a hundred. */
+function reading(spec: ReturnType<typeof tune>) {
+  const raw = {
+    speed: spec.maxSpeed * MPH, boost: (spec.boostSpeed - spec.maxSpeed) * MPH, mass: spec.mass,
+  } as Partial<Record<string, number>>;
+  return traitBars(spec).map(({ trait, name, points }) => {
+    const value = raw[trait] ?? points;
+    const digits = trait === "speed" || trait === "boost" ? 1 : 0;
+    return { trait, name, points, value, digits };
+  });
+}
+
+/** Where the turntable stops and how the camera moves for each bench. The angle
+ * is the turntable's: 0 shows the nose, half a turn the tail. */
+const looks: Record<Bench, { angle: number; near: number; high: number }> = {
+  nose: { angle: -0.62, near: 0.82, high: 0.24 },
+  wheels: { angle: -1.32, near: 0.74, high: 0.17 },
+  engine: { angle: -2.45, near: 0.72, high: 0.36 },
+  exhaust: { angle: -2.62, near: 0.72, high: 0.22 },
+  tail: { angle: -2.5, near: 0.8, high: 0.26 },
+  topper: { angle: -2.2, near: 0.8, high: 0.25 },
+  paint: { angle: -0.79, near: 0.92, high: 0.24 },
+};
+const HOP = 0.34;
+
+const bangs = {
+  nose: ["SNAP!", "SMACK!"], wheels: ["VRRT!", "ZZIP!"], engine: ["CLUNK!", "KA-CHAK!"], exhaust: ["POP!", "FOOMP!"],
+  tail: ["CLACK!", "THWACK!"], topper: ["PLINK!", "BOING!"], paint: ["PSSST!", "FSSHT!"],
+} satisfies Record<Bench, string[]>;
+
 export function createGarage(
   kit: THREE.Group,
   initial: Setup,
-  start: (s: Setup) => void,
-  back: () => void,
+  startRace: (s: Setup) => void,
+  goBack: () => void,
   reward: () => void,
   ghostAvailable?: (choice: Setup) => boolean,
 ) {
+  // The race reads the parts once, when the page loads. If the same kart drives
+  // differently by now, the page has to load again before anybody races.
+  const drives = ({ driver, kart }: Build) => JSON.stringify(tune({ driver, kart, gear: loadLoadout(kart) }));
+  const loaded = drives(initial);
+  const refitted = () => drives(initial) !== loaded;
+  function start(choice: Setup) {
+    // Cups load a page of their own in any case.
+    if (choice.cup || !refitted()) return startRace(choice);
+    const url = new URL(location.href);
+    url.hash = "";
+    url.search = new URLSearchParams({
+      track: choice.track, course: choice.mode, driver: String(choice.driver), kart: String(choice.kart), start: "1",
+    }).toString();
+    if (choice.ghost) url.searchParams.set("trial", "1");
+    location.assign(url);
+  }
+  function back() {
+    if (!refitted()) return goBack();
+    const url = new URL(location.href);
+    url.hash = "";
+    for (const key of ["garage", "start"]) url.searchParams.delete(key);
+    location.replace(url);
+  }
   const el = document.createElement("section");
   el.className = "hangar";
   el.setAttribute("aria-label", "Race garage");
@@ -98,7 +157,7 @@ export function createGarage(
     list
       .map(
         (d, i) =>
-          "<button data-" +
+          '<button class="g-row" data-' +
           key +
           '="' +
           i +
@@ -114,22 +173,23 @@ export function createGarage(
   el.innerHTML = `
  <div class="g-left" data-page="driver">
    <header><button data-exit aria-label="Back to title">‹</button><h1>Tab 13</h1><span class="g-mark">CHOP<br>SHOP</span></header>
-   <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true">01 / Driver<small></small></button><button data-pagepick="kart" aria-pressed="false">02 / Chassis<small></small></button></nav>
+   <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true"><span class="tab-narrow"><i>01 / </i>Driver</span><span class="tab-wide">Driver &amp; Kart</span><small></small></button><button data-pagepick="kart" aria-pressed="false"><i>02 / </i>Chassis<small></small></button><button data-pagepick="parts" aria-pressed="false"><span class="tab-narrow"><i>03 / </i>Parts</span><span class="tab-wide">Parts &amp; Paint</span><small>Build it</small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
-   <h2>02 &nbsp; / &nbsp; Chassis</h2>${options("kart", chassis)}
+   <h2>02 &nbsp; / &nbsp; Chassis</h2><div class="g-bay">${options("kart", chassis)}</div>
    <div class="g-reward g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
    <div class="g-reward g-thread" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
  </div>
  <div class="g-spin" aria-label="Drag to rotate the preview"></div>
  <div class="g-talk" hidden></div>
+ <div class="g-bang" aria-hidden="true"><b></b></div>
  <div class="g-class" role="group" aria-label="Race class and mode">
  <button data-cups aria-haspopup="dialog">${tabCup}<span>Cups<small></small></span></button>
  <button data-trial aria-pressed="false" aria-label="Time Trial" aria-describedby="trial-status">
    ${tapeIcon}<span>Time Trial<small id="trial-status"></small></span><b aria-hidden="true"></b>
  </button>
  <span>Class</span>${courses.map((c) => '<button data-mode="' + c.id + '">' + c.name + "</button>").join("")}</div>
- <div class="g-stats">${["Top speed", "Accel", "Drift", "Weight"].map((t) => "<div>" + t + "<span></span><i><b></b></i></div>").join("")}</div>
- <footer><h2>03 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>G</kbd> Goals <kbd>1–9, 0</kbd> Select</span><div class="g-tracks">
+ <div class="g-stats">${reading(tune({ driver: 0, kart: 0 })).map(({ trait, name }) => `<div data-trait="${trait}">${name}<span><b></b><em></em></span><i><b></b><u></u></i></div>`).join("")}</div>
+ <footer><h2>04 &nbsp; / &nbsp; Circuit</h2><span class="g-hint" aria-live="polite"></span><span class="picker-guide"><kbd>I</kbd> Index <kbd>G</kbd> Goals <kbd>1–9, 0</kbd> Select</span><div class="g-tracks">
  <button data-all-routes aria-haspopup="dialog" aria-label="All circuits and trail goals" aria-keyshortcuts="I G">
 <svg aria-hidden="true" viewBox="0 0 28 17"><path d="M0 0H8V7H0ZM10 0H18V7H10ZM20 0H28V7H20ZM0 10H8V17H0ZM10 10H18V17H10ZM20 10H28V17H20Z"/></svg>
 All ${circuits.length}</button>
@@ -222,23 +282,30 @@ All ${circuits.length}</button>
     e.preventDefault();
     showTrack(jump[e.key], true);
   });
-  function printStats(selection: Build, compare = false) {
-    const { maxSpeed, acceleration, turnRate, mass } = tune(selection);
-    const values = [
-      [(maxSpeed - 21) / 12, getSpeedGaugeState(maxSpeed).valueText + " MPH"],
-      [(acceleration - 7) / 12, acceleration.toFixed(1)],
-      [(turnRate - 1.16) / 0.95, turnRate.toFixed(2)],
-      [mass / 162, String(mass)],
-    ] as const;
-    statsBox.querySelectorAll<HTMLElement>("div").forEach((div, i) => {
-      const [fraction, text] = values[i];
-      const width = Math.min(100, Math.max(0, 100 * fraction)).toFixed(1) + "%";
-      if (compare) {
-        div.style.setProperty("--candidate", width);
-      } else {
-        div.querySelector("span")!.textContent = text;
-        div.querySelector("b")!.style.width = width;
-      }
+  const statRows = [...statsBox.querySelectorAll<HTMLElement>("[data-trait]")];
+  const dress = (build: Build, gear = loadLoadout(build.kart)): Build => ({ driver: build.driver, kart: build.kart, gear });
+  /** The bars of the kart on the lift. With something to compare, what would be
+   * won is green and what would be lost is red. */
+  function printStats(selection: Build, candidate?: Build) {
+    const now = reading(tune(selection)),
+      next = candidate ? reading(tune(candidate)) : now;
+    statRows.forEach((row, i) => {
+      const a = now[i],
+        b = next[i];
+      const show = (n: number) => n.toFixed(a.digits);
+      const change = b.value - a.value;
+      const moved = Math.abs(change) > 1e-6;
+      const text = row.querySelector("span b")!,
+        delta = row.querySelector("em")!;
+      text.textContent = show(b.value);
+      // Never call a small change nothing.
+      const size = Math.max(Math.abs(change), 10 ** -a.digits);
+      delta.textContent = moved ? (change > 0 ? "+" : "−") + show(size) : "";
+      row.dataset.change = moved ? (change > 0 ? "up" : "down") : "";
+      row.querySelector<HTMLElement>("i b")!.style.width = Math.min(a.points, b.points).toFixed(1) + "%";
+      const slice = row.querySelector("u")!;
+      slice.style.left = Math.min(a.points, b.points).toFixed(1) + "%";
+      slice.style.width = Math.abs(a.points - b.points).toFixed(1) + "%";
     });
   }
   const stage = new THREE.Scene(),
@@ -255,6 +322,18 @@ All ${circuits.length}</button>
     drag = 0,
     hold = 0;
   let currentId = -1;
+  // What hangs on the lift now, and what somebody is only looking at.
+  let trying: Loadout | undefined,
+    changeAt = 0,
+    clock = 0;
+  let hop = -1,
+    landing: (() => void) | undefined,
+    focus: Bench | null = null,
+    near = 0,
+    home = false,
+    speech = "",
+    speechFor = 0,
+    cheer = 0;
   let gear: CupId | null = null;
   const left = el.querySelector<HTMLElement>(".g-left")!;
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
@@ -270,16 +349,18 @@ All ${circuits.length}</button>
     el.querySelector("[data-pagepick=driver] small")!.textContent = drivers[setup.driver].name;
     el.querySelector("[data-pagepick=kart] small")!.textContent = chassis[setup.kart].name;
     printRoute();
-    printStats(setup);
+    rack.load(setup.kart, drivers[setup.driver].name, chassis[setup.kart].name);
+    trying = undefined;
+    printStats(dress(setup));
     const id = setup.driver * chassis.length + setup.kart;
     if (id !== currentId || !model) {
       if (model) disposeRacer(model);
       currentId = id;
-      model = createRacer(kit, undefined, setup.driver, setup.kart);
+      model = createRacer(kit, undefined, setup.driver, setup.kart, undefined, rack.wear);
       stand.add(model);
-      angle = -0.79;
+      if (!focus) angle = -0.79;
       hold = 1;
-    }
+    } else if (!sameLoadout(loadoutOf(model), rack.wear)) refitRacer(model, rack.wear);
     equipRacer(model, inventory.equippedCosmetic);
     const cabinet = loadTrophies();
     if (gear !== cabinet.equipped) viewportHeight = 0;
@@ -348,6 +429,65 @@ All ${circuits.length}</button>
         : "Three solo laps. Your fastest lap becomes the ghost."
       : tickets[picked.id].tip;
   }
+  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const bang = el.querySelector<HTMLElement>(".g-bang")!;
+  const talk = el.querySelector<HTMLElement>(".g-talk")!;
+  function say(line: string, seconds = Infinity) {
+    speech = line;
+    speechFor = line ? seconds : 0;
+  }
+  function fitted({ bench, part, shuffled }: Fitting) {
+    const rare = !!part && ["epic", "legendary", "exclusive"].includes(part.rarity);
+    if (bench === "paint" && !shuffled) playSpray();
+    else if (shuffled) playShuffle(HOP);
+    else playFit(HOP, rare);
+    if (shuffled) say("One moment. I have dropped everything on purpose.", 3);
+    const word = shuffled ? "KA-CHUNK!" : bangs[bench][Math.floor(Math.random() * 2)];
+    landing = () => {
+      if (!model) return;
+      bounceRacer(model, 1.5);
+      cheer = 0.5;
+      const at = stand.localToWorld(spotOf(shuffled ? "engine" : bench)).project(lens);
+      bang.style.left = ((at.x + 1) / 2) * innerWidth + "px";
+      bang.style.top = ((1 - at.y) / 2) * innerHeight + "px";
+      bang.querySelector("b")!.textContent = word;
+      bang.dataset.rarity = part?.rarity ?? "base";
+      bang.classList.remove("is-on");
+      void bang.offsetWidth;
+      bang.classList.add("is-on");
+    };
+    // Paint needs no jack. It shakes where it stands.
+    hop = reduced || (bench === "paint" && !shuffled) ? HOP : 0;
+  }
+  const spotOf = (bench: Bench) => {
+    const spot = bench === "paint" ? new THREE.Vector3(0, 0.8, -0.5) : slotSpot(setup.kart, bench);
+    // The turntable shows the other rear wheel.
+    if (bench === "wheels") spot.x *= -1;
+    return spot;
+  };
+  const rack = mountPartsRack(left, el, {
+    preview(wear) {
+      trying = wear;
+      changeAt = clock + (wear ? 0.07 : 0.12);
+      printStats(dress(setup), wear && dress(setup, wear));
+      statsBox.classList.toggle("comparing", !!wear);
+    },
+    fitted,
+    made: (part) => hasPart(kit, part.slot, part.id),
+    say: (line) => (line ? say(line) : speechFor === Infinity && say("")),
+    look(bench) {
+      focus = bench;
+      hold = 0;
+    },
+  });
+  rack.decals = [...(Object.values(prints)[0]?.decals ?? [])];
+  /** Hang the wanted parts on the kart, once the pointer has rested a moment. */
+  function dressModel() {
+    const want = trying ?? rack.wear;
+    if (!model || clock < changeAt || sameLoadout(loadoutOf(model), want)) return;
+    refitRacer(model, want);
+    equipRacer(model, inventory.equippedCosmetic);
+  }
   const indexBook = mountCircuitIndex(el, cards, showTrack);
   mountPickerKeys(el, showTrack, cards.length);
   const championship = mountCupGarage(el, setup, start, update);
@@ -356,9 +496,18 @@ All ${circuits.length}</button>
     if (!button) return;
     const d = button.dataset;
     if ("cups" in d || "allRoutes" in d) return;
+    if (rack.press(button)) return update();
     if (d.pagepick) {
       left.dataset.page = d.pagepick;
       pageBtns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.pagepick === d.pagepick)));
+      const parts = d.pagepick === "parts";
+      if (parts && focus === null) say("Good evening. Do take whatever you like.", 3.5);
+      focus = parts ? rack.bench : null;
+      hold = 0;
+      home = !parts;
+      // The panel has another width on a phone, so the stage has to be framed again.
+      viewportHeight = 0;
+      update();
       return;
     }
     if (d.step) return showTrack(indexOfTrack() + Number(d.step));
@@ -380,16 +529,19 @@ All ${circuits.length}</button>
     if (!row || row.matches('[aria-pressed="true"]')) return;
     const { driver, kart } = row.dataset;
     printStats(
-      {
+      dress(setup),
+      dress({
         driver: driver === undefined ? setup.driver : +driver,
         kart: kart === undefined ? setup.kart : +kart,
-      },
-      true,
+      }),
     );
     statsBox.classList.add("comparing");
   }
-  function resetStats() {
+  function resetStats(e: Event) {
+    // The rack looks after its own cards.
+    if ((e.target as Element).closest(".rack")) return;
     statsBox.classList.remove("comparing");
+    printStats(dress(setup));
   }
   left.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && !statsBox.classList.contains("comparing")) compare(e);
@@ -397,8 +549,20 @@ All ${circuits.length}</button>
   left.addEventListener("focusin", compare);
   for (const event of ["pointerout", "focusout", "click"]) left.addEventListener(event, resetStats);
   let hub: ReturnType<typeof tab13> | undefined;
-  const talk = el.querySelector<HTMLElement>(".g-talk")!;
   const spin = el.querySelector<HTMLElement>(".g-spin")!;
+  // Escape reaches the game before any button here. Catch it on the way in when
+  // the new parts still have to be loaded.
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      if (e.key !== "Escape" || !el.classList.contains("is-active") || championship.open || indexBook.open) return;
+      if (!refitted()) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      back();
+    },
+    true,
+  );
   window.addEventListener("keydown", (e) => {
     if (
       !championship.open &&
@@ -429,9 +593,12 @@ All ${circuits.length}</button>
       drag = e.clientX;
     }
   };
-  const reduced = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let viewportWidth = 0,
     viewportHeight = 0;
+  const frame = { target: 0.73, reach: 8, close: 0.7, high: 0.24, aim: new THREE.Vector3(0, 0.7, 0) };
+  const spot = new THREE.Vector3(),
+    aim = new THREE.Vector3();
+  let tick: THREE.Object3D | undefined;
   const screen = smoothStage();
   function render(renderer: THREE.WebGLRenderer, dt: number) {
     if (!hub) {
@@ -439,13 +606,46 @@ All ${circuits.length}</button>
       stage.background = new THREE.Color(0x170c27);
       hub = tab13(stage, kit, stand, reward);
     }
-    const line = hub.tick(dt);
+    clock += dt;
+    const oi = hub.tick(dt);
+    speechFor -= dt;
+    if (speechFor <= 0) speech = "";
+    const line = oi || speech;
+    talk.classList.toggle("is-tick", !oi);
     talk.hidden = !line;
     if (talk.textContent !== line) talk.textContent = line;
     if (!model) update();
+    dressModel();
+    if (focus) rack.develop(renderer, kit);
+    // Tick hops along when a part goes on.
+    tick ??= stage.getObjectByName("Tick");
+    cheer = Math.max(0, cheer - dt);
+    if (tick && !reduced) tick.position.y += 0.16 * Math.abs(Math.sin(cheer * 4 * Math.PI));
     if (!dragging) hold -= dt;
-    if (hold <= 0 && !reduced) angle += dt * 0.4;
+    if (hold <= 0) {
+      if (focus) {
+        // The short way round, then a slow sway so the light plays on the paint.
+        const goal = looks[focus].angle + (reduced ? 0 : 0.09 * Math.sin(clock * 0.7));
+        const turn = THREE.MathUtils.euclideanModulo(goal - angle + Math.PI, Math.PI * 2) - Math.PI;
+        angle += turn * (reduced ? 1 : 1 - Math.exp(-5.5 * dt));
+      } else if (home) {
+        const turn = THREE.MathUtils.euclideanModulo(-0.79 - angle + Math.PI, Math.PI * 2) - Math.PI;
+        angle += turn * (reduced ? 1 : 1 - Math.exp(-5.5 * dt));
+        home = Math.abs(turn) > 0.03;
+        if (!home) hold = 1;
+      } else if (!reduced) angle += dt * 0.4;
+    }
     stand.rotation.y = angle;
+    if (hop >= 0) {
+      hop += dt;
+      const u = Math.min(1, hop / HOP);
+      model!.position.y = 0.95 * u * (1 - u);
+      if (u === 1) {
+        hop = -1;
+        landing?.();
+        landing = undefined;
+      }
+    }
     animateRacer(model!, dt, 0, 0, 0, 0, false);
     if (viewportWidth !== innerWidth || viewportHeight !== innerHeight) {
       fitTickets();
@@ -458,14 +658,29 @@ All ${circuits.length}</button>
         ((w / h < 1.45 ? 7.32 : 6.2) * h) / box.width,
       );
       // A flying trophy sits above the antennae. Leave it clear of the class controls.
-      const target = gear ? 0.91 : 0.73;
-      const reach = gear ? dist * (compact ? 1.12 : 1.06) : dist;
-      lens.position.set(-0.52, target + reach * 0.225, -reach);
-      lens.lookAt(-0.52, target, 0);
+      frame.target = gear ? 0.91 : 0.73;
+      frame.reach = gear ? dist * (compact ? 1.12 : 1.06) : dist;
       lens.setViewOffset(w, h, (w - box.width) / 2 - box.x, (h - box.height) / 2 - box.y, w, h);
       viewportWidth = w;
       viewportHeight = h;
     }
+    // Walk up to the bench in question, and back again.
+    const ease = reduced ? 1 : 1 - Math.exp(-5 * dt);
+    near += ((focus ? 1 : 0) - near) * ease;
+    if (focus) {
+      const { near: by, high } = looks[focus];
+      const close = innerWidth < innerHeight ? 0.6 + by * 0.4 : by;
+      spot.copy(spotOf(focus)).applyAxisAngle(THREE.Object3D.DEFAULT_UP, looks[focus].angle);
+      // The driver stays in the picture. It is about a whole kart, after all.
+      spot.set(spot.x * 0.42 - 0.12, frame.target * 0.62 + spot.y * 0.38 + 0.06, 0);
+      frame.aim.lerp(spot, ease);
+      frame.close += (close - frame.close) * ease;
+      frame.high += (high - frame.high) * ease;
+    }
+    aim.set(-0.52, frame.target, 0).lerp(frame.aim, near);
+    const reach = frame.reach * (1 + (frame.close - 1) * near);
+    lens.position.set(aim.x, aim.y + reach * (0.225 + (frame.high - 0.225) * near), -reach);
+    lens.lookAt(aim);
     screen.render(renderer, stage, lens);
   }
   function release() {
@@ -481,6 +696,11 @@ All ${circuits.length}</button>
     viewportWidth = viewportHeight = 0;
     currentId = -1;
     hub = undefined;
+    tick = undefined;
+    hop = -1;
+    landing = undefined;
+    say("");
+    hushRack();
     stand.position.set(0, 0, 0);
   }
   return { el, update, render, release };

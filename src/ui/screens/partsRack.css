@@ -1,0 +1,529 @@
+/* The parts rack: slot tabs, cards, paint shop, and the name plate on the stage. */
+.rack {
+  --hole: #2d233d;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+  margin-top: 1.2vh;
+}
+.rack-benches {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  flex: none;
+  transform: skewX(-9deg);
+}
+.rack-benches button {
+  height: max(44px, 5.4vh);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: #2d233d;
+  color: #cfc0e4;
+  position: relative;
+}
+.rack-benches svg {
+  width: min(30px, 76%);
+  fill: currentColor;
+  transform: skewX(9deg);
+}
+.hangar .rack-benches button[aria-pressed="true"] {
+  --hole: #cbff00;
+  background: var(--acid);
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--pink);
+}
+.rack-benches button:not([aria-pressed="true"]):is(:hover, :focus-visible) {
+  background: #443559;
+}
+/* Paint is another trade, so it stands a little apart. */
+.rack-benches [data-bench="paint"] {
+  color: #ff7cb4;
+}
+.rack-benches .later:not([aria-pressed="true"]) {
+  color: #7f6c99;
+}
+.rack-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.7em;
+  margin: 1.5vh 0 0.8vh;
+  flex: none;
+}
+.rack-title strong {
+  font: var(--face);
+  font-size: max(22px, 3.1em);
+  color: var(--acid);
+  white-space: nowrap;
+}
+.rack .rack-title small {
+  font: 600 13px/1.15 "Barlow", sans-serif;
+  text-transform: none;
+  color: #c8bcde;
+}
+.rack-shelf {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+  align-content: start;
+  /* Room for the outline and the slant. */
+  padding: 4px 8px 12px 6px;
+  margin-left: -6px;
+  scrollbar-width: thin;
+  scrollbar-color: #7c5fb0 transparent;
+}
+.hangar .part {
+  --tier: #a99bb8;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 0;
+  padding: 0 0 8px;
+  text-align: left;
+  white-space: normal;
+  background: #241a35;
+  border-bottom: 4px solid var(--tier);
+  scroll-margin: 6px;
+}
+.part[data-rarity="common"] {
+  --tier: #cbff00;
+}
+.part[data-rarity="rare"] {
+  --tier: #2fe3ff;
+}
+.part[data-rarity="epic"] {
+  --tier: #d08bff;
+}
+.part[data-rarity="legendary"] {
+  --tier: #ffc72e;
+}
+.part[data-rarity="exclusive"] {
+  --tier: #ff5c97;
+}
+.part-photo {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 224 / 128;
+  overflow: hidden;
+  /* Four fat dots and a wedge of the tier. No gradient haze. */
+  background:
+    linear-gradient(115deg, transparent 62%, color-mix(in srgb, var(--tier) 34%, #3a2c55) 62%),
+    #3a2c55;
+}
+.part-photo canvas,
+.part-photo svg {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  min-height: 0;
+}
+.part-photo svg {
+  fill: #ffffff;
+  height: 56px;
+}
+.part-photo canvas {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.part-photo canvas.is-in {
+  opacity: 1;
+}
+.rack .part-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 9px 0;
+  min-width: 0;
+}
+.rack .part-text b {
+  font: var(--face);
+  font-size: 19px;
+  color: #fff;
+}
+.rack .part-text small {
+  font: 500 12px/1.2 "Barlow", sans-serif;
+  color: #c8bcde;
+  text-transform: none;
+}
+.rack .part-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px 9px;
+  margin-top: 2px;
+}
+.rack .part-chips span {
+  font: 700 12px/1.3 "Barlow", sans-serif;
+  text-transform: none;
+  white-space: nowrap;
+}
+.rack .part-chips i {
+  font-style: normal;
+  font-size: 9px;
+  margin-right: 3px;
+  letter-spacing: -1px;
+  vertical-align: 1px;
+}
+.rack .part-chips .up {
+  color: #6dff7d;
+}
+.rack .part-chips .down {
+  color: #ff8092;
+}
+.rack .part-chips .even {
+  color: #ffd84a;
+}
+.rack .part-chips .even:only-child:not(:has(i)) {
+  color: #a99bb8;
+}
+.hangar .rack .part > em {
+  display: block;
+  margin: 0;
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 800 11px/1 "Barlow", sans-serif;
+  letter-spacing: 0.06em;
+  padding: 4px 9px 4px 7px;
+  color: var(--ink);
+  background: var(--tier);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+}
+.hangar .part:is(:hover, :focus-visible) {
+  background: #352650;
+}
+.hangar .part[aria-pressed="true"] {
+  background: #fff;
+  outline: 3px solid var(--acid);
+  outline-offset: 0;
+}
+.hangar .part[aria-pressed="true"]:focus-visible {
+  outline-color: #fff;
+  box-shadow: 0 0 0 6px var(--pink);
+}
+.rack .part[aria-pressed="true"] .part-text b {
+  color: var(--ink);
+}
+.rack .part[aria-pressed="true"] .part-text small {
+  color: #4b3c62;
+}
+.rack .part[aria-pressed="true"] .up {
+  color: #08761b;
+}
+.rack .part[aria-pressed="true"] .down {
+  color: #c00a35;
+}
+.rack .part[aria-pressed="true"] .even,
+.rack .part[aria-pressed="true"] .part-chips .even:only-child {
+  color: #6b5400;
+}
+.part[aria-pressed="true"]::after {
+  content: "Fitted";
+  position: absolute;
+  top: 0;
+  right: 0;
+  font: 800 11px/1 "Barlow", sans-serif;
+  letter-spacing: 0.06em;
+  padding: 4px 7px;
+  background: var(--acid);
+  color: var(--ink);
+}
+.rack-later {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 16px;
+  font: 500 15px/1.4 "Barlow", sans-serif;
+  text-transform: none;
+  color: #d8cbea;
+  background: repeating-linear-gradient(135deg, #2a1f3d 0 12px, #241a35 12px 24px);
+}
+.rack-later b {
+  display: block;
+  font: var(--face);
+  font-size: 22px;
+  margin-bottom: 6px;
+  color: #ffd84a;
+}
+/* ---- Paint shop ---- */
+.rack-shelf[data-bench="paint"] {
+  display: block;
+}
+.rack .spray h3 {
+  font: 800 12px/1 "Barlow", sans-serif;
+  letter-spacing: 0.14em;
+  color: #ff7cb4;
+  margin: 12px 0 7px;
+}
+.spray:first-child h3 {
+  margin-top: 2px;
+}
+.spray > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rack .spray p {
+  margin: 8px 0 0;
+  font: 500 13px/1.3 "Barlow", sans-serif;
+  text-transform: none;
+  color: #c8bcde;
+}
+.hangar .spray button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 11px 0 7px;
+  font-size: 16px;
+  background: #2d233d;
+  transform: skewX(-7deg);
+}
+.hangar .spray button:is(:hover, :focus-visible) {
+  background: #443559;
+}
+.hangar .spray button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 4px 0 var(--acid);
+}
+.rack .spray i {
+  width: 26px;
+  height: 28px;
+  flex: none;
+  background: var(--look);
+  box-shadow: inset 0 0 0 2px #0c0719;
+}
+.spray [data-finish="gloss"] {
+  --look: linear-gradient(135deg, #cbff00 0 28%, #fff 28% 40%, #cbff00 40% 68%, #6d9a00 68%);
+}
+.spray [data-finish="matte"] {
+  --look: linear-gradient(135deg, #b4d92a 0 64%, #76921a 64%);
+}
+.spray [data-finish="metal"] {
+  --look: linear-gradient(170deg, #f4ffd0 0 18%, #a9cf1c 18% 46%, #5c7a00 46% 60%, #cbf04a 60%);
+}
+.spray [data-finish="pearl"] {
+  --look: linear-gradient(135deg, #cbff00 0 34%, #ffb1e6 34% 66%, #7de9ff 66%);
+}
+.spray [data-finish="chrome"] {
+  --look: linear-gradient(172deg, #dff6ff 0 38%, #fff 38% 46%, #2c2350 46% 60%, #a996d8 60%);
+}
+.spray [data-finish="glow"] {
+  --look: radial-gradient(circle, #fff 0 24%, #dcff4f 24% 52%, #5d8200 52% 70%, #1c1430 70%);
+}
+.hangar .spray-number [data-roll]:not([data-roll="0"]) {
+  width: 52px;
+  height: 56px;
+  padding: 0;
+  justify-content: center;
+  font-size: 40px;
+  background: linear-gradient(#fff6e2 0 49%, #cfc3b4 49% 51%, #fff6e2 51%);
+  color: var(--ink);
+}
+.hangar .spray-number [data-roll]:not([data-roll="0"]):is(:hover, :focus-visible) {
+  background: linear-gradient(#cbff00 0 49%, #90b500 49% 51%, #cbff00 51%);
+  color: var(--ink);
+}
+.spray-number [data-roll="0"] {
+  align-self: center;
+}
+/* ---- Name plate ---- */
+.g-plate {
+  position: absolute;
+  left: 36.5%;
+  top: 11.5%;
+  max-width: 27%;
+  font-size: var(--g);
+}
+.g-plate small {
+  display: inline-block;
+  font: 700 13px/1 "Barlow", sans-serif;
+  text-transform: none;
+  padding: 4px 8px;
+  background: var(--ink);
+  color: #e8dcff;
+}
+.g-plate strong {
+  display: block;
+  font: var(--face);
+  font-size: max(26px, 5.4em);
+  line-height: 0.88;
+  margin: 5px 0 9px;
+  color: #fff;
+  text-wrap: balance;
+  text-shadow: 3px 3px 0 var(--ink), 0 0 2px var(--ink);
+}
+.g-plate div {
+  display: flex;
+  gap: 5px;
+  transform: skewX(-9deg);
+}
+.hangar .g-plate button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 44px;
+  padding: 0 13px;
+  font-size: 19px;
+  background: var(--ink);
+}
+.hangar .g-plate [data-shuffle] {
+  background: var(--pink);
+  color: #fff;
+}
+.hangar .g-plate button:is(:hover, :focus-visible) {
+  background: var(--acid);
+  color: var(--ink);
+}
+.g-plate svg {
+  width: 23px;
+  fill: currentColor;
+}
+/* ---- Phone, landscape: one narrow column, short rows ---- */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 820px) {
+  .hangar .g-left[data-page="parts"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    gap: 5px;
+    padding-right: 20px;
+  }
+  .hangar .g-left[data-page="parts"] header :is(h1, .g-mark) {
+    display: none;
+  }
+  .hangar .g-left[data-page="parts"] header {
+    position: absolute;
+  }
+  .hangar .g-left[data-page="parts"] .garage-tabs {
+    margin-left: 58px;
+    min-height: 48px;
+    flex: none;
+  }
+  .rack {
+    margin-top: 0;
+  }
+  .rack-benches {
+    transform: skewX(-4deg);
+    gap: 2px;
+  }
+  .rack-title {
+    display: none;
+  }
+  .rack-shelf {
+    margin-top: 6px;
+  }
+  .g-plate {
+    left: calc(max(42%, var(--tl) + 352px) + 8px);
+    top: calc(var(--tt) + 56px);
+    max-width: 25%;
+  }
+  .g-plate strong {
+    font-size: 21px;
+    margin: 4px 0 6px;
+  }
+  .g-plate small {
+    font-size: 11px;
+  }
+  .hangar .g-plate button {
+    font-size: 15px;
+    padding: 0 9px;
+  }
+}
+/* Short rows with the picture at the left, for both ways to hold a phone. */
+@media (max-aspect-ratio: 4/5), (pointer: coarse) and (orientation: landscape) and (max-height: 669px) {
+  .rack-shelf {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+  .hangar .part {
+    flex-direction: row;
+    align-items: center;
+    padding: 0;
+    min-height: 68px;
+    border-bottom: 0;
+    border-left: 5px solid var(--tier);
+  }
+  .part-photo {
+    flex: 0 0 82px;
+    align-self: stretch;
+    aspect-ratio: auto;
+  }
+  .part-photo canvas {
+    height: 68px;
+  }
+  .rack .part-text {
+    padding: 5px 8px 6px;
+    gap: 1px;
+    flex: 1;
+  }
+  .rack .part-text b {
+    font-size: 17px;
+    margin-right: 64px;
+    white-space: nowrap;
+  }
+  .rack .part-text small {
+    font-size: 11.5px;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .rack .part-chips {
+    margin-top: 0;
+  }
+  .hangar .rack .part > em {
+    left: auto;
+    right: 0;
+    font-size: 10px;
+    padding: 4px 6px 4px 11px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 7px 100%);
+  }
+  .part[aria-pressed="true"]::after {
+    top: 21px;
+    font-size: 10px;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .hangar .g-left[data-page="parts"] {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .hangar .g-left .rack {
+    margin-top: 0;
+  }
+  .rack-title {
+    margin: 8px 0 4px;
+  }
+  .rack-title strong {
+    font-size: 20px;
+  }
+  .g-plate {
+    left: 12px;
+    top: calc(var(--tt, 0px) + 110px);
+    max-width: 44%;
+  }
+  .g-plate strong {
+    font-size: 23px;
+  }
+  .g-plate div {
+    position: fixed;
+    left: 14px;
+    top: calc(37% - 50px);
+  }
+  .hangar .g-plate button {
+    font-size: 15px;
+    padding: 0 9px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .part-photo canvas {
+    transition: none;
+  }
+}

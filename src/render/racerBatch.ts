@@ -1,13 +1,27 @@
 import * as T from "three";
-import { inkPaint, MAX_JOINTS, MAX_PAINTS, polished, rigidDepth, unlit, type RigidPalette } from "./toon";
+import { racerPrint } from "./kartPrint";
+import { inkPaint, MAX_JOINTS, MAX_PAINTS, polished, rigidDepth, sheet, style, styleOf, unlit, type RigidPalette } from "./toon";
 
-const tiles = ["Iris", "Axle", "Vents", "Badge", "Rubber", "Wing"] as const;
 const outline = new T.Color(0x110c25);
 
 interface Source {
   mesh: T.Mesh;
   joint: number;
   bind: T.Matrix4;
+}
+/** "Print.Side.Left|Body.Razor" is a print on that paint. Where it is blank it
+ * shows the panel, with the light and the finish of the panel. */
+function printOf(name: string) {
+  if (!name.startsWith("Print.")) return undefined;
+  const [kind, on] = name.slice(6).split("|");
+  const tile = { Number: sheet.number, Side: sheet.side, "Side.Left": sheet.sideLeft, Small: sheet.small }[kind];
+  if (!tile || !on) throw new Error("Unknown print " + name);
+  return { tile, on };
+}
+/** Whether `unwrap` in inkform.py gave the body panels of this model a place on
+ * the sheet for spraying. */
+function laidOut(part: T.Object3D | null): boolean {
+  return !!part && (!!part.userData.sheet || laidOut(part.parent));
 }
 interface Painted {
   name: string;
@@ -43,12 +57,14 @@ function writeShape(
   bind: T.Matrix4,
   normalMatrix: T.Matrix3,
   position: T.Float16BufferAttribute,
-  normal: Int8Array,
+  normal: Int8Array | Int16Array,
   v: T.Vector3,
 ) {
   const p = src.attributes.position,
     n = src.attributes.normal;
   const count = p.count;
+  // A hard band of light shows every rounded normal, so racers keep 16 bits.
+  const one = normal instanceof Int16Array ? 32767 : 127;
   normalMatrix.getNormalMatrix(bind);
   if (
     p instanceof T.InterleavedBufferAttribute &&
@@ -56,10 +72,11 @@ function writeShape(
     p.array instanceof Int16Array &&
     n instanceof T.InterleavedBufferAttribute &&
     n.normalized &&
-    n.array instanceof Int8Array
+    (n.array instanceof Int8Array || n.array instanceof Int16Array)
   ) {
     const xyz = p.array,
       dir = n.array,
+      unit = n.array instanceof Int8Array ? 127 : 32767,
       dp = p.data.stride,
       dn = n.data.stride;
     let x = p.offset,
@@ -72,13 +89,13 @@ function writeShape(
       ).applyMatrix4(bind);
       position.setXYZ(i, v.x, v.y, v.z);
       v.set(
-        Math.max(-1, dir[y] / 127),
-        Math.max(-1, dir[y + 1] / 127),
-        Math.max(-1, dir[y + 2] / 127),
+        Math.max(-1, dir[y] / unit),
+        Math.max(-1, dir[y + 1] / unit),
+        Math.max(-1, dir[y + 2] / unit),
       ).applyNormalMatrix(normalMatrix);
-      normal[i * 3] = Math.round(v.x * 127);
-      normal[i * 3 + 1] = Math.round(v.y * 127);
-      normal[i * 3 + 2] = Math.round(v.z * 127);
+      normal[i * 3] = Math.round(v.x * one);
+      normal[i * 3 + 1] = Math.round(v.y * one);
+      normal[i * 3 + 2] = Math.round(v.z * one);
     }
     return;
   }
@@ -88,9 +105,9 @@ function writeShape(
     position.setXYZ(start + i, v.x, v.y, v.z);
     v.fromBufferAttribute(n, i).applyNormalMatrix(normalMatrix);
     const j = (start + i) * 3;
-    normal[j] = Math.round(v.x * 127);
-    normal[j + 1] = Math.round(v.y * 127);
-    normal[j + 2] = Math.round(v.z * 127);
+    normal[j] = Math.round(v.x * one);
+    normal[j + 1] = Math.round(v.y * one);
+    normal[j + 2] = Math.round(v.z * one);
   }
 }
 
@@ -142,7 +159,7 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
   // Local joint positions fit in a few metres. Binary16 vertex storage keeps
   // sub-millimetre precision near the torso and leaves world matrices highp.
   const position = new T.Float16BufferAttribute(count * 3, 3);
-  const normal = new Int8Array(count * 3);
+  const normal = paints ? new Int16Array(count * 3) : new Int8Array(count * 3);
   const uv = paints ? new T.BufferAttribute(new Uint16Array(count * 2), 2, true) : null;
   // Keep near-black ink distinct on static items. Racers carry their dark
   // paint in full-precision uniforms and only need bytes for secondary tint.
@@ -153,6 +170,8 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
   const indices = count < 65536 ? new Uint16Array(elements) : new Uint32Array(elements);
   const vector = new T.Vector3();
   const normalMatrix = new T.Matrix3();
+  // Only a model with a line of its own around the outside draws a finer one inside.
+  const fine = sources.some(({ mesh }) => (mesh.material as T.Material).name === "Contour.Outer");
   let start = 0,
     cursor = 0;
   for (const { mesh, joint, bind } of sources) {
@@ -160,17 +179,25 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
     const attrs = src.attributes;
     const mat = mesh.material as T.MeshStandardMaterial;
     const name = mat.name;
-    const contour = name === "Contour";
+    const outer = name === "Contour.Outer",
+      contour = outer || name === "Contour";
     const ink = contour || name === "Outline";
+    const print = paints && printOf(name);
     const paint = ink ? outline : mat.color;
     let paintIndex = 0;
     if (paints) {
-      paintIndex = paints.findIndex((p) => p.name === name);
-      if (paintIndex < 0) paintIndex = paints.push({ name, color: paint }) - 1;
+      const own = outer ? "Contour" : (print?.on ?? name);
+      paintIndex = paints.findIndex((p) => p.name === own);
+      if (paintIndex < 0) paintIndex = paints.push({ name: own, color: paint }) - 1;
     }
-    const mode = contour ? 4 : ink ? 3 : unlit.test(name) ? 2 : polished.test(name) ? 1 : 0;
-    const tile = tiles.findIndex((t) => t === name) + 1;
-    if (tile && !attrs.uv) throw new Error("Missing atlas UVs on " + name);
+    // Items know three ways to take the light, racers one for each material.
+    const mode = paints
+      ? outer ? style.outerLine : contour ? (fine && !mesh.userData.lite ? style.innerLine : style.line) : ink ? style.outline : styleOf(print?.on ?? name)
+      : contour ? 4 : ink ? 3 : unlit.test(name) ? 2 : polished.test(name) ? 1 : 0;
+    // Body panels that inkform.py laid out flat can be sprayed on.
+    const flat = name.startsWith("Body") && !!attrs.uv && laidOut(mesh);
+    const tile = print ? print.tile : flat ? sheet.spray : name === "Iris" ? sheet.legacy : sheet.none;
+    if (tile === sheet.legacy && !attrs.uv) throw new Error("Missing atlas UVs on " + name);
     const n = attrs.position.count;
     if (!n) continue;
     writeShape(src, start, bind, normalMatrix, position, normal, vector);
@@ -180,7 +207,7 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
       // preserves byte order without assuming little-endian storage.
       tags.setXYZW(start, joint, paintIndex, mode, tile);
       words.fill(words[start], start + 1, start + n);
-      if (tile) {
+      if (tile && attrs.uv) {
         const tex = attrs.uv;
         if (
           tex instanceof T.BufferAttribute &&
@@ -273,7 +300,7 @@ function assemble(
     simple = collect(body, bones, isLite);
   // The sun sees the simple body. Nobody can tell from the shadow, and it saves
   // the whole detailed model a second trip.
-  const near = level(chassis, simple.filter(({ mesh }) => (mesh.material as T.Material).name !== "Contour"));
+  const near = level(chassis, simple.filter(({ mesh }) => !(mesh.material as T.Material).name.startsWith("Contour")));
   const distant = far ? level(simple, []) : undefined;
   if (paints.length > MAX_PAINTS) throw new Error("Racer paint palette exceeds uniform budget");
   for (const paint of paints) if (paint.name in tints) paint.color = new T.Color(tints[paint.name]);
@@ -289,6 +316,16 @@ function assemble(
   return { near, far: distant, paints };
 }
 
+// Sprayed sheets by racer, so that a kart keeps its picture when it gets new parts.
+const sheets = new WeakMap<T.Group, { texture: T.Texture | null; lay: (texture: T.Texture | null) => void }>();
+/** Lay a sheet of sprayed paint over a racer's body, or take it off with null. */
+export function sprayRacer(racer: T.Group, texture: T.Texture | null) {
+  const on = sheets.get(racer);
+  if (!on) return;
+  on.texture = texture;
+  on.lay(texture);
+}
+
 export function batchRacer(
   kit: T.Group,
   racer: T.Group,
@@ -300,7 +337,8 @@ export function batchRacer(
   key: string,
   /** Colours for paints that end in .Kit, which take after the chassis. */
   tints: Record<string, string> = {},
-  atlas: T.Texture = kit.userData.racerAtlas,
+  /** Older callers hand the kit's atlas along. Nothing is drawn from it. */
+  _atlas?: T.Texture,
 ) {
   const bones = [body, ...actor, parts.fan, ...parts.wings.flatMap((w) => [w.inner, w.outer])];
   if (bones.length > MAX_JOINTS) throw new Error("Racer hinge count exceeds uniform budget");
@@ -321,10 +359,18 @@ export function batchRacer(
   });
   const matrices = Array.from({ length: MAX_JOINTS }, () => new T.Matrix4());
   const paints = Array.from({ length: MAX_PAINTS }, () => new T.Vector4(1, 1, 1, 0));
-  const palette: RigidPalette = { matrices, paints, atlas };
+  const palette: RigidPalette = { matrices, paints, coat: { value: new T.Vector4(1, 1, 1, 0) } };
   const baked = assemble(body, bones, parts, far, tints);
-  // Only a racer with printed tiles pays for a texture lookup.
-  if (!baked.paints.some(({ name }) => tiles.some((t) => t === name))) palette.atlas = undefined;
+  const inks = new Map<string, T.Vector4>();
+  baked.paints.forEach(({ name }, i) => inks.set(name, paints[i]));
+  const family = (name: string) => [...inks].find(([key]) => key.startsWith(name + "."))?.[1];
+  const skin = family("Body");
+  // Only a racer with blank patches pays for a texture lookup.
+  const tiles = baked.near.geometry.attributes.jointPaint;
+  let prints: ReturnType<typeof racerPrint> | undefined;
+  for (let i = 0; i < tiles.count && !prints; i++)
+    if (tiles.getW(i) >= sheet.number && tiles.getW(i) < sheet.spray) prints = racerPrint(skin, family("Trim"), family("Rim"));
+  palette.print = prints?.palette;
   const material = inkPaint(0xffffff, true, palette);
   material.vertexColors = true;
   const shadow = rigidDepth(palette);
@@ -358,8 +404,6 @@ export function batchRacer(
     racer.add(draw(baked.near));
   }
 
-  const inks = new Map<string, T.Vector4>();
-  baked.paints.forEach(({ name }, i) => inks.set(name, paints[i]));
   const defaults = baked.paints;
   function reset() {
     defaults.forEach(({ color }, i) => paints[i].set(color.r, color.g, color.b, 0));
@@ -379,6 +423,8 @@ export function batchRacer(
     }
   }
   function pose() {
+    prints?.match();
+    if (skin) palette.coat.value.set(skin.x, skin.y, skin.z, palette.coat.value.w);
     move(1, fanIndex);
   }
   let range = -1;
@@ -404,12 +450,31 @@ export function batchRacer(
   const matrixOf = (bone: T.Object3D) => matrices[bones.indexOf(bone)];
   /** Finish 0 is enamel. The others are listed in kartParts.ts and drawn in toon.ts. */
   function coat(finish: number) {
-    for (const [name, ink] of inks) if (name.startsWith("Body")) ink.w = finish;
+    palette.coat.value.w = Math.max(0, finish);
   }
+  /** Start number, 0 to 99, and the id of a decal in kartPrint.ts. null is blank. */
+  function print(number: number | null, decal: string | null) {
+    prints?.set(number, decal);
+    prints?.match();
+  }
+  /** A sheet of sprayed paint is up to 2048 square, sRGB with straight alpha, and
+   * mixes into the body paint before the light falls on it. A kart without one has
+   * no such texture in its shader. The caller keeps the texture and disposes of it.
+   * For later strokes set its needsUpdate. Its flipY has to be false: pixel (x, y)
+   * of a canvas is uv * size, and that is what a raycast on the racer returns. Use
+   * sprayRacer from outside. */
+  function spray(texture: T.Texture | null) {
+    if (palette.spray === (texture ?? undefined)) return;
+    palette.spray = texture ?? undefined;
+    material.needsUpdate = true;
+  }
+  const worn = sheets.get(racer)?.texture ?? null;
+  sheets.set(racer, { texture: worn, lay: spray });
+  spray(worn);
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();
     material.dispose();
     shadow.dispose();
   }
-  return { pose, poseFlight, lod, inks, reset, coat, matrixOf, dispose };
+  return { pose, poseFlight, lod, inks, reset, coat, print, spray, matrixOf, dispose };
 }

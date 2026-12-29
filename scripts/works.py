@@ -53,6 +53,13 @@ def main(which, out):
         if ob.parent:
             ob["socket"] = [ob.location.x, ob.location.z, -ob.location.y]
     bpy.context.view_layer.update()
+    # Body panels get a place on the racer's paint sheet. The distant model stays plain.
+    roots = [ob for ob in objects if not ob.parent and not ob.name.endswith("Lite")]
+    for root in roots:
+        slot = root.name.split("_")[0]
+        density = f.unwrap([root, *root.children_recursive], slot if slot in f.REGIONS else "Hull")
+        if density:
+            print(f"{root.name:28s} {density * 2048:6.0f} pixels of spray a metre")
     bpy.ops.object.select_all(action="DESELECT")
     total = {}
     for ob in objects:

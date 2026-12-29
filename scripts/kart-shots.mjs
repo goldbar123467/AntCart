@@ -5,6 +5,11 @@
 //   node scripts/kart-shots.mjs name=wheel shot='{"turn":90,"distance":2,"aim":[0,0.4,-0.7]}'
 //   node scripts/kart-shots.mjs wear='{"wheels":"button","number":13}'   other parts
 //   node scripts/kart-shots.mjs lite=1 views=back,far                    the distant model
+//   node scripts/kart-shots.mjs spin=12 views=back            twelve angles of one turn on a
+//        sheet. Light and lines have to keep their shape from one picture to the next.
+//        spin=12 step=2 looks at small turns, where flicker would show.
+//   node scripts/kart-shots.mjs spray=checker     a test sheet on all that can be sprayed
+//   night=1 lights it like a race in Tokyo, grey=1 takes the colour away
 //
 // It starts its own Vite server for this folder, so no other build can be shown
 // by mistake. Pictures go to test-results/karts. Views are listed below.
@@ -37,6 +42,11 @@ const [width, height] = (args.size ?? "960x720").split("x").map(Number);
 const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: Number(args.dpr ?? 2) });
 page.on("pageerror", (e) => console.log("page error:", e.message));
 page.on("console", (m) => { if (m.type() === "error" && !/404/.test(m.text())) console.log(m.text().slice(0, 600)); });
+// swap=razor:/tmp/mine.glb shows a model of yours without touching the shared one.
+for (const pair of (args.swap ?? "").split(",").filter(Boolean)) {
+  const [model, path] = pair.split(":");
+  await page.route(`**/karts/${model}.glb`, (route) => route.fulfill({ path }));
+}
 await page.goto(url + "kart-lab.html");
 await page.waitForFunction(() => window.kartLab, null, { timeout: 60000 });
 const common = { ...(args.shot ? JSON.parse(args.shot) : {}) };
@@ -44,8 +54,16 @@ for (const key of ["kart", "driver", "speed", "steer", "boost", "time"]) if (arg
 if (args.color) common.color = Number(args.color);
 if (args.paint) common.paint = args.paint;
 if (args.wear) common.wear = JSON.parse(args.wear);
-if (args.lite) common.lite = true;
-const wanted = args.shot && !args.views ? { shot: {} } : Object.fromEntries((args.views ?? "front,side,back,chase,engine,wheel,nose,seat").split(",").map((v) => [v, views[v]]));
+for (const key of ["lite", "night", "grey"]) if (args[key]) common[key] = true;
+if (args.spray) common.spray = args.spray;
+const spin = Number(args.spin ?? 0);
+let wanted = args.shot && !args.views ? { shot: {} } : Object.fromEntries((args.views ?? (args.spin ? "back" : "front,side,back,chase,engine,wheel,nose,seat")).split(",").map((v) => [v, views[v]]));
+if (spin) {
+  const [name, view] = Object.entries(wanted)[0];
+  const step = Number(args.step ?? 360 / spin);
+  // The kart keeps its light while the lens goes round, as on a turntable.
+  wanted = Object.fromEntries(Array.from({ length: spin }, (_, i) => [`${name}-${String(i).padStart(2, "0")}`, { ...view, turn: (view.turn ?? 0) + i * step }]));
+}
 const cards = [];
 for (const [name, view] of Object.entries(wanted)) {
   const info = await page.evaluate((s) => window.kartLab.shoot(s), { ...view, ...common });

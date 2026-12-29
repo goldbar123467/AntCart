@@ -12,6 +12,7 @@ from math import cos, pi, radians, sin, sqrt
 
 import inkform as f
 import kit as k
+import workforms as h
 from inkform import (
     SIDES,
     Skull,
@@ -411,9 +412,16 @@ def helm(parent):
     begin("Steering", pivot, parent)
     out = Vector((0, -sin(1.02), cos(1.02)))
     c = Vector(pivot)
-    torus("Frame", c, 0.185, 0.03, tilt=(1.02, 0, 0), n=20, low=8, m=7, ink=0.7)
-    box("Steel", c, (0.34, 0.05, 0.025), rot=(1.02, 0, 0), bevel=0, ink=0, near=True)
-    lathe("Stop.Kart", c, [(-0.01, 0.055), (0.03, 0.045)], out, n=10, low=6, ink=0)
+    right, rise = Vector((1, 0, 0)), Vector((0, cos(1.02), sin(1.02)))
+    h.lined(torus, "Frame", c, 0.185, 0.03, tilt=(1.02, 0, 0), n=20, low=14 if f.detail else 8, m=7, ink=0.7)
+    # Three spokes, a brass ring and the horn.
+    for way in (right, -right, -rise):
+        across = way.cross(out)
+        slab("Steel", [c + way * a + across * b for a, b in ((0.02, 0.028), (0.02, -0.028), (0.175, -0.016), (0.175, 0.016))], out, 0.008, near=True)
+    lathe("Horn", c, [(-0.012, 0.062), (0.018, 0.062), (0.026, 0.050)], out, n=12, ink=0.6, near=True)
+    lathe("Stop.Kart", c, [(-0.01, 0.046), (0.034, 0.044), (0.044, 0.026)], out, n=10, low=6, ink=0)
+    # Tape marks twelve o'clock.
+    lathe("Stripe.Vex", c + rise * 0.185, [(-0.022, 0.0325), (0.022, 0.0325)], right, n=9, ink=0, near=True)
     tube("Frame", [c, c - out * 0.20], 0.03, n=6, low=4, curve=1, ink=0.6)
     return finish(k.kit[-1])
 
@@ -421,16 +429,61 @@ def helm(parent):
 # ------------------------------------------------------------------ drivers
 
 
-def arms(mat, glove, shoulder, r=0.08, hand=0.072, elbow=(0.36, -0.03, 0.70)):
+def arms(mat, glove, shoulder, r=0.08, hand=0.072, elbow=(0.36, -0.03, 0.70), cuff="Frame", grip=14):
+    """Two arms whose fingers close round the rim of the steering wheel."""
+    c, tilt, size = Vector((0, 0.19, 0.729)), 1.02, hand / 0.072
+    out = Vector((0, -sin(tilt), cos(tilt)))  # from the wheel to the driver
+    rise = Vector((0, cos(tilt), sin(tilt)))
     for s in SIDES:
-        path = [(s * shoulder[0], shoulder[1], shoulder[2]), (s * elbow[0], elbow[1], elbow[2]), (s * 0.21, 0.11, 0.765)]
-        tube(mat, path, [r, r * 0.95, r * 0.72], n=9, low=5)
-        ball(glove, (s * 0.185, 0.165, 0.775), (hand, hand * 1.1, hand), n=10, low=6, ink=0.8)
+        d = Vector((s * cos(radians(grip)), 0, 0)) + rise * sin(radians(grip))
+        along = d.cross(out) * s
+        rim = c + d * 0.185
+        wrist = rim + d * 0.046 * size + out * 0.040 * size - along * 0.018
+        path = [(s * shoulder[0], shoulder[1], shoulder[2]), (s * elbow[0], elbow[1], elbow[2]), wrist]
+        tube(mat, path, [r, r * 0.95, r * 0.70], n=8, low=5, curve=3, ink=0.79 if f.detail else 1)
+        reach = (wrist - Vector(path[1])).normalized()
+        lathe(cuff, wrist, [(-0.082, r * 0.80), (-0.046, r * 0.85)], reach, n=9, low=5, ink=0.79, near=True)
+        if not f.detail:
+            ball(glove, rim + d * 0.02, (hand, hand, hand), low=6, ink=0.8)
+            continue
+        h.lined(ball, glove, rim + d * 0.036 * size + out * 0.030 * size, (0.052 * size, 0.060 * size, 0.062 * size), n=9, low=8, ink=0.79)
+        for i in range(3):
+            at = rim + along * (0.044 - i * 0.044) * size
+            curl = [(0.050, 0.020), (0.046, -0.026), (0.008, -0.050), (-0.032, -0.036), (-0.040, -0.004)]
+            tube(glove, [at + (d * a + out * b) * size for a, b in curl], [0.024 * size] * 4 + [0.017 * size], n=5, curve=1, ink=0.6)
+        tube(glove, [rim + (d * 0.03 + out * 0.045) * size, rim + (along * 0.045 + out * 0.047) * size, rim + (along * 0.088 + out * 0.036 - d * 0.008) * size], [0.022 * size, 0.021 * size, 0.013 * size], n=6, curve=1, ink=0.6)
 
 
 def legs(mat, r=0.085):
+    """Hips in the seat, knees up, and the feet far down the footwell."""
     for s in SIDES:
-        tube(mat, [(s * 0.12, -0.18, 0.56), (s * 0.16, 0.14, 0.55)], r, n=8, low=4, curve=1, near=True)
+        tube(mat, [(s * 0.10, -0.20, 0.50), (s * 0.205, 0.12, 0.54), (s * 0.15, 0.40, 0.44)], [r, r * 0.95, r * 0.7], n=7, low=4, curve=2, ink=0.79, near=True)
+
+
+COARSE = 0.003  # Drivers below the neck. See thrifty() in workforms.py.
+
+
+def shell_of(skull, mat, **kw):
+    """The helmet, rounder than the rest, because everybody looks at the head."""
+    h.thrifty()
+    h.lined(skull.dome, mat, n=9, low=14 if f.detail else 10, **kw)
+    h.thrifty(COARSE)
+
+
+def body(mat, sections):
+    h.lined(torso, mat, sections, n=9, low=12 if f.detail else 8, ink=0.79 if f.detail else 1)
+
+
+def pad(mat, center, radii):
+    h.lined(ball, mat, center, radii, n=9, low=10 if f.detail else 6, ink=0.79 if f.detail else 1)
+
+
+def loop(mat, center, radius, bore, **kw):
+    h.lined(torus, mat, center, radius, bore, n=9, low=12 if f.detail else 8, m=8, ink=0.79 if f.detail else 1, **kw)
+
+
+def limb(mat, points, radii, curve=3):
+    tube(mat, points, radii, n=8, low=5, curve=curve, ink=0.79 if f.detail else 1)
 
 
 def eyes(skull, mat, inner, outer, low, high, lift=0.024, **kw):
@@ -444,52 +497,80 @@ def eyes(skull, mat, inner, outer, low, high, lift=0.024, **kw):
         skull.patch(mat, a, slant(low), slant(high), lift=lift, steps=5, rows=2, **kw)
 
 
+def feeler_socket(s, base, way, ring="Steel"):
+    lathe(ring, base, [(-0.045, 0.062), (0.008, 0.060), (0.016, 0.048)], way, n=9, low=6, ink=0, near=True)
+
+
 def vex():
+    """Vex drives the Razor GT and wears its mark: a V of two blades, one longer."""
     P = (0, -0.208, 0.52)
     root = begin("Torso", P)
-    torso("Suit.Vex", [(-0.20, 0.46, 0.21, 0.16), (-0.21, 0.64, 0.23, 0.17), (-0.22, 0.82, 0.28, 0.18), (-0.20, 0.94, 0.23, 0.155), (-0.19, 1.02, 0.12, 0.10)])
+    h.lined(torso, "Suit.Vex", [(-0.20, 0.44, 0.20, 0.16), (-0.22, 0.80, 0.27, 0.18), (-0.20, 0.955, 0.20, 0.145), (-0.19, 1.02, 0.12, 0.10)], n=9, low=12 if f.detail else 8, ink=0.79 if f.detail else 1)
     legs("Suit.Vex")
-    arms("Suit.Vex", "Glove", (0.27, -0.20, 0.87))
+    arms("Suit.Vex", "Glove", (0.27, -0.20, 0.87), cuff="Stripe.Vex")
     for s in SIDES:
-        ball("Skin.Vex", (s * 0.29, -0.20, 0.895), (0.115, 0.125, 0.085), n=12, low=6)
-        # Chevron on the back, wide enough to survive the chase view.
-        slab("Stripe.Vex", [(0, -0.405, 0.70), (s * 0.19, -0.385, 0.83), (s * 0.19, -0.385, 0.90), (0, -0.405, 0.78)], (0, -1, 0), 0.02)
-    torus("Scarf.Vex", (0, -0.185, 1.0), 0.145, 0.065, tilt=(0.12, 0, 0), n=16, low=8, m=7)
+        c = Vector((s * 0.285, -0.20, 0.892))
+        h.lined(ball, "Skin.Vex", c, (0.122, 0.130, 0.090), rot=(0, s * 0.35, 0), n=9, low=10 if f.detail else 6, ink=0.79)
+    # The zip of the suit.
+    slab("Steel", [(-0.012, -0.055, 0.62), (0.012, -0.055, 0.62), (0.012, -0.032, 0.93), (-0.012, -0.032, 0.93)], (0, 1, 0), 0.012, near=True)
+    box("Horn", (0, -0.035, 0.80), (0.036, 0.022, 0.055), bevel=0.006, ink=0.5, near=True)
+    h.thrifty(0.006)
+    loop("Scarf.Vex", (0, -0.185, 1.0), 0.145, 0.065, tilt=(0.12, 0, 0))
+    h.thrifty(COARSE)
     finish(root)
 
     # A lightning bolt for a scarf end.
     tail = begin("Streamer", (0.169, -0.368, 1.0), root)
     d = Vector((0.62, -0.76, 0)).normalized()
-    bolt = [(-0.06, 0.05), (0.34, 0.15), (0.29, 0.03), (0.78, 0.27), (0.40, -0.13), (0.45, 0.0), (-0.04, -0.07)]
-    slab("Scarf.Vex", [Vector((0.13, -0.33, 1.0)) + d * u + Vector((0, 0, v)) for u, v in bolt], d.cross(Vector((0, 0, 1))), 0.02, ink=1)
+    bolt = [(-0.06, 0.05), (0.29, 0.19), (0.25, 0.07), (0.66, 0.36), (0.36, -0.04), (0.40, 0.08), (-0.04, -0.07)]
+    slab("Scarf.Vex", [Vector((0.13, -0.33, 1.0)) + d * u + Vector((0, 0, v)) for u, v in bolt], d.cross(Vector((0, 0, 1))), 0.022, ink=1, bevel=0.010)
     finish(tail)
 
     head = begin("Pilot", (0, -0.184, 1.024), root)
     skull = Skull((0, -0.155, 1.265), (0.315, 0.325, 0.255), power=0.92, jaw=0.30)
-    skull.dome("Skin.Vex")
-    skull.patch("Stripe.Vex", (-13, 13), lambda a: 52 + abs(a) * 0.8, 178, lift=0.013, steps=4, rows=9)
-    skull.patch("Bore", (-74, 74), lambda a: -16 + abs(a) * 0.10, lambda a: 34 - abs(a) * 0.10, lift=0.014, steps=12)
+    shell_of(skull, "Skin.Vex")
+    # The mark runs over the whole helmet. From behind it is the first thing you see.
+    for s, brow in ((1, 44), (-1, 72)):
+        arm = lambda a: 170 - (abs(a) - 2.5) * 3.5
+        skull.patch("Stripe.Vex", (2.5, 34) if s > 0 else (-34, -2.5), lambda a: max(brow, arm(a) - 33), lambda a: max(brow + 6, min(181, arm(a) + 31)), lift=0.013, steps=7, rows=8)
+    for low, high in ((-22, -15), (33, 40)):
+        # The frame of the visor, above and below the glass.
+        lean = 0.11 if low < 0 else -0.11
+        skull.patch("Steel", (-77, 77), lambda a: low + abs(a) * lean, lambda a: high + abs(a) * lean, lift=0.022, depth=0.022, steps=10, rows=1, near=True)
+    skull.patch("Bore", (-74, 74), lambda a: -16 + abs(a) * 0.10, lambda a: 34 - abs(a) * 0.10, lift=0.016, steps=12)
     eyes(skull, "Iris.Vex", 11, 60, (-2, 12), (13, 31))
+    # Light on the glass.
+    for a0, a1 in ((40, 47), (50, 53)):
+        skull.patch("Lens", (a0, a1), lambda a: -9 + (a - 40) * 0.5, lambda a: 6 + (a - 40) * 0.3, lift=0.0175, depth=0.004, steps=1, rows=2, near=True)
     skull.patch("Frame", (-58, 58), 186, 222, lift=0.014, steps=8, rows=2)
+    # Chin guard with three slots.
+    skull.patch("Frame", (-30, 30), lambda a: -62, lambda a: -30 + abs(a) * 0.1, lift=0.012, steps=6, rows=3, near=True)
+    for a in (-15, 0, 15):
+        skull.patch("Steel", (a - 4, a + 4), -52, -38, lift=0.017, depth=0.006, steps=1, rows=1, near=True)
     for s in SIDES:
-        lathe("Steel", (s * 0.295, -0.17, 1.245), [(-0.02, 0.105), (0.035, 0.095)], (s, 0, 0), n=14, low=7)
-        lathe("Stripe.Vex", (s * 0.33, -0.17, 1.245), [(0, 0.052), (0.014, 0.046)], (s, 0, 0), n=10, low=6, ink=0)
+        ear = (s * 0.295, -0.17, 1.245)
+        lathe("Steel", ear, [(-0.02, 0.107), (0.022, 0.107), (0.036, 0.094)], (s, 0, 0), n=9, low=7, ink=0.79)
+        lathe("Frame", ear, [(0.030, 0.074), (0.042, 0.074)], (s, 0, 0), n=9, ink=0, near=True)
+        lathe("Stripe.Vex", (s * 0.33, -0.17, 1.245), [(0, 0.052), (0.016, 0.046)], (s, 0, 0), n=9, low=6, ink=0)
+        feeler_socket(s, (s * 0.119, -0.021, 1.487), (s * 0.30, -0.05, 1))
     finish(head)
     for s, tag in ((-1, "FeelerL"), (1, "FeelerR")):
         o = begin(tag, (s * 0.127, -0.015, 1.507), head)
-        tube("Frame", [(s * 0.115, -0.02, 1.46), (s * 0.165, -0.03, 1.62), (s * 0.26, -0.12, 1.76)], [0.042, 0.034, 0.03], n=8, low=5)
-        tube("Tip.Vex", [(s * 0.25, -0.11, 1.745), (s * 0.31, -0.19, 1.84), (s * 0.36, -0.30, 1.95)], [0.036, 0.062, 0.008], n=8, low=5)
+        tube("Frame", [(s * 0.115, -0.02, 1.46), (s * 0.165, -0.03, 1.62), (s * 0.26, -0.12, 1.76)], [0.042, 0.034, 0.03], n=8, low=5, curve=3, ink=0.79 if f.detail else 1)
+        for t in (0.012,):
+            lathe("Stripe.Vex", (s * (0.150 + t * 0.35), -0.0262, 1.572 + t), [(-0.013, 0.040), (0.013, 0.039)], (s * 0.33, -0.06, 1), n=9, ink=0, near=True)
+        tube("Tip.Vex", [(s * 0.25, -0.11, 1.745), (s * 0.31, -0.19, 1.84), (s * 0.36, -0.30, 1.95)], [0.036, 0.062, 0.008], n=8, low=5, curve=4, ink=0.79 if f.detail else 1)
         finish(o)
     return root
 
 
 def bruiser():
     root = begin("Bruiser", (0, -0.208, 0.52))
-    torso("Suit.Bruiser", [(-0.20, 0.46, 0.27, 0.19), (-0.21, 0.66, 0.33, 0.21), (-0.23, 0.84, 0.38, 0.215), (-0.20, 0.97, 0.30, 0.18), (-0.19, 1.03, 0.16, 0.12)])
+    body("Suit.Bruiser", [(-0.20, 0.46, 0.27, 0.19), (-0.21, 0.66, 0.33, 0.21), (-0.23, 0.84, 0.38, 0.215), (-0.20, 0.97, 0.30, 0.18), (-0.19, 1.03, 0.16, 0.12)])
     legs("Suit.Bruiser", 0.10)
     arms("Skin.Bruiser", "Glove", (0.37, -0.20, 0.86), 0.105, 0.09, (0.45, -0.02, 0.71))
     for s in SIDES:
-        ball("Suit.Bruiser", (s * 0.37, -0.20, 0.93), (0.16, 0.17, 0.12), n=12, low=6)
+        pad("Suit.Bruiser", (s * 0.37, -0.20, 0.93), (0.16, 0.17, 0.12))
     # A bottle cap for a back plate.
     c = Vector((0, -0.425, 0.80))
     n = 12 if f.detail else 8
@@ -500,7 +581,7 @@ def bruiser():
     finish(root)
     head = begin("BruiserHead", (0, -0.046, 1.067), root)
     skull = Skull((0, -0.03, 1.265), (0.345, 0.335, 0.262), power=0.80, jaw=0.05)
-    skull.dome("Skin.Bruiser")
+    shell_of(skull, "Skin.Bruiser")
     skull.patch("Stripe.Bruiser", (-64, 64), 76, 108, lift=0.013, steps=10, rows=3)
     # False eyes on the back of the shell, as a beetle wears them.
     for s in SIDES:
@@ -511,29 +592,29 @@ def bruiser():
     eyes(skull, "Iris.Bruiser", 9, 52, (0, 14), (12, 32))
     # Pincers
     for s in SIDES:
-        tube("Paper", [(s * 0.17, 0.22, 1.13), (s * 0.22, 0.38, 1.10), (s * 0.07, 0.46, 1.055)], [0.06, 0.055, 0.012], n=8, low=5)
+        limb("Paper", [(s * 0.17, 0.22, 1.13), (s * 0.22, 0.38, 1.10), (s * 0.07, 0.46, 1.055)], [0.06, 0.055, 0.012])
         lathe("Stripe.Bruiser", (s * 0.325, -0.04, 1.25), [(-0.02, 0.10), (0.04, 0.085)], (s, 0, 0), n=8, low=6)
     finish(head)
     for s, tag in ((-1, "BruiserL"), (1, "BruiserR")):
         o = begin(tag, (s * 0.114, -0.059, 1.542), head)
-        tube("Skin.Bruiser", [(s * 0.13, -0.06, 1.47), (s * 0.24, -0.08, 1.62), (s * 0.30, -0.14, 1.76)], [0.07, 0.062, 0.05], n=8, low=5)
-        tube("Tip.Bruiser", [(s * 0.295, -0.135, 1.745), (s * 0.31, -0.20, 1.86), (s * 0.26, -0.30, 1.96)], [0.058, 0.046, 0.008], n=8, low=5)
+        limb("Skin.Bruiser", [(s * 0.13, -0.06, 1.47), (s * 0.24, -0.08, 1.62), (s * 0.30, -0.14, 1.76)], [0.07, 0.062, 0.05])
+        limb("Tip.Bruiser", [(s * 0.295, -0.135, 1.745), (s * 0.31, -0.20, 1.86), (s * 0.26, -0.30, 1.96)], [0.058, 0.046, 0.008])
         finish(o)
     return root
 
 
 def phantom():
     root = begin("Phantom", (0, -0.208, 0.52))
-    torso("Suit.Phantom", [(-0.20, 0.46, 0.17, 0.14), (-0.20, 0.64, 0.18, 0.15), (-0.17, 0.82, 0.22, 0.155), (-0.10, 0.94, 0.19, 0.14), (-0.04, 1.03, 0.10, 0.09)])
+    body("Suit.Phantom", [(-0.20, 0.46, 0.17, 0.14), (-0.20, 0.64, 0.18, 0.15), (-0.17, 0.82, 0.22, 0.155), (-0.10, 0.94, 0.19, 0.14), (-0.04, 1.03, 0.10, 0.09)])
     legs("Suit.Phantom", 0.075)
     arms("Suit.Phantom", "Glove", (0.22, -0.13, 0.86), 0.066, 0.064, (0.31, 0.0, 0.70))
     for s in SIDES:
-        ball("Skin.Phantom", (s * 0.235, -0.13, 0.885), (0.10, 0.115, 0.075), n=12, low=6)
+        pad("Skin.Phantom", (s * 0.235, -0.13, 0.885), (0.10, 0.115, 0.075))
     slab("Stripe.Phantom", [(-0.035, -0.375, 0.56), (0.035, -0.375, 0.56), (0.07, -0.335, 0.90), (-0.07, -0.335, 0.90)], (0, -1, 0.1), 0.02)
     finish(root)
     head = begin("PhantomHead", (0, 0.075, 1.045), root)
     skull = Skull((0, 0.02, 1.19), (0.275, 0.32, 0.205), power=1.0, jaw=0.25, tail=1.75)
-    skull.dome("Skin.Phantom", n=22)
+    shell_of(skull, "Skin.Phantom")
     skull.patch("Stripe.Phantom", (-11, 11), lambda a: 60 + abs(a), 184, lift=0.012, steps=4, rows=10)
     skull.patch("Bore", (-80, 80), lambda a: -14 + abs(a) * 0.16, lambda a: 26 - abs(a) * 0.02, lift=0.013, steps=12)
     eyes(skull, "Iris.Phantom", 6, 66, (-1, 12), (9, 22))
@@ -543,30 +624,30 @@ def phantom():
     finish(head)
     for s, tag in ((-1, "PhantomL"), (1, "PhantomR")):
         o = begin(tag, (s * 0.114, 0.062, 1.412), head)
-        tube("Suit.Phantom", [(s * 0.10, 0.05, 1.36), (s * 0.17, -0.12, 1.53), (s * 0.24, -0.46, 1.63)], [0.036, 0.03, 0.026], n=8, low=5)
-        tube("Tip.Phantom", [(s * 0.235, -0.44, 1.625), (s * 0.29, -0.70, 1.64), (s * 0.36, -0.98, 1.57)], [0.032, 0.056, 0.008], n=8, low=5)
+        limb("Suit.Phantom", [(s * 0.10, 0.05, 1.36), (s * 0.17, -0.12, 1.53), (s * 0.24, -0.46, 1.63)], [0.036, 0.03, 0.026])
+        limb("Tip.Phantom", [(s * 0.235, -0.44, 1.625), (s * 0.29, -0.70, 1.64), (s * 0.36, -0.98, 1.57)], [0.032, 0.056, 0.008])
         finish(o)
     return root
 
 
 def rebel():
     root = begin("Rebel", (0, -0.208, 0.52))
-    torso("Suit.Rebel", [(-0.20, 0.46, 0.20, 0.16), (-0.21, 0.64, 0.22, 0.17), (-0.22, 0.82, 0.27, 0.175), (-0.20, 0.94, 0.22, 0.15), (-0.18, 1.02, 0.12, 0.10)])
+    body("Suit.Rebel", [(-0.20, 0.46, 0.20, 0.16), (-0.21, 0.64, 0.22, 0.17), (-0.22, 0.82, 0.27, 0.175), (-0.20, 0.94, 0.22, 0.15), (-0.18, 1.02, 0.12, 0.10)])
     legs("Suit.Rebel")
     arms("Skin.Rebel", "Frame", (0.27, -0.20, 0.87))
     for s in SIDES:
-        ball("Suit.Rebel", (s * 0.28, -0.20, 0.90), (0.115, 0.125, 0.085), n=12, low=6)
+        pad("Suit.Rebel", (s * 0.28, -0.20, 0.90), (0.115, 0.125, 0.085))
         # Taped cross on the jacket.
         slab("Paper", [(-s * 0.15, -0.40, 0.68), (-s * 0.09, -0.402, 0.64), (s * 0.15, -0.395, 0.88), (s * 0.09, -0.392, 0.92)], (0, -1, 0), 0.02 + 0.003 * s)
-    torus("Scarf.Rebel", (0, -0.18, 1.0), 0.14, 0.06, tilt=(0.12, 0, 0), n=16, low=8, m=7)
+    loop("Scarf.Rebel", (0, -0.18, 1.0), 0.14, 0.06, tilt=(0.12, 0, 0))
     finish(root)
     tail = begin("RebelTail", (0.139, -0.277, 1.029), root)
-    ribbon("Scarf.Rebel", [(0.12, -0.31, 1.02), (0.28, -0.55, 1.13), (0.44, -0.78, 1.07), (0.60, -1.02, 1.20)], [0.10, 0.13, 0.13, 0.04], 0.035, bevel=0.01)
-    ribbon("Scarf.Rebel", [(0.10, -0.31, 0.98), (0.20, -0.58, 1.0), (0.38, -0.80, 0.90), (0.46, -1.02, 0.98)], [0.09, 0.11, 0.10, 0.035], 0.035, bevel=0.01)
+    ribbon("Scarf.Rebel", [(0.12, -0.31, 1.02), (0.28, -0.55, 1.13), (0.44, -0.78, 1.07), (0.60, -1.02, 1.20)], [0.10, 0.13, 0.13, 0.04], 0.035, bevel=0.01, curve=4, ink=0.79 if f.detail else 1)
+    ribbon("Scarf.Rebel", [(0.10, -0.31, 0.98), (0.20, -0.58, 1.0), (0.38, -0.80, 0.90), (0.46, -1.02, 0.98)], [0.09, 0.11, 0.10, 0.035], 0.035, bevel=0.01, curve=4, ink=0.79 if f.detail else 1)
     finish(tail)
     head = begin("RebelHead", (0, -0.048, 1.086), root)
     skull = Skull((0, -0.03, 1.262), (0.305, 0.315, 0.23), power=0.92, jaw=0.12)
-    skull.dome("Skin.Rebel")
+    shell_of(skull, "Skin.Rebel")
     # Goggle strap, then a mohawk that runs from brow to nape.
     skull.patch("Frame", (-86, 86), 168, 186, lift=0.016, steps=12, rows=2)
     crest = [(0.20, 1.40, 0.05), (0.17, 1.60, 0.03), (0.03, 1.53, 0.055), (-0.06, 1.72, 0.03), (-0.18, 1.56, 0.06), (-0.34, 1.69, 0.03), (-0.34, 1.44, 0.065), (-0.50, 1.49, 0.03), (-0.40, 1.20, 0.06), (-0.24, 1.33, 0.07), (0, 1.44, 0.06)]
@@ -584,9 +665,9 @@ def rebel():
     finish(head)
     for s, tag in ((-1, "RebelL"), (1, "RebelR")):
         o = begin(tag, (s * 0.114, -0.061, 1.50), head)
-        tube("Frame", [(s * 0.13, -0.05, 1.42), (s * 0.24, -0.06, 1.58), (s * 0.33, -0.13, 1.72)], [0.042, 0.034, 0.03], n=8, low=5)
+        limb("Frame", [(s * 0.13, -0.05, 1.42), (s * 0.24, -0.06, 1.58), (s * 0.33, -0.13, 1.72)], [0.042, 0.034, 0.03])
         if s < 0:
-            tube("Tip.Rebel", [(s * 0.32, -0.12, 1.705), (s * 0.40, -0.18, 1.80), (s * 0.40, -0.28, 1.90)], [0.036, 0.055, 0.008], n=8, low=5)
+            limb("Tip.Rebel", [(s * 0.32, -0.12, 1.705), (s * 0.40, -0.18, 1.80), (s * 0.40, -0.28, 1.90)], [0.036, 0.055, 0.008])
         else:
             # One feeler was snapped off and mended with a bolt.
             lathe("Tip.Rebel", (s * 0.34, -0.14, 1.735), [(-0.05, 0.065), (0.05, 0.065)], (s * 0.5, -0.4, 0.8), n=6, low=6)
@@ -613,7 +694,9 @@ def roster():
         drivers, cars, distant = [], [], []
         for name, build in zip(DRIVERS, BUILD_DRIVERS):
             k.kit[:] = []
+            h.thrifty(COARSE)
             drivers.append(build())
+            h.sides_back()
             if not level:
                 distant += k.kit
             else:

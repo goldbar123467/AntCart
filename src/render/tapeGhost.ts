@@ -1,6 +1,7 @@
 import * as T from "three";
 import { createFlightState } from "../game/simulation/flight";
 import { PERIOD, STRIDE, type LapTape, type Tape } from "../game/lapTape";
+import { loadLoadout } from "../game/kartParts";
 import { createRacer, animateRacer, disposeRacer } from "./karts";
 import { animateFlightRig } from "./flightRig";
 
@@ -139,7 +140,8 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
     }
     if (!racer || current?.driver !== tape.driver || current?.kart !== tape.kart) {
       dispose();
-      racer = createRacer(kit, undefined, tape.driver, tape.kart);
+      // A recording throws no light on the road.
+      racer = createRacer(kit, undefined, tape.driver, tape.kart, undefined, { ...loadLoadout(tape.kart), glow: null });
       racer.name = "FM 88.8 / Tape return";
       tune = broadcast(racer, reduced);
       scene.add(racer);

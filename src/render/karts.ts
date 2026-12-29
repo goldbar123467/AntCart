@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { inkPaint } from "./toon";
+import { inkPaint, MAX_JOINTS } from "./toon";
 import { attachFlightRig, disposeFlightRig } from "./flightRig";
 import type { Tier } from "./quality";
 import { districtPaint } from "../game/economy/districtPaint";
@@ -11,8 +11,10 @@ import { cups } from "../game/simulation/cups";
 import { Springs, type Mover } from "./kartMotion";
 import sockets from "./kartSockets.json";
 import {
-  finishes, loadLoadout, rivalLoadout, sameLoadout, slots, stockLoadout, type Loadout, type Slot,
+  chassisIds, finishes, loadLoadout, rivalLoadout, sameLoadout, slots, slotsOf, stockLoadout, type Loadout, type Slot,
 } from "../game/kartParts";
+import { neonUnder, tailPuffs, type Puffs } from "./kartBreath";
+export { slotsOf };
 
 /** How a kart and its driver behave while they wait for GO and jump away. */
 export interface Waiting {
@@ -34,6 +36,10 @@ interface RacerRig {
   /** Carries what others put on the kart. It moves like the hull. */
   rack: THREE.Group;
   springs: Springs;
+  puffs?: Puffs;
+  /** Hub heights at rest, and the name each wheel has in kartSockets.json. */
+  hubs: { tag: string; at: number }[];
+  neon?: THREE.Mesh;
   movers: Mover[];
   loadout: Loadout;
   /** Dressed from the save, and changes when the save does. */
@@ -62,6 +68,7 @@ interface RacerRig {
   steer: number;
   speed: number;
   hit: number;
+  wasHit: number;
   win: boolean;
   mobile: boolean;
   parts: ReturnType<typeof attachFlightRig>;
@@ -122,7 +129,7 @@ function buildGlow(): THREE.Mesh {
   return glow;
 }
 
-const chassisList = [sockets.razor, sockets.tape, sockets.flint, sockets.clip, sockets.jaw] as readonly Chassis[];
+const chassisList = chassisIds.map((id) => (sockets as unknown as Record<string, Chassis>)[id]);
 interface Chassis {
   node: string;
   paint: { Body: string; Rim: string; Trim: string };
@@ -132,9 +139,13 @@ interface Chassis {
   /** Parts the chassis was built with. A slot that is missing here is moulded in. */
   stock: Partial<Record<Slot, string | null>>;
 }
-/** Which slots a chassis can change today. Wheels fit all of them. */
-export const slotsOf = (kart: number): readonly Slot[] =>
-  slots.filter((slot) => slot === "wheels" || !!(chassisList[kart] ?? chassisList[0]).slots[slot]);
+/** Where a slot sits on a chassis, in kart space. The garage looks there. */
+export function slotSpot(kart: number, slot: Slot): THREE.Vector3 {
+  const chassis = chassisList[kart] ?? chassisList[0];
+  const wheel = Object.entries(chassis.wheels).find(([tag]) => tag.startsWith("Rear"))![1];
+  const [x, y, z] = slot === "wheels" ? wheel.at : (chassis.slots[slot]?.at ?? [0, 0, 0.6]);
+  return new THREE.Vector3(x, z, -y);
+}
 const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 
 export async function loadKit(_renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
@@ -194,16 +205,17 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
     hull = new THREE.Group();
   car.add(hull);
   const joints = new Map<string, THREE.Object3D>();
-  const movers: Mover[] = [];
+  const movers: Mover[] = [],
+    onWheels: Mover[] = [];
   /** Clone a model and its simple twin into the same place. */
-  function put(name: string, parent: THREE.Object3D, own = joints) {
+  function put(name: string, parent: THREE.Object3D, own = joints, list = movers) {
     const model = node(kit, name).clone();
     parent.add(model);
-    articulate(model, own, movers);
+    articulate(model, own, list);
     const twin = kit.getObjectByName(name + "Lite")?.clone();
     if (twin) {
       parent.add(twin);
-      articulate(twin, own, movers, true);
+      articulate(twin, own, list, true);
     }
     return { model, twin };
   }
@@ -231,7 +243,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
       const tyre = new THREE.Group();
       tyre.scale.set((at[0] < 0 ? -1 : 1) * (w / 0.36), r / 0.4, r / 0.4);
       hub.add(tyre);
-      put(modelOf("wheels", fitted), tyre, new Map());
+      put(modelOf("wheels", fitted), tyre, new Map(), onWheels);
     }
     car.add(hub!);
     return hub!;
@@ -246,6 +258,16 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
     hull.add(mount);
     put(modelOf(slot, id), mount);
   }
+  // Any part goes with any other, so together they may ask for more joints than
+  // a racer has. Whatever is left over stands still, first of all on the wheels.
+  movers.push(...onWheels);
+  movers.splice(MAX_JOINTS - 17);
+  // The player's engine breathes. Two balls of smoke travel in the racer's own
+  // draw call, if the parts it wears left joints for them.
+  const room = MAX_JOINTS - 17 - movers.length;
+  const pipe = chassis.slots.exhaust?.at ?? [0, -1.05, 0.4];
+  const puffs = color === undefined && room >= 2 ? tailPuffs(new THREE.Vector3(pipe[0], pipe[2] + 0.04, -pipe[1] + 0.2)) : undefined;
+  if (puffs) car.add(...puffs.joints);
   const named = (name: string) => {
     const joint = joints.get(name);
     if (!joint) throw new Error("Missing racer part " + name);
@@ -259,14 +281,16 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   const actor = [hull, ...wheels, steering, torso, head, ...feelers];
   if (scarf) actor.push(scarf);
   actor.push(...movers.map((m) => m.joint));
+  if (puffs) actor.push(...puffs.joints);
   const tints = Object.fromEntries(Object.entries(chassis.paint).map(([family, hex]) => [family + ".Kit", "#" + hex]));
   const key = chassis.node + "-" + pilot + (color === undefined ? "" : "-AI");
   const batch = batchRacer(kit, group, car, color !== undefined, actor, parts, key, tints, atlas);
   parts.pose = batch.poseFlight;
   const stance: THREE.Object3D = batch.lod ?? group.children[group.children.length - 1];
   const radius = (tag: string) => (chassis.wheels[tag + "L"] ?? chassis.wheels[tag]).r - 0.013;
+  const hubs = Object.keys(chassis.wheels).map((tag, i) => ({ tag, at: wheels[i].position.y }));
   return {
-    hull, movers, wheels, steering, torso, head, scarf, feelers, batch, parts, stance,
+    hull, movers, puffs, hubs, wheels, steering, torso, head, scarf, feelers, batch, parts, stance,
     frontRadius: radius("Front"), rearRadius: radius("Rear"),
   };
 }
@@ -284,7 +308,7 @@ export function createRacer(
   const body = assembleRacer(group, build, wear);
   const rig: RacerRig = {
     ...body, build, loadout: wear, saved: !loadout && color === undefined, springs: new Springs(), rack: new THREE.Group(),
-    steer: 0, speed: 0, hit: 0, win: false, mobile: !!kit.userData.mobile,
+    steer: 0, speed: 0, hit: 0, wasHit: 0, win: false, mobile: !!kit.userData.mobile,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
     glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
     farFrom: body.batch.lod?.levels[1].distance ?? 0,
@@ -296,8 +320,21 @@ export function createRacer(
     rig.time = color % 5;
   }
   rig.batch.coat(finishes.indexOf(wear.finish));
+  shine(group, rig);
   poseDriver(rig, 0);
   return group;
+}
+/** The light under the kart. One draw call, and only while it is switched on. */
+function shine(group: THREE.Group, rig: RacerRig) {
+  const { glow } = rig.loadout;
+  rig.batch.print(rig.loadout.number, rig.loadout.decal);
+  if (rig.neon && rig.neon.userData.glow !== glow) {
+    rig.neon.removeFromParent();
+    rig.neon.geometry.dispose();
+    (rig.neon.material as THREE.Material).dispose();
+    rig.neon = undefined;
+  }
+  if (glow && !rig.neon) group.add((rig.neon = neonUnder(glow)));
 }
 function parts(rig: RacerRig) {
   rig.parts.distant = () => rig.batch.lod!.getCurrentLevel() === 1;
@@ -315,6 +352,7 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
   rig.batch.dispose();
   disposeFlightRig(group);
   Object.assign(rig, assembleRacer(group, rig.build, loadout), { loadout });
+  shine(group, rig);
   rig.stance.traverse((o) => (o.renderOrder = order));
   if (rig.batch.lod) {
     parts(rig);
@@ -330,6 +368,27 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
     setCupGear(group, id, foil);
   }
   poseDriver(rig, 0);
+}
+/** Let the kart drop onto its springs, in m/s. Two is a good clunk. */
+export function bounceRacer(group: THREE.Group, force: number): void {
+  rigs.get(group)?.springs.kick(force);
+}
+
+/** Whether this version of the models has the part at all. */
+export const hasPart = (kit: THREE.Group, slot: Slot, id: string) => !!kit.getObjectByName(modelOf(slot, id));
+
+/** One part by itself, for its picture on the rack. Dispose it when it is taken. */
+export function createPart(kit: THREE.Group, slot: Slot, id: string, kart: number): { group: THREE.Group; dispose(): void } | null {
+  const model = kit.getObjectByName(modelOf(slot, id))?.clone();
+  if (!model) return null;
+  const group = new THREE.Group(),
+    body = new THREE.Group();
+  model.position.setScalar(0);
+  body.add(model);
+  const paint = (chassisList[kart] ?? chassisList[0]).paint;
+  const tints = Object.fromEntries(Object.entries(paint).map(([family, hex]) => [family + ".Kit", "#" + hex]));
+  const batch = batchRacer(kit, group, body, false, [], { fan: new THREE.Group(), wings: [], wing: false, prop: false }, "Part-" + id, tints);
+  return { group, dispose: batch.dispose };
 }
 export const loadoutOf = (group: THREE.Group): Loadout => rigs.get(group)?.loadout ?? stockLoadout();
 
@@ -352,6 +411,8 @@ export function disposeRacer(group: THREE.Group): void {
   group.removeFromParent();
   rig.gear?.dispose();
   rig.batch.dispose();
+  rig.neon?.geometry.dispose();
+  (rig.neon?.material as THREE.Material | undefined)?.dispose();
   rig.glow.geometry.dispose();
   (rig.glow.material as THREE.Material).dispose();
   disposeFlightRig(group);
@@ -442,6 +503,7 @@ function poseWheels(rig: RacerRig, steer: number): void {
   for (let i = 0; i < rig.wheels.length; ++i) {
     const front = i < 2;
     const camber = rig.wheels[i].position.x === 0 ? 0 : (front ? 0.054 : 0.111) * (i % 2 ? -1 : 1);
+    rig.wheels[i].position.y = rig.hubs[i].at + (rig.springs.wheels[rig.hubs[i].tag] ?? 0);
     rig.wheels[i].rotation.set(
       front ? rig.spin : rig.rearSpin, front ? steer * 0.36 : 0, camber, "YZX",
     );
@@ -476,7 +538,15 @@ function poseDriver(rig: RacerRig, dt: number) {
   const reaction = THREE.MathUtils.clamp(hit, 0, 1);
   const pace = Math.min(1, Math.abs(speed) / 26);
   const corner = steer * pace;
-  rig.springs.pose(rig.hull, rig.movers, { time: rig.time, dt, speed, steer, boost: rig.boost, rev });
+  const { springs } = rig;
+  // A hit throws the body about once. The flight rig says when nothing carries it.
+  if (hit > rig.wasHit + 0.25) springs.jolt(rig.steer >= 0 ? 1 : -1);
+  rig.wasHit = hit;
+  springs.pose(rig.hull, rig.movers, {
+    time: rig.time, dt, speed, steer, boost: rig.boost, rev, waiting: !!wait,
+    afloat: rig.parts.wing || rig.parts.prop, tags: rig.hubs,
+  });
+  rig.puffs?.pose(dt, rig.parts.wing || rig.parts.prop ? 9 : speed, rev);
   rig.rack.position.copy(rig.hull.position);
   rig.rack.quaternion.copy(rig.hull.quaternion);
   poseWheels(rig, steer);
@@ -484,12 +554,20 @@ function poseDriver(rig: RacerRig, dt: number) {
   const t = rig.time;
   const bounce = (win ? 0.10 * Math.abs(Math.sin(t * 6)) : 0)
     + rig.boost * (0.024 + 0.018 * Math.sin(t * 23)) + 0.009 * Math.sin(t * 3);
+  // Shoulders into the bend, chin up against the brake, back into the seat under
+  // power. `push` is the smoothed throttle, from -1 for a hard brake to 1.
+  const { push } = springs,
+    slide = springs.lean;
   rig.torso.position.y = 0.52 + bounce;
-  rig.torso.rotation.set(-0.045 + 0.075 * rig.boost - 0.18 * reaction - 0.07 * rev, steer * 0.04 + look * 0.24, corner * rig.lean);
+  rig.torso.rotation.set(
+    -0.045 + 0.075 * rig.boost - 0.18 * reaction - 0.07 * rev - 0.1 * push * (1 - rig.boost),
+    steer * 0.07 + look * 0.24, slide * rig.lean,
+  );
   rig.scarf?.rotation.set(Math.sin(t * 13) * (0.025 + pace * 0.086) - 0.16 * pace - 0.095 * rig.boost,
     -corner * 0.48 + Math.cos(t * 9) * 0.066, Math.cos(t * 18) * pace * 0.058);
-  rig.head.rotation.set(-0.056 - 0.035 * rig.boost - 0.16 * reaction + (wait?.nod ?? 0), steer * 0.34 + look * 0.76 + Math.sin(t * 1.4) * 0.055,
-    corner * 0.054 + (win ? Math.sin(t * 6) * 0.19 : 0));
+  rig.head.rotation.set(-0.056 + 0.09 * push * (1 - rig.boost) - 0.035 * rig.boost - 0.16 * reaction + (wait?.nod ?? 0), steer * 0.34 + look * 0.76 + Math.sin(t * 1.4) * 0.055,
+    // The eyes stay level with the horizon, which is what makes it a driver.
+    corner * 0.054 - slide * rig.lean * 0.42 + (win ? Math.sin(t * 6) * 0.19 : 0));
   for (let i = 0; i < 2; ++i) {
     rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction + 0.42 * rev,
       0, Math.sin(t * (5 + 26 * rev) + i * 2.5) * 0.082 - corner * 0.18);

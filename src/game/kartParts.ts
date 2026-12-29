@@ -9,6 +9,8 @@
 // `Nose_fish`, `Wheels_button` and so on. The save is separate from the older
 // inventory, which keeps working untouched.
 
+import sockets from "../render/kartSockets.json";
+
 export const slots = ["nose", "wheels", "engine", "exhaust", "tail", "topper"] as const;
 export type Slot = (typeof slots)[number];
 export const finishes = ["gloss", "matte", "metal", "pearl", "chrome", "glow"] as const;
@@ -26,38 +28,148 @@ export interface KartPart {
   name: string;
   /** What humans called it before the ants found it. */
   was: string;
-  /** What it changes, in the units of roster.ts. Every part gives and takes. */
+  /** Tick hands it over. Extremely courteous about terrible things. */
+  line: string;
+  /** What it changes. Every part gives and takes, only base parts are neutral. */
   traits?: Traits;
 }
+/** In the units of roster.ts, on top of driver and chassis. */
 export interface Traits {
+  /** Top speed, m/s. */
   speed?: number;
+  /** m/s². */
   accel?: number;
+  /** How tight it turns, rad/s. */
   turn?: number;
+  /** Who pushes whom. */
   mass?: number;
+  /** How far above top speed a full boost reaches, m/s. */
   boost?: number;
+  /** How much tighter a slide turns than steering alone. 0.18 on a stock Razor. */
   drift?: number;
 }
+export const traitNames = ["speed", "accel", "turn", "drift", "boost", "mass"] as const satisfies (keyof Traits)[];
+/** The one list. The takeout boxes hand out these ids, so an id never changes.
+ * Within a slot: base first, then by rarity. A new part needs its model
+ * `Slot_id` in parts.glb and a row here, and shows up everywhere by itself. */
 export const kartParts: readonly KartPart[] = [
-  { slot: "nose", id: "guard", rarity: "base", name: "Close Shave", was: "The comb of a safety razor" },
-  { slot: "nose", id: "fish", rarity: "epic", name: "Soy Racer", was: "A soy sauce fish from a bento" },
-  { slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs" },
-  { slot: "wheels", id: "blade", rarity: "base", name: "Double Edge", was: "Razor blades and hair ties" },
-  { slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread" },
-  { slot: "wheels", id: "cap", rarity: "rare", name: "Last Orders", was: "Bottle caps from a beer hall" },
-  { slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole" },
-  { slot: "engine", id: "motor", rarity: "base", name: "Buzz Cut", was: "The copper motor of a hair clipper" },
-  { slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full" },
-  { slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box" },
-  { slot: "exhaust", id: "foam", rarity: "base", name: "Foam Party", was: "Nozzles of two shaving foam cans" },
-  { slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers" },
-  { slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen" },
-  { slot: "tail", id: "blade", rarity: "base", name: "Sharp End", was: "A razor blade, both edges taped" },
-  { slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing" },
-  { slot: "tail", id: "fan", rarity: "rare", name: "Matsuri", was: "A paper fan from a summer festival" },
-  { slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu" },
-  { slot: "topper", id: "bell", rarity: "rare", name: "Cat Alarm", was: "The bell from a cat's collar" },
-  { slot: "topper", id: "onigiri", rarity: "common", name: "Spare Lunch", was: "A rice ball on a cocktail stick" },
+  {
+    slot: "nose", id: "guard", rarity: "base", name: "Close Shave", was: "The comb of a safety razor",
+    line: "Do mind your fingers. And, if convenient, everybody else's.",
+  },
+  {
+    slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs",
+    line: "Borrowed from a washing line. The trousers are still at large.",
+    traits: { turn: 0.02, accel: -0.12 },
+  },
+  {
+    slot: "nose", id: "fish", rarity: "epic", name: "Soy Racer", was: "A soy sauce fish from a bento",
+    line: "He gave everything for a bento. Kindly do not squeeze him.",
+    traits: { turn: 0.04, drift: 0.025, accel: -0.36 },
+  },
+  {
+    slot: "wheels", id: "blade", rarity: "base", name: "Double Edge", was: "Razor blades and hair ties",
+    line: "Terribly sharp, I'm afraid. The road has been very brave about it.",
+  },
+  {
+    slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread",
+    line: "Somebody's best coat is open this winter. Do wave if you see them.",
+    traits: { drift: 0.03, speed: -0.06 },
+  },
+  {
+    slot: "wheels", id: "cap", rarity: "rare", name: "Last Orders", was: "Bottle caps from a beer hall",
+    line: "The bar politely asked everybody to leave. These left first.",
+    traits: { turn: 0.035, accel: 0.12, speed: -0.12 },
+  },
+  {
+    slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole",
+    line: "Worth more than my flat. So is the pothole outside it.",
+    traits: { speed: 0.24, boost: 0.6, mass: 5, turn: -0.02 },
+  },
+  {
+    slot: "engine", id: "motor", rarity: "base", name: "Buzz Cut", was: "The copper motor of a hair clipper",
+    line: "It still hums at necks. Please keep yours inside the vehicle.",
+  },
+  {
+    slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full",
+    line: "Perfectly safe, the label said. We have since lost the label.",
+    traits: { speed: 0.24, boost: 0.4, accel: -0.36 },
+  },
+  {
+    slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box",
+    line: "It plays while you overtake. Crying is permitted, thank you.",
+    traits: { accel: 0.72, drift: 0.02, speed: -0.12 },
+  },
+  {
+    slot: "exhaust", id: "foam", rarity: "base", name: "Foam Party", was: "Nozzles of two shaving foam cans",
+    line: "The driver behind you would like to say thank you for the shave.",
+  },
+  {
+    slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen",
+    line: "Blue for parking fines, red for the ones you ignored. How thoughtful.",
+    traits: { accel: 0.3, speed: -0.06 },
+  },
+  {
+    slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers",
+    line: "There was going to be a party. The landlord sends his regrets.",
+    traits: { boost: 1.1, accel: 0.36, turn: -0.02 },
+  },
+  {
+    slot: "tail", id: "blade", rarity: "base", name: "Sharp End", was: "A razor blade, both edges taped",
+    line: "Both edges taped, for safety. The tape is also rather sharp.",
+  },
+  {
+    slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing",
+    line: "One tooth is missing. We respectfully did not ask.",
+    traits: { speed: 0.12, turn: -0.01 },
+  },
+  {
+    slot: "tail", id: "fan", rarity: "rare", name: "Matsuri", was: "A paper fan from a summer festival",
+    line: "It cools whoever is behind you. One likes to be hospitable.",
+    traits: { drift: 0.045, turn: 0.015, mass: -4, speed: -0.09 },
+  },
+  {
+    slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu",
+    line: "Under fives eat free. Over fives may be overtaken.",
+  },
+  {
+    slot: "topper", id: "onigiri", rarity: "common", name: "Spare Lunch", was: "A rice ball on a cocktail stick",
+    line: "Your lunch break is four seconds. I did ask them for five.",
+    traits: { mass: 3, accel: -0.06 },
+  },
+  {
+    slot: "topper", id: "bell", rarity: "rare", name: "Cat Alarm", was: "The bell from a cat's collar",
+    line: "Now the cat knows where you are. Fairness is everything.",
+    traits: { accel: 0.12, drift: 0.01, speed: -0.04 },
+  },
 ];
+export const partOf = (slot: Slot, id: string | null) => kartParts.find((p) => p.slot === slot && p.id === id);
+
+/** The parts bench and the boxes come later. Until then everybody has everything. */
+export const isUnlocked = (_part: KartPart): boolean => true;
+
+interface Bolts {
+  slots: Partial<Record<Slot, unknown>>;
+  stock: Partial<Record<Slot, string | null>>;
+}
+const bolts = (kart: number) => (sockets as unknown as Record<string, Bolts>)[chassisIds[kart] ?? "razor"];
+/** Which slots a chassis can change today. Wheels fit all of them. */
+export const slotsOf = (kart: number): readonly Slot[] =>
+  slots.filter((slot) => slot === "wheels" || !!bolts(kart).slots[slot]);
+/** What the chassis was built with: a part, or null for nothing or moulded in. */
+export const stockOf = (kart: number, slot: Slot): string | null => bolts(kart).stock[slot] ?? null;
+/** What a slot holds once "as built" is looked up. */
+export const fittedIn = (kart: number, slot: Slot, wear: Loadout): string | null => wear[slot] ?? stockOf(kart, slot);
+
+/** The sum of all parts this chassis can really carry. */
+export function traitsOf(kart: number, wear: Loadout): Required<Traits> {
+  const sum = { speed: 0, accel: 0, turn: 0, mass: 0, boost: 0, drift: 0 };
+  for (const slot of slotsOf(kart)) {
+    const traits = partOf(slot, fittedIn(kart, slot, wear))?.traits;
+    for (const key of traitNames) sum[key] += traits?.[key] ?? 0;
+  }
+  return sum;
+}
 
 export interface Loadout {
   nose: string | null;
@@ -72,10 +184,12 @@ export interface Loadout {
   decal: string | null;
   /** Colour of the light under the kart. */
   glow: string | null;
+  /** A picture sprayed on the body, by its id. The spray room is not open yet. */
+  design: string | null;
 }
 export const stockLoadout = (): Loadout => ({
   nose: null, wheels: null, engine: null, exhaust: null, tail: null, topper: null,
-  finish: "gloss", number: 7, decal: null, glow: null,
+  finish: "gloss", number: 7, decal: null, glow: null, design: null,
 });
 
 const KEY = "antcarts:rides";
@@ -92,6 +206,7 @@ export function cleanLoadout(raw: unknown): Loadout {
   if (from.number === null) out.number = null;
   else if (typeof from.number === "number" && Number.isInteger(from.number) && from.number >= 0 && from.number < 100) out.number = from.number;
   if (typeof from.decal === "string" && from.decal.length < 24) out.decal = from.decal;
+  if (typeof from.design === "string" && from.design.length < 64) out.design = from.design;
   if (typeof from.glow === "string" && colour.test(from.glow)) out.glow = from.glow;
   return out;
 }
@@ -109,7 +224,10 @@ export function loadLoadout(kart: number): Loadout {
 }
 export function saveLoadout(kart: number, loadout: Loadout): void {
   const all = readAll();
-  all[chassisIds[kart]] = cleanLoadout(loadout);
+  const id = chassisIds[kart],
+    old = all[id];
+  // A newer version may have written keys this one does not know. Leave them.
+  all[id] = { ...(old && typeof old === "object" ? old : {}), ...cleanLoadout(loadout) };
   try {
     globalThis.localStorage?.setItem(KEY, JSON.stringify(all));
   } catch {
