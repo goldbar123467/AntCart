@@ -11,7 +11,7 @@ if (!track || !stops.length) throw new Error("Usage: ride.mjs <track> <metres> .
 const out = resolve(import.meta.dirname, "../../../../test-results/ride");
 mkdirSync(out, { recursive: true });
 const [width, height] = (process.env.SIZE ?? "960x540").split("x").map(Number);
-const { browser, page, errors } = await openRace({ track, viewport: { width, height }, preset: "high", skipDraws: true, seed: 5 });
+const { browser, page, errors } = await openRace({ track, viewport: { width, height }, params: process.env.PARAMS ?? "", preset: "high", skipDraws: true, seed: 5 });
 for (const stop of stops.map(Number).sort((a, b) => a - b)) {
   const s = await page.evaluate(
     async ({ stop, cut }) => {

@@ -7,6 +7,8 @@ type Setup = (scene: Scene, points: Vector3[], width: number) => Tick | Promise<
 // Start fetching the selected district alongside the kart kit. Keep literal
 // imports so Vite can preload the shared modules of just that district.
 export async function loadWorld(id: typeof trackId): Promise<Setup> {
+  // ?grey=1 puts plain houses along the road of any layout, and nothing else.
+  if (new URLSearchParams(window.location.search).has("grey")) return (await import("./street/grey")).greyCity;
   switch (id) {
     case "tokyo":
       return (await import("./tokyoWorld")).tokyoWorld;

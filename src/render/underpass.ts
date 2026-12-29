@@ -307,7 +307,9 @@ export async function installRoad(
   const flow = movingRoad(kit, road);
   const changing = bakeRoad(road, furniture);
   road.add(roadWear(kit, runs));
-  const gate = trackId === "tokyo" ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
+  // A sketch in grey, see street/grey.ts, has houses and a road and nothing else.
+  const grey = new URLSearchParams(window.location.search).has("grey");
+  const gate = trackId === "tokyo" && !grey ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   let shown = 0;

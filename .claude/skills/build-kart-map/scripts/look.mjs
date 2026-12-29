@@ -49,7 +49,7 @@ function place(view) {
   return { lap: +lap, ...chase(map.main, Number(kind) / step, step, true, n[0] ?? 0) };
 }
 
-const { browser, page, errors } = await openRace({ track, viewport: { width, height }, preset: process.env.PRESET ?? "high", skipDraws: true, observe: true });
+const { browser, page, errors } = await openRace({ track, viewport: { width, height }, params: process.env.PARAMS ?? "", preset: process.env.PRESET ?? "high", skipDraws: true, observe: true });
 await page.evaluate(() => {
   // Let the count run out and the street wake up. Nobody touches the throttle,
   // so the player waits on the grid while the rivals drive off.

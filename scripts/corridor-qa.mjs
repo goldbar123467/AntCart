@@ -2,7 +2,7 @@
 //   ANTCARTS_URL=http://127.0.0.1:4174/ node scripts/corridor-qa.mjs tokyo [lap ...]
 import { openRace } from "./pump.mjs";
 const [track = "tokyo", ...laps] = process.argv.slice(2);
-const { browser, page, errors } = await openRace({ track, viewport: { width: 320, height: 180 }, preset: "low", skipDraws: true });
+const { browser, page, errors } = await openRace({ track, viewport: { width: 320, height: 180 }, preset: "low", skipDraws: true, params: process.env.PARAMS ?? "" });
 let bad = 0;
 for (const lap of laps.length ? laps.map(Number) : [1, 2, 3]) {
   const { segments, triangles, found } = await page.evaluate((lap) => window.antcartsCorridor(lap), lap);

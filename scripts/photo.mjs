@@ -19,7 +19,7 @@ const cut = flags.includes("--cut"),
 const folder = "test-results/photo";
 await mkdir(folder, { recursive: true });
 const size = { width: 960, height: 540 };
-const { browser, page, errors } = await openRace({ track, viewport: size, preset: "high", skipDraws: true, seed: 5, observe: mode === "look" });
+const { browser, page, errors } = await openRace({ track, viewport: size, preset: "high", skipDraws: true, seed: 5, params: process.env.PARAMS ?? "", observe: mode === "look" });
 const shots = [];
 async function keep(name, note) {
   const data = await page.screenshot({ type: "jpeg", quality: 86 });
