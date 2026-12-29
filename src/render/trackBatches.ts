@@ -1,25 +1,6 @@
 import * as T from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Traversal } from "../game/simulation/surfaces";
 
-export function finishGrid(group: T.Group) {
-  const stripes = group.children as T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>[];
-  const parts = stripes.map((m) => {
-    const a = m.geometry.getAttribute("position");
-    const colors = new T.BufferAttribute(new Float32Array(a.count * 3), 3);
-    for (let i = 0; i < a.count; i++)
-      colors.setXYZ(i, m.material.color.r, m.material.color.g, m.material.color.b);
-    return m.geometry.setAttribute("color", colors);
-  });
-  const geom = mergeGeometries(parts)!;
-  const ink = stripes[0].material.clone();
-  ink.color.set(0xffffff);
-  ink.vertexColors = true;
-  const grid = new T.Mesh(geom, ink);
-  grid.renderOrder = group.renderOrder;
-  for (const g of parts) g.dispose();
-  return grid;
-}
 // Detached transforms retain gameplay identity. Only visible copies enter the GPU buffer.
 export function instancePickups(scene: T.Scene, items: { mesh: T.Object3D }[]) {
   const parts = items.map(({ mesh }) => {
