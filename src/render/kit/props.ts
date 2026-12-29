@@ -362,3 +362,97 @@ export const stack =
   (...parts: readonly (readonly [prop: Prop, y: number, size?: number])[]): Prop =>
   (m, at, i) =>
     parts.forEach(([prop, y, size = 1], j) => prop(m, put(at, 0, y, 0, j * 0.4).scale(new T.Vector3(size, size, size)), i + j));
+
+/** Television aerial, bent by the wind. */
+export const aerial =
+  (metal: number, knob: number, h = 5.4): Prop =>
+  (m, at) => {
+    m.stick(v(at, 0, 0, 0), v(at, 0.1, h, -0.5), 0.13, 0.07, 5, metal);
+    for (let j = 0; j < 4; j++) {
+      const y = h - 0.3 - j * 0.42,
+        w = 0.65 + j * 0.24;
+      m.stick(v(at, 0.1 - w, y + 0.1, -0.5), v(at, 0.1 + w, y - 0.06, -0.5), 0.055, 0.055, 4, metal);
+    }
+    m.lathe(put(at, 0.1, h, -0.5), [[0.05, -0.1, INK], [0.2, 0.06, knob], [0.14, 0.3, knob], [0, 0.36]], 7, "sun", knob);
+  };
+
+/** Box with a handle or a knot: suitcase, lunchbox. */
+export const luggage =
+  (skins: readonly number[], trim: number, knot = false): Prop =>
+  (m, at, i) => {
+    const p = put(at, 0, 0, 0, ((i * 5) % 7) * 0.04 - 0.12),
+      h = knot ? 1.05 : 1.45,
+      skin = pick(skins, i);
+    m.box(p, 0, 0.06, 0, 1.62, 0.12, 0.98, INK);
+    m.box(p, 0, 0.12 + h / 2, 0, 1.66, h, 1, skin);
+    if (knot) {
+      m.box(p, 0, 0.12 + h * 0.62, 0, 1.7, 0.12, 1.04, INK);
+      m.box(p, 0, 0.12 + h, 0, 0.34, 0.3, 0.34, trim);
+      for (const s of [-1, 1]) m.box(put(p, 0.36 * s, 0.3 + h, 0, 0, 0.5 * s), 0, 0.05, 0, 0.62, 0.2, 0.24, trim);
+    } else {
+      for (const s of [-1, 1]) m.box(p, 0.52 * s, 0.12 + h / 2, 0, 0.18, h + 0.05, 1.05, trim);
+      m.box(p, 0, 0.3 + h, 0, 0.6, 0.12, 0.16, INK);
+    }
+  };
+
+/** Clock on a foot or a pole. The hands stand at `hour`. */
+export const clock =
+  (rim: number, face: number, lift = 0, hour = 11.8): Prop =>
+  (m, at) => {
+    if (lift) m.lathe(at, [[0.42, 0, INK], [0.36, 0.3, rim], [0.13, 0.4, rim], [0.13, lift]], 7);
+    else for (const s of [-1, 1]) m.stick(v(at, 0.5 * s, 0, 0), v(at, 0.36 * s, 0.4, 0), 0.1, 0.1, 5, INK);
+    const y = lift + 1,
+      ring = (r: number, z: number) => Array.from({ length: 16 }, (_, j) => v(at, r * Math.sin((j * Math.PI) / 8), y + r * Math.cos((j * Math.PI) / 8), z));
+    const [a, b] = [ring(0.86, 0.24), ring(0.86, -0.24)];
+    for (let j = 0; j < 16; j++) m.quad(b[(j + 1) % 16], b[j], a[j], a[(j + 1) % 16], rim);
+    for (const s of [1, -1]) {
+      m.plate(ring(0.86, 0.24 * s), INK);
+      m.plate(ring(0.72, 0.27 * s), face);
+      for (const [turn, long] of [
+        [hour / 12, 0.36],
+        [hour % 1, 0.58],
+      ]) {
+        const t = turn * 2 * Math.PI;
+        m.stick(v(at, 0, y, 0.31 * s), v(at, long * Math.sin(t) * s, y + long * Math.cos(t), 0.31 * s), 0.06, 0.04, 4, INK, "lit");
+      }
+    }
+  };
+
+/** Loose bundle of sticks. */
+export const twigs =
+  (dyes: readonly number[], long = 1.1): Prop =>
+  (m, at, i) => {
+    for (let j = 0; j < 6; j++) {
+      const a = i * 1.9 + j * 1.05,
+        y = 0.12 + j * 0.13;
+      m.stick(v(at, -long * Math.cos(a), y, -long * 0.6 * Math.sin(a)), v(at, long * Math.cos(a), y + 0.28, long * 0.6 * Math.sin(a)), 0.11, 0.06, 5, pick(dyes, i + j));
+    }
+  };
+
+/** A ball with a highlight, and a stem if it grew on a tree. */
+export const ball =
+  (dyes: readonly number[], r = 0.62, stem = 0): Prop =>
+  (m, at, i) => {
+    const dye = pick(dyes, i);
+    m.lathe(at, [[r * 0.3, 0, INK], [r * 0.8, r * 0.36, dye], [r, r, dye], [r * 0.86, r * 1.5, 0xffffff], [r * 0.66, r * 1.74, dye], [0, r * 2]], 10);
+    if (stem) m.stick(v(at, 0, r * 1.9, 0), v(at, 0.34, r * 3.1, -0.1), 0.05, 0.04, 4, stem);
+  };
+
+/** Thimble, bell or paper cup turned upside down. */
+export const cap =
+  (dye: number, band: number, r = 0.66, h = 1.15): Prop =>
+  (m, at) =>
+    m.lathe(at, [[r, 0, INK], [r * 1.06, 0.06, band], [r * 1.02, 0.24, dye], [r * 0.86, h * 0.55, INK], [r * 0.85, h * 0.6, dye], [r * 0.72, h * 0.86, dye], [0, h]], 10);
+
+/** Dome stuck full of pins. */
+export const cushion =
+  (dye: number, heads: readonly number[]): Prop =>
+  (m, at) => {
+    m.lathe(at, [[0.9, 0, INK], [1.1, 0.2, dye], [1.05, 0.55, INK], [1.02, 0.6, dye], [0.6, 0.98, dye], [0, 1.1]], 11);
+    heads.forEach((head, j) => {
+      const a = (j * 2 * Math.PI) / heads.length + 0.4;
+      const [from, to] = [v(at, 0.4 * Math.cos(a), 0.9, 0.4 * Math.sin(a)), v(at, 0.85 * Math.cos(a), 2, 0.85 * Math.sin(a))];
+      m.stick(from, to, 0.04, 0.04, 4, 0xdbe3ee);
+      m.lathe(at.clone().setPosition(to), [[0.05, -0.16, head], [0.2, 0, head], [0.12, 0.17, 0xffffff], [0, 0.2]], 7);
+    });
+  };

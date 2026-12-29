@@ -1,5 +1,5 @@
 import * as T from "three";
-import { islands } from "../course";
+import { currents, islands } from "../course";
 import { mulberry32 } from "../../game/random";
 import { ahead, bare, corners, lap, line, mouthNear, paint, spot } from "./ground";
 import type { KitStyle } from "./style";
@@ -73,8 +73,9 @@ export function roadWear(style: KitStyle) {
     random = mulberry32(911);
   const median = (d: number, lane: number, pad: number) =>
     islands.some((m) => ahead(m.start - 4, d) > 0 && ahead(d, m.end + 4) > 0 && Math.abs(lane - m.lane) < m.half + pad);
+  const moving = (d: number) => currents.some((c) => ahead(c.start - 1, d) > 0 && ahead(d, c.end + 1) > 0);
   const inside = (d: number, lane: number, pad: number) =>
-    !bare(d) && !median(d, lane, pad) && lane > paint(d, -1) + pad && lane < paint(d, 1) - pad;
+    !bare(d) && !moving(d) && !median(d, lane, pad) && lane > paint(d, -1) + pad && lane < paint(d, 1) - pad;
 
   // The ants wear a trail along the fast line, footprints left and right.
   for (let d = 24, i = 0; d < lap - 4; d += 1.7, i++) {
@@ -94,7 +95,7 @@ export function roadWear(style: KitStyle) {
         const u = T.MathUtils.clamp((d - from) / (to - from), 0, 1);
         return T.MathUtils.clamp(line(d) - c.way * drift * u * u, paint(d, -1) + 1.4, paint(d, 1) - 1.4);
       };
-      if ([from, (from + to) / 2, to].some((d) => bare(d) || median(d, wide(d), 1))) continue;
+      if ([from, (from + to) / 2, to].some((d) => bare(d) || moving(d) || median(d, wide(d), 1))) continue;
       for (const s of [-0.62, 0.62]) wash.stroke(from, to, (d) => wide(d) + s, 0.15, 0x0a0719, dark);
     }
   }
@@ -112,11 +113,30 @@ export function roadWear(style: KitStyle) {
       if (inside(a, r, 0.3)) wash.shape(a, r, blob(random, 0.24 + random() * 0.4, 0.14 + random() * 0.2, 6), dye, 0.55);
     }
   });
+  // Cracks, mended with a strip of tape at whatever angle.
+  for (let i = 0; i < 9; i++) {
+    const d = ((i + 0.2 + random() * 0.6) * lap) / 9,
+      e = [paint(d, -1), paint(d, 1)],
+      lane = e[0] + 3 + random() * (e[1] - e[0] - 6),
+      a = (random() - 0.5) * 1.5;
+    if (!inside(d, lane, 2.6) || mouthNear(d, 30)) continue;
+    const turned = (points: [number, number][]) => points.map(([x, y]): [number, number] => [x * Math.sin(a) - y * Math.cos(a), x * Math.cos(a) + y * Math.sin(a)]);
+    for (const s of [-1, 1])
+      for (let k = 0, x = 0; k < 4; k++) {
+        const y = s * (0.4 + k * 1.1),
+          next = (random() - 0.5) * 1.2;
+        wash.shape(d, lane, turned([[x - 0.12, y], [x + 0.12, y], [next + 0.09, y + s * 1.15], [next - 0.09, y + s * 1.15]]), 0x0a0719, 0.55);
+        x = next;
+      }
+    const dye = style.accent[i % 2];
+    wash.shape(d, lane, turned([[-2.3, -0.62], [2.3, -0.62], [2.05, -0.2], [2.3, 0.2], [2.05, 0.62], [-2.1, 0.62], [-2.35, 0.2], [-2.1, -0.2]]), dye, 0.86);
+    for (const x of [-1.4, -0.5, 0.4, 1.3]) wash.shape(d, lane, turned([[x, -0.62], [x + 0.34, -0.62], [x + 0.62, 0.62], [x + 0.28, 0.62]]), 0xfff6dc, 0.7);
+  }
   // Crumbs swept against the edges. They rush by close to the eye.
   for (let d = 2; d < lap; d += 1.9)
     for (const s of [-1, 1]) {
       const lane = paint(d, s) - s * (1.7 + random() ** 2 * 2.4);
-      if (random() < 0.4 || bare(d) || mouthNear(d, 6, s) || median(d, lane, 0.4)) continue;
+      if (random() < 0.4 || bare(d) || moving(d) || mouthNear(d, 6, s) || median(d, lane, 0.4)) continue;
       wash.shape(d + random(), lane, blob(random, 0.1 + random() * 0.18, 0.08 + random() * 0.1, 5), style.trail, 0.5);
     }
   return wash.mesh();

@@ -187,6 +187,6 @@ export function nightArt(trackId: "tokyo" | "roof" | "metro"): RoadArt {
     kit: tokyoKit,
     launch: "WING OUT",
     title: "MIDNIGHT TOKYO",
-    palette: { KerbA: 0xff6f9f, KerbB: 0xfff3dc, Island: 0xc8312f, RodA: 0xff3d3a },
+    palette: {},
   };
 }

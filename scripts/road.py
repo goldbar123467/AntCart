@@ -498,7 +498,6 @@ def build(root: Path, out: Path, key: str):
         # Every part of a branch comes and goes with it.
         road, half, number, laps = f["path"], f["half"], f["id"], lapset(f.get("laps"))
         m, hole = road.n, f.get("gap")
-        f["tag"] = laps
         f["span"] = sum((road.center[j + 1] - road.center[j]).length for j in range(m))
         stations = sorted({*range(m + 1), *((hole["start"], hole["end"]) if hole else ())})
         name, repeat = "Service" + ("", "B", "C")[min(number, 2)], max(1, round(f["span"] / 70))
@@ -575,7 +574,7 @@ def build(root: Path, out: Path, key: str):
                 beam("Girders", collar, collar - UP * 0.35, thick * 1.12, 7, laps)
 
     if metro:
-        metro_shell(main, forks, buffers, special, launch, landing, reach, mouths, on_main)
+        metro_shell(main, buffers, special, reach, mouths, data.get("train", {}).get("tunnel", (0, 0)))
     if tokyo:
         # Steel frames carry lit conduits round the longest banked corner.
         lean = [abs(p["bank"]) > math.radians(12) for p in data["main"]]
@@ -684,47 +683,37 @@ def fork_rail(key, number, buffers, laps):
     return own.get(key) if number == 0 else None
 
 
-def metro_shell(main, forks, buffers, special, launch, landing, reach, mouths, on_main):
-    """Tube walls around the metro, and the open storm drain where the road
-    curls up into a half-pipe."""
+def metro_shell(main, buffers, special, reach, mouths, tunnel):
+    """The train's tunnel, and an open storm drain wherever else the road curls
+    up into a half-pipe. Everything outside is left to the scenery."""
     line, beam = buffers.line, buffers.beam
-    n = main.n
-    drain = [main.camber[i] > 1e-4 for i in range(n)]
-
-    def shell(at, i, tag, edge, show, ceiling, lamps, spans, laps=EVERY):
-        wall = {s: edge[s] + (2.5 if spans else 4.55) for s in (-1, 1)}
-        for s in (-1, 1):
-            shape = [(wall[s], -1.5), (wall[s], ceiling - 3), (wall[s] - 3, ceiling), (0, ceiling)]
-            for k, (a, b) in enumerate(itertools.pairwise(shape)):
-                line("Tunnel" if k != 1 else "Girders", (tag, "tube", s, k), i, at(a[0] * s, a[1]), at(b[0] * s, b[1]), show, laps=laps)
-                if show and i % 8 == 0:
-                    beam("Girders", at(a[0] * s, a[1]), at(b[0] * s, b[1]), 0.28, 4, laps)
-            for j, x in enumerate((0.4, 0.72)):
-                x *= wall[s] * s
-                line("Sodium" if j else "Fluoro", (tag, "strip", s, j), i, at(x, ceiling - 0.29), at(x + s * 0.38, ceiling - 0.29), show and i % 7 != 0, laps=laps)
-            tile = ((0, lamps * 50), (1, lamps * 50))
-            pair = (at(edge[s] * s + s * THICK, 0.32), at(wall[s] * s, 0.32))
-            line("Platform", (tag, "tiles", s), i, *(pair[::s]), show, tile, laps)
+    n, ceiling = main.n, 12.45
 
     for i in range(1, n + 2):
         w = i % n
-        edge = {s: reach(w, s) for s in (-1, 1)}
-        mouth = any(mouths[s][(w + j) % n] for s in (-1, 1) for j in range(-6, 7))
-        show = not drain[w] and not special[w] and not mouth and not launch["ramp"] < w <= landing["end"]
-        shell(lambda x, y: main.at(w, x, y), i, "main", edge, show, 12.45, i / n, False)
+        inside = tunnel[0] <= w / n <= tunnel[1] and not special[w]
+        drain = main.camber[w] > 1e-4 and not special[w] and not inside
         for s in (-1, 1):
+            edge = reach(w, s)
+
+            def at(x, y):
+                return main.at(w, x * s, y)
+
+            wall = edge + 4.55
+            shape = [(wall, -1.5), (wall, ceiling - 3), (wall - 3, ceiling), (0, ceiling)]
+            for k, (a, b) in enumerate(itertools.pairwise(shape)):
+                line("Tunnel" if k != 1 else "Girders", ("tube", s, k), i, at(*a), at(*b), inside)
+                if inside and i % 8 == 0:
+                    beam("Girders", at(*a), at(*b), 0.28, 4)
+            for j, x in enumerate((0.4, 0.72)):
+                line("Sodium" if j else "Fluoro", ("strip", s, j), i, at(x * wall, ceiling - 0.29), at(x * wall + 0.38, ceiling - 0.29), inside and i % 7 != 0)
+            v = i / n * 50
+            line("Platform", ("tiles", s), i, *((at(edge + THICK, 0.32), at(wall, 0.32))[::s]), inside, ((0, v), (1, v)))
             shape = [(THICK, 0), (2, 0.85), (3.5, 2.2), (4.4, 4.2), (4.85, 7), (5, 14)]
             for k, (a, b) in enumerate(itertools.pairwise(shape)):
-                pair = (main.at(w, s * (edge[s] + a[0]), a[1]), main.at(w, s * (edge[s] + b[0]), b[1]))
-                line("Concrete" if k % 2 else "Edge", ("flume", s, k), i, *(pair[::s]), drain[w] and not special[w] and not mouths[s][w])
+                line("Concrete" if k % 2 else "Edge", ("flume", s, k), i, *((at(edge + a[0], a[1]), at(edge + b[0], b[1]))[::s]), drain and not mouths[s][w])
             for j, h in enumerate((6.4, 11.8)):
-                x = s * (edge[s] + 4.4)
-                line("Sodium" if j else "Cyan", ("channel", s, j), i, main.at(w, x, h), main.at(w, x, h + 0.18), drain[w] and not special[w])
-    for f in forks:
-        road = f["path"]
-        for i in range(road.n + 1):
-            near = any(on_main(road.at(min(road.n, max(0, i + j)), s * (f["half"] + 3.5)), f) for s in (-1, 1) for j in (-3, 0, 3))
-            shell(lambda x, y: road.at(i, x, y), i, f["id"], {-1: f["half"], 1: f["half"]}, not near, 9, i / road.n, True, f["tag"])
+                line("Sodium" if j else "Cyan", ("channel", s, j), i, at(edge + 4.4, h), at(edge + 4.4, h + 0.18), drain)
 
 
 def pack(steps):

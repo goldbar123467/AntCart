@@ -1,4 +1,4 @@
-import { checks, planks, slats, strands } from "../floors";
+import { belt, checks, planks, slats, strands } from "../floors";
 import { INK, bottle, bowl, can, cup, lantern, mast, stack, stake, type Prop } from "../props";
 import type { KitStyle } from "../style";
 
@@ -25,6 +25,7 @@ export const kit: KitStyle = {
     size: (i) => (i % 8 < 2 ? 1.35 : 1),
   },
   curb: { top: 0x6d5f86, face: 0x3d3658 },
+  dyes: { KerbA: 0xff6f9f, KerbB: cream, Island: 0xc8312f, RodA: red },
   cord: gold,
   row: {
     props: [cup(cream, [red, 0x2a8f8c, gold], 0xf4e7cb), bottle([0x5a2030], cream, red, 2.2), cup(cream, [0x2a8f8c, red], 0xf4e7cb), can([0x2453a8, 0x8c2f3a], gold)],
@@ -49,6 +50,20 @@ export const kit: KitStyle = {
   },
   // Noodles that slopped over the rim, with spring onion.
   rough: strands("#b9692a", ["#ffd774", "#ffcb5c", "#f7bd49"], "#6e3417", 62, 17, ["#7ed957", "#4fb848"]),
+  stencil: {
+    dye: 0xe8c890,
+    draw(c) {
+      // The cat's paw.
+      c.beginPath();
+      c.ellipse(0, 42, 58, 48, 0, 0, 7);
+      for (const [x, y] of [[-76, -18], [-30, -66], [30, -66], [76, -18]]) {
+        c.moveTo(x + 22, y);
+        c.ellipse(x, y, 22, 32, x / 260, 0, 7);
+      }
+      c.fill();
+    },
+  },
+  flow: belt("#5a2433", "#3a1524"),
   spill: [0xb65a1f, 0xd9822b, 0x7a3016],
   trail: 0xffd9a0,
 };

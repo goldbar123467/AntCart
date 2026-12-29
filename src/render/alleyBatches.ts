@@ -124,7 +124,8 @@ export function bakeStatic(parent: T.Object3D, meshes: Solid[], name: string, ri
     side: T.DoubleSide,
     toneMapped: false,
     map: sheet?.map ?? null,
-    alphaTest: meshes[0].material.alphaTest,
+    // Cut-outs share the sheet with solid boards, whose texels are all opaque.
+    alphaTest: Math.max(...meshes.map((m) => m.material.alphaTest)),
   });
   const batch = new T.Mesh(g, m);
   batch.name = name;

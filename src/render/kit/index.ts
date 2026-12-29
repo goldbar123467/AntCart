@@ -1,7 +1,8 @@
 import * as T from "three";
-import { cones, islandHalf, islands } from "../course";
-import { bare, corners, lap, mod, onRoad, spot } from "./ground";
+import { cones, currents, islandHalf, islands, kickers } from "../course";
+import { ahead, bare, corners, lap, mod, mouthNear, onRoad, paint, spot } from "./ground";
 import { Mold } from "./mold";
+import { currentEdges, kicker, movingRoad } from "./motion";
 import { INK } from "./props";
 import { dressRun, stand, type Run } from "./rails";
 import { CREAM, cornerSigns, css, forkSigns, print, type Molds, type Pin } from "./signs";
@@ -32,13 +33,14 @@ function dressIslands(style: KitStyle, molds: Molds, pin: Pin) {
     const laps = lapText(m.laps),
       mold = molds(laps),
       length = mod(m.end - m.start);
-    // Hatching that opens like a zip in front of the nose.
+    // Stripes that part to either side in front of the nose. They point at the
+    // driver, so nobody takes them for boost arrows.
     for (let i = 0; i < 7; i++) {
-      const d = m.start - 1.5 - i * 2.6,
-        w = 0.35 + (m.half * (6 - i)) / 8;
+      const w = 0.4 + (m.half * (6 - i)) / 7,
+        d = m.start - 1 - i * 2.4 - w;
       if (bare(d)) continue;
       for (const s of [-1, 1]) {
-        const p = [spot(d, m.lane, 0.115), spot(d - 1.2, m.lane, 0.115), spot(d - 2.4, m.lane + s * w, 0.115), spot(d - 1.2, m.lane + s * w, 0.115)];
+        const p = [spot(d + 0.9, m.lane, 0.115), spot(d, m.lane, 0.115), spot(d + w, m.lane + s * w, 0.115), spot(d + w + 0.9, m.lane + s * w, 0.115)];
         if (s < 0) p.reverse();
         mold.quad(p[0], p[1], p[2], p[3], i % 2 ? CREAM : style.accent[0], "lit");
       }
@@ -55,6 +57,33 @@ function dressIslands(style: KitStyle, molds: Molds, pin: Pin) {
       const size = Math.min(1.25, islandHalf(m, d) / 1.15);
       style.totems[i % style.totems.length](mold, stand(onRoad(d), m.lane, 0.55, 1).scale(new T.Vector3(size, size, size)), i);
     }
+  }
+}
+/** The circuit's emblem, stencilled where the road has nothing else to say. */
+function stencils(style: KitStyle, into: T.Group) {
+  const map = print(256, 256, (c) => {
+    c.fillStyle = c.strokeStyle = css(style.stencil.dye);
+    c.lineJoin = c.lineCap = "round";
+    c.translate(128, 128);
+    style.stencil.draw(c);
+  });
+  const paintwork = new T.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false, side: T.DoubleSide });
+  const quiet = (d: number) =>
+    !bare(d) &&
+    !bare(d + 12) &&
+    !mouthNear(d, 46) &&
+    !islands.some((m) => ahead(m.start - 28, d) > 0 && ahead(d, m.end + 8) > 0) &&
+    !currents.some((c) => ahead(c.start - 8, d) > 0 && ahead(d, c.end + 8) > 0) &&
+    !kickers.some((k) => Math.abs(ahead(k.at, d)) < 24) &&
+    !corners.some((c) => c.radius < 40 && ahead(c.start - 24, d) > 0 && ahead(d, c.end) > 0);
+  for (let d = 48, last = -200; d < lap - 30; d += 6) {
+    if (d - last < 95 || !quiet(d)) continue;
+    last = d;
+    const g = new T.PlaneGeometry(6.4, 9, 4, 5),
+      { position } = g.attributes,
+      lane = (paint(d, -1) + paint(d, 1)) / 2;
+    for (let i = 0; i < position.count; i++) position.setXYZ(i, ...spot(d + position.getY(i), lane + position.getX(i), 0.1).toArray());
+    into.add(new T.Mesh(g, paintwork));
   }
 }
 /** A big bent arrow on the road where a tight corner begins. */
@@ -105,7 +134,10 @@ export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
   dressIslands(style, molds, pin);
   cones.forEach((c, i) => style.hazard(molds(lapText(c.laps)), stand(onRoad(c.distance), c.lane, 0.06, 1), i));
   for (const c of corners) if (c.radius < 34 && !bare(c.start - 14)) turnIn(molds(""), style.accent[1], c.start - 9, c.way);
+  stencils(style, into);
+  kickers.forEach((k) => kicker(molds(lapText(k.laps)), style, k));
+  currents.forEach((c) => currentEdges(molds(lapText(c.laps)), c));
   for (const { group, mold } of layers.values()) if (!mold.empty) group.add(mold.finish());
   into.updateMatrixWorld(true);
 }
-export { roadWear, lap };
+export { movingRoad, roadWear };

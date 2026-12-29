@@ -21,6 +21,9 @@ export interface KitStyle {
     size?: (i: number) => number;
   };
   curb: { top: number; face: number };
+  /** Paint for the channels that Blender builds: kerb stripes, the top of the
+   * medians and the collars of the columns. */
+  dyes: { KerbA: number; KerbB: number; Island: number; RodA: number };
   cord: number;
   /** Shoulder to shoulder round the outside of tight corners. */
   row: { props: Prop[]; spacing: number };
@@ -38,6 +41,11 @@ export interface KitStyle {
   floors: { deck: Floor; forks: Floor[] };
   /** One 8 m square of rough ground on a 512 unit canvas that wraps. */
   rough: (c: Brush, random: () => number) => void;
+  /** Emblem painted on open road. Drawn about the origin in 220 units. */
+  stencil: { dye: number; draw: (c: Brush) => void };
+  /** What moving road is made of, on a 256 unit canvas that wraps and flows
+   * upwards. Arrows are added on top. */
+  flow: (c: Brush) => void;
   /** Spills on the road, and the trail the ants have worn along the fast line. */
   spill: number[];
   trail: number;

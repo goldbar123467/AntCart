@@ -10,7 +10,7 @@ import { curve, flight, forks, gaps, laneHeight, laneTilt, pads, routeLength, tr
 import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
 import { bakeRoad } from "./alleyBatches";
-import { dressRoad, roadWear, type Run } from "./kit";
+import { dressRoad, movingRoad, roadWear, type Run } from "./kit";
 import { onBranch, onRoad, rail, spot } from "./kit/ground";
 import { Mold } from "./kit/mold";
 import { INK } from "./kit/props";
@@ -177,6 +177,7 @@ export async function installRoad(
     Girders: 0x121329,
     Apron: 0x39374d,
     ...art.palette,
+    ...kit.dyes,
   };
   const runs: Run[] = JSON.parse(road.getObjectByName("Kit")?.userData.runs ?? "[]");
   // Branches that leave together share a floor, so keep each print once.
@@ -289,6 +290,7 @@ export async function installRoad(
   dressRoad(kit, runs, furniture);
   art.decorate?.(furniture, frame, length);
   furniture.updateMatrixWorld(true);
+  const flow = movingRoad(kit, road);
   const changing = bakeRoad(road, furniture);
   road.add(roadWear(kit));
   const updateHoops = flightHoops(road);
@@ -301,6 +303,7 @@ export async function installRoad(
       for (const { laps, group } of changing) group.visible = laps.includes(now);
     }
     updateHoops(d);
+    flow(time);
     feature?.(time, lap, d);
   };
 }

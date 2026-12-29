@@ -137,6 +137,36 @@ export const ruled =
     frame(c, ...trim);
   };
 
+// --- Moving road: 256 units are one arrow long, and it flows upwards. --------------
+type Flow = (c: Brush) => void;
+/** Treads of a conveyor or an escalator. */
+export const belt =
+  (tread: string, groove: string): Flow =>
+  (c) => {
+    c.fillStyle = tread;
+    c.fillRect(0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 64) {
+      c.fillStyle = groove;
+      c.fillRect(0, y, 256, 13);
+      c.fillStyle = "#ffffff26";
+      c.fillRect(0, y + 13, 256, 7);
+    }
+  };
+/** Long ripples for water, syrup and wind. */
+export const stream =
+  (deep: string, crest: string): Flow =>
+  (c) => {
+    c.fillStyle = deep;
+    c.fillRect(0, 0, 256, 256);
+    c.fillStyle = crest;
+    for (const [x, y, h] of [[16, 20, 92], [70, 140, 80], [186, 46, 104], [232, 170, 70], [120, 210, 40]]) {
+      c.beginPath();
+      c.roundRect(x, y, 11, h, 6);
+      c.roundRect(x + 17, y + h * 0.3, 7, h * 0.5, 4);
+      c.fill();
+    }
+  };
+
 // --- Rough ground: 512 units are 8 m, and the canvas has to wrap. -----------------
 const R = 512;
 /** Draw something near an edge again on the opposite side. */
