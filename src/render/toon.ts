@@ -249,7 +249,7 @@ const RACER = /* glsl */ `
       // looks, so that nose and pods belong together. They slide as the kart turns.
       // Halfway mixes of lime and pink are grey, so each step is nearly pure.
       vec3 cool = mix(base, vec3(.14, .76, 1.), .7), lilac = mix(base, vec3(.4, .3, 1.), .88), warm = mix(base, vec3(1., .26, .62), .9);
-      highp float turn = fract(1.5 * level + .9 * (1. - facing) + .35 * mirror.x);
+      highp float turn = fract(.8 * level + .45 * (1. - facing) + .22 * mirror.x + .12);
       paint = mix(base, cool, smoothstep(.36, .44, turn));
       paint = mix(paint, lilac, smoothstep(.56, .62, turn));
       paint = mix(paint, warm, smoothstep(.74, .8, turn));
