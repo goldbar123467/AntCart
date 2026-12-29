@@ -1,7 +1,7 @@
 import * as T from "three";
 import { flight, forks, highLanding, upperOffset, type Branch } from "../course";
 import { mulberry32 } from "../../game/random";
-import { ahead, bare, corners, lap, mod, mouthNear, onBranch, onRoad, paint, rail, spot } from "./ground";
+import { ahead, bare, corners, lap, mod, mouthNear, onBranch, onRoad, paint, rail, spot, snug } from "./ground";
 import type { Mold } from "./mold";
 import { INK } from "./props";
 import { roomy, stand, type Run } from "./rails";
@@ -117,8 +117,9 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
     if (first < 60) {
       const g = onBranch(f, (f.length * first) / 96);
       for (const side of [-1, 1]) {
-        mold.stick(g.at(side * 4.85, -0.6), g.at(side * 4.85, 6.9), 0.42, 0.3, 8, barber);
-        mold.lathe(stand(g, side * 4.85, 6.9, side), [[0.3, 0, INK], [0.55, 0.1, style.accent[(index + 1) % 2]], [0.5, 0.7, INK], [0, 0.95]], 8);
+        const post = side * (f.half + 0.7);
+        mold.stick(g.at(post, -0.6), g.at(post, 6.9), 0.42, 0.3, 8, barber);
+        mold.lathe(stand(g, post, 6.9, side), [[0.3, 0, INK], [0.55, 0.1, style.accent[(index + 1) % 2]], [0.5, 0.7, INK], [0, 0.95]], 8);
       }
       const plate = print(768, 192, (c) => {
         board(c, 768, 192, css(INK), css(dye), index * 7 + 5);
@@ -176,10 +177,10 @@ export function cornerSigns(style: KitStyle, mold: Mold, pin: Pin) {
       write(c, String(n), 150, 90, 104, 150);
     }),
   );
-  const plant = (map: T.Texture, d: number, side: number, out: number, y: number, turn: number, w: number, h: number) => {
+  const plant = (map: T.Texture, d: number, side: number, out: number, y: number, turn: number, w: number, h: number, room = 0.9) => {
     const s = onRoad(d),
       lane = rail(d, side) + side * out;
-    if (!roomy(stand(s, lane, 0, side), 0.9, 5)) return;
+    if (!roomy(stand(s, lane, 0, side), room, 5)) return;
     pin(map, facing(s.ahead, s.at(lane, y), turn), w, h, "", true);
     const m = facing(s.ahead, s.at(lane), turn);
     for (const x of w > 2.6 ? [-w * 0.36, w * 0.36] : [0])
@@ -190,15 +191,17 @@ export function cornerSigns(style: KitStyle, mold: Mold, pin: Pin) {
     if (c.radius < 58) {
       const size = T.MathUtils.clamp(5.4 - c.radius * 0.05, 3, 4.6),
         gap = T.MathUtils.clamp(c.radius * 0.38, 7.5, 14);
+      // Between houses: smaller, closer to the rail, and just over the cups.
+      const tight = snug(c.apex);
       // Turn the faces a little towards whoever is still coming.
       for (let d = c.start + 1; d < c.end + gap * 0.6; d += gap)
-        if (!bare(d) && !mouthNear(d, 6, side)) plant(arrow[c.way > 0 ? 1 : 0], d, side, 2.8, 3.4 + size * 0.1, c.way * 0.85, size, size * 0.6);
+        if (!bare(d) && !mouthNear(d, 6, side)) plant(arrow[c.way > 0 ? 1 : 0], d, side, 2.8 - 1.5 * tight, (3.4 + size * 0.1) * (1 - 0.42 * tight), c.way * 0.85, size * (1 - 0.42 * tight), size * 0.6 * (1 - 0.42 * tight), 0.9 - 0.4 * tight);
     }
     if (c.radius < 27)
       [46, 31, 16].forEach((x, i) => {
         const d = mod(c.start - x);
         const busy = corners.some((o) => o !== c && o.radius < 40 && ahead(o.start, d) > 0 && ahead(d, o.end) > 0);
-        if (!busy && !bare(d) && !mouthNear(d, 8, side)) plant(count[i], d, side, 1.8, 3, c.way * 0.25, 2.2, 2.2);
+        if (!busy && snug(d) < 0.5 && !bare(d) && !mouthNear(d, 8, side)) plant(count[i], d, side, 1.8, 3, c.way * 0.25, 2.2, 2.2);
       });
   }
 }

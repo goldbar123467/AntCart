@@ -281,7 +281,9 @@ export class Racecraft {
         if (Math.abs(distance) > 5.1) continue;
         const side = me.lane - other.lane;
         const room = 2.75 - 0.32 * Math.max(0, Math.abs(distance) - 3);
-        if (side > 0 || (side === 0 && i + 1 > j)) left = Math.max(left, other.lane + room);
+        // Between a kart and the wall it leans on there is no way through.
+        const inside = street > 0 && other.lane + room > max + 0.4, outside = street > 0 && other.lane - room < min - 0.4;
+        if (inside !== outside ? outside : side > 0 || (side === 0 && i + 1 > j)) left = Math.max(left, other.lane + room);
         else right = Math.min(right, other.lane - room);
         if (this.speeds[j] >= 6 && (distance > 0.2 || (distance > -0.2 && j < i + 1))) blocker = Math.min(blocker, this.speeds[j]);
       }
@@ -320,8 +322,13 @@ export class Racecraft {
     let taken = 0, slowest = Infinity;
     for (let j = 0; j < pack.length; j++) {
       const other = pack[j];
-      if (j === id || other.finished || other.service || other.spin || Math.abs(other.lift - me.lift) > 1.3 || this.speeds[j] < 6) continue;
+      if (j === id || other.finished || other.service || Math.abs(other.lift - me.lift) > 1.3) continue;
       const d = gap(other.distance - me.distance, this.length);
+      if (other.spin || this.speeds[j] < 6) {
+        // Somebody spins across the way. Lift until there is a gap to go for.
+        if (d > 0 && d < 8 && Math.abs(other.lane - me.lane) < 1.9) c.limit = Math.min(c.limit, 9);
+        continue;
+      }
       if (d < -0.4 || d > 5 || (Math.abs(d) <= 0.4 && j > id)) continue;
       taken++;
       slowest = Math.min(slowest, this.speeds[j]);

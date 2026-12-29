@@ -86,6 +86,11 @@ export const paint = (d: number, side: number) => {
   return side < 0 ? -e.left : e.right;
 };
 
+/** How narrow the street is: 0 on an open road, 1 between house fronts at
+ * eleven metres. Whatever stands beside the road shrinks with it, so that it
+ * never comes between a player and the kart. */
+export const snug = (d: number) => T.MathUtils.clamp((16 - paint(d, 1) + paint(d, -1)) / 5, 0, 1);
+
 /** What stands along the rail stands in step on both sides. A beat of the song
  * lasts 0.34 s, which is 9.45 m at 28 m/s, so a clean lap passes one a beat. */
 export const beatStep = lap / Math.round(lap / 9.45);

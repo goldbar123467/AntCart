@@ -1,6 +1,6 @@
 import * as T from "three";
 import { clearance, divisions, forks } from "../course";
-import { beatStep, lap, onBranch, onRoad, rail, sample, type Station } from "./ground";
+import { beatStep, lap, onBranch, onRoad, rail, sample, snug, type Station } from "./ground";
 import { INK, type Prop } from "./props";
 import type { Mold } from "./mold";
 import type { KitStyle } from "./style";
@@ -81,7 +81,7 @@ function bar(style: KitStyle, x: number, y: number, scale = 1, shift = 0) {
   };
 }
 /** Stand props along a barrier, every `gap` metres measured where they stand. */
-function march(mold: Mold, side: number, path: Row[], out: number, y: number, gap: number, prop: Prop, radius: number, first = gap / 2) {
+function march(mold: Mold, side: number, path: Row[], out: number, y: number, gap: number, prop: Prop, radius: number, first = gap / 2, size = 1) {
   let left = first,
     count = path[0].i;
   for (let k = 0; k + 1 < path.length; k++) {
@@ -93,7 +93,7 @@ function march(mold: Mold, side: number, path: Row[], out: number, y: number, ga
       const u = left / length;
       const m = stand(u < 0.5 ? a.station : b.station, 0, 0, side);
       const at = a.station.at(a.lane + side * out, y).lerp(b.station.at(b.lane + side * out, y), u);
-      m.setPosition(at);
+      m.scale(new T.Vector3(size, size, size)).setPosition(at);
       if (roomy(m, radius)) prop(mold, m, count);
       count++;
       left += gap;
@@ -118,6 +118,8 @@ export function inStep([, side, from, to, laps]: Run, out: number): [i: number, 
 export function dressRun(mold: Mold, style: KitStyle, run: Run) {
   const [kind, side] = run,
     path = rows(run);
+  // A branch is always an alley. On the main road the narrowest spot decides.
+  const tight = run[5] ? 1 : Math.max(...path.map((row) => snug(row.station.d)));
   const end = (row: Row, out: number, y: number) => {
     const m = stand(row.station, row.lane + side * out, y, side);
     if (roomy(m, 0.3)) style.post(mold, m, row.i);
@@ -125,13 +127,14 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run) {
   if (kind === "rail" || kind === "fork") {
     const double = kind === "fork";
     loft(mold, side, path, () => plinth(style, 0.16));
-    const bars = double ? [bar(style, 0.45, 0.5, 0.72), bar(style, 0.6, 1.12, 0.72, 4)] : [bar(style, 0.5, style.rail.height)];
+    const bars = double ? [bar(style, 0.45, 0.5, 0.72), bar(style, 0.6, 1.12, 0.72, 4)] : [bar(style, 0.5, style.rail.height, 1 - 0.3 * tight)];
     for (const { glow, shape } of bars) loft(mold, side, path, shape(side), glow);
     end(path[0], 0.5, 0.16);
     end(path[path.length - 1], 0.5, 0.16);
     if (double) return march(mold, side, path, 0.55, 0.1, 7.4, style.post, 0.3);
     if (style.beat) for (const [i, m] of inStep(run, 1.25)) if (roomy(m, 0.6)) style.beat(mold, m, i);
-    march(mold, side, path, 1.9, -0.4, 36, style.mast, 0.8, 14);
+    // In a street of houses the shops are the lamps.
+    if (tight < 0.5) march(mold, side, path, 1.9, -0.4, 36, style.mast, 0.8, 14);
   } else if (kind === "guard") {
     loft(mold, side, path, () => plinth(style, 0.24));
     for (const y of [0.78, 1.36])
@@ -141,9 +144,11 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run) {
         return [[0.41, h, c], [0.5, h + 0.09, c], [0.59, h, c], [0.5, h - 0.09, c], [0.41, h]];
       });
     for (const row of path) if (row.i % 2 === 0) end(row, 0.5, 0.2);
-    march(mold, side, path, 1.5, -0.4, 36, style.mast, 0.6, 14);
+    if (tight < 0.5) march(mold, side, path, 1.5, -0.4, 36, style.mast, 0.6, 14);
   } else if (kind === "wall") {
-    loft(mold, side, path, () => plinth(style, 0.3, 2));
-    march(mold, side, path, 1.06, 0.3, style.row.spacing, (m, at, i) => style.row.props[i % style.row.props.length](m, at, i), 0.9);
+    // Low enough between houses that you look over it into the corner.
+    const size = 1 - 0.46 * tight;
+    loft(mold, side, path, () => plinth(style, 0.3 * size, 2 * size));
+    march(mold, side, path, 1.06 * size, 0.3 * size, style.row.spacing * size, (m, at, i) => style.row.props[i % style.row.props.length](m, at, i), 0.9 * size, undefined, size);
   }
 }

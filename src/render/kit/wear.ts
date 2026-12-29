@@ -1,7 +1,7 @@
 import * as T from "three";
 import { currents, islands } from "../course";
 import { mulberry32 } from "../../game/random";
-import { ahead, bare, beatStep, corners, lap, line, mouthNear, paint, spot } from "./ground";
+import { ahead, bare, beatStep, corners, lap, line, mouthNear, paint, snug, spot } from "./ground";
 import { inStep, type Run } from "./rails";
 import type { KitStyle } from "./style";
 
@@ -104,7 +104,7 @@ export function roadWear(style: KitStyle, runs: Run[]) {
       if (run[0] !== "rail" || run[4]) continue;
       for (const [i] of inStep(run, 0)) {
         const d = i * beatStep;
-        if (!bare(d) && !mouthNear(d, 2, run[1])) wash.pool(d, paint(d, run[1]) - run[1] * 2.5, 4.4, 4, style.pool, 0.46);
+        if (!bare(d) && !mouthNear(d, 2, run[1])) wash.pool(d, paint(d, run[1]) - run[1] * (2.5 - 0.7 * snug(d)), 4.4, 4 - 1.2 * snug(d), style.pool, 0.46 - 0.2 * snug(d));
       }
     }
   // The ants wear a trail along the fast line, footprints left and right.
@@ -136,7 +136,7 @@ export function roadWear(style: KitStyle, runs: Run[]) {
       lane = e[0] + 2.2 + random() * (e[1] - e[0] - 4.4);
     if (!inside(d, lane, 1.8) || !inside(d + 4, lane, 1)) return;
     const dye = style.spill[i % style.spill.length],
-      size = 1 + random() * 1.1;
+      size = (1 + random() * 1.1) * (1 - 0.5 * snug(d));
     wash.shape(d, lane, blob(random, size * 2.1, size, 11), dye, 0.55);
     for (let k = 0; k < 6; k++) {
       const [a, r] = [d + size * 2 + random() * 7, lane + (random() - 0.5) * 3.4];

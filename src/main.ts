@@ -1738,6 +1738,48 @@ function updatePowerups(dt: number) {
   );
 };
 
+/** Checks the camera: which parts of the kart are hidden and by what, and how
+ * many metres of the road ahead can be seen before a wall takes it away. */
+let sightOf: ReturnType<typeof import("./render/corridorProbe").sight> | undefined;
+(window as Window & { antcartsSight?: unknown }).antcartsSight = async () => {
+  const open = /^(Waterline|Updraft|FinishLine|Collision|Tank|Culvert)/i;
+  sightOf ??= (await import("./render/corridorProbe")).sight(
+    scene,
+    (o) => (o.parent === scene && !worldParts.has(o)) || open.test(o.name) || open.test(String(o.userData.channel ?? "")) || !!o.userData.passable,
+  );
+  camera.updateMatrixWorld();
+  const eye = camera.position,
+    hidden: string[] = [];
+  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.1, 1.6], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
+  const by: Record<string, number> = {};
+  for (const [name, at] of Object.entries(parts)) {
+    const hit = sightOf.block(eye, kart.localToWorld(vec().fromArray(at)));
+    if (!hit) continue;
+    hidden.push(name);
+    const place = locate(hit.at, player.distance, shortcut, projection());
+    const what = `${hit.by} lane ${place.lateral.toFixed(1)} up ${(hit.at.y - place.height).toFixed(1)}`;
+    by[what] = (by[what] ?? 0) + 1;
+  }
+  const near = sightOf.clutter(camera, eye.distanceTo(kart.position) + 1, (p) => {
+    const place = locate(p, player.distance, shortcut, projection());
+    return p.y - place.height > 0.3;
+  });
+  let ahead = 0;
+  for (let s = 6; s <= 60; s += 2) {
+    const pose = shortcut ? servicePose(player.distance + (s * (splitsAt().end - splitsAt().start)) / splitsAt().length, 0, { position: vec(), heading: 0, pitch: 0 }) : lanePose(player.distance + s, 0, { position: vec(), heading: 0 });
+    const p = pose.position.clone().add(new THREE.Vector3(0, 0.6, 0)),
+      screen = p.clone().project(camera);
+    if (Math.abs(screen.x) > 0.98 || Math.abs(screen.y) > 0.98 || screen.z > 1 || sightOf.block(eye, p)) break;
+    ahead = s;
+  }
+  const box = new THREE.Vector3(0, 0, 0).applyMatrix4(kart.matrixWorld).project(camera),
+    top = new THREE.Vector3(0, 1.95, 0).applyMatrix4(kart.matrixWorld).project(camera);
+  const inside = locate(eye, player.distance, shortcut, projection()),
+    rail = shortcut ? branchLimits(player.distance) : roadLimits(inside.progress * lapLengthMeters, raceState.lap);
+  return { hidden, by, near, ahead, tall: (top.y - box.y) / 2, foot: (1 - box.y) / 2, x: box.x, wall: Math.min(inside.lateral - rail.min, rail.max - inside.lateral) };
+};
+const splitsAt = () => battle.splits.find((s) => Math.abs(player.distance % lapLengthMeters - (s.start + s.end) / 2) < (s.end - s.start) / 2 + 9) ?? battle.splits[0];
+
 function shouldAutoStartRace(): boolean {
   return new URLSearchParams(window.location.search).get("start") === "1";
 }
@@ -2741,6 +2783,12 @@ const skidProjection = projection();
 const skidGround = (p: THREE.Vector3) =>
   locate(p, player.distance, shortcut, skidProjection).height + upperHeight(traversal, plan, traversal.d);
 // What the camera looks at eases. Ramps, landings, forks and hits step it.
+/** Where the camera hangs, in metres behind and above the kart. Between houses
+ * it comes closer: half as much wall and barrier stands in front of the lens,
+ * and just as much road can be seen. `tall` and `wide` are for upright phones. */
+const roomy = { dist: 7.1, pull: 1.1, up: 3.38, rise: 0.21, fov: 61, look: 0.92, tall: 8.7, wide: 75 };
+const close = { dist: 5.85, pull: 1.6, up: 2.82, rise: 0.24, fov: 56, look: 0.66, tall: 7.4, wide: 71 };
+const cam = new URLSearchParams(location.search).get("cam") === "far" || trackId !== "tokyo" ? roomy : close;
 let camAhead = 7,
   camLook = 0;
 let camClearance = 0,
@@ -2783,7 +2831,7 @@ function updateCamera(dt: number) {
     const damp = snap ? 1 : 1 - Math.exp(-9 * dt);
     camera.fov = THREE.MathUtils.lerp(
       camera.fov,
-      (tall ? 75 : 61) +
+      (tall ? cam.wide : cam.fov) +
         speed * 7 +
         gliding * (tall ? 7 : -6) -
         diving * 3 +
@@ -2792,10 +2840,10 @@ function updateCamera(dt: number) {
         (reduced ? 0 : countdown > 0 && countdown <= 1 ? -5 : countdown <= 0 && launched >= 0 && simTime < 0.5 ? 5 : 0),
       damp,
     );
-    const dist = (tall ? 8.7 : 7.1 - speed * 1.1) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
+    const dist = (tall ? cam.tall : cam.dist - speed * cam.pull) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
     desired.addScaledVector(forward, -dist);
     desired.y +=
-      3.38 + speed * 0.21 + gliding * 1.12 - diving * 0.56 + Math.max(0, 1 - simTime * 0.64) * 0.85;
+      cam.up + speed * cam.rise + gliding * 1.12 - diving * 0.56 + Math.max(0, 1 - simTime * 0.64) * 0.85;
     const fork = forkNear(t),
       u = along(fork, t);
     const lane = getNearestTrackSample(kart.position).lateral;
@@ -2807,7 +2855,7 @@ function updateCamera(dt: number) {
     const offset = upperHeight(traversal, plan, traversal.d + 15) - upperHeight(traversal, plan, traversal.d);
     const rise = grade(15) - grade(0) + offset;
     const look =
-      0.92 +
+      cam.look +
       0.54 * rise -
       gliding * ((trackId === "metro" ? 4.2 : 2.58) + 0.19 * traversal.motion.lift) -
       diving * 0.35;
@@ -2842,6 +2890,13 @@ function updateCamera(dt: number) {
     camClearance = camera.position.y - ground;
   }
   camera.lookAt(aim);
+  if (!menu) {
+    // Uphill the lens looks up the road. The wheels stay in the picture.
+    camera.updateMatrixWorld();
+    const foot = camera.worldToLocal(kart.localToWorld(cameraAim.set(0, 0.1, 1.5)));
+    const below = Math.atan2(-foot.y, -foot.z) - Math.atan(0.86 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (foot.z < 0 && below > 0) camera.rotateX(-below);
+  }
   if (!menu && !reduced)
     camera.rotateZ(
       -0.022 * kartDriveState.steer * speed +

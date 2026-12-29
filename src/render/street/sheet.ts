@@ -795,7 +795,7 @@ function column([paper, ink, text, foot]: [string, string, string, string]): Dra
       c.translate(w / 2, 20 + step * (i + 0.5));
       // The long vowel mark stands upright in a column.
       if (g === "ー") c.rotate(Math.PI / 2);
-      word(c, g, 0, 0, Math.min(72, step * 0.94), ink, 74, ink, 3);
+      word(c, g, 0, 0, Math.min(60, step * 0.86), ink, 60, ink, g > "ー" ? 0 : 3);
       c.restore();
     });
     box(c, ink, 14, h - 78, w - 28, 62, 4);

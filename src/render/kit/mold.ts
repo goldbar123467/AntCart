@@ -53,6 +53,9 @@ export class Mold {
   /** Turn a profile of [radius, height, dye of the band above it] about the
    * local Y axis. This one shape makes cans, spools, buckets, rolls and caps. */
   lathe(m: T.Matrix4, profile: readonly (readonly [r: number, y: number, dye?: number])[], sides = 10, tone: Tone = "sun", lit?: number) {
+    // What stands there at half its size needs no more than six sides.
+    const size = m.getMaxScaleOnAxis();
+    if (size < 0.8) sides = Math.min(sides, Math.max(6, Math.round(sides * size)));
     const ring = (r: number, y: number) =>
       Array.from({ length: sides }, (_, j) => {
         const a = (2 * Math.PI * (j + 0.5)) / sides;
