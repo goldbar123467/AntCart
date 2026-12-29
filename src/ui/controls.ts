@@ -249,10 +249,52 @@ export function installControls(o: Options) {
   panel.parentElement!.prepend(quality);
   g.change(select.value as Preset);
   panel.parentElement!.insertBefore(help, panel.nextSibling);
-  const title = layer.querySelector(".count-in")!,
+  const title = layer.querySelector<HTMLElement>(".count-in")!,
     bar = layer.querySelector<HTMLElement>(".charge")!;
   const slate = o.series && cupSlate(title, o.series);
   let lastFill = -1;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)");
+  /** Numbers drop out of the sky, squash and are gone before the next one.
+   * Transforms and opacity only, so the race's thread has nothing to do. */
+  function land() {
+    for (const a of title.getAnimations?.() ?? []) a.cancel();
+    if (!title.textContent || calm.matches || title.closest(".cup-slate")) return;
+    const number = /^[123]$/.test(title.dataset.call!),
+      rest = getComputedStyle(title).transform;
+    const at = (scale: string, extra = "") => `${rest === "none" ? "" : rest} ${extra} scale(${scale})`;
+    title.animate(
+      [
+        { transform: at("1.9", "translateY(-16%)"), opacity: 0, easing: "cubic-bezier(.6,0,1,.6)" },
+        { transform: at("1.12,.86"), opacity: 1, offset: number ? 0.14 : 0.16, easing: "ease-out" },
+        { transform: at(".95,1.08"), offset: number ? 0.24 : 0.28 },
+        { transform: at("1"), offset: number ? 0.34 : 0.4 },
+        { transform: at("1"), opacity: 1, offset: 0.8, easing: "ease-in" },
+        { transform: at(number ? ".7" : "1.35"), opacity: 0 },
+      ],
+      { duration: number ? 850 : title.dataset.call === "go" ? 740 : 1250, fill: "forwards" },
+    );
+    if (title.dataset.call === "go") setTimeout(shatter, 520);
+  }
+  /** GO! breaks into splinters that fly off to all sides. */
+  function shatter() {
+    if (document.body.dataset.phase !== "race" || title.dataset.call !== "go") return;
+    const box = title.getBoundingClientRect();
+    for (let i = 0; i < 6; i++) {
+      const bit = document.createElement("i");
+      bit.className = "splinter";
+      bit.style.left = box.left + (box.width * (i + 0.5)) / 6 + "px";
+      bit.style.top = box.top + box.height * (i % 2 ? 0.66 : 0.34) + "px";
+      layer.append(bit);
+      const way = (i - 2.5) * 0.4;
+      bit.animate(
+        [
+          { transform: `rotate(${i * 50}deg) scale(1)` },
+          { transform: `translate(${way * 34}vh, ${-12 + Math.abs(way) * 16}vh) rotate(${i * 50 + way * 400}deg) scale(.1)` },
+        ],
+        { duration: 420, easing: "cubic-bezier(.1,.6,.4,1)" },
+      ).onfinish = () => bit.remove();
+    }
+  }
   function pulse(ms: number) {
     if (haptic && padInHand) rumble(ms);
     else if (
@@ -296,6 +338,8 @@ export function installControls(o: Options) {
       if (title.textContent !== msg) {
         title.textContent = msg;
         slate?.(count > 0);
+        title.dataset.call = count > 0 ? msg || "0" : msg === "GO!" ? "go" : lap === 2 && msg ? "last" : "lap";
+        land();
       }
       const empty = charge === 0 && boost <= 0;
       if (empty && bar.hidden) return;

@@ -4,6 +4,7 @@ import {
   approach,
   createArcadeKartState,
   launchBoost,
+  launchWindow,
   wallForce,
   wallKeep,
   packPace,
@@ -92,10 +93,12 @@ describe("arcade kart controller", () => {
   it("rewards a late throttle at the lights and ignores an early one", () => {
     expect(launchBoost(-1)).toBe(0);
     expect(launchBoost(2.45)).toBe(0);
-    expect(launchBoost(0.9)).toBe(0);
-    expect(launchBoost(0.8)).toBeGreaterThan(0.14);
+    expect(launchBoost(launchWindow + 0.05)).toBe(0);
+    // Any press on "1" is worth it, and there is a lot to learn above that.
+    expect(launchBoost(0.98)).toBeGreaterThan(0.39);
     expect(launchBoost(0.05)).toBeGreaterThan(launchBoost(0.4));
-    expect(launchBoost(0.01)).toBeLessThanOrEqual(0.5);
+    expect(launchBoost(0.01)).toBeGreaterThan(3 * launchBoost(0.98));
+    expect(launchBoost(0.01)).toBeLessThanOrEqual(1.3);
   });
 
   it("eases runaway rivals and lets nobody change speed at once", () => {

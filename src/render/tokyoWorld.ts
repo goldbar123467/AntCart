@@ -10,6 +10,8 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import { installRouteScenery } from "./alleyFlights";
 import { bank, clearance, flight, water, routeLength } from "./course";
 import { lastRamen } from "./tokyoStory";
+import { nightCook } from "./tokyoCook";
+import { gridGuests } from "./tokyoGuests";
 import { Batch, pose, model, ink, tenement, highRise, streetLod } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
 import { mulberry32 } from "../game/random";
@@ -17,6 +19,27 @@ import { mulberry32 } from "../game/random";
 const halfPi = Math.PI / 2;
 const railX = -58;
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
+
+// The two promises a player sees from the grid: the cook at the end of the
+// straight, and the ears of the cat over the roofs on the left. Nothing tall may
+// stand in front of them. `half` is how wide each one is, `low` the height from
+// which it should be seen.
+const eye = { x: -117, y: 4.2 };
+const promises = [
+  { x: 70, z: 0, half: 20, low: 7 },
+  { x: 48, z: -143, half: 18, low: 25 },
+];
+/** Whether a thing of this height and width would hide one of them. */
+export function hidesPromise(x: number, z: number, top: number, reach: number) {
+  return promises.some((p) => {
+    const far = Math.hypot(p.x - eye.x, p.z),
+      ux = (p.x - eye.x) / far,
+      uz = p.z / far,
+      t = ((x - eye.x) * ux + z * uz) / far,
+      off = Math.abs((x - eye.x) * uz - z * ux);
+    return t > 0.02 && t < 1.05 && off < p.half * t + reach && top > eye.y + (p.low - eye.y) * t;
+  });
+}
 
 function powerLines(b: Batch, a: T.Vector3, p: T.Vector3, n: number) {
   // Nothing hangs across a deck that is up at the height of the wires.
@@ -155,6 +178,7 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
     [139, -31, 16],
     [122, 58, 18],
     [66, 34, 12],
+    [70, 0, 18],
   ];
   const empty = (p: T.Vector3, reach: number) =>
     clearance(p.x, p.z) > reach + 0.65 && !reserved.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + reach);
@@ -174,7 +198,8 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
       !empty(p, 16.65) ||
       (Math.abs(p.x + 27) < 17 && Math.abs(p.z) < 40) ||
       Math.abs(p.x - railX) < 19.2 ||
-      alleys.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 19.95)
+      alleys.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 19.95) ||
+      hidesPromise(p.x, p.z, p.y + heights[i] + 10, 11)
     )
       return false;
     alleys.push(p);
@@ -286,6 +311,7 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
       )
         continue;
       const style = Math.floor(rand() * 6);
+      if (hidesPromise(p.x, p.z, 56 + style * 11, 16)) continue;
       place("office", pose(p.x, 0, p.z, style * halfPi).scale(v(1, (56 + style * 11) / 78, 1)));
     }
   // Sidewalk skirts are below the asphalt profile including the steepest banks.
@@ -303,6 +329,11 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
         continue;
       }
       if (!empty(p, 0.96) || Math.abs(p.x - railX) < 5) continue;
+      if (hidesPromise(p.x, p.z, p.y + 26, 1)) {
+        // No mast here, and no wires across the view either.
+        previous = undefined;
+        continue;
+      }
       ground.box(0x35334b, p.x, (p.y - 7) / 2, p.z, 1.72, p.y + 7, 1.7);
       lamp(pose(p.x, p.y, p.z, yaw));
       const top = p.clone().setY(25.2 + Math.max(p.y, 0) + rand() * 3);
@@ -346,6 +377,8 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
   await yieldAtBoot();
   const radio = pirateRadio(scene, ground, signs, material);
   const story = lastRamen(scene);
+  const cook = nightCook(scene),
+    guests = gridGuests(scene);
   const street = new T.Mesh(ground.finish(), material);
   street.name = "Street";
   scene.add(street);
@@ -368,6 +401,8 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
     plume(elapsed);
     radio(elapsed);
     story(_raceTime ?? elapsed, lap);
+    cook(dt);
+    guests(dt, _raceTime ?? elapsed, lap);
     for (let i = 0; i < signs.flicker.length; i++)
       signs.flicker[i].color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
   };

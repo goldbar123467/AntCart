@@ -32,8 +32,8 @@ export interface KitStyle {
   /** Holds the cords of an open guard, and ends every run of barrier. */
   post: Prop;
   /** Behind the low rail, in step on both sides: one every beat of the song
-   * at full speed. */
-  beat: Prop;
+   * at full speed. Left out where a circuit draws its own, livelier ones. */
+  beat?: Prop;
   /** Every 36 m. The tall thin things that sell the speed. */
   mast: Prop;
   /** What a kart can knock into, 1 m wide. */
@@ -52,6 +52,8 @@ export interface KitStyle {
   flow: (c: Brush) => void;
   /** Light that the small things behind the rail throw on the road. */
   pool?: number;
+  /** What a trick ramp is made of. The accent colours if left out. */
+  kicker?: { face: number; rim: number; side: number; arrow: number };
   /** Spills on the road, and the trail the ants have worn along the fast line. */
   spill: number[];
   trail: number;

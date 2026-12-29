@@ -91,32 +91,6 @@ function kitchen(teal = false) {
     }
   });
 }
-function fascia() {
-  return sheet(1024, 168, (c) => {
-    c.fillStyle = "#470c35";
-    c.fillRect(0, 0, 1024, 168);
-    c.fillStyle = "#ff202c";
-    c.fillRect(3, 16, 1018, 136);
-    c.fillStyle = "#ffb732";
-    c.fillRect(8, 21, 1008, 126);
-    c.fillStyle = "#98143b";
-    c.fillRect(10, 28, 1004, 112);
-    c.fillStyle = "#fff4be";
-    c.textAlign = "center";
-    c.font = 'italic 900 102px "Barlow Condensed",sans-serif';
-    c.fillText("NIGHT NOODLE", 512, 117, 582);
-    for (const x of [100, 928]) {
-      for (let j = 0; j < 3; j++) {
-        c.strokeStyle = "#ffca50";
-        c.lineWidth = 9;
-        c.beginPath();
-        for (let k = 0; k <= 48; k++) c.lineTo(x + (k - 24) * 3, 64 + j * 21 + Math.sin(k * 0.27) * 9);
-        c.stroke();
-      }
-    }
-  });
-}
-
 export function noodleMarket(b: Batch, signs: Signs, vents: T.Vector3[]) {
   const counter = kitchen(),
     cool = kitchen(true);
@@ -280,17 +254,9 @@ export function noodleMarket(b: Batch, signs: Signs, vents: T.Vector3[]) {
     signs.add(signs.halo, m, 0, 6, 3.8, 21.5, 21.5, 0, 0xff7627);
   }
 
-  // The overhead lane passes behind this facade. Keep the marquee and
-  // every row of bulbs below its deck and above the lower camera envelope.
-  piece(center, ink, 0, 11.42, 0, 32.4, 4.18, 1.26);
-  signs.add(fascia(), center, 0, 11.4, 0.72, 23.1, 3.79);
-  signs.add(signs.halo, center, 0, 11.4, 0.95, 32, 9.44, 0, 0xff4523);
+  // Two open stalls beside the road. The big front stands on the start line now,
+  // see tokyoGate.ts, and between the two the cook has to stay in view.
   for (const s of sides) {
-    piece(center, ink, s * 14.71, 5.41, 0, 3.4, 12.25, 2.9);
-    piece(center, rust, s * 14.71, 5.41, 1.5, 2.99, 12.25, 0.23, cube, true);
-    for (let k = 0; k < 5; k++) lantern(center, s * 14.43, 2.07 + k * 2.74, 2.45, 0.76);
-    for (let k = 0; k < 2; k++)
-      piece(center, gold, s * (13.2 + 2.52 * k), 5.7, 1.86, 0.24, 12, 0.24, cube, true);
     piece(center, red, s * 14.12, 9.26, -12, 2.33, 0.36, 25.6, cube, true);
     for (let j = 1; j <= 6; j++) lantern(center, 14.31 * s, 7.8, -3.61 * j, 0.75);
     for (let j = 0; j < 2; j++) {
@@ -302,7 +268,6 @@ export function noodleMarket(b: Batch, signs: Signs, vents: T.Vector3[]) {
       piece(center, gold, x - s * 0.27, 6.36, z, 0.32, 0.19, 11.13, cube, true);
     }
   }
-  for (let j = -7; j <= 7; j++) piece(center, ivory, j * 1.58, 9.26, 0.67, 0.41, 0.38, 0.35, cylinder, true);
   for (const s of sides) {
     const stand = pose(-27, 0, 21.82 * s, -Math.PI * 0.5 - s * 0.42);
     piece(stand, ink, 0, -1.4, 0, 12.46, 13.12, 11.45);

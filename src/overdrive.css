@@ -223,6 +223,61 @@ body:not([data-phase="race"]) :is(.arcade-hud, .mini-map, .speed-gauge, .overlay
   paint-order: stroke fill;
   text-shadow: 4px 6px var(--ink);
 }
+/* The count. Each number is a fifth of the picture high and has its own ink. */
+.count-in:is([data-call="1"], [data-call="2"], [data-call="3"]) {
+  left: var(--count-x, 50%);
+  top: var(--count-y, 29%);
+  transform: translate(-50%, -50%) rotate(-7deg);
+  font-size: clamp(90px, min(28vh, 24vw), 340px);
+  line-height: 0.86;
+  -webkit-text-stroke: 0.075em var(--ink);
+  text-shadow: 0.035em 0.055em var(--ink);
+}
+.count-in[data-call="3"] {
+  color: var(--ice);
+}
+.count-in[data-call="2"] {
+  color: #ffd630;
+}
+.count-in[data-call="1"] {
+  color: #ff4d9d;
+}
+.count-in:is([data-call="go"], [data-call="last"]) {
+  top: 25%;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  font-size: clamp(80px, min(25vh, 21vw), 300px);
+  line-height: 0.86;
+  -webkit-text-stroke: 0.07em var(--ink);
+  text-shadow: 0.035em 0.055em var(--ink);
+  z-index: 0;
+}
+.count-in[data-call="last"] {
+  color: #ffd630;
+  font-size: clamp(56px, min(19vh, 11vw), 230px);
+}
+/* A printed bang behind it. */
+.count-in:is([data-call="go"], [data-call="last"])::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -26% -20%;
+  background: #ff2d6f;
+  clip-path: polygon(50% 0, 57% 21%, 71% 5%, 72% 25%, 93% 14%, 84% 36%, 100% 43%, 86% 55%, 98% 73%, 79% 71%, 78% 93%, 64% 78%, 53% 100%, 45% 80%, 29% 95%, 28% 75%, 7% 84%, 16% 63%, 0 56%, 14% 43%, 3% 25%, 23% 28%, 25% 7%, 40% 23%);
+}
+.count-in[data-call="last"]::before {
+  inset: -40% -9%;
+}
+.splinter {
+  position: absolute;
+  width: 5vh;
+  height: 5vh;
+  margin: -2.5vh;
+  background: var(--acid);
+  clip-path: polygon(12% 0, 100% 34%, 62% 100%, 0 58%);
+}
+.splinter:nth-child(odd) {
+  background: #fff;
+}
 .charge {
   position: absolute;
   bottom: 5%;

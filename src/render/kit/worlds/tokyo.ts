@@ -16,7 +16,7 @@ const fishcake: Prop = (m, at, i) => {
  * towards the cook. Few joints across, so the floor stays calm while the pack
  * stands on it, and two brass inlays that point the way. */
 const shopBoards: Floor = (c, random) => {
-  planks(["#7d5a70", "#86627a", "#725066", "#80596a"], "#472f48", 8, ["#3a2040", "#fff3dc", "#ffb648"], { nails: "#b58a8c" })(c, random);
+  planks(["#8a5c55", "#93655b", "#7e524f", "#8c5a50"], "#4c2c38", 8, ["#3a1f36", "#fff3dc", "#ffb648"], { nails: "#c4917a" })(c, random);
   // Rail light on wet wood, broken by the boards. Cyan left, rose right.
   for (const [side, glow] of [
     [-1, "#21eeff"],
@@ -63,7 +63,7 @@ export const kit: KitStyle = {
     spacing: 1.9,
   },
   post: stake([red, red, red, 0x2a1530, cream], cream, 1.75, 0.15),
-  beat: stack([stake([red, 0x2a1530], red, 1.15, 0.12), 0], [lantern([0xff8a3c, 0xffd069, 0xff5a3c]), 1.1, 0.5]),
+  // The small lanterns behind the rail are alive. See tokyoGate.ts.
   mast: mast(0x2a1530, 0xffd069, 5.4, "ball"),
   hazard: fishcake,
   totems: [stack([bowl(red, cream, gold), 0]), lantern([0xffd069, 0xff8a3c], 2.4)],
@@ -96,6 +96,8 @@ export const kit: KitStyle = {
     },
   },
   flow: belt("#5a2433", "#3a1524"),
+  // A lacquered serving tray that somebody leaned on the kerb.
+  kicker: { face: 0xb81d33, rim: gold, side: 0x7d1226, arrow: 0xffe3a0 },
   pool: 0xffb765,
   spill: [0xb65a1f, 0xd9822b, 0x7a3016],
   trail: 0xffd9a0,

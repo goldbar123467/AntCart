@@ -1,6 +1,77 @@
 // Midnight Tokyo, "Last Order". The story is in docs/track-design.md, the plan for
 // each small part in docs/tokyo-parts.md.
 import { loop } from "../author.mjs";
+// The start straight has two ways that mirror each other. Coins split from the
+// middle of the grid and lead along both. The middle fills up with the story:
+// empty on lap 1, a waiter on lap 2, a fish cake on lap 3.
+/** How high a kart flies over a ramp at 28 m/s, so coins can hang on its path. */
+const arc = (metres, up) => {
+  const t = metres / 28;
+  return Math.round((0.16 * up + up * t - 6.325 * t * t + 0.3) * 10) / 10;
+};
+const both = (list) => list.flatMap(([d, l, up = 0]) => [-1, 1].map((side) => [d, side * l, up]));
+const laps12 = [1, 2];
+const straight = {
+  coins: [
+    // Out of the grid through the gap in the middle, where the pack leaves room.
+    [10, 0],
+    [16, 0],
+    // Right: out to the serving tray, over it, and down before the pad.
+    [22, 1.7, 0, laps12],
+    [28, 3.1, 0, laps12],
+    [33.5, 3.8, 0, laps12],
+    [43.5, 3.9, arc(6.5, 7), laps12],
+    [50, 4, arc(13, 7), laps12],
+    [56.5, 4.3, arc(19.5, 7), laps12],
+    [63, 4.6, arc(26, 7), laps12],
+    [76, 5.2, 0, laps12],
+    [82, 5.5, 0, laps12],
+    // Left: a long easy bow along the guests. Three more coins, no jump.
+    ...[
+      [22, -1.7],
+      [28, -3.3],
+      [34, -4.6],
+      [40, -5.4],
+      [46, -5.9],
+      [52, -6],
+      [58, -5.9],
+      [64, -5.7],
+      [70, -5.6],
+      [75, -5.6],
+    ].map(([d, l]) => [d, l, 0, laps12]),
+    // Lap 3: round the fish cake on both sides, each over its own little ramp.
+    ...both([
+      [22, 2.6],
+      [28, 5],
+      [34, 6.6],
+      [49.5, 7, arc(6.5, 6)],
+      [56, 6.9, arc(13, 6)],
+      [62.5, 6.6, arc(19.5, 6)],
+      [75, 5.9],
+    ]).map(([d, l, up]) => [d, l, up, [3]]),
+    // After the boxes both ways meet again and lean into the queue.
+    [106, -0.4],
+    [112, -0.7],
+    [118, -1.8],
+  ],
+  kickers: [
+    { at: 37, lane: 3.8, half: 2.5, up: 7, laps: laps12 },
+    ...[-1, 1].map((side) => ({ at: 43, lane: side * 7, half: 2, up: 6, laps: [3] })),
+  ],
+  // The waiter carries his tower of bowls right under the jump, and the left way
+  // stays clear of him. He joins once somebody draws him, so that nobody runs
+  // into an invisible ant: { kind: "cross", at: 50, lane: 2.4, reach: 4.4, period: 5, radius: 1.1, laps: [2] }
+  movers: process.env.WAITER ? [{ kind: "cross", at: 50, lane: 2.4, reach: 4.4, period: 5, radius: 1.1, laps: [2] }] : [],
+  // Behind the fish cake the soup runs down the middle towards you. Both coin
+  // ways stay dry.
+  currents: [{ start: 66, end: 94, along: -5, from: -3.2, to: 3.2, laps: [3] }],
+  // The right pad lies eight metres further on, so a trick over the tray pays.
+  pads: [
+    [80, -5.6],
+    [88, 5.6],
+  ],
+};
+
 export default {
   name: "Midnight Tokyo",
   path: [
@@ -48,8 +119,7 @@ export default {
     return {
       road: [
         [0, 12, 12],
-        [p.queueA.in - 24, 12, 12],
-        [p.queueA.mid, 9, 8],
+        [125, 12, 12], // eight karts arrive here side by side
         [p.queueB.mid, 8, 9],
         [p.lantern.in - 14, 11, 7],
         [p.lantern.mid, 9, 7.5],
@@ -214,8 +284,12 @@ export default {
       ],
       flight: { ramp, start, end, merge, from: 9.6, to: 10 },
       water: { start: waterIn, end: waterOut, level: 0 },
+      coins: straight.coins,
+      kickers: straight.kickers,
+      currents: straight.currents,
+      movers: straight.movers,
       pads: [
-        [78, 6.5],
+        ...straight.pads,
         [drop + 44, -4.5],
         [p.bowl.out + 8, -5],
         [p.cat.at(0.5), -4.5],
@@ -231,8 +305,6 @@ export default {
         [p.cat.at(0.62), 4.5],
         [p.shutterA.out + 5, 4],
         [p.vending.mid, -6],
-        [30, -6, [3]],
-        [82, -5, [3]],
       ],
       items: [
         96,

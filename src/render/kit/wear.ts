@@ -38,12 +38,25 @@ class Wash {
       last = pair;
     }
   }
-  /** Lamp light on the ground: a bright middle in a wider, weaker ring. */
+  /** Lamp light on the ground: an even middle, then one soft step to nothing. */
   pool(d: number, lane: number, long: number, wide: number, hex: number, alpha: number) {
-    const ring = (k: number): [number, number][] =>
-      Array.from({ length: 18 }, (_, j) => [Math.cos((j * Math.PI) / 9) * long * k, Math.sin((j * Math.PI) / 9) * wide * k]);
-    this.shape(d, lane, ring(1), hex, alpha * 0.55);
-    this.shape(d, lane, ring(0.62), hex, alpha * 0.6);
+    const dye = new T.Color(hex).toArray() as number[],
+      n = 18;
+    const rings = [
+      [0, alpha],
+      [0.5, alpha],
+      [0.66, alpha * 0.6],
+      [1, 0],
+    ].map(([k, a]) => Array.from({ length: k ? n : 1 }, (_, j) => this.point(d + Math.cos((j * 2 * Math.PI) / n) * long * k, lane + Math.sin((j * 2 * Math.PI) / n) * wide * k, dye, a)));
+    for (let j = 0; j < n; j++) {
+      const k = (j + 1) % n;
+      this.index.push(rings[0][0], rings[1][j], rings[1][k]);
+      for (const [low, high] of [
+        [rings[1], rings[2]],
+        [rings[2], rings[3]],
+      ])
+        this.index.push(low[j], high[j], high[k], low[j], high[k], low[k]);
+    }
   }
   mesh() {
     const g = new T.BufferGeometry();
@@ -91,7 +104,7 @@ export function roadWear(style: KitStyle, runs: Run[]) {
       if (run[0] !== "rail" || run[4]) continue;
       for (const [i] of inStep(run, 0)) {
         const d = i * beatStep;
-        if (!bare(d) && !mouthNear(d, 2, run[1])) wash.pool(d, paint(d, run[1]) - run[1] * 2.6, 3.7, 3.3, style.pool, 0.5);
+        if (!bare(d) && !mouthNear(d, 2, run[1])) wash.pool(d, paint(d, run[1]) - run[1] * 2.5, 4.4, 4, style.pool, 0.46);
       }
     }
   // The ants wear a trail along the fast line, footprints left and right.

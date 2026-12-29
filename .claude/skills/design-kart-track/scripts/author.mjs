@@ -401,6 +401,7 @@ function finish(def, curve, lap, warnings) {
     for (const key of ["ramp", "start", "end", "merge", "at"]) if (piece && key in piece) piece[key] = on(piece[key]);
   def.pads = def.pads.map(([d, lane]) => [on(d), lane]).sort(byDistance);
   def.hazards = def.hazards.map(([d, ...rest]) => [on(d), ...rest]).sort(byDistance);
+  if (def.coins) def.coins = def.coins.map(([d, lane, ...rest]) => [on(d), centi(lane), ...rest]).sort(byDistance);
   def.items = def.items.map(on).sort((a, b) => a - b);
   for (const key in def.features) def.features[key] = def.features[key].map(metre);
   def.story = def.story

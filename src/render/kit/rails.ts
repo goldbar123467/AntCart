@@ -130,7 +130,7 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run) {
     end(path[0], 0.5, 0.16);
     end(path[path.length - 1], 0.5, 0.16);
     if (double) return march(mold, side, path, 0.55, 0.1, 7.4, style.post, 0.3);
-    for (const [i, m] of inStep(run, 1.25)) if (roomy(m, 0.6)) style.beat(mold, m, i);
+    if (style.beat) for (const [i, m] of inStep(run, 1.25)) if (roomy(m, 0.6)) style.beat(mold, m, i);
     march(mold, side, path, 1.9, -0.4, 36, style.mast, 0.8, 14);
   } else if (kind === "guard") {
     loft(mold, side, path, () => plinth(style, 0.24));

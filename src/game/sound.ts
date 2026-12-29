@@ -44,9 +44,9 @@ export function driveAudio() {
       }),
     );
   }
-  function neighbours(waiting: boolean, now: number) {
+  function neighbours(waiting: boolean, held: boolean, off: boolean, now: number) {
     const engine = stems[0]?.source.buffer;
-    if (waiting && !pack.length && engine)
+    if (waiting && !held && !pack.length && engine)
       pack = seats.map(({ pan, pitch }) => {
         const gain = ctx!.createGain(),
           side = ctx!.createStereoPanner();
@@ -60,13 +60,13 @@ export function driveAudio() {
         const { pitch, beat } = seats[i];
         const rev = Math.max(0, Math.sin(now * 2.6 + beat)) ** 6;
         source.playbackRate.setTargetAtTime(pitch * (1 + 0.55 * rev), now, 0.07);
-        gain.gain.setTargetAtTime(quiet || document.hidden ? 0 : 0.022 + 0.05 * rev, now, 0.05);
+        gain.gain.setTargetAtTime(held || quiet || document.hidden ? 0 : 0.022 + 0.05 * rev, now, 0.05);
       });
     else if (pack.length) {
-      // Off they go, up and away.
+      // Off they go, up and away. Somebody who leaves the race only hears them fade.
       for (const { gain, source } of pack) {
-        source.playbackRate.setTargetAtTime(source.playbackRate.value * 1.6, now, 0.35);
-        gain.gain.setTargetAtTime(0, now, 0.3);
+        if (off) source.playbackRate.setTargetAtTime(source.playbackRate.value * 1.6, now, 0.35);
+        gain.gain.setTargetAtTime(0, now, off ? 0.3 : 0.08);
         source.stop(now + 1.6);
       }
       pack = [];
@@ -144,7 +144,7 @@ export function driveAudio() {
         musicOn && !waiting ? (paused ? 0.045 : racing ? 0.26 : 0.13) : 0,
         wet || quiet || paused ? 0 : surface === "air" ? 0.39 : 0.14,
       ];
-      neighbours(waiting && racing && !paused, now);
+      neighbours(waiting, paused, racing, now);
       stems.forEach(({ source, gain }, i) => {
         const desired = document.hidden ? 0 : volumes[i];
         gain.gain.setTargetAtTime(desired, now, i === 1 && waiting ? 0.12 : 0.057);

@@ -86,7 +86,7 @@ function collector() {
 export function check(def) {
   const road = mirror(def),
     { lap } = road,
-    { flight, water, gaps = [], kickers = [], currents = [], movers = [] } = def;
+    { flight, water, gaps = [], kickers = [], currents = [], movers = [], coins = [] } = def;
   const { problems, fail, span, flush } = collector(),
     notes = [];
   const stations = Array.from({ length: divisions }, (_, i) => {
@@ -308,7 +308,8 @@ export function check(def) {
   }
 
   // Everything that stands or lies on the road.
-  const place = (d, lane, what, margin) => {
+  const together = (a, b) => [1, 2, 3].some((l) => road.present(a, l) && road.present(b, l));
+  const place = (d, lane, what, margin, piece = {}) => {
     const { left, right } = road.edges(d);
     if (lane < margin - left || lane > right - margin) fail(`${what} at ${m0(d)}, lane ${lane}, is off the road`);
     if (d > flight.start - 2 && d < flight.end + 2) fail(`${what} at ${m0(d)} is in the glide`);
@@ -316,15 +317,47 @@ export function check(def) {
     if (d > flight.end && d < flight.merge && lane > -0.5 && lane < 12)
       notes.push(`${what} at ${m0(d)} is under or on the raised landing deck`);
     for (const s of def.islands)
-      if (road.between(d, s.start - 3, s.end + 3) && Math.abs(lane - s.lane) < s.half + 1.5)
+      if (together(s, piece) && road.between(d, s.start - 3, s.end + 3) && Math.abs(lane - s.lane) < s.half + 1.5)
         fail(`${what} at ${m0(d)} touches an island`);
   };
   def.pads.forEach(([d, lane]) => place(d, lane, "the pad", 2.2));
-  def.hazards.forEach(([d, lane]) => place(d, lane, "the cone", 1.4));
-  kickers.forEach((k) => place(k.at, k.lane, "the ramp", k.half + 0.4));
+  def.hazards.forEach(([d, lane, laps]) => place(d, lane, "the cone", 1.4, { laps }));
+  // Coins teach the way, so a line of them must never lead into trouble.
+  for (const [d, lane, up = 0, laps] of coins) {
+    const { left, right } = road.edges(d);
+    if (lane < 1.6 - left || lane > right - 1.6)
+      fail(`the coin at ${m0(d)}, lane ${lane}, is within 1.6 m of the edge`);
+    if (d > flight.ramp && d < flight.merge) fail(`the coin at ${m0(d)} is in the glide`);
+    if (up > 3.5) fail(`the coin at ${m0(d)} hangs ${up} m up, out of reach of a jump`);
+    const shared = (piece) => together(piece, { laps });
+    for (const s of def.islands)
+      if (
+        shared(s) &&
+        road.between(d, s.start - 1.6, s.end + 1.6) &&
+        Math.abs(lane - s.lane) < road.islandHalf(s, d) + 1.6
+      )
+        fail(`the coin at ${m0(d)} is within 1.6 m of an island`);
+    for (const m of movers)
+      if (shared(m) && Math.abs(d - m.at) < 4 && up < 1.5 && Math.abs(lane - m.lane) < (m.reach ?? 0) + m.radius + 0.95)
+        fail(`the coin at ${m0(d)} leads into the ${m.kind} mover`);
+  }
+  kickers.forEach((k) => place(k.at, k.lane, "the ramp", k.half + 0.4, k));
   movers.forEach((m) =>
-    [-(m.reach ?? 0), m.reach ?? 0].forEach((off) => place(m.at, m.lane + off, `the ${m.kind} mover`, m.radius - 0.5)),
+    [-(m.reach ?? 0), m.reach ?? 0].forEach((off) =>
+      place(m.at, m.lane + off, `the ${m.kind} mover`, m.radius - 0.5, m),
+    ),
   );
+  // Whatever walks across, one side always stays open.
+  for (const m of movers) {
+    const { left, right } = road.edges(m.at),
+      half = m.radius + 0.95;
+    let least = Infinity;
+    for (const u of [-1, -0.5, 0, 0.5, 1]) {
+      const lane = m.lane + u * (m.reach ?? 0);
+      least = Math.min(least, Math.max(lane - half + left, right - lane - half));
+    }
+    if (least < 5) fail(`the ${m.kind} mover at ${m0(m.at)} leaves only ${m1(least)} m to pass, needs 5`);
+  }
   for (const c of currents) if (!(c.start < c.end)) fail(`the current at ${m0(c.start)} must not cross the start line`);
   for (const d of def.items) {
     if (d > flight.ramp - 4 && d < flight.merge) fail(`the item row at ${m0(d)} is in the glide`);

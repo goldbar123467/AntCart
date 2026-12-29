@@ -9,7 +9,22 @@ import { batchRacer, mergeItem } from "./racerBatch";
 import { makeCupGear } from "./cupGear";
 import { cups } from "../game/simulation/cups";
 
+/** How a kart and its driver behave while they wait for GO and jump away. */
+export interface Waiting {
+  /** Throttle, 0 to 1. The body trembles and the rear wheels spin. */
+  rev: number;
+  /** Turns the head, in radians to the left. Far turns take the chest along. */
+  look?: number;
+  /** Tips the head back, in radians. */
+  nod?: number;
+  /** Front wheels off the ground, in radians. */
+  lift?: number;
+}
+
 interface RacerRig {
+  /** The drawn body. Leaning it does not touch anything the race knows about. */
+  stance: THREE.Object3D;
+  wait?: Waiting;
   gear?: ReturnType<typeof makeCupGear>;
   gearOpen: number;
   wheels: THREE.Object3D[];
@@ -157,6 +172,7 @@ export function createRacer(
     rearRadius: [0.385, 0.352, 0.469, 0.388, 0.365][kartIndex] ?? 0.385,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
     glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
+    stance: batch.lod ?? group.children[group.children.length - 1],
   };
   if (batch.lod) {
     parts.distant = () => batch.lod!.getCurrentLevel() === 1;
@@ -243,6 +259,36 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: r
   }
 }
 
+/** Something carried on the kart belongs here. It leans and trembles with it. */
+export function luggage(group: THREE.Group): THREE.Object3D | undefined {
+  return rigs.get(group)?.stance;
+}
+
+// The rear tyres stay on the ground. Everything else tips up around them.
+const rearAxle = 0.82;
+function poseStance(rig: RacerRig) {
+  const { stance, wait } = rig;
+  const lift = wait?.lift ?? 0,
+    rev = wait?.rev ?? 0;
+  if (!wait) {
+    if (stance.rotation.x || stance.rotation.z || stance.position.lengthSq()) {
+      stance.position.setScalar(0);
+      stance.rotation.set(0, 0, 0);
+    }
+    return;
+  }
+  // An idling engine rattles, a revved one shakes the whole kart.
+  const shake = 0.007 + 0.014 * rev,
+    t = rig.time * 2 * Math.PI;
+  const tip = lift + 0.028 * rev;
+  stance.rotation.set(tip, 0, shake * 0.55 * Math.sin(t * 11.3));
+  stance.position.set(
+    shake * 0.3 * Math.sin(t * 9.1),
+    rearAxle * Math.sin(tip) + shake * Math.abs(Math.sin(t * 7)),
+    rearAxle * (1 - Math.cos(tip)),
+  );
+}
+
 // Rotate tire treads locally. Negative camber stays fixed relative to the axle.
 function poseWheels(rig: RacerRig, steer: number): void {
   for (let i = 0; i < rig.wheels.length; ++i) {
@@ -255,12 +301,14 @@ function poseWheels(rig: RacerRig, steer: number): void {
 }
 
 export function animateRacer(group: THREE.Group, dt: number, speed: number, steer: number,
-  boost: number, hit: number, win: boolean, trick = false): void {
+  boost: number, hit: number, win: boolean, trick = false, wait?: Waiting): void {
   const rig = rigs.get(group);
   if (!rig || dt <= 0) return;
   rig.time += dt;
+  rig.wait = wait;
+  poseStance(rig);
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
-  rig.rearSpin = (rig.rearSpin - speed * dt / rig.rearRadius) % (2 * Math.PI);
+  rig.rearSpin = (rig.rearSpin - (speed + 17 * (wait?.rev ?? 0)) * dt / rig.rearRadius) % (2 * Math.PI);
   rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
   if (rig.gear) {
     const open = trick || boost > 0;
@@ -279,7 +327,9 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
 
 function poseDriver(rig: RacerRig) {
   rig.pending = false;
-  const { speed, steer, hit, win } = rig;
+  const { speed, steer, hit, win, wait } = rig;
+  const look = wait?.look ?? 0,
+    rev = wait?.rev ?? 0;
   const reaction = THREE.MathUtils.clamp(hit, 0, 1);
   const pace = Math.min(1, Math.abs(speed) / 26);
   const corner = steer * pace;
@@ -289,14 +339,14 @@ function poseDriver(rig: RacerRig) {
   const bounce = (win ? 0.10 * Math.abs(Math.sin(t * 6)) : 0)
     + rig.boost * (0.024 + 0.018 * Math.sin(t * 23)) + 0.009 * Math.sin(t * 3);
   rig.torso.position.y = 0.52 + bounce;
-  rig.torso.rotation.set(-0.045 + 0.075 * rig.boost - 0.18 * reaction, steer * 0.04, corner * rig.lean);
+  rig.torso.rotation.set(-0.045 + 0.075 * rig.boost - 0.18 * reaction - 0.07 * rev, steer * 0.04 + look * 0.24, corner * rig.lean);
   rig.scarf?.rotation.set(Math.sin(t * 13) * (0.025 + pace * 0.086) - 0.16 * pace - 0.095 * rig.boost,
     -corner * 0.48 + Math.cos(t * 9) * 0.066, Math.cos(t * 18) * pace * 0.058);
-  rig.head.rotation.set(-0.056 - 0.035 * rig.boost - 0.16 * reaction, steer * 0.34 + Math.sin(t * 1.4) * 0.055,
+  rig.head.rotation.set(-0.056 - 0.035 * rig.boost - 0.16 * reaction + (wait?.nod ?? 0), steer * 0.34 + look * 0.76 + Math.sin(t * 1.4) * 0.055,
     corner * 0.054 + (win ? Math.sin(t * 6) * 0.19 : 0));
   for (let i = 0; i < 2; ++i) {
-    rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction,
-      0, Math.sin(t * 5 + i * 2.5) * 0.082 - corner * 0.18);
+    rig.feelers[i].rotation.set(0.084 * pace + 0.08 * rig.boost - 0.235 * reaction + 0.42 * rev,
+      0, Math.sin(t * (5 + 26 * rev) + i * 2.5) * 0.082 - corner * 0.18);
   }
   rig.batch.pose();
   rig.gear?.pose(t, pace, corner, rig.gearOpen);

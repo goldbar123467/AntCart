@@ -3,6 +3,7 @@
     python .claude/skills/design-kart-track/scripts/plot.py tokyo            one big picture each
     python .claude/skills/design-kart-track/scripts/plot.py --sheet          all of them on one sheet
     python .claude/skills/design-kart-track/scripts/plot.py tokyo --from 0 --to 210   a close look at one part
+    ... --lap 2    only what exists on lap two
 
 Run design.mjs or verify.mjs first. They leave the numbers in
 test-results/track-design/, and the pictures land there too.
@@ -115,6 +116,10 @@ def plan(ax, o, small=False, window=None):
         ax.plot(*spot(metres, lane), "^", color="#c8ff00", mec="k", ms=5 if small else 7, zorder=6)
     for metres, lane, *laps in layout["hazards"]:
         ax.plot(*spot(metres, lane), "x", color="#ffef99" if laps else "red", ms=4, zorder=6)
+    for metres, lane, *more in layout.get("coins", []):
+        up, laps = more[0] if more else 0, more[1] if len(more) > 1 else None
+        shade = "#ff9d00" if laps else "#ffe14d"  # Darker gold: on some laps. A red ring: up in the air.
+        ax.plot(*spot(metres, lane), "o", color=shade, mec="#e8371f" if up else "#6b4a00", mew=1.4 if up else 0.6, ms=3 if small else 7, zorder=6.5)
     for ramp in layout.get("kickers", []):
         ax.plot(*spot(ramp["at"], ramp["lane"]), "D", color="#ff8ad8", mec="k", ms=6, zorder=6)
     for mover in layout.get("movers", []):
@@ -170,6 +175,20 @@ def profile(ax, o, window=None):
     fast.tick_params(labelsize=7)
 
 
+def on_lap(o, lap):
+    """Leaves out whatever is not there on that lap."""
+    if not lap:
+        return o
+    here = lambda laps: not laps or lap in laps
+    for key in ("islands", "kickers", "movers"):
+        o["def"][key] = [x for x in o["def"].get(key, []) if here(x.get("laps"))]
+    o["branches"] = [b for b in o["branches"] if here(b.get("laps"))]
+    o["def"]["hazards"] = [h for h in o["def"]["hazards"] if len(h) < 3 or here(h[2])]
+    o["def"]["coins"] = [c for c in o["def"].get("coins", []) if len(c) < 4 or here(c[3])]
+    o["def"]["name"] += f", lap {lap}"
+    return o
+
+
 def title(o):
     text = f'{o["def"]["name"]}  {o["lap"]:.0f} m  {o["time"]:.0f} s  {o["driven"]} corners, {o["asking"]} ask for a drift or the brake'
     return text + (f'  [{o["problems"]} problems]' if o["problems"] else "")
@@ -181,11 +200,12 @@ def main():
     args.add_argument("--sheet", action="store_true", help="all tracks on one sheet")
     args.add_argument("--from", dest="start", type=float, help="first lap metre of a close-up")
     args.add_argument("--to", dest="end", type=float, help="last lap metre of a close-up")
+    args.add_argument("--lap", type=int, choices=(1, 2, 3), help="only what exists on that lap")
     args = args.parse_args()
     names = args.tracks or [t for t in ORDER if (OUT / f"{t}.json").exists()]
     if not names:
         raise SystemExit("Nothing to draw yet. Please run design.mjs or verify.mjs first.")
-    data = [json.loads((OUT / f"{t}.json").read_text()) for t in names]
+    data = [on_lap(json.loads((OUT / f"{t}.json").read_text()), args.lap) for t in names]
     if args.sheet:
         across = min(5, len(data))
         down = -(-len(data) // across)
@@ -216,7 +236,8 @@ def main():
         plan(top, o, window=window)
         top.set_title(title(o) + (f", {window[0]:.0f}-{window[1]:.0f} m" if window else ""))
         profile(below, o, window)
-        path = OUT / (f"{name}-{window[0]:.0f}-{window[1]:.0f}.png" if window else f"{name}.png")
+        part = f"-{window[0]:.0f}-{window[1]:.0f}" if window else ""
+        path = OUT / f"{name}{part}{f'-lap{args.lap}' if args.lap else ''}.png"
         plt.tight_layout()
         plt.savefig(path, dpi=62)
         plt.close()

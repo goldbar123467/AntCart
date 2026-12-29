@@ -9,7 +9,7 @@ import * as T from "three";
 import { curve, flight, forks, gaps, laneHeight, laneTilt, pads, routeLength, trackId } from "./course";
 import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
-import { bakeRoad } from "./alleyBatches";
+import { bakeRoad, HAZE } from "./alleyBatches";
 import { dressRoad, movingRoad, roadWear, type Run } from "./kit";
 import { onBranch, onRoad, paint, rail, spot } from "./kit/ground";
 import { Mold } from "./kit/mold";
@@ -242,6 +242,7 @@ export async function installRoad(
       }
       o.material = mat;
       o.receiveShadow = true;
+      if (id === "Verge" || id.startsWith("Service")) o.userData.fade = HAZE;
     } else {
       o.material = new T.MeshBasicMaterial({ color: palette[id], side: T.DoubleSide, toneMapped: false });
       if (built.has(id)) shadeStructure(o, id === "Tunnel");
@@ -252,7 +253,8 @@ export async function installRoad(
   const furniture = new T.Group(),
     mold = new Mold();
   const length = routeLength();
-  gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
+  // Tokyo has built its own gate, see tokyoGate.ts.
+  if (trackId !== "tokyo") gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
   gantry(mold, furniture, flight.ramp - 3, 10.1, sail(art.launch), kit.accent[1]);
   for (const g of gaps) gantry(mold, furniture, g.start - 45, 8.4, plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const))), kit.accent[1]);
   // Two rows of checks on the line, as deep as a kart is long.
@@ -305,6 +307,7 @@ export async function installRoad(
   const flow = movingRoad(kit, road);
   const changing = bakeRoad(road, furniture);
   road.add(roadWear(kit, runs));
+  const gate = trackId === "tokyo" ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   let shown = 0;
@@ -316,6 +319,7 @@ export async function installRoad(
     }
     updateHoops(d);
     flow(time);
+    gate?.();
     feature?.(time, lap, d);
   };
 }

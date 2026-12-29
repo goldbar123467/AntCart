@@ -41,6 +41,9 @@ import {
   approach,
   createArcadeKartState,
   launchBoost,
+  launchShove,
+  launchTiming,
+  launchWindow,
   wallForce,
   wallKeep,
   packPace,
@@ -110,7 +113,7 @@ interface Checkpoint {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { releaseGraph, capPrintedTextures } from "./render/dispose";
-import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, setRacerTier } from "./render/karts";
+import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, setRacerTier, type Waiting } from "./render/karts";
 import { loadWorld } from "./render/world";
 import { yieldAtBoot } from "./render/yieldAtBoot";
 import {
@@ -193,6 +196,7 @@ import { graphics, renderRatio } from "./render/quality";
 import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
 import { instancePickups, groundShadows } from "./render/trackBatches";
 import { flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
+import { createFire, createSmoke, fireInks } from "./render/fire";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
 const query = new URLSearchParams(location.search);
@@ -251,6 +255,11 @@ let surge = 0,
 // Count when the throttle went down, or -1 while it is up.
 let revvedAt = -1,
   throttle = 0;
+let choked = false;
+/** How well the start was timed, for the first moments of the race. */
+let launched = -1;
+/** The same for two of the rivals, so that everybody sees it can be done. */
+const quick = [itemSeed % 7, (itemSeed % 7 + 1 + ((itemSeed >>> 5) % 6)) % 7];
 let driftVisual = 0,
   chargeCue = 0,
   countdown = countSeconds + breath,
@@ -460,6 +469,8 @@ const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
 const danger = cones.map((c) => ({ at: lanePose(c.distance, c.lane).position.clone(), laps: c.laps }));
 const fx = createFx(scene);
 const skids = createSkids(scene);
+const fire = createFire(scene, 3),
+  smoke = createSmoke(scene);
 const beforeWorld = new Set(scene.children);
 const [tickWorld, road, plan, roadArt] = await Promise.all([
   worldReady?.then(async (createWorld) => {
@@ -1072,6 +1083,7 @@ renderer.setAnimationLoop((time) => {
     battleFrame(battle, viewTime, lag);
     boxView?.frame(viewTime - countdown, viewTime, kart.position, camera);
     const display = screenManager.current === "menu" || screenManager.current === "store";
+    fire.begin();
     animateRacer(
       kart,
       dt,
@@ -1081,6 +1093,7 @@ renderer.setAnimationLoop((time) => {
       impact,
       raceFinished && player.finish !== null && place(player, aiRacers) === 1,
       trickDone && traversal.mode === "air" && simTime - trickAt < 0.6,
+      atTheLine(-1, dt, viewTime),
     );
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     sailTails?.(traversal.motion, viewTime);
@@ -1113,8 +1126,12 @@ renderer.setAnimationLoop((time) => {
           ai.nitro,
           ai.stun,
           false,
+          false,
+          atTheLine(index, dt, viewTime),
         );
     }
+    fire.end();
+    smoke.frame(dt);
     fx.frame(
       dt,
       kart,
@@ -1155,7 +1172,7 @@ renderer.setAnimationLoop((time) => {
     raceState.lap,
     traversal.mode,
     countdown > 0 && racing ? throttle : 0,
-    countdown > 0 && (racing || phaseBeforePause === "race"),
+    countdown > 0 && (racing || (paused && phaseBeforePause === "race")),
   );
   coinBatch?.(kart.position);
   shadowPass(renderer.shadowMap.enabled);
@@ -1190,25 +1207,91 @@ function tellTime(started: boolean, time: number) {
   });
 }
 
+const stances: Waiting[] = Array.from({ length: 8 }, () => ({ rev: 0, look: 0, nod: 0, lift: 0 }));
+const exhaust = Array.from({ length: 8 }, () => 0);
+const pipe = vec(),
+  roll = vec();
+/** Smoke from both exhausts of a kart, rolling away to the sides. */
+function cough(car: THREE.Object3D, metres: number, tint: number, haste: number, wheels = false) {
+  for (const side of [-1, 1]) {
+    car.localToWorld(pipe.set(side * (wheels ? 0.86 : 0.4), wheels ? 0.14 : 0.42, wheels ? 0.95 : 1.12));
+    roll
+      .set(side * (0.8 + haste * (1 + Math.random())), 0.35 + haste * 0.45 * Math.random(), 0.5 + haste * 0.7)
+      .applyQuaternion(car.quaternion);
+    smoke.puff(pipe, roll, metres * (0.75 + 0.5 * Math.random()), tint, 0.45 + 0.3 * Math.random());
+  }
+}
+/** What a kart does while the field waits, and in the moment it jumps away.
+ * -1 is the player. Nobody waits any more a second after GO. */
+function atTheLine(i: number, dt: number, time: number): Waiting | undefined {
+  const started = screenManager.current === "race" || (screenManager.current === "paused" && phaseBeforePause === "race");
+  if (!started || time > 1.2) return undefined;
+  const s = stances[i + 1],
+    car = cars[i + 1],
+    mine = i < 0,
+    left = countdown,
+    timing = mine ? (left > 0 ? launchTiming(revvedAt) : launched) : quick.includes(i) ? 0.75 : -1;
+  if (left <= 0) {
+    // The jump. A good one lifts the front wheels.
+    s.rev = s.look = s.nod = 0;
+    s.lift = timing < 0 || reduced ? 0 : (0.07 + 0.06 * timing) * Math.sin(Math.PI * Math.min(1, time / 0.38));
+    if (timing >= 0) {
+      const blast = THREE.MathUtils.smoothstep(time, 0, 0.05) * (1 - THREE.MathUtils.smoothstep(time, 0.26, 0.5));
+      const burning = Math.min(1, 6 * Math.max(0, 0.4 + 0.9 * timing - time));
+      fire.burn(car, burning * (0.55 + blast * (0.5 + 1.1 * timing)), inkFor(timing), time);
+    }
+    return s;
+  }
+  // Too early on the throttle: it floods, sputters and hangs its head.
+  const flooded = mine && throttle > 0.4 && revvedAt > 0 && timing < 0;
+  const wild = Math.max(0, Math.sin(left * 2.6 + i * 1.9)) ** 4;
+  const rev = mine ? throttle * (flooded ? 0.22 + 0.2 * Math.sin(left * 31) : 1) : left < 0.9 ? 1 : 0.2 + 0.8 * wild;
+  s.rev = reduced ? 0 : rev;
+  s.lift = 0;
+  // Each of them looks back once, when the bowl lands on the player's kart.
+  const glance = mine ? 0 : THREE.MathUtils.smoothstep(2.05 - i * 0.07 - left, 0, 0.18) * THREE.MathUtils.smoothstep(left, 0.95, 1.15);
+  s.look = glance * (gridLane(i) <= 0 ? -2.05 : 2.05);
+  s.nod = mine ? (flooded ? -0.3 : 0) : 0;
+  if (timing >= 0) fire.burn(car, 0.42 * throttle * (0.8 + 0.4 * timing), inkFor(timing), left);
+  if ((exhaust[i + 1] -= dt) <= 0) {
+    exhaust[i + 1] = flooded ? 0.13 : 0.36 - 0.24 * rev;
+    cough(car, flooded ? 0.34 : 0.2 + 0.1 * rev, flooded ? 0x3a3348 : 0xcfc8dd, 0.5 + rev);
+    if (rev > 0.6) cough(car, 0.3, 0xe9e4f0, 1.2, true);
+  }
+  return s;
+}
+const inkFor = (timing: number) => (timing > 0.7 ? fireInks.magenta : timing > 0.35 ? fireInks.lime : fireInks.orange);
+
 function countOff(dt: number) {
   const pad = raceUI.held;
   const gas = either("KeyW", "ArrowUp") || pad.gas || pad.drift;
   throttle = THREE.MathUtils.damp(throttle, gas ? 1 : 0, gas ? 9 : 6, dt);
   if (!gas) revvedAt = -1;
   else if (revvedAt < 0) revvedAt = countdown;
+  // One clonk when the engine drowns, so the smoke has a sound.
+  const drowned = gas && revvedAt > launchWindow && countdown < countSeconds;
+  if (drowned && !choked) sfxAudio.play("tap", 0, 0.5);
+  choked = drowned;
   const rung = strikesAt(countdown);
   countdown = Math.max(0, countdown - dt);
   if (strikesAt(countdown) > rung) {
     const go = countdown <= 0;
     drive.strike(go);
-    if (go) drive.startSong();
+    if (go) {
+      drive.startSong();
+      launched = launchTiming(revvedAt);
+      for (const car of cars) cough(car, 0.5, 0xe9e4f0, 1.8, true);
+    }
     raceUI.pulse(go ? 24 : 12);
+    // Every number lands with a little weight.
+    jolt = go ? 0.45 : 0.22;
   }
+  jolt = Math.max(0, jolt - dt * 3.4);
   const launch = countdown > 0 ? 0 : launchBoost(revvedAt);
   if (!launch) return;
   boostTimer = Math.max(boostTimer, launch);
   panels.punch("LAUNCH!!", kart.position, 0xccff00);
-  fx.burst(kart.position, 0x33faff, 20);
+  fx.burst(kart.position, inkFor(launched), 24);
   sfxAudio.play("turbo");
   raceUI.pulse(16);
 }
@@ -1947,6 +2030,7 @@ function updateKart(deltaSeconds: number): void {
       speedLimit: boostedConfig.maxSpeed - (flying || shift ? 0 : 3.4 * kartDriveState.steer ** 2),
       boostTimer,
       surge: surge || undefined,
+      shove: launched >= 0 && simTime < 1.4 ? launchShove : undefined,
       drifting: !flying && shift,
       finished: raceFinished,
       recover: pilot.grace > 0 && pilot.spin <= 0 ? recovery : 0,
@@ -2456,7 +2540,7 @@ function updateAiRacers(dt: number) {
               : Math.min(
                   cmd.limit,
                   (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
-                    Math.min(1, (simTime * spec.acceleration) / 23),
+                    Math.min(1, ((quick.includes(i) ? 1.6 : 1) * simTime * spec.acceleration) / 23),
                 );
     const braking = r.stun > 0 ? 120 : goal >= cmd.limit ? 60 : 18;
     const speed = (r.speed = approach(r.speed, goal, (state.grace > 0 ? recovery : 40) * dt, braking * dt));
@@ -2616,7 +2700,9 @@ function updateCamera(dt: number) {
         speed * 7 +
         gliding * (tall ? 7 : -6) -
         diving * 3 +
-        (boost ? (pilot.nitro > 2.15 ? 16 : 7) : 0),
+        (boost ? (pilot.nitro > 2.15 ? 16 : 7) : 0) +
+        // It draws breath on the last number and lets go with the bell.
+        (reduced ? 0 : countdown > 0 && countdown <= 1 ? -5 : countdown <= 0 && launched >= 0 && simTime < 0.5 ? 5 : 0),
       damp,
     );
     const dist = (tall ? 8.7 : 7.1 - speed * 1.1) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
@@ -2642,8 +2728,9 @@ function updateCamera(dt: number) {
     aim.y += camLook;
     if (!reduced && gameSettings.cameraShake) {
       const amp = Math.max(impact, jolt) * 0.14 + (boost ? 0.027 : 0);
-      desired.addScaledVector(right, amp * Math.sin(simTime * 105));
-      desired.y += amp * Math.cos(simTime * 136);
+      const beat = simTime - countdown;
+      desired.addScaledVector(right, amp * Math.sin(beat * 105));
+      desired.y += amp * Math.cos(beat * 136);
     }
   }
   camera.position.lerp(desired, snap || menu ? 1 : 1 - Math.exp(-17 * dt));
@@ -3009,6 +3096,8 @@ function resetRaceForNextRace(): void {
   surge = jolt = dust = rubbed = 0;
   revvedAt = -1;
   throttle = 0;
+  launched = -1;
+  smoke.clear();
   simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
   accumulator = 0;
   countdown = countSeconds + breath;

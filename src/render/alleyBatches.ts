@@ -134,6 +134,14 @@ export function bakeStatic(parent: T.Object3D, meshes: Solid[], name: string, ri
   return batch;
 }
 
+/** Metres from which nobody misses a small piece of road. installSectors()
+ * switches off whatever is further away than its `userData.fade`. */
+export const HAZE = 165;
+const quiet = (m: Solid) => {
+  m.castShadow = false;
+  return m;
+};
+
 /** Only immutable roots are passed here. Keep glass and water separate, since
  * their depth ordering and framebuffer sampling cannot be batched with solids.
  * A mesh or group with `userData.laps`, such as "2,3", exists on those laps
@@ -156,12 +164,15 @@ export function bakeRoad(road: T.Group, furniture: T.Group) {
   return Array.from(sets).flatMap(([laps, { paint, shadow, prints, strips, rest }]) => {
     const home = laps ? new T.Group() : road,
       when = laps && " on lap " + laps;
-    bakeStatic(home, paint, "Road markings and barriers" + when);
-    bakeStatic(home, shadow, "Girders" + when);
+    // What comes and goes is small. It gives up the shadow of its girders to
+    // save a draw, and rests while it is far away in the haze.
+    bakeStatic(home, laps ? [...paint, ...shadow.map(quiet)] : paint, "Road markings and barriers" + when);
+    if (!laps) bakeStatic(home, shadow, "Girders");
     bakeStatic(home, strips, "Track panels" + when, true);
     bakeStatic(home, prints, "Track signs" + when);
     if (!laps) return [];
     if (rest.length) home.add(...rest);
+    for (const o of home.children) o.userData.fade = HAZE;
     home.name = "Laps " + laps;
     road.add(home);
     return [{ laps: laps.split(",").map(Number), group: home }];

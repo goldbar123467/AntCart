@@ -31,6 +31,8 @@ export interface ArcadeKartStep {
   boostTimer: number;
   /** The speed a boost pulls up to. Pads and fuses reach for the limiter. */
   surge?: number;
+  /** How hard a boost shoves, in m/s². `boostShove` when left out. */
+  shove?: number;
   finished: boolean;
   /** Stronger acceleration on the way back from a hit, in m/s². */
   recover?: number;
@@ -99,7 +101,7 @@ export function stepArcadeKart(
   // The brake wins over a boost. It used to do nothing until the boost ran out.
   const braking = !!step.controls.backward && !step.controls.forward && !step.finished;
   if (step.boostTimer > 0 && speed > 0 && !braking) {
-    speed = Math.max(speed, Math.min(step.surge ?? boostPull, state.speed + boostShove * dt));
+    speed = Math.max(speed, Math.min(step.surge ?? boostPull, state.speed + (step.shove ?? boostShove) * dt));
   } else if (speed > step.speedLimit) {
     speed = Math.max(step.speedLimit, speed - config.friction * 1.45 * dt);
   }
@@ -154,10 +156,17 @@ export function wallKeep(force: number, narrow: boolean): number {
 
 /** Press the throttle while the count shows 1. Later is longer. Holding it from
  * earlier in the count is an ordinary start. */
-export const launchWindow = 0.82;
+export const launchWindow = 1;
+/** Pushing off from a standstill. A boost at speed shoves twice as hard, which
+ * would throw a kart straight into the row in front of it. */
+export const launchShove = 30;
+/** How well the start was timed, from 0 to 1. Negative if it was not. */
+export function launchTiming(pressedAt: number): number {
+  return pressedAt > 0 && pressedAt <= launchWindow ? 1 - pressedAt / launchWindow : -1;
+}
 export function launchBoost(pressedAt: number): number {
-  if (!(pressedAt > 0) || pressedAt > launchWindow) return 0;
-  return 0.15 + 0.35 * (1 - pressedAt / launchWindow);
+  const timing = launchTiming(pressedAt);
+  return timing < 0 ? 0 : 0.4 + 0.9 * timing;
 }
 
 /** Keeps a single race together. `gap` is how far a rival is ahead in metres. */

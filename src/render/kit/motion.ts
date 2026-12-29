@@ -112,31 +112,38 @@ export function currentEdges(mold: Mold, c: (typeof currents)[number]) {
 export function kicker(mold: Mold, style: KitStyle, k: (typeof kickers)[number]) {
   const LONG = 5,
     top = 0.16 * k.up,
-    [bright, second] = style.accent;
+    [bright, second] = style.accent,
+    { face, rim, side: cheek, arrow: mark } = style.kicker ?? { face: bright, rim: CREAM, side: second, arrow: INK };
   const at = (u: number, x: number, lift = 0.07) => spot(k.at - LONG * (1 - u), k.lane + x, top * u * u + lift);
   const steps = 6,
     { half } = k;
   for (let i = 0; i < steps; i++) {
     const [u, w] = [i / steps, (i + 1) / steps];
-    mold.quad(at(u, -half), at(u, half), at(w, half), at(w, -half), bright, "lit");
+    mold.quad(at(u, -half), at(u, half), at(w, half), at(w, -half), face, "lit");
     for (const s of [-1, 1]) {
       // Striped cheeks, and a cream line along both edges of the slope.
       const foot = (v: number) => spot(k.at - LONG * (1 - v), k.lane + s * half, 0);
       const side = [foot(u), foot(w), at(w, s * half), at(u, s * half)];
       if (s < 0) side.reverse();
-      mold.quad(side[0], side[1], side[2], side[3], i % 2 ? second : INK, "rail");
-      const edge = [at(u, s * (half - 0.32), 0.09), at(u, s * half, 0.09), at(w, s * half, 0.09), at(w, s * (half - 0.32), 0.09)];
-      mold.quad(edge[0], edge[1], edge[2], edge[3], CREAM, "lit");
+      mold.quad(side[0], side[1], side[2], side[3], i % 2 ? cheek : INK, "rail");
+      // The rim stands up a little, as on a tray.
+      const [l, r] = s < 0 ? [-half, 0.34 - half] : [half - 0.34, half];
+      mold.quad(at(u, l, 0.17), at(u, r, 0.17), at(w, r, 0.17), at(w, l, 0.17), rim, "lit");
+      const lip = s < 0 ? r : l;
+      const wall = [at(u, lip, 0.07), at(u, lip, 0.17), at(w, lip, 0.17), at(w, lip, 0.07)];
+      if (s < 0) wall.reverse();
+      mold.quad(wall[0], wall[1], wall[2], wall[3], INK, "lit");
     }
   }
   const back = (x: number, y: number) => spot(k.at + 0.02, k.lane + x, y);
   const n = Math.max(2, Math.round(half * 1.6));
   for (let j = 0; j < n; j++) {
     const [a, b] = [half * ((2 * j) / n - 1), half * ((2 * (j + 1)) / n - 1)];
-    mold.quad(back(b, 0), back(a, 0), back(a, top + 0.07), back(b, top + 0.07), j % 2 ? second : INK, "lit");
+    mold.quad(back(b, 0), back(a, 0), back(a, top + 0.07), back(b, top + 0.07), j % 2 ? cheek : INK, "lit");
   }
   // The lip glows over the edge of the slope.
-  mold.quad(at(0.94, -half, 0.1), at(0.94, half, 0.1), at(1, half, 0.13), at(1, -half, 0.13), second, "lit");
+  mold.quad(at(0.92, -half, 0.12), at(0.92, half, 0.12), at(1, half, 0.18), at(1, -half, 0.18), rim, "lit");
+  mold.quad(at(0, -half, 0.1), at(0, half, 0.1), at(0.06, half, 0.12), at(0.06, -half, 0.12), rim, "lit");
   const arrow = (point: (u: number, x: number) => T.Vector3, u: number, long: number, w: number, dye: number) => {
     for (const s of [-1, 1]) {
       const p = [point(u + long, 0), point(u + long * 0.42, 0), point(u, s * w), point(u + long * 0.58, s * w)];
@@ -145,7 +152,7 @@ export function kicker(mold: Mold, style: KitStyle, k: (typeof kickers)[number])
     }
   };
   const w = Math.min(half - 0.7, 2.4);
-  for (const u of [0.1, 0.38, 0.66]) arrow((v, x) => at(Math.min(1, v), x, 0.1), u, 0.24, w, INK);
+  for (const u of [0.1, 0.38, 0.66]) arrow((v, x) => at(Math.min(1, v), x, 0.1), u, 0.24, w, mark);
   for (let i = 0; i < 4; i++) {
     const d = k.at - LONG - 3.4 - i * 3.4;
     for (const [grow, y, dye] of [

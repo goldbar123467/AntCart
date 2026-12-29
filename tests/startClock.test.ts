@@ -109,6 +109,22 @@ describe("the sound of the start", () => {
     expect(racing.some((v, i) => waiting[i] === 0 && Math.abs(v - 0.26) < 1e-9)).toBe(true);
     for (const kart of loops("engine").slice(1)) expect(kart.stop).toHaveBeenCalled();
   });
+  it("only hushes the neighbours when somebody pauses the count", async () => {
+    const { loops } = fakeAudio();
+    const drive = driveAudio();
+    await drive.start();
+    drive.update(0, true, false, 0, "road", 0, true);
+    const kart = loops("engine")[1];
+    const pitch = (kart.playbackRate as { value: number }).value;
+    drive.update(0, false, true, 0, "road", 0, true);
+    expect(kart.stop).not.toHaveBeenCalled();
+    drive.update(0, true, false, 0, "road", 0, true);
+    expect(loops("engine")).toHaveLength(4);
+    // Back to the menu: they stop, and nobody drives off.
+    drive.update(0, false, false, 0, "road");
+    expect(kart.stop).toHaveBeenCalled();
+    expect((kart.playbackRate as { value: number }).value).toBeCloseTo(pitch);
+  });
   it("answers the throttle of a kart that stands still", async () => {
     const { loops } = fakeAudio();
     const drive = driveAudio();

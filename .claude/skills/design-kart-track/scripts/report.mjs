@@ -119,6 +119,7 @@ const fields = [
   "movers",
   "tunnel",
   "pads",
+  "coins",
   "hazards",
   "items",
   "features",

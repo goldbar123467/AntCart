@@ -233,6 +233,7 @@ export function drive(def, onLap = 1) {
   here(def.islands).forEach((s) => add(s.start - 12, "island"));
   here(def.verges).forEach((v) => add(v.start, "cut"));
   here(def.kickers).forEach((k) => add(k.at, "ramp"));
+  (def.coins ?? []).forEach(([d, , , laps]) => (!laps || laps.includes(onLap)) && add(d, "coin"));
   here(def.movers).forEach((m) => add(m.at, m.kind));
   (def.gaps ?? []).forEach((g) => add(g.start, "gap"));
   add(def.flight.start, "launch");
