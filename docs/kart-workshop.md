@@ -65,3 +65,10 @@ Lite: hull 700, driver 1,000, wheel 200, other parts 150 to 250.
 4. Worn edges and scratches are clean shapes, never noise.
 5. No dark mush: next to dark paint goes a light one.
 6. No z-fighting, no floating, nothing poking through a tyre when it turns.
+
+## Light, prints and spray
+
+- **Highlights tell materials apart.** Gloss has a window with a bar (`Body` and other enamels), metal two hard bands (`Steel`, `Chrome`, `Gold`, `Copper`, `Brass`, `Block`), rubber a broad soft sheen (`Tar`, `Lug`), the warm accent a round dot (`Horn`, `Coil`, `Candy`, `Stop.Kart`, `Tip`), glass streaks (`Lens`, `Glass`, `Visor`). `styleOf` in `toon.ts` decides.
+- **Prints.** `f.decal("Number" | "Side" | "Small", corners, on="Body.Razor")` lays a patch on a panel. The sheet comes from `scripts/kart-prints.py`, the list of decals from `src/render/kartPrint.ts`.
+- **Spray.** `works.py` unwraps every `Body.*` face, with a fixed region per slot, so any set of parts shares one picture. `sprayRacer(group, texture)` shows it, below the light. Paint three pixels over each edge. There is no room to spray in yet.
+- `drivers` in `foundry.glb` and `karts.ts` belong together: ship both.
