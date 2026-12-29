@@ -2,6 +2,32 @@
 
 These rules apply inside `/home/clark/code/AntCarts`. They extend the workspace-level `../AGENTS.md`.
 
+## How We Work
+
+These are the owner's wishes. They come before everything below.
+
+- Be polite. Very, very polite, to the owner, to each other and to the websites we read.
+- One map at a time, and one small part of that map at a time. Right now that is Midnight Tokyo. `docs/tokyo-parts.md` lists the parts, says which one is being worked on and when a part is done. Every agent works on the same part. Leave the other nine maps alone until Tokyo is finished.
+- Don't rush. The goal is to put the soul of the best kart games into our ant game and make it something special.
+- Story first. A map tells a small story over the three laps, and the road, the shortcuts and the giant things along it are built around that story.
+- It is supposed to be fun. No ovals, no realistic race tracks, no dull shortcuts.
+- The kart goes where the player steers it. Never bring back anything that turns it towards the middle of the road. `node scripts/steering-qa.mjs` proves it.
+- Learn technique and style from Mario Kart. Never copy its courses, characters, names, music or art.
+- Show the owner pictures of a part before calling it done. Commit and push finished steps so nothing gets lost.
+
+### Skills
+
+What we learned is written down in `.claude/skills`. Read the one that fits before you start.
+
+| Skill | Use it for |
+| --- | --- |
+| `design-kart-track` | Lap stories, layouts, corners, shortcuts, jumps, the layout checker |
+| `build-kart-map` | Road kit, set pieces, scenery, rebuilding road meshes with Blender |
+| `kart-course-techniques` | Proven moves from about 170 Mario Kart courses, sorted by the moment they solve |
+| `kart-game-soul` | Making a moment feel good, and judging honestly whether it does |
+
+`docs/track-engine.md` explains how the road, the laps and the physics fit together. `node scripts/photo.mjs` takes pictures from the driver's seat, of the start, or from a free camera.
+
 ## Research-Backed Game Development
 
 - Use current online research before nontrivial gameplay, rendering, physics, browser, asset, or deployment changes.
