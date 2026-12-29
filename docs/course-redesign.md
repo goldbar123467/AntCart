@@ -70,7 +70,7 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **One shortcut goes through the cat.** The owner: "One of the shortcuts [...] if you time it right, you can go in a cat's mouth that's opening and closing, and then spiral down around the cat's body, and it's a shortcut. And if you miss that, then it's a penalty where you hit a slower patch of out of bounds, grassy or dirt area, and then have to slowly make it back to the path and work your way back onto the thing. So it's got a little bit of skill."
 - She snores, that is why the mouth opens and closes. The rhythm is steady, you hear it and you see it from the grid, so it can be learned and never feels like luck. It changes with the lap: a slow snore on lap 1, a yawn on lap 2, hungry and quicker on lap 3.
-- In time: through her teeth, down the spiral, out lower on the hill with a clear gain, about three to four seconds.
+- In time: through her teeth, a short warm surprise inside her head, out through a cat flap in her neck, and down on her tail, which winds round her body like a slide with a raised edge. Out lower on the hill with a clear gain, about three to four seconds. You see the city going round, and those below see who made it.
 - Too early or too late: her lips are shut, you bounce off (*boing*) and land in her garden, soft grass and dirt that hold you back. You steer out of it yourself, back on to the road. Together about three seconds lost. Nobody is stuck and nobody is put back by magic.
 - Rivals try it too, and miss it too.
 
