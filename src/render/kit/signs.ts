@@ -106,17 +106,24 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
       }
     };
     if (style.openView?.forks.includes(f.name)) {
-      // Knee-high and beside the road, a moment before the arrows begin.
-      const lead = print(512, 224, (c) => {
-        board(c, 512, 224, css(dye), css(CREAM), index * 7 + 3);
-        c.fillStyle = css(INK);
-        write(c, name, 84, f.side < 0 ? 312 : 200, 116, 320);
-        c.translate(f.side < 0 ? 82 : 430, 112);
-        c.scale(f.side * 0.92, 0.92);
-        c.fill(new Path2D("M-44 62V8Q-44-30-6-30H8V-62L62-14L8 34V4H-2Q-10 4-10 14V62Z"));
+      // Her name in lights, beside the very first metres. It goes straight on
+      // there, so the arrow points up and none is painted on the road.
+      const lead = print(640, 224, (c) => {
+        board(c, 640, 224, css(INK), css(dye), index * 7 + 3);
+        for (let i = 0; i < 26; i++) {
+          const [x, y] = i < 20 ? [44 + (i % 10) * 61, i < 10 ? 34 : 190] : [i < 23 ? 36 : 604, 73 + ((i - 20) % 3) * 39];
+          c.fillStyle = i % 2 ? css(CREAM) : "#ffd23f";
+          c.beginPath();
+          c.arc(x, y, 9, 0, 7);
+          c.fill();
+        }
+        c.fillStyle = css(CREAM);
+        write(c, name, 92, 264, 114, 400);
+        c.fillStyle = css(dye);
+        c.translate(536, 112);
+        c.fill(new Path2D("M0-58L50-4H20V56H-20V-4H-50Z"));
       });
-      roadside(mold, pin, lead, mouth - Math.min(early, 40), f.side, 4.2, 1.84, laps, barber);
-      paintArrows();
+      roadside(mold, pin, lead, mouth - 8, f.side, 4.6, 1.61, laps, barber);
       return;
     }
     const s = onRoad(mouth - early),

@@ -13,6 +13,8 @@ import { flat, level, loop, mouth, walk } from "../author.mjs";
 const alley = (d, side, rest, { wide = 6.1, reach = 13 } = {}) => mouth(d, side, rest, { wide, reach });
 /** A short steep fall in a street that throws the kart: from y to y - drop. */
 const ledge = (d, y, drop, long = 10) => [[d - 14, y], [d, y], [d + long, y - drop], [d + long + 12, y - drop - 0.3]];
+/** A line of coins from d on, five metres apart, one lane for each of them. */
+const line = (d, lanes, { up = [], laps } = {}) => lanes.map((lane, i) => [d + i * 5, lane, up[i] ?? 0, ...(laps ? [laps] : [])]);
 export default {
   name: "Midnight Tokyo",
   options: { soften: 2.6, tight: 5.5, loose: 26 },
@@ -71,11 +73,12 @@ export default {
     const body = round(loop("b", 128, -2, 27, 27, -40, -422));
     return {
       road: [[0, 10.2, 10.2], [66, 10.2, 10.2], [hop - 6, 8, 8], [hop + 30, 8, 8], ...alley(lipsIn, 1, 6, { reach: 10 }), [p.face.out, 5, 5], [p.hillD.mid, 4.8, 4.8], [p.hillE.out + 20, 5.6, 5.6], [p.hillF.in, 4.8, 4.8], [p.hillG.mid, 4.8, 4.8], [p.hillG.out + 18, 5.6, 5.6], [p.hillH.in, 4.8, 4.8], [p.hillJ.out, 5, 5], ...alley(lipsOut, -1, 5, { reach: 11 }), [ramp + 4, 5.6, 5.6], [end, 5.8, 5.8], [p.belly.in, 4.8, 4.8], [p.arcA.in, 4.8, 4.8], [p.arcA.out + 10, 5.4, 5.4], [p.arcE.out, 5, 5], [p.tail.in, 4.8, 4.8], [p.tail.out + 6, 5.4, 5.4], [p.tail.out + 24, 6, 6], [p.scramble.in - 34, 6, 6], [p.scramble.in - 20, 11, 11], [p.scramble.out + 10, 11, 11], [p.lowA.in - 4, 5.2, 5.2], [p.lowC.mid, 4.8, 4.8], ...alley(barIn, 1, 5), [p.lowD.mid, 4.8, 4.8], [p.lowG.mid, 4.8, 4.8], ...alley(barOut, 1, 5, { reach: 11 }), [p.lowH.mid, 4.8, 4.8], ...alley(liftIn, 1, 5, { reach: 9 }), [p.lowJ.out, 4.8, 4.8], [p.round.at(0.5), 5.2, 5.2], [p.round.out, 6, 6], [p.deckA.in - 2, 6, 6], [p.deckA.mid, 5, 5], ...alley(liftOut, 1, 5, { reach: 11 }), [p.deckB.mid, 5.2, 5.2], [p.L - 41, 10.2, 10.2]],
-      height: [[0, 0], [hop - 14, 0], [hop, 0.4], [hop + 24, -2.9], ...level(lipsIn, -3.3, 8, 12), [p.hillA.in, -5.2], ...ledge(p.hillA.out + 20, -5.7, 4.2), [p.hillB.out, -11], [p.hillC.mid, -12], [p.hillE.out, -14.2], [p.hillG.in, -15.4], ...ledge(p.hillH.out + 16, -16.2, 3.6), [p.hillI.out, -20.4], ...level(lipsOut, -20.6, 9, 11), [ramp + 2, -20.6], [end, -34], [p.belly.in, -35], [wa, -40], [wb, -40], [p.scramble.out, -40], [p.lowC.in, -38.6], ...level(barIn, -38.2, 9, 10), ...level(barOut, -31.6, 9, 9), ...level(liftIn, -30.6, 6, 12), [p.lowJ.in, -24.6], [p.round.in, -22.6], [p.round.out, -9.6], [p.deckA.in, -8], ...level(liftOut, -4.8, 9, 9), [p.deckB.out + 14, -0.3], [p.L - 41, 0]],
+      height: [[0, 0], [61, 0], [hop - 7, -2.3], [hop, -1.9], [hop + 24, -3.3], ...level(lipsIn, -3.3, 8, 12), [p.hillA.in, -5.2], ...ledge(p.hillA.out + 20, -5.7, 4.2), [p.hillB.out, -11], [p.hillC.mid, -12], [p.hillE.out, -14.2], [p.hillG.in, -15.4], ...ledge(p.hillH.out + 16, -16.2, 3.6), [p.hillI.out, -20.4], ...level(lipsOut, -20.6, 9, 11), [ramp + 2, -20.6], [end, -34], [p.belly.in, -35], [wa, -40], [wb, -40], [p.scramble.out, -40], [p.lowC.in, -38.6], ...level(barIn, -38.2, 9, 10), ...level(barOut, -31.6, 9, 9), ...level(liftIn, -30.6, 6, 12), [p.lowJ.in, -24.6], [p.round.in, -22.6], [p.round.out, -9.6], [p.deckA.in, -8], ...level(liftOut, -4.8, 9, 9), [p.deckB.out + 14, -0.3], [p.L - 41, 0]],
       bank: [[0, 0]],
       // Her garden. Whoever comes too late for the mouth lands here.
       verges: [{ start: lipsIn + 14, end: p.hillA.in - 6, side: 1, width: 14 }],
-      islands: [],
+      // Two lines over the big crossing, round a police box on its island.
+      islands: [{ start: p.scramble.in - 19, end: p.scramble.in - 7, lane: 0, half: 1.8 }],
       forks: [
         { name: "Cat's Mouth", side: 1, mouth: 3, half: 3, run: 4, entry: lipsIn, exit: lipsOut, gate: { at: 42, beats: [[0, 5, 2.4], [70, 4.4, 2], [140, 3.2, 1.4]] }, bare: [42, 310], gap: { start: 31.5, end: 42, arc: 0.8 }, poly: [["in", 12, 14], [96, -2, 20], [156, -2, 12], ...body, ["out", 20, 11]], rise: (n) => [[0, -3.3], [12, -3.3], [32, -2.3], [42, -1.9], [92, -1.9], [n - 70, -19.4], [n - 24, -20.6], [n, -20.6]] },
         { name: "Karaoke Bar", side: 1, mouth: 3, half: 3, run: 4, entry: barIn, exit: barOut, laps: [2, 3], poly: [["in", 24, 14], ["out", 24, 14]], rise: (n) => [[0, -38.2], [n, -31.6]] },
@@ -84,17 +87,53 @@ export default {
       gaps: [{ start: hop, end: hop + 24, arc: 2.4 }, { start: over, end: over + 20, arc: 1.6 }],
       flight: { ramp, start, end, merge, from: -18.4, to: -34, deck: false },
       water: { start: wa, end: wb, level: -40, depth: 6 },
-      pads: [], hazards: [], items: [],
+      // The coins lie on the good line, so whoever follows them learns the bends.
+      coins: [
+        ...line(34, [-4.5, -4.5, -4.5, -4.5]),
+        ...line(hop - 32, [3, 3, 3]),
+        ...line(hop + 5, [3, 3, 3], { up: [1.6, 2.2, 1.4] }),
+        ...line(hop + 5, [-3, -3, -3], { up: [1.6, 2.2, 1.4] }),
+        // For whoever sits in her garden: a little comfort, and the way out.
+        ...line(p.face.out + 14, [10.5, 9, 7]),
+        ...line(p.hillB.out + 2, [1.2, 0, -1.4, -2.8]),
+        ...line(p.hillF.out + 1, [-2.2, -0.6, 0.6, 1.8]),
+        ...line(p.hillH.out + 21, [0, 0, 0], { up: [1.2, 1.6, 0.8] }),
+        ...line(p.hillI.out + 8, [0, 0, 0.4]),
+        ...line(p.arcA.out + 3, [1.6, 0, -1.4]),
+        ...line(p.arcC.out + 3, [-1.6, -0.4, 0.8]),
+        ...line(p.back.out + 14, [2, 2.1, 2.2, 2.3]),
+        ...line(p.tail.out + 40, [1, 0.6, 0.2, -0.4]),
+        ...line(p.tail.out + 64, [-2.6, -3.8, -4.8, -5.4]),
+        ...line(p.lowB.out + 32, [-2.1, -2.1, -1.1]),
+        ...line(p.lowE.out + 5, [-1.4, -2.4, -3, -2.8], { laps: [1] }),
+        ...line(p.lowG.out + 10, [1.7, 1.6, 0.6, -0.8]),
+        ...line(p.round.at(0.25), [-2, -2, -2]),
+        ...line(p.round.at(0.7), [-2, -2, -2]),
+        ...line(over + 4, [0, 0, 0], { up: [1.4, 1.8, 1.2] }),
+        ...line(p.deckA.out + 6, [-1.2, 0.2, 0.6]),
+        ...line(p.deckB.out + 1, [2, 2, 2]),
+      ],
+      movers: [
+        // A kitten bats at karts from the pavement of karaoke street.
+        { kind: "swing", at: p.lowE.out + 15, lane: 3, reach: 1.1, period: 2.6, radius: 1.1, laps: [2, 3] },
+        // Its ball of wool rolls over the big crossing and back.
+        { kind: "cross", at: p.scramble.in + 3, lane: 1, reach: 5.5, period: 7, radius: 1.6, laps: [2, 3] },
+        // A waiter with a tower of bowls crosses at the lights, on every lap.
+        { kind: "cross", at: p.scramble.out + 17, lane: 0, reach: 4.5, period: 5.5, phase: 0.4, radius: 1.1 },
+      ],
+      pads: [[p.back.out + 5, 1.6], [p.tail.out + 50, 2.4], [over - 10, 0]],
+      hazards: [],
+      items: [p.hillC.out + 18, merge + 11, p.tail.out + 26, p.lowB.out + 20, p.lowG.out + 34],
       story: [
-        { lap: 1, at: 14, say: "The lift is broken. Soup goes by kart!" },
-        { lap: 1, at: p.hillB.out + 6, say: "Down the hill, and don't spill a drop" },
+        { lap: 1, at: p.face.out + 6, say: "The lift is broken. Soup goes by kart!" },
+        { lap: 1, at: p.hillD.out + 8, say: "Down the hill, and don't spill a drop" },
         { lap: 1, at: merge + 6, say: "Under her arm. Shh, she is asleep" },
         { lap: 1, at: p.lowB.out + 8, say: "Back up for the next bowl" },
-        { lap: 2, at: 14, say: "Second bowl! The city wakes up" },
+        { lap: 1, at: p.L - 66, say: "Second bowl! The city wakes up" },
         { lap: 2, at: p.arcA.out + 6, say: "Somebody left the tap running" },
         { lap: 2, at: p.lowB.out + 8, say: "Straight through the karaoke bar!" },
-        { lap: 3, at: 14, say: "The big pot is boiling over!" },
-        { lap: 3, at: p.hillB.out + 6, say: "Soup behind you! Drive!" },
+        { lap: 2, at: p.L - 66, say: "The big pot is boiling over!" },
+        { lap: 3, at: p.face.out + 6, say: "Soup behind you! Drive!" },
         { lap: 3, at: p.tail.out + 10, say: "She is awake. And very hungry" },
         { lap: 3, at: p.lowB.out + 8, say: "Last climb. Bring her dinner!" },
       ],

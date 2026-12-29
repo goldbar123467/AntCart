@@ -32,7 +32,7 @@ const skin = 0xf0672c,
 /** Where he stands, which way he looks, and how big he is: 1 is 44 m from the
  * street to his feelers. Beside the grid, so that he is in the picture together
  * with the cat, on a wide screen and on an upright phone. */
-export const cookAt = { x: -20, y: -0.6, z: -21, yaw: -1.32, size: 0.5 };
+export const cookAt = { x: -18, y: -0.6, z: -25.5, yaw: -1.3, size: 0.5 };
 /** Where the city has to leave room for him, in lap metres. */
 export const cookLandmark: Landmark = { x: cookAt.x, z: cookAt.z, clear: 8, half: 7.5, views: [{ from: 1870, to: 45, low: 5 }] };
 

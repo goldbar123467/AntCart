@@ -24,6 +24,8 @@ const ARCADE = { deep: 2, high: 6.3 };
 /** From the rail to the parapet of the roof deck, and to the columns of the car
  * park. */
 const RIM = { roof: 8.5, park: 2.6 };
+/** Extra pavement at the big crossing, for everybody who waits there. */
+const PLAZA = 3.6;
 /** Metres of straight front a corner house has on either side of its corner. */
 const CORNER = 5.5;
 /** What a kart, the chase camera and a sign above them need. */
@@ -210,8 +212,7 @@ function branchWay(f: (typeof forks)[number]): Way {
 class Roads {
   private readonly cells = new Map<number, number[]>();
   private readonly disc: number[] = [];
-  private static readonly CELL = 16;
-  private key = (x: number, z: number) => Math.floor(x / Roads.CELL) * 4096 + Math.floor(z / Roads.CELL);
+  private static readonly CELL = 12;
   readonly box = { x0: Infinity, x1: -Infinity, z0: Infinity, z1: -Infinity };
   constructor(ways: Way[]) {
     ways.forEach((way, k) => {
@@ -231,26 +232,33 @@ class Roads {
   private add(x: number, z: number, half: number, y: number, air: boolean, edge = y) {
     const id = this.disc.length;
     this.disc.push(x, z, half, y, air ? 1 : 0, edge);
-    const k = this.key(x, z);
-    const cell = this.cells.get(k);
-    if (cell) cell.push(id);
-    else this.cells.set(k, [id]);
+    // It signs in everywhere it reaches, so that a question looks at few cells.
+    const { CELL } = Roads;
+    for (let i = Math.floor((x - half) / CELL); i <= Math.floor((x + half) / CELL); i++)
+      for (let j = Math.floor((z - half) / CELL); j <= Math.floor((z + half) / CELL); j++) {
+        const cell = this.cells.get(i * 4096 + j);
+        if (cell) cell.push(id);
+        else this.cells.set(i * 4096 + j, [id]);
+      }
     this.box.x0 = Math.min(this.box.x0, x);
     this.box.x1 = Math.max(this.box.x1, x);
     this.box.z0 = Math.min(this.box.z0, z);
     this.box.z1 = Math.max(this.box.z1, z);
   }
-  /** Calls back with the free metres to the edge of every road near a point. */
+  /** Calls back with the free metres to the edge of every road near a point.
+   * The same piece of road may come more than once. */
   near(x: number, z: number, reach: number, each: (gap: number, y: number, air: boolean, edge: number) => void) {
-    // The widest road is some 25 m to either side.
-    const r = Math.ceil((reach + 25) / Roads.CELL);
-    const [cx, cz] = [Math.floor(x / Roads.CELL), Math.floor(z / Roads.CELL)];
-    for (let i = -r; i <= r; i++)
-      for (let j = -r; j <= r; j++)
-        for (const id of this.cells.get((cx + i) * 4096 + cz + j) ?? []) {
-          const gap = Math.hypot(x - this.disc[id], z - this.disc[id + 1]) - this.disc[id + 2];
-          if (gap < reach) each(gap, this.disc[id + 3], this.disc[id + 4] === 1, this.disc[id + 5]);
+    const { CELL } = Roads,
+      { disc } = this;
+    for (let i = Math.floor((x - reach) / CELL); i <= Math.floor((x + reach) / CELL); i++)
+      for (let j = Math.floor((z - reach) / CELL); j <= Math.floor((z + reach) / CELL); j++) {
+        const cell = this.cells.get(i * 4096 + j);
+        if (!cell) continue;
+        for (const id of cell) {
+          const [dx, dz, far] = [x - disc[id], z - disc[id + 1], reach + disc[id + 2]];
+          if (dx * dx + dz * dz < far * far) each(Math.sqrt(dx * dx + dz * dz) - disc[id + 2], disc[id + 3], disc[id + 4] === 1, disc[id + 5]);
         }
+      }
   }
   /** What may stand at a point whose street lies at height `y`: nothing, or
    * walls between `low` and `high`. `below` asks for a floor, which does not
@@ -335,6 +343,8 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean, quarters: Qua
     const place: Place = way.air(d) ? "leap" : main && mod(d) > water.start && mod(d) < water.end ? "water" : quarter && quarter.kind !== "crossing" ? quarter.kind : "street";
     const kerb = side < 0 ? -r.left : r.right;
     if (place === "leap") setback = WINGS;
+    const cross = main && place === "street" && quarters.find((q) => q.kind === "crossing" && within(d, q));
+    if (cross) setback += PLAZA * ease(Math.min(mod(d - cross.from), mod(cross.to - d)) / 14);
     if ((place === "roof" || place === "park") && quarter) {
       // As wide as there is room for, and narrow where the deck begins and ends.
       const ends = Math.min(mod(d - quarter.from), mod(quarter.to - d));
@@ -686,7 +696,11 @@ export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes 
   const ground = levelGround(roads);
   const bends = findBends();
   castStars(lots, bends);
-  for (const lot of lots) lot.crossing = !lot.deck && quarters.some((q) => q.kind === "crossing" && within(lot.d, q));
+  for (const lot of lots) {
+    lot.crossing = !lot.deck && quarters.some((q) => q.kind === "crossing" && within(lot.d, q));
+    // Tall enough to carry a screen or two.
+    if (lot.crossing) lot.floors = Math.max(lot.floors, Math.min(8 + (lot.seed % 5), Math.floor((lot.ceiling - lot.street - 1) / FLOOR)));
+  }
   const roofs = quarters.filter((q) => q.kind === "roof");
   // From the deck you look out over the city, so there it begins lower down.
   const open = (x: number, z: number) =>

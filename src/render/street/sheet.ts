@@ -6,7 +6,7 @@ import { mulberry32 } from "../../game/random";
 // Walls are painted pale, since every house tints them. The rest has its own
 // colours and shines by itself.
 
-type Pen = CanvasRenderingContext2D;
+export type Pen = CanvasRenderingContext2D;
 type Draw = (c: Pen, w: number, h: number) => void;
 export interface Tile {
   u: number;
@@ -16,25 +16,25 @@ export interface Tile {
   w: number;
   h: number;
 }
+export const INK = "#15112b";
 const SIZE = 2048,
   PAD = 4,
-  INK = "#15112b",
   CREAM = "#fff3d6";
 const KANA = '"Hiragino Kaku Gothic StdN","Yu Gothic","Noto Sans CJK JP","Noto Sans JP","MS Gothic",sans-serif';
 
-function box(c: Pen, color: string, x: number, y: number, w: number, h: number, round = 0) {
+export function box(c: Pen, color: string, x: number, y: number, w: number, h: number, round = 0) {
   c.fillStyle = color;
   c.beginPath();
   c.roundRect(x, y, w, h, round);
   c.fill();
 }
-function disc(c: Pen, color: string, x: number, y: number, r: number, squash = 1) {
+export function disc(c: Pen, color: string, x: number, y: number, r: number, squash = 1) {
   c.fillStyle = color;
   c.beginPath();
   c.ellipse(x, y, r, r * squash, 0, 0, 7);
   c.fill();
 }
-function line(c: Pen, color: string, wide: number, points: number[]) {
+export function line(c: Pen, color: string, wide: number, points: number[]) {
   c.strokeStyle = color;
   c.lineWidth = wide;
   c.lineCap = c.lineJoin = "round";
@@ -42,7 +42,7 @@ function line(c: Pen, color: string, wide: number, points: number[]) {
   for (let i = 0; i < points.length; i += 2) c.lineTo(points[i], points[i + 1]);
   c.stroke();
 }
-function fade(c: Pen, top: string, bottom: string, x: number, y: number, w: number, h: number) {
+export function fade(c: Pen, top: string, bottom: string, x: number, y: number, w: number, h: number) {
   const g = c.createLinearGradient(0, y, 0, y + h);
   g.addColorStop(0, top);
   g.addColorStop(1, bottom);
@@ -50,7 +50,7 @@ function fade(c: Pen, top: string, bottom: string, x: number, y: number, w: numb
   c.fillRect(x, y, w, h);
 }
 /** Fat letters with a rim, squeezed into `wide`. */
-function word(c: Pen, text: string, x: number, y: number, size: number, color: string, wide: number, rim = INK, thick = size * 0.16) {
+export function word(c: Pen, text: string, x: number, y: number, size: number, color: string, wide: number, rim = INK, thick = size * 0.16) {
   c.font = `900 ${size}px ${KANA}`;
   c.textAlign = "center";
   c.textBaseline = "middle";
@@ -81,7 +81,7 @@ interface Pose {
   shirt?: string;
 }
 /** One of the citizens, from the front. `r` is the radius of the head. */
-function ant(c: Pen, x: number, y: number, r: number, skin: string, o: Pose = {}) {
+export function ant(c: Pen, x: number, y: number, r: number, skin: string, o: Pose = {}) {
   const [left, right] = o.arms ?? [0.3, 0.3];
   // The body, two pairs of arms, then the head over both.
   disc(c, o.shirt ?? skin, x, y + r * 1.75, r * 0.78, 1.15);
@@ -141,7 +141,7 @@ function lantern(c: Pen, x: number, y: number, r: number, color: string, glyph =
   box(c, INK, x - r * 0.5, y + r * 1.18, r, r * 0.26);
   if (glyph) word(c, glyph, x, y, r * 1.1, INK, r * 1.6, INK, 0);
 }
-function bowl(c: Pen, x: number, y: number, r: number) {
+export function bowl(c: Pen, x: number, y: number, r: number) {
   disc(c, "#ffe29a", x, y, r, 0.36);
   for (let k = -2; k <= 2; k++) line(c, "#ffb347", r * 0.07, [x + k * r * 0.3 - r * 0.1, y - r * 0.12, x + k * r * 0.3 + r * 0.12, y + r * 0.16]);
   disc(c, "#fff8ee", x + r * 0.4, y - r * 0.08, r * 0.24, 0.6);

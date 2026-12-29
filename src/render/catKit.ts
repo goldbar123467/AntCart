@@ -35,7 +35,7 @@ export const neonLight = (face: number) => `
             float low=smoothstep(.2,.28,-n.y);
             lit=mix(lit,n.x<.35?paint*vec3(1.,.5,.66):paint*vec3(.42,.84,1.),low*.55);
             float night=1.-smoothstep(${(face * 0.2).toFixed(1)},${face.toFixed(1)},vOwn.y);
-            diffuseColor.rgb=lit*mix(vec3(1.),vec3(.6,.47,.74),night);
+            diffuseColor.rgb=lit*mix(vec3(1.),vec3(.78,.64,.82),night);
           }`;
 
 export interface Shell {

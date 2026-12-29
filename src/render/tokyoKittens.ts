@@ -66,6 +66,8 @@ export interface Kitten {
   legs?: number;
   /** "guard": how far it hops aside, to its left if positive. */
   aside?: number;
+  /** "wave": sits in the cabin of a lift and turns with you all the way round. */
+  cabin?: boolean;
 }
 
 /** Adds one of them. `free` is 0 while the way behind a "guard" is shut and 1
@@ -176,7 +178,7 @@ export function kitten(scene: T.Scene, me: Kitten) {
     p.ball(spot(0.5, 0.1, 0.5), 0.7, 0.7, 0.7, 0xaee6ff, { lit: true, outline: 0.06 }, 14);
     p.ball(spot(0.3, 0.42, 1.05), 0.2, 0.14, 0.1, 0xffffff, { lit: true }, 8);
   }) : undefined;
-  const thing = habit === "doze" || habit === "cup" || habit === "watch" ? add("thing", (p) => {
+  const thing = habit === "doze" || habit === "cup" || habit === "watch" || me.cabin ? add("thing", (p) => {
     if (habit === "doze" && me.gate) {
       // A red gate over the street, just wide enough for a nap.
       const [w, h] = [me.gate.half / size, me.gate.high / size];
@@ -196,6 +198,16 @@ export function kitten(scene: T.Scene, me: Kitten) {
       for (let i = 0; i < 18; i++) p.ball(spot(Math.sin(i * 0.349) * 3.32, 1.9 + (i % 2) * 0.5, Math.cos(i * 0.349) * 3.32, i * 0.349), 0.42, 0.3, 0.06, gold, { lit: true }, 8);
       p.spin(flat, [[3.55, 3.7], [0.1, 3.8]], 0xffa733, { lit: true }, 0, 360, 30);
       for (let i = 0; i < 7; i++) p.add(new T.TorusGeometry(0.7 + (i % 3) * 0.3, 0.17, 5, 16).rotateX(Math.PI / 2), spot(Math.sin(i * 0.9) * 2.4, 3.95, Math.cos(i * 0.9) * 2.4), 0xffdf7a, { lit: true });
+    }
+    if (me.cabin) {
+      // The proud EXPRESS LIFT, hanging by its rope since last Tuesday.
+      for (const y of [-0.5, 12.4]) p.box(spot(0, y, 0), 10, 0.9, 10, y < 0 ? 0x5a3350 : cherry, { outline: line });
+      p.box(spot(0, 13.1, 0), 7, 0.7, 7, gold, { lit: true, outline: line });
+      for (const x of [-4.7, 4.7]) for (const z of [-4.7, 4.7]) p.drum(spot(x, 0, z), 0.3, 0.3, 12, gold, { lit: true, outline: 0.08 }, 8);
+      for (const y of [1.6, 2.6]) for (let i = 0; i < 4; i++) p.box(spot(0, 0, 0, (i * Math.PI) / 2).multiply(spot(0, y, 4.7)), 9.4, 0.22, 0.22, gold, { lit: true });
+      p.ball(spot(0, 11.6, 0), 1, 0.6, 1, 0xfff0b8, { lit: true }, 12);
+      p.tube([v(0.4, 13, 0), v(0.4, 44, 0)], 0.16, 0x4e4b70, { lit: true }, 5);
+      p.tube([v(-0.4, 13, 0), v(-0.4, 44, 0)], 0.16, 0x4e4b70, { lit: true }, 5);
     }
     if (habit === "watch") {
       const deep = (me.legs ?? 12) / size;
@@ -272,8 +284,12 @@ export function kitten(scene: T.Scene, me: Kitten) {
 
     // ---- The head finds you, as far as a neck goes
     const range = habit === "watch" ? 2.1 : 1.35,
-      yaw = clamp(Math.atan2(kart.x, kart.z), -range, range),
+      yaw = me.cabin ? 0 : clamp(Math.atan2(kart.x, kart.z), -range, range),
       pitch = clamp(Math.atan2(8 - kart.y, Math.max(4, r)), -0.5, 0.7);
+    if (me.cabin) {
+      const left = Math.atan2(kart.x, kart.z) - mood.up;
+      mood.up += Math.atan2(Math.sin(left), Math.cos(left)) * ease(4);
+    }
     mood.yaw += ((asleep ? 0 : yaw) - mood.yaw) * ease(4);
     mood.pitch += ((asleep ? 0.3 : pitch) - mood.pitch) * ease(4);
     if (asleep) H.copy(spot(3.4, 0.3 + 0.08 * breathe, 1, -0.1, 0.16, -0.16));
@@ -321,7 +337,7 @@ export function kitten(scene: T.Scene, me: Kitten) {
       if (bat && !i) {
         // Drawn back and ready, then a quick swipe and another.
         const swipe = mood.near * smoothstep(Math.sin(t * 7.5), -0.4, 0.5);
-        return put(a, v(4.1, 4.7, 2.2).lerp(v(-0.8, 1.2, 5.6), swipe), v(-0.3 - 0.6 * swipe, 0.8 - swipe, 0.5));
+        return put(a, v(4.8, 4.9, 1.8).lerp(v(1.6, 0.9, 5.8), swipe), v(-0.3 - 0.6 * swipe, 0.8 - swipe, 0.5));
       }
       if (habit === "cup") return put(a, v(s * 2.6, 5, 2.75), v(0, 0.5, 1));
       return put(a, v(s * 0.95, 0.7, 2.7), v(0, 0.25, 1));
@@ -342,6 +358,11 @@ export function kitten(scene: T.Scene, me: Kitten) {
     rig.set(tip, N.multiply(spot(half.x, half.y, half.z, 0.4 * swish, asleep ? 2.6 : 0.1, 0.4 * Math.sin(t * 1.9 - 0.8))));
     if (bubble !== undefined) on(bubble, local(0.3, 1.7, 3.3, 0, 0, 0, 0.55 + 0.9 * smoothstep(breathe, -1, 1)));
     if (thing !== undefined) rig.set(thing, N.identity());
+    // In the lift the whole kitten turns with you, the cabin does not.
+    if (me.cabin) {
+      N.makeRotationY(mood.up);
+      rig.bones.forEach((bone, i) => i !== thing && bone.premultiply(N));
+    }
   };
   tick(0);
   mesh.userData.act = tick;

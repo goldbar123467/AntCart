@@ -1,7 +1,7 @@
 import * as T from "three";
 import { startClock, type StartClock } from "../game/startClock";
 import { forks, mouthAt } from "./course";
-import { amber, blot, catEyes, cherry, coal, cream, frame, fur, ginger, gold, gum, ink, neonLight, nothing, patch, pink, rose, type Edge, type Shell, skin, wine } from "./catKit";
+import { amber, blot, catEyes, cherry, coal, cream, frame, fur, ginger, gold, gum, ink, neonLight, nothing, oval, patch, pink, rose, type Edge, type Shell, skin, wine } from "./catKit";
 import { type Arm, forePose, handPose, horn, Puppet, reach, upperPose } from "./puppet";
 import { Piece, spot } from "./stage";
 import type { Landmark } from "./street/plan";
@@ -19,7 +19,7 @@ import type { Landmark } from "./street/plan";
 // her head, so the head keeps still. Eyes, jaw, ears, arm and tail do the acting.
 
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
-const { lerp, smoothstep } = T.MathUtils;
+const { lerp, clamp, smoothstep } = T.MathUtils;
 const deg = Math.PI / 180;
 
 /** Where she sits and which way she looks. `foot` is the height of the street
@@ -40,7 +40,7 @@ export const catLandmark: Landmark = {
   ],
 };
 /** The way under her seat, in her own metres. */
-export const catDoor = { half: 7.4, height: 8.6 };
+export const catDoor = { half: 7.6, height: 8.8 };
 /** The way through her head: the tongue lies at `floor`, from the lips to the
  * flap at the back of her neck. */
 export const catThroat = { floor: 30.5, half: 4.6, from: 12.5, to: -12 };
@@ -64,35 +64,67 @@ export function giantCat(scene: T.Scene) {
   const flat = new T.Matrix4();
   const blob = (p: Piece, { at, size }: Shell, paint: number, outline = 0.4, detail = 30) => p.ball(flat.clone().setPosition(at), size.x, size.y, size.z, paint, { outline }, detail);
 
-  // ---- Her seat: a drum with a way through, and a cushion on top -----------
-  const drum = 16.4;
-  const seat = add("seat", (p) => {
-    const gap = Math.asin(catDoor.half / drum) / deg;
-    for (const s of [0, 180]) {
-      p.spin(flat, [[drum, 0], [drum + 0.7, 5], [drum, 10]], cherry, { outline: 0.3 }, s + gap, s + 180 - gap, 72);
-      for (const y of [1.3, 8.8]) p.spin(flat, [[drum + 0.5, y - 0.5], [drum + 0.9, y], [drum + 0.5, y + 0.5]], gold, { lit: true }, s + gap, s + 180 - gap, 72);
-      for (let a = gap + 7; a < 180 - gap; a += 12.4) p.ball(spot(0, 0, 0, (a + s) * deg).multiply(spot(0, 5, drum + 0.5)), 0.9, 0.9, 0.5, gold, { lit: true }, 10);
-      // The gate in front and the gate behind.
-      const door = spot(0, 0, 0, s * deg);
-      for (const side of [-1, 1]) p.box(door.clone().multiply(spot(side * (catDoor.half + 0.6), 4.4, drum - 1.4)), 1.5, 8.8, 2.2, gold, { lit: true, outline: 0.25 });
-      p.box(door.clone().multiply(spot(0, 9.4, drum - 0.8)), 17.6, 1.7, 2.6, gold, { lit: true, outline: 0.25 });
-      p.box(door.clone().multiply(spot(0, 9.4, drum + 0.55)), 15.4, 0.9, 0.2, wine, { lit: true });
+  // ---- Under her: she crouches over the street, and it runs between her -----
+  const under = add("under", (p) => {
+    for (const s of [-1, 1]) {
+      const flank: Shell = { at: v(s * 14, 7.6, -1), size: v(5.9, 9.8, 15) };
+      blob(p, flank, fur, 0.4, 28);
+      p.add(patch(flank, s * 100, 18, blot(40, 40, s + 2)), flat, s > 0 ? coal : ginger);
+      // Tabby marks run down over her hips.
+      for (const yaw of [55, 84, 146]) p.add(patch(flank, s * yaw, yaw === 84 ? -30 : 4, oval(4, 30), 0.14, 3, 20), flat, amber);
     }
-    for (const side of [-1, 1]) p.box(spot(side * (catDoor.half + 0.4), 4.4, 0), 0.6, 8.8, 2 * drum - 4, wine);
-    p.box(spot(0, 9, 0), 16, 0.6, 2 * drum - 4, wine);
-    // Under her seat: strip lights, and somebody has walked along the walls.
-    for (const side of [-1, 1]) {
-      const wall = spot(side * (catDoor.half + 0.06), 0, 0, -side * 90 * deg);
-      p.box(spot(side * (catDoor.half - 0.2), 8.2, 0), 0.4, 0.34, 2 * drum - 5, 0xffd98a, { lit: true });
-      p.box(spot(side * (catDoor.half + 0.02), 1.5, 0), 0.12, 0.3, 2 * drum - 5, gold, { lit: true });
-      for (let i = 0; i < 6; i++) {
-        const m = wall.clone().multiply(spot(-10 + i * 4, i % 2 ? 5.6 : 3.9, 0, 0, 0, -side * 1.2));
-        p.ball(m, 0.85, 0.7, 0.1, 0xff9d6b, { lit: true }, 10);
-        for (const [x, y] of [[-0.95, 0.75], [-0.33, 1.15], [0.33, 1.15], [0.95, 0.75]]) p.ball(m.clone().multiply(spot(x, y, 0)), 0.3, 0.38, 0.1, 0xff9d6b, { lit: true }, 8);
+    // The inside of her legs and her belly, seen from the street: an arch of
+    // fur that hangs down a little in the middle, darker the deeper you are.
+    const n = 14,
+      m = 22,
+      reach = 15.4;
+    const wall = (k: number, z: number) => {
+      const a = (k / m) * Math.PI,
+        deep = 1 - (z / reach) ** 2,
+        r = (Math.abs(Math.cos(a) / catDoor.half) ** 3.4 + Math.abs(Math.sin(a) / (catDoor.height + 0.6)) ** 3.4) ** (-1 / 3.4);
+      return v(Math.cos(a) * r, Math.sin(a) * r - 1.1 * deep * Math.max(0, Math.sin(a)) ** 6, z);
+    };
+    const sheet = (from: number, to: number, a: number, b: number, paint: number, lift = 0) => {
+      const pos: number[] = [],
+        idx: number[] = [];
+      const [w, h] = [b - a, Math.max(1, Math.round((to - from) / 2.2))];
+      for (let i = 0; i <= h; i++) for (let k = 0; k <= w; k++) {
+        const q = wall(a + k, lerp(from, to, i / h));
+        q.x *= 1 - lift / 8;
+        q.y -= lift * Math.max(0, Math.sin(((a + k) / m) * Math.PI));
+        pos.push(q.x, q.y, q.z);
+        if (!i || !k) continue;
+        const c = (i - 1) * (w + 1) + k - 1;
+        idx.push(c, c + w + 2, c + 1, c, c + w + 1, c + w + 2);
       }
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      g.setIndex(idx);
+      g.computeVertexNormals();
+      p.add(g, flat, paint, { lit: true });
+    };
+    const shade = [0xf4dccb, 0xecc6b6, 0xdfae9f, 0xd49a8f, 0xdfae9f, 0xecc6b6, 0xf4dccb];
+    shade.forEach((paint, i) => sheet(lerp(-reach, reach, i / shade.length), lerp(-reach, reach, (i + 1) / shade.length), 0, m, paint));
+    // Stripes from both sides that do not meet, as on the belly of a tabby.
+    for (let i = 0; i < 6; i++) {
+      const z = lerp(-12, 12, i / 5);
+      sheet(z - 0.8, z + 0.8, 0, i % 2 ? 8 : 6, i % 2 ? 0xe08a34 : 0x4a3558, 0.12);
+      sheet(z - 0.8, z + 0.8, i % 2 ? 16 : 14, m, i % 2 ? 0x4a3558 : 0xe08a34, 0.12);
     }
-    p.spin(flat, [[drum - 0.6, 9.8], [drum + 0.5, 10.2], [drum + 0.9, 11.8], [drum + 0.4, 13.2], [drum - 3, 14], [0.1, 14]], 0xb01f4c, { outline: 0.35 }, 0, 360, 56);
-    p.spin(flat, [[drum + 0.7, 11.2], [drum + 1.15, 11.8], [drum + 0.7, 12.4]], gold, { lit: true }, 0, 360, 56);
+    sheet(-6, 6, 9, 13, 0xf3b7bd, 0.1);
+    // A soft edge at both ends, where the light catches the fur.
+    for (const z of [-reach, reach]) p.tube(Array.from({ length: m + 1 }, (_, k) => wall(k, z)), 0.75, fur, { outline: 0.3 }, 8, 36);
+  });
+  // One paw lies at the kerb where you come out. It feels you coming.
+  const restAt = v(-11, 0, 18.4);
+  const rest = add("resting paw", (p) => {
+    p.ball(spot(0, 2.1, 0, 0.3), 3.3, 2.5, 4.4, fur, { outline: 0.35 }, 20);
+    for (const [x, z] of [[-2.1, 3.4], [-0.2, 4.4], [1.7, 4.2]]) {
+      p.ball(spot(x + 0.6, 1.5, z), 1.25, 1.35, 1.7, fur, { outline: 0.28 }, 12);
+    }
+  });
+  const claws = add("claws", (p) => {
+    for (const [x, z] of [[-2.1, 3.4], [-0.2, 4.4], [1.7, 4.2]]) p.add(horn(new T.CatmullRomCurve3([v(x + 0.6, 1.5, z + 0.6), v(x + 0.65, 1.7, z + 2), v(x + 0.7, 0.7, z + 3)]), (u) => 0.42 - 0.34 * u, 6, 8), flat, cream, { lit: true, outline: 0.1 });
   });
 
   // ---- What sits still: hips, legs, paws -----------------------------------
@@ -288,17 +320,19 @@ export function giantCat(scene: T.Scene) {
     tasteAt = v(0, floor, 9);
   const taste = add("tongue out", (p) => {
     const long = reachOut - tasteAt.z,
-      n = 16;
+      // Few steps along the way and many round the tip.
+      steps = [0, 0.2, 0.4, 0.6, 0.74, 0.82, 0.87, 0.91, 0.945, 0.97, 0.987, 0.997, 1],
+      n = steps.length - 1;
     const cut: [number, number][] = [[0, -0.06], [3.5, -0.06], [4.1, 0.14], [4.6, 0.02], [4.7, -0.5], [3.4, -1.15], [0, -1.35]];
     const round = [...cut, ...cut.slice(1, -1).reverse().map(([o, u]) => [-o, u] as [number, number])];
     const pos: number[] = [],
       idx: number[] = [];
     for (let i = 0; i <= n; i++) {
-      const u = i / n,
-        z = long * (1 - (1 - u) ** 1.25),
+      const u = steps[i],
+        z = long * u,
         // Round at the end, and only the very tip hangs down.
-        w = u > 0.86 ? Math.sqrt(Math.max(0.02, 1 - ((u - 0.86) / 0.14) ** 2)) : 1,
-        sag = -1.1 * smoothstep(u, 0.9, 1);
+        w = u > 0.8 ? Math.sqrt(Math.max(0.01, 1 - ((u - 0.8) / 0.2) ** 2)) : 1,
+        sag = -0.8 * smoothstep(u, 0.93, 1);
       for (const [o, y] of round) pos.push(o * w, (y < -0.2 ? y * (1 - 0.5 * u) : y) + sag, z);
       if (i) for (let k = 0; k < round.length; k++) {
         const [a, b] = [(i - 1) * round.length + k, (i - 1) * round.length + ((k + 1) % round.length)];
@@ -484,7 +518,7 @@ export function giantCat(scene: T.Scene) {
   const none = 0.0001;
   const kart = v(0, 0, 0);
   // What she drifts towards. One number per habit, eased, so nothing jumps.
-  const mood = { awake: 0, hunger: 0, feast: 0, shut: 1, flap: 0 };
+  const mood = { awake: 0, hunger: 0, feast: 0, shut: 1, flap: 0, purr: 0 };
   let t = 0,
     blink = 3;
 
@@ -512,7 +546,18 @@ export function giantCat(scene: T.Scene) {
       swell = beat.breath * (1 - feast),
       pulse = Math.sin(t * 4.66);
 
-    for (const still of [seat, base, head, inside, tongue, tail]) if (still !== undefined) rig.set(still, N.identity());
+    for (const still of [head, inside, tongue, tail]) if (still !== undefined) rig.set(still, N.identity());
+    // Whoever drives between her legs feels her purr.
+    let below = 0;
+    for (const k of clock.karts) if (Math.abs(k.z - z) < 14 * size && Math.abs(k.x - x) < 30 * size) below = 1;
+    if (kart.y > 12) below = 0;
+    mood.purr += (below - mood.purr) * ease(4);
+    const purr = 0.045 * mood.purr * (0.6 + 0.4 * Math.sin(t * 5)) * Math.sin(t * 157);
+    rig.set(under, N.makeTranslation(purr, 0.5 * purr, 0));
+    rig.set(base, N);
+    const stretch = mood.purr * (0.55 + 0.45 * Math.sin(t * 6.2)) + (1 - mood.purr) * Math.max(0, Math.sin(t * 0.6) - 0.96) * 14 * Math.sin(t * 24);
+    rig.set(rest, local(restAt.x, restAt.y, restAt.z + 0.5 * stretch, 0.12, -0.07 * stretch, 0, 1, 1 - 0.06 * stretch, 1 + 0.05 * stretch));
+    rig.set(claws, local(restAt.x, restAt.y, restAt.z - 2.4 + 2.9 * clamp(stretch, 0, 1), 0.12));
     // Her chest fills with the bubble and empties with the mouth.
     hinge(B, waist, 0, 0, 0, 1 + 0.02 * swell, 1 + 0.012 * swell, 1 + 0.03 * swell);
     rig.set(chest, B);
