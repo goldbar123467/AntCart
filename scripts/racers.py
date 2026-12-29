@@ -600,45 +600,11 @@ BUILD_CARS = (razor, tape, flint, clip, jaw)
 BUILD_DRIVERS = (vex, bruiser, phantom, rebel)
 
 
-def flatten(name, objects):
-    """Bake a distant build into one mesh at the kart origin."""
-    import bpy
-
-    points, faces, names, normals, tint = [], [], [], [], []
-    bpy.context.view_layer.update()
-    for o in objects:
-        m = o.data
-        start = len(points)
-        points += [o.matrix_world @ v.co for v in m.vertices]
-        colors = m.color_attributes["Weight"].data
-        corner = m.corner_normals
-        for p in m.polygons:
-            faces.append([start + i for i in p.vertices])
-            names.append(m.materials[p.material_index].name)
-            for i in p.loop_indices:
-                normals.append(corner[i].vector.copy())
-                tint.append(tuple(colors[i].color))
-    mesh = bpy.data.meshes.new(name)
-    mesh.from_pydata(points, [], faces)
-    slots = list(dict.fromkeys(names))
-    for n in slots:
-        mesh.materials.append(k.materials[n])
-    weight = mesh.color_attributes.new(name="Weight", type="BYTE_COLOR", domain="CORNER")
-    for face, n in zip(mesh.polygons, names):
-        face.material_index = slots.index(n)
-        face.use_smooth = True
-    for i, c in enumerate(tint):
-        weight.data[i].color = c
-    mesh.normals_split_custom_set(normals)
-    for o in objects:
-        bpy.data.objects.remove(o, do_unlink=True)
-    result = bpy.data.objects.new(name, mesh)
-    k.scene.collection.objects.link(result)
-    return result
-
-
 def roster():
-    """Return drivers, cars and their distant twins. Nothing is decimated."""
+    """Return drivers, cars and their distant twins. Nothing is decimated.
+
+    The twins keep their hinges, so heads still turn on the far side of the grid.
+    """
     f.paints(PAINTS)
     existing = list(k.kit)
     result = {}
@@ -649,7 +615,7 @@ def roster():
             k.kit[:] = []
             drivers.append(build())
             if not level:
-                distant.append(flatten(name + "Far", list(k.kit)))
+                distant += k.kit
             else:
                 existing += k.kit
         for i, (name, build) in enumerate(zip(CARS, BUILD_CARS)):
@@ -657,11 +623,11 @@ def roster():
             build()
             car = finish(k.kit[-1])
             wheels(name, car)
-            if not i or not level:
+            if not i:
                 helm(car)
             cars.append(car)
             if not level:
-                distant.append(flatten(name + "Far", list(k.kit)))
+                distant += k.kit
             else:
                 existing += k.kit
         result[level] = distant if not level else (drivers, cars)

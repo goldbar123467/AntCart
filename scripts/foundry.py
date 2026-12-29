@@ -35,7 +35,7 @@ def modules():
     make_mechanic()
     items = armory()
     drivers, cars, distant = roster()
-    for ob in k.kit:
+    for ob in k.kit + distant:
         if ob.parent:
             ob["socket"] = [ob.location.x, ob.location.z, -ob.location.y]
     bpy.context.view_layer.update()

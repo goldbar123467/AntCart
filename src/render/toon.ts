@@ -1,8 +1,8 @@
 import * as THREE from "three";
 
-// WebGL2's minimum vertex uniform budget is 256 vec4s. Even the largest kit
-// fits in 16 rigid joints (64 vectors) and 48 independent paint controls.
-export const MAX_JOINTS = 16;
+// WebGL2's minimum vertex uniform budget is 256 vec4s. 28 rigid joints take 112
+// and 48 paints the same number again as vectors, which leaves Three its share.
+export const MAX_JOINTS = 28;
 export const MAX_PAINTS = 48;
 /** Ink line half width in metres at one metre from the camera. */
 const LINE = "0.0085";

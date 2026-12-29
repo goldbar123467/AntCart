@@ -235,7 +235,8 @@ const templates = {
   rip: { draw: shark, pin: coral, depth: 0.62 },
 } satisfies Record<CupId, { draw: (b: Badge) => void; pin: number; depth: number }>;
 
-export function makeCupGear(id: CupId, head: T.Object3D, foil = false) {
+/** `head` is the driver's head joint and its live transform in kart space. */
+export function makeCupGear(id: CupId, head: { name: string; matrix: T.Matrix4 }, foil = false) {
   const ray = id === "fold";
   const template = templates[id];
   const [crown, height, fore] = sockets[head.name] ?? sockets.Pilot;
@@ -263,7 +264,7 @@ export function makeCupGear(id: CupId, head: T.Object3D, foil = false) {
 
   function pose(t: number, pace: number, turn: number, action = 0) {
     // The rigid shader uses the same source joints on its private model tree.
-    mesh.matrix.multiplyMatrices(head.parent!.matrix, head.matrix);
+    mesh.matrix.copy(head.matrix);
     mesh.matrixWorldNeedsUpdate = true;
     const phase = Math.sin(6 * t) + pace * Math.sin(16 * t);
     const angle = 0.038 * phase + turn * 0.12;
