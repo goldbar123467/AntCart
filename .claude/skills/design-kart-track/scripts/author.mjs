@@ -6,7 +6,7 @@
 // `build` is then told where every corner starts, peaks and ends in lap metres,
 // so widths, heights, jumps and captions stay attached to their corner when you
 // move it.
-import { THREE, branchPath, halfDeck, makeCurve, mirror, mod, mouthPoint } from "./mirror.mjs";
+import { THREE, branchPath, deckOf, makeCurve, mirror, mod, mouthPoint } from "./mirror.mjs";
 const { lerp, clamp } = THREE.MathUtils;
 const degree = Math.PI / 180;
 const to = (digits) => (v) => Math.round(v * 10 ** digits) / 10 ** digits;
@@ -180,7 +180,7 @@ export function shape(corners, { soften = 4.5, loose = 34, tight = 9 } = {}) {
 
 // ---- branches ----
 
-function tightest(path) {
+export function tightest(path) {
   const length = path.getLength(),
     n = Math.max(24, Math.round(length / 2)),
     heading = Array.from({ length: n + 1 }, (_, i) => {
@@ -201,8 +201,8 @@ function tightest(path) {
  *   ["in", metres, radius]    that far straight on from the entry
  *   ["out", metres, radius]   that far back from the exit
  *   ["in@x", 60, radius]      where the entry line reaches x = 60, also @z, "out@x", "out@z" */
-function trail(fork, curve, lap, pace, open) {
-  const mouthAt = (d, along) => mouthPoint(curve, lap, d, fork.side, along);
+export function trail(fork, curve, lap, pace, open) {
+  const mouthAt = (d, along) => mouthPoint(curve, lap, d, fork, along);
   const place = (key, value) => {
     const [end, axis] = key.split("@"),
       d = end === "in" ? fork.entry : fork.exit;
@@ -215,14 +215,15 @@ function trail(fork, curve, lap, pace, open) {
       fork.behind = `${fork.name}: ${key} ${value} lies behind the mouth at ${a.map(Math.round)}`;
     return [a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along];
   };
+  const run = fork.run ?? 10;
   const corners = [
     ["", ...mouthAt(fork.entry, 0), 0],
-    ["", ...mouthAt(fork.entry, 10), 0],
+    ["", ...mouthAt(fork.entry, run), 0],
     ...fork.poly.map((c) => {
       const radius = c[2] * open;
       return typeof c[0] === "string" ? ["", ...place(c[0], c[1]), radius] : ["", c[0], c[1], radius];
     }),
-    ["", ...mouthAt(fork.exit, -10), 0],
+    ["", ...mouthAt(fork.exit, -run), 0],
     ["", ...mouthAt(fork.exit, 0), 0],
   ];
   const line = corners.flatMap((c, i) => {
@@ -252,19 +253,20 @@ function trail(fork, curve, lap, pace, open) {
     }
     return [x / weight, z / weight];
   };
-  const n = Math.max(1, Math.round((total - 20) / pace));
-  return Array.from({ length: n - 1 }, (_, i) => soft(10 + ((total - 20) * (i + 1)) / n).map(centi));
+  const n = Math.max(1, Math.round((total - 2 * run) / pace));
+  return Array.from({ length: n - 1 }, (_, i) => soft(run + ((total - 2 * run) * (i + 1)) / n).map(centi));
 }
 /** Opens the corners a little at a time until a kart can drive them. */
 function drivableTrail(fork, curve, lap) {
+  const alley = fork.mouth !== undefined;
   let best = -1,
     via;
   for (let open = 1; open < 1.42; open += 0.04)
-    for (const pace of [11, 9.5, 12.5, 8.5, 14]) {
+    for (const pace of alley ? [8, 7, 9, 6, 11] : [11, 9.5, 12.5, 8.5, 14]) {
       const points = trail(fork, curve, lap, pace, open),
         radius = tightest(branchPath({ ...fork, via: points }, curve, lap));
       if (radius > best + 0.15) [best, via] = [radius, points];
-      if (radius > 14.2) return via;
+      if (radius > (alley ? 9.6 : 14.2)) return via;
     }
   return via;
 }
@@ -284,8 +286,8 @@ function settle(fork, def, curve, lap) {
         away = Math.hypot(c.x - p.x, c.z - p.z);
       if (away < near) [near, d] = [away, q];
     }
-    const edge = road.edges(d)[fork.side < 0 ? "left" : "right"] + road.verge(fork.side, d);
-    return near < edge + halfDeck + 0.6 ? road.elevation(d) : null;
+    const edge = road.edges(d)[fork.side < 0 ? "left" : "right"] + (fork.gap ? 0 : road.verge(fork.side, d)); // whoever jumps, jumps over the garden
+    return near < edge + deckOf(fork) + 0.6 ? road.elevation(d) : null;
   };
   const head = [],
     tail = [];
@@ -312,6 +314,8 @@ function finishFork(source, def, curve, lap, warnings) {
   }
   // Heights, gap and pads may be functions of the finished length, in metres.
   const length = branchPath(fork, curve, lap).getLength();
+  // A gap may be given in metres along the branch. The game wants shares.
+  if (fork.gap?.end > 1) fork.gap = { ...fork.gap, start: share(fork.gap.start / length), end: share(fork.gap.end / length) };
   if (typeof fork.rise === "function") fork.rise = fork.rise(length).map(([m, y]) => [share(m / length), y]);
   if (!asWritten) fork.rise = settle(fork, def, curve, lap);
   if (typeof fork.gap === "function") {
@@ -409,4 +413,15 @@ function finish(def, curve, lap, warnings) {
     .sort((a, b) => a.lap - b.lap || a.at - b.at);
   def.forks = def.forks.map((f) => finishFork(f, def, curve, lap, warnings)).sort((a, b) => a.entry - b.entry);
   return def;
+}
+/** Corners from a walk: go so many metres, then turn so many degrees, right is
+ * positive. Handy for streets, where the turn and the gap to the next one decide
+ * whether a corner asks for anything (90 degrees and 14-20 m of gap do). */
+export function walk(x, z, heading, steps) {
+  return steps.map(([name, metres, turn, radius = 9]) => {
+    x += metres * Math.cos(heading * degree);
+    z += metres * Math.sin(heading * degree);
+    heading += turn;
+    return [name, x, z, radius];
+  });
 }

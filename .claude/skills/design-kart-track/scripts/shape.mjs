@@ -6,10 +6,10 @@
 import { readFileSync } from "node:fs";
 import { basename } from "node:path";
 import { mirror } from "./mirror.mjs";
-const files = process.argv.slice(2);
+const files = process.argv[1]?.endsWith('shape.mjs') ? process.argv.slice(2) : [];
 const maps = files.length
   ? files.map((f) => [basename(f, ".json"), JSON.parse(readFileSync(f, "utf8"))])
-  : Object.entries((await import("../../../../src/render/courses/index.ts")).layouts);
+  : process.argv[1]?.endsWith('shape.mjs') ? Object.entries((await import("../../../../src/render/courses/index.ts")).layouts) : [];
 
 const step = 1.5, // metres
   bend = 1 / 120, // anything gentler counts as straight
@@ -52,7 +52,7 @@ export function shape(def) {
     height: [Math.min(...height), Math.max(...height)],
   };
 }
-for (const [id, def] of maps) {
+if (process.argv[1]?.endsWith('shape.mjs')) for (const [id, def] of maps) {
   const s = shape(def);
   console.log(
     `${id.padEnd(8)} ${s.lap.toFixed(0)} m, ${s.corners.length} corners, ${s.uturns} U-turns, ${(s.turning * 100).toFixed(0)}% change side, ` +

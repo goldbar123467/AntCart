@@ -1,8 +1,10 @@
 // Prints what the checks found and leaves the numbers for plot.py.
+import { streets } from "./mirror.mjs";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { boosted, check, cruise } from "./rules.mjs";
 import { drive } from "./driver.mjs";
+import { shape } from "./shape.mjs";
 /** The repository, wherever this skill is run from. */
 export const root = new URL("../../../../", import.meta.url);
 export const file = (path) => fileURLToPath(new URL(path, root));
@@ -26,10 +28,14 @@ export function report(id, def, { warnings = [], corners = [], labels = {}, prop
     `  model lap ${m1(first.time)} s clean, ${m1(first.boostedTime)} s with boosts, lap 3 ${m1(last.time)} s clean`,
   );
   console.log(
-    `  ${first.corners.length} corners, ${asking} ask for a drift or the brake. Tightest radius ${m1(c.tightest.radius)} m at ${m0(c.tightest.d)}. ${m0(c.comfortable * 100)}% of the lap is 14-20 m wide.`,
+    `  ${first.corners.length} corners, ${asking} ask for a drift or the brake. Tightest radius ${m1(c.tightest.radius)} m at ${m0(c.tightest.d)}. ${m0(c.comfortable * 100)}% of the lap is ${streets(def) ? "8-12" : "14-20"} m wide.`,
   );
   console.log(
     `  longest wait for something to do: ${m1(first.quiet.metres / cruise)} s from ${m0(first.quiet.from)} m. ${first.choices} choices on lap 1.`,
+  );
+  const q = shape(def);
+  console.log(
+    `  shape: ${q.corners.length} bends of 25 degrees or more (${q.corners.join(" ")}), ${q.uturns} hairpins, ${(q.turning * 100).toFixed(0)}% change side, ${(q.bending * 100).toFixed(0)}% bends, longest straight ${q.longest.toFixed(0)} m from ${q.from.toFixed(0)}, width ${q.width.map(m0).join("-")}, height ${q.height.map(m0).join(" to ")}`,
   );
   problems.forEach((p) => console.log("  PROBLEM " + p));
   if (!problems.length) console.log("  every rule is kept");

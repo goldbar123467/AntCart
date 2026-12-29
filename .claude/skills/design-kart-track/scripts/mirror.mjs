@@ -5,12 +5,14 @@
 // file has to follow.
 import * as THREE from "three";
 import { eased, flowing, mod, smooth } from "../../../../src/render/courses/ease.ts";
-import { mouthLane } from "../../../../src/game/simulation/junction.ts";
+import { branchHalf, mouthLane } from "../../../../src/game/simulation/junction.ts";
 export { THREE, eased, flowing, mod, smooth, mouthLane };
 const { lerp, clamp, smootherstep: step } = THREE.MathUtils;
 
-/** Half the width of a branch's deck, in metres. */
-export const halfDeck = 4.15;
+/** Half the width of a branch's deck, in metres. An alley brings its own. */
+export const deckOf = (fork) => fork.half ?? branchHalf;
+/** A layout with streets instead of wide roads. Its leap has no raised landing. */
+export const streets = (def) => def.flight.deck === false;
 /** Samples per lap in the exported ribbon. */
 export const divisions = 768;
 
@@ -25,19 +27,20 @@ export function makeCurve(points) {
 }
 
 /** A spot `along` metres past a branch mouth, on the mouth's own lane. */
-export function mouthPoint(curve, lap, d, side, along = 0) {
+export function mouthPoint(curve, lap, d, { side, mouth = mouthLane }, along = 0) {
   const p = curve.getPointAt(mod(d / lap, 1)),
     t = curve.getTangentAt(mod(d / lap, 1)),
-    lane = side * mouthLane;
+    lane = side * mouth;
   return [p.x - t.z * lane + t.x * along, p.z + t.x * lane + t.z * along];
 }
 
-/** The curve of one branch. It runs ten metres along the main road at each end. */
+/** The curve of one branch. It runs a few metres along the main road at each end. */
 export function branchPath(fork, curve, lap) {
   const at = ([x, z]) => new THREE.Vector3(x, 0, z);
-  const mouth = (d, along) => at(mouthPoint(curve, lap, d, fork.side, along));
+  const mouth = (d, along) => at(mouthPoint(curve, lap, d, fork, along)),
+    run = fork.run ?? 10;
   const path = new THREE.CatmullRomCurve3(
-    [mouth(fork.entry, 0), mouth(fork.entry, 10), ...fork.via.map(at), mouth(fork.exit, -10), mouth(fork.exit, 0)],
+    [mouth(fork.entry, 0), mouth(fork.entry, run), ...fork.via.map(at), mouth(fork.exit, -run), mouth(fork.exit, 0)],
     false,
     "centripetal",
   );
@@ -52,7 +55,11 @@ export function mirror(def) {
     lap = curve.getLength();
   const ground = flowing(def.height, lap);
   const { flight, water, gaps = [] } = def,
-    exitRamp = water.end - 19;
+    raised = !streets(def),
+    depth = water.depth ?? 10,
+    dive = depth / 10,
+    shore = Math.max(12, 30 * dive),
+    exitRamp = water.end - 1.9 * depth;
 
   function glide(d) {
     const span = flight.end - flight.start,
@@ -61,9 +68,9 @@ export function mirror(def) {
   }
   function underWater(d) {
     const { start, end, level } = water;
-    if (d > exitRamp) return level - 5.36 * (1 - ((d - exitRamp) / (end - exitRamp)) ** 2);
+    if (d > exitRamp) return level - dive * 5.36 * (1 - ((d - exitRamp) / (end - exitRamp)) ** 2);
     const reach = Math.min(56, 0.42 * (exitRamp - start));
-    return level - 10 * step(d, start, start + reach) + 4.64 * step(d, exitRamp - reach * 0.75, exitRamp);
+    return level - dive * (10 * step(d, start, start + reach) - 4.64 * step(d, exitRamp - reach * 0.75, exitRamp));
   }
   function elevation(d) {
     d = mod(d, lap);
@@ -72,11 +79,13 @@ export function mirror(def) {
       const u = (d - flight.ramp) / (flight.start - flight.ramp);
       return lerp(ground(flight.ramp), flight.from, u * (0.2 + 0.8 * u));
     }
-    if (d > flight.end && d < flight.merge) return lerp(flight.to, ground(d), step(d, flight.end + 14, flight.merge));
+    if (d > flight.end && d < flight.merge)
+      return lerp(flight.to, ground(d), raised ? step(d, flight.end + 14, flight.merge) : step(d, flight.end + 1, flight.end + 14));
     if (d >= water.start && d <= water.end) return underWater(d);
-    if (d < water.start && d > water.start - 29)
-      return lerp(ground(d), water.level, step(d, water.start - 29, water.start));
-    if (d > water.end && d < water.end + 32) return lerp(water.level, ground(d), step(d, water.end, water.end + 32));
+    if (d < water.start && d > water.start - shore + 1)
+      return lerp(ground(d), water.level, step(d, water.start - shore + 1, water.start));
+    if (d > water.end && d < water.end + shore + 2)
+      return lerp(water.level, ground(d), step(d, water.end, water.end + shore + 2));
     for (const g of gaps)
       if (d > g.start && d < g.end) {
         const u = (d - g.start) / (g.end - g.start);
@@ -87,8 +96,10 @@ export function mirror(def) {
   /** The game fades banking out round the glide and the water. */
   function bank(d) {
     d = mod(d, lap);
-    const air = 1 - step(d, flight.ramp - 36, flight.ramp) + step(d, flight.end + 18, flight.end + 64);
-    const dry = 1 - step(d, water.start - 33, water.start - 3) + step(d, water.end + 3, water.end + 33);
+    const air = raised
+      ? 1 - step(d, flight.ramp - 36, flight.ramp) + step(d, flight.end + 18, flight.end + 64)
+      : 1 - step(d, flight.ramp - 14, flight.ramp) + step(d, flight.end + 4, flight.merge);
+    const dry = 1 - step(d, water.start - shore - 3, water.start - 3) + step(d, water.end + 3, water.end + shore + 3);
     return eased(def.bank, d, lap) * air * dry;
   }
   const present = (piece, onLap) => !onLap || !piece.laps || piece.laps.includes(onLap);
@@ -118,7 +129,7 @@ export function mirror(def) {
       const w = (u - gap.start) / (gap.end - gap.start);
       return lerp(base(gap.start), base(gap.end), w) + gap.arc * 4 * w * (1 - w);
     };
-    return { ...f, path, length: path.getLength(), height, at: (u) => path.getPointAt(clamp(u, 0, 1)) };
+    return { ...f, half: deckOf(f), path, length: path.getLength(), height, at: (u) => path.getPointAt(clamp(u, 0, 1)) };
   });
   return {
     def,

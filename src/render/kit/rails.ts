@@ -115,7 +115,7 @@ export function inStep([, side, from, to, laps]: Run, out: number): [i: number, 
 }
 
 /** Build a run of barrier and everything that stands on it. */
-export function dressRun(mold: Mold, style: KitStyle, run: Run) {
+export function dressRun(mold: Mold, style: KitStyle, run: Run, props = mold) {
   const [kind, side] = run,
     path = rows(run);
   // A branch is always an alley. On the main road the narrowest spot decides.
@@ -149,6 +149,6 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run) {
     // Low enough between houses that you look over it into the corner.
     const size = 1 - 0.46 * tight;
     loft(mold, side, path, () => plinth(style, 0.3 * size, 2 * size));
-    march(mold, side, path, 1.06 * size, 0.3 * size, style.row.spacing * size, (m, at, i) => style.row.props[i % style.row.props.length](m, at, i), 0.9 * size, undefined, size);
+    march(props, side, path, 1.06 * size, 0.3 * size, style.row.spacing * size, (m, at, i) => style.row.props[i % style.row.props.length](m, at, i), 0.9 * size, undefined, size);
   }
 }

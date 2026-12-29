@@ -129,7 +129,9 @@ export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
     mesh.applyMatrix4(at);
     layer(laps).group.add(mesh);
   };
-  for (const run of runs) dressRun(molds(run[4]), style, run);
+  // Cups and cans are many and small. They rest while they are far away.
+  const props = new Mold();
+  for (const run of runs) dressRun(molds(run[4]), style, run, run[4] ? undefined : props);
   forkSigns(style, runs, molds, pin);
   cornerSigns(style, molds(""), pin);
   dressIslands(style, molds, pin);
@@ -139,6 +141,11 @@ export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
   kickers.forEach((k) => kicker(molds(lapText(k.laps)), style, k));
   currents.forEach((c) => currentEdges(molds(lapText(c.laps)), c));
   for (const { group, mold } of layers.values()) if (!mold.empty) group.add(mold.finish());
+  if (!props.empty) {
+    const mesh = props.finish();
+    mesh.userData.reach = 115;
+    into.add(mesh);
+  }
   into.updateMatrixWorld(true);
 }
 export { movingRoad, roadWear };

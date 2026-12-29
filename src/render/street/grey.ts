@@ -90,7 +90,7 @@ export function greyHouses(plan: StreetPlan) {
   for (const t of plan.towers) {
     const c = [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, j]) => ({ x: t.x + i * t.half, z: t.z + j * t.half }));
     const tone = 0.7 + ((t.seed % 89) / 89) * 0.3;
-    for (let i = 0; i < 4; i++) wall(s, c[i], c[(i + 1) % 4], t.foot, t.top, t.foot + 12, tone);
+    for (let i = 0; i < 4; i++) wall(s, c[i], c[(i + 1) % 4], t.foot, t.top, t.foot, tone);
     s.quad(c.map((p) => [p.x, t.top, p.z]), null, tone * 0.7);
   }
   return s.mesh("Grey houses");
@@ -105,8 +105,10 @@ export function greyGround(plan: StreetPlan) {
   const { x, z, cell, cols, rows, y } = plan.ground;
   for (let j = 0; j + 1 < rows; j++)
     for (let i = 0; i + 1 < cols; i++) {
-      const p = [[i, j + 1], [i + 1, j + 1], [i + 1, j], [i, j]].map(([a, b]) => [x + a * cell, y[b * cols + a], z + b * cell]);
-      if (p.every((q) => q[1] === q[1])) s.quad(p, null, 0.42 + 0.02 * ((i + j) % 2));
+      const own = [[i, j + 1], [i + 1, j + 1], [i + 1, j], [i, j]],
+        level = Math.min(...own.map(([a, b]) => y[b * cols + a])),
+        p = own.map(([a, b]) => [x + a * cell, level, z + b * cell]);
+      if (level === level) s.quad(p, null, 0.42 + 0.02 * ((i + j) % 2));
     }
   return s.mesh("Grey ground");
 }

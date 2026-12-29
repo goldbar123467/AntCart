@@ -501,6 +501,51 @@ function machines(c: Pen, w: number, h: number, now: number) {
   }
 }
 
+/** A rolling shutter with an ant asleep on it, or the cat's paw that will open
+ * it. */
+function rolling(c: Pen, w: number, h: number, which: number) {
+  for (let y = 0; y < h; y += 12) {
+    box(c, "#8a7fb4", 0, y, w, 12);
+    box(c, "#a99ed0", 0, y, w, 4);
+    box(c, "#54497e", 0, y + 10, w, 2);
+  }
+  const paint = (draw: () => void) => {
+    c.save();
+    draw();
+    c.restore();
+    // The slats go through the paint.
+    c.fillStyle = "#54497e66";
+    for (let y = 0; y < h; y += 12) c.fillRect(0, y + 10, w, 2);
+  };
+  if (which)
+    paint(() => {
+      disc(c, "#c92a44", w / 2, h / 2, 74);
+      disc(c, "#ffc53a", w / 2, h / 2, 64);
+      disc(c, "#c92a44", w / 2, h * 0.6, 30, 0.82);
+      for (const [x, y] of [[-40, -8], [-15, -34], [15, -34], [40, -8]]) disc(c, "#c92a44", w / 2 + x, h / 2 + y, 12, 1.25);
+    });
+  else
+    paint(() => {
+      ant(c, w * 0.42, h * 0.5, 40, "#3b1b4e", { arms: [0, 0], shirt: "#ff4f9a" });
+      // Eyes shut, nightcap on.
+      for (const s of [-1, 1]) {
+        disc(c, "#3b1b4e", w * 0.42 + s * 16, h * 0.48, 15);
+        line(c, CREAM, 5, [w * 0.42 + s * 27, h * 0.46, w * 0.42 + s * 17, h * 0.5, w * 0.42 + s * 7, h * 0.46]);
+      }
+      c.fillStyle = "#1ee0d0";
+      c.beginPath();
+      c.moveTo(w * 0.42 - 38, h * 0.36);
+      c.quadraticCurveTo(w * 0.42 + 10, h * 0.02, w * 0.42 + 74, h * 0.3);
+      c.lineTo(w * 0.42 + 36, h * 0.36);
+      c.fill();
+      disc(c, CREAM, w * 0.42 + 76, h * 0.33, 11);
+      for (const [x, y, size] of [[0.76, 0.42, 34], [0.86, 0.26, 26], [0.93, 0.13, 18]]) word(c, "Z", w * x, h * y, size, CREAM, 60, "#3b1b4e", 7);
+    });
+  // The bar to pull it up by.
+  box(c, INK, 0, h - 10, w, 10);
+  box(c, "#ffc53a", w / 2 - 22, h - 9, 44, 6, 3);
+}
+
 // --- Shops, nine metres wide. The upper 92 lines are the sign over the door.
 const HEAD = 92;
 interface Shop {
@@ -883,6 +928,8 @@ export function paintStreet() {
   // Pairs lie side by side: the second picture is one step to the right.
   for (const which of [0, 1]) for (const now of [0, 1]) put(`room${which}${now ? " next" : ""}`, 248, 184, (c, w, h) => room(c, w, h, which, now));
   for (const now of [0, 1]) put(`machines${now ? " next" : ""}`, 248, 184, (c, w, h) => machines(c, w, h, now));
+  // They fill the row: two rolling shutters for alleys that are still asleep.
+  for (const [i, name] of ["gate", "gate paw"].entries()) put(name, 248, 184, (c, w, h) => rolling(c, w, h, i));
   // Shops are twice as tall. They start a row of their own.
   [x, y, row] = [0, y + row, 0];
   for (const [name, s] of Object.entries(shops)) put("shop " + name, 504, 316, shop(s));

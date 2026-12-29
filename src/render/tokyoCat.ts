@@ -1,7 +1,9 @@
 import * as T from "three";
 import { startClock, type StartClock } from "../game/startClock";
+import { amber, blot, catEyes, cherry, coal, cream, frame, fur, ginger, gold, gum, ink, neonLight, nothing, patch, pink, rose, type Edge, type Shell, skin, wine } from "./catKit";
 import { type Arm, forePose, handPose, horn, Puppet, reach, upperPose } from "./puppet";
 import { Piece, spot } from "./stage";
+import type { Landmark } from "./street/plan";
 
 // The giant lucky cat, last guest of the night. She sits straight ahead of the
 // start line with her face at the height of the roof deck, and everything on
@@ -19,24 +21,23 @@ const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const { lerp, clamp, smoothstep } = T.MathUtils;
 const deg = Math.PI / 180;
 
-const fur = 0xfff3e2,
-  ginger = 0xf59331,
-  coal = 0x342846,
-  pink = 0xff8fa3,
-  rose = 0xff6b86,
-  gum = 0xd9476b,
-  ink = 0x160d26,
-  cherry = 0xd22c4a,
-  wine = 0x8a1a3c,
-  gold = 0xffc53a,
-  amber = 0xe0902a,
-  cream = 0xffefd2,
-  iris = 0xd6ff3e;
-
 /** Where she sits and which way she looks. `foot` is the height of the street
  * between her paws, and size 1 is 50 m to the top of her head. Change these and
  * nothing else to move her. */
-export const catAt = { x: 112, foot: -40, z: 12, yaw: -Math.PI / 2, size: 1.25 };
+export const catAt = { x: 128, foot: -40, z: -2, yaw: -Math.PI / 2, size: 1.25 };
+/** Where the city has to leave room for her, in lap metres: from the grid to the
+ * jump one sees her mouth, on the way to the leap all of her. */
+export const catLandmark: Landmark = {
+  x: catAt.x,
+  z: catAt.z,
+  clear: 34,
+  half: 20,
+  views: [
+    { from: 1870, to: 130, low: -6 },
+    { from: 600, to: 730, low: -34 },
+    { from: 1165, to: 1200, low: -36 },
+  ],
+};
 /** The way under her seat, in her own metres. */
 export const catDoor = { half: 7.4, height: 8.6 };
 /** The way through her head: the tongue lies at `floor`, from the lips to the
@@ -62,66 +63,6 @@ export function snore(time: number, lap: number): Snore {
   return { open: t < shut ? 0 : smoothstep(t, shut, shut + 0.5) * (1 - smoothstep(t, round - 0.5, round)), breath: t < shut ? smoothstep(t, 0.2, shut) : Math.max(0, 1 - (t - shut) * 7) };
 }
 
-/** Cream fur in a neon street: violet shade, pink light from below in front and
- * cyan at the back. */
-const neonLight = `
-          if(dot(vSide,vSide)>.01){
-            vec3 n=normalize(vSide),paint=diffuseColor.rgb;
-            float key=dot(n,vec3(-.62,.66,-.42));
-            vec3 lit=key>-.08?paint:key>-.55?paint*vec3(.76,.6,.82):paint*vec3(.52,.38,.68);
-            float low=smoothstep(.2,.28,-n.y);
-            lit=mix(lit,n.x<.35?paint*vec3(1.,.5,.66):paint*vec3(.42,.84,1.),low*.55);
-            diffuseColor.rgb=lit;
-          }`;
-
-interface Shell {
-  at: T.Vector3;
-  size: T.Vector3;
-}
-type Edge = (a: number) => number;
-/** Part of the skin of an ellipsoid between two edges round a middle, like a
- * sticker with or without a hole. `yaw` and `pitch` say where the middle is, the
- * edges how far away in each direction, all in degrees seen from the centre.
- * `inside` turns it over. */
-function skin({ at, size }: Shell, yaw: number, pitch: number, inner: Edge, outer: Edge, lift: number | ((a: number, u: number) => number) = 0, rings = 5, sides = 36, inside = false) {
-  const turn = new T.Matrix4().makeRotationFromEuler(new T.Euler(-pitch * deg, yaw * deg, 0, "YXZ"));
-  const pos: number[] = [],
-    nor: number[] = [],
-    idx: number[] = [];
-  const d = v(0, 0, 0),
-    n = v(0, 0, 0),
-    s = inside ? -1 : 1;
-  for (let k = 0; k <= rings; k++)
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * Math.PI * 2,
-        r = lerp(inner(a), outer(a), k / rings) * deg;
-      d.set(Math.sin(r) * Math.cos(a), Math.sin(r) * Math.sin(a), Math.cos(r)).applyMatrix4(turn);
-      n.set(d.x / size.x, d.y / size.y, d.z / size.z).normalize();
-      const up = typeof lift === "number" ? lift : lift(a, k / rings);
-      pos.push(at.x + d.x * size.x + n.x * up, at.y + d.y * size.y + n.y * up, at.z + d.z * size.z + n.z * up);
-      nor.push(n.x * s, n.y * s, n.z * s);
-      if (!k) continue;
-      const b = (k - 1) * sides + i,
-        c = (k - 1) * sides + ((i + 1) % sides);
-      if (inside) idx.push(b, c + sides, b + sides, b, c, c + sides);
-      else idx.push(b, b + sides, c + sides, b, c + sides, c);
-    }
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new T.Float32BufferAttribute(nor, 3));
-  g.setIndex(idx);
-  return g;
-}
-const nothing: Edge = () => 0;
-const patch = (shell: Shell, yaw: number, pitch: number, edge: Edge, lift = 0.12, rings = 5, sides = 36) => skin(shell, yaw, pitch, nothing, edge, lift, rings, sides);
-/** An uneven round edge, for spots that grew and were not cut out. */
-const blot = (wide: number, tall: number, seed: number): Edge => (a) => Math.hypot(wide * Math.cos(a), tall * Math.sin(a)) * (1 + 0.09 * Math.sin(3 * a + seed) + 0.05 * Math.sin(5 * a + seed * 2.3));
-/** A rectangle with soft corners. */
-const frame = (side: number, up: number, down: number): Edge => (a) => {
-  const c = Math.abs(Math.cos(a)) / side,
-    s = Math.abs(Math.sin(a)) / (Math.sin(a) > 0 ? up : down);
-  return (c ** 5 + s ** 5) ** -0.2;
-};
 /** How far it is from a middle at this pitch to the seam between her face and
  * the back of her head. */
 const seam = (pitch: number): Edge => (a) => Math.atan2(Math.cos(pitch * deg), Math.sin(pitch * deg) * Math.sin(a)) / deg + 0.6;
@@ -229,7 +170,6 @@ export function giantCat(scene: T.Scene) {
   const skull: Shell = { at: v(0, 39.3, 1), size: v(15, 12, 12.5) };
   const lips = { pitch: -36, edge: frame(20.5, 20.5, 20) },
     nape = { pitch: -24, edge: frame(19, 19, 21) };
-  const eyeAt = [1, -1].map((s) => v(s * 6.4, 43.3, 10.5));
   const { floor, half } = catThroat;
   /** The room inside her: an arch of so many metres to either side. */
   const vault = (wide: number, high: number, a: number) => {
@@ -262,46 +202,52 @@ export function giantCat(scene: T.Scene) {
     for (const s of [-1, 1]) p.add(new T.LatheGeometry([[0.75, 0], [0.72, -0.8], [0.45, -1.5], [0.05, -1.75]].map(([r, y]) => new T.Vector2(r, y)).reverse(), 12), spot(s * 3.1, 36.4, 11.6), 0xffffff, { lit: true, outline: 0.14 });
   });
   const inside = add("inside", (p) => {
-    // Seen from within, so its triangles look inwards.
     const from = 9,
-      to = -11.4,
-      n = 12,
-      m = 20;
-    const pos: number[] = [],
-      idx: number[] = [];
-    for (let i = 0; i <= n; i++)
-      for (let k = 0; k <= m; k++) {
-        const swell = Math.sin((i / n) * Math.PI);
-        const [x, y] = vault(half + 0.8 + 1.5 * swell, 6.2 + 1.7 * swell, (k / m) * Math.PI);
-        pos.push(x, floor - 0.1 + y, lerp(from, to, i / n));
-        if (!i || !k) continue;
-        const b = (i - 1) * (m + 1) + k - 1;
-        idx.push(b, b + m + 2, b + m + 1, b, b + 1, b + m + 2);
-      }
-    const shape = new T.BufferGeometry();
-    shape.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
-    shape.setIndex(idx);
-    shape.computeVertexNormals();
-    p.add(shape, flat, gum, { lit: true });
+      to = -11.4;
+    const swell = (z: number) => Math.sin(((z - from) / (to - from)) * Math.PI);
+    const arch = (z: number, grow = 0, n = 20) => Array.from({ length: n + 1 }, (_, k) => {
+      const [x, y] = vault(half + 0.8 + 1.5 * swell(z) + grow, 6.2 + 1.7 * swell(z) + grow, (k / n) * Math.PI);
+      return v(x, floor - 0.1 + y, z);
+    });
+    /** A strip between two lines of points, seen from the side where `a` runs
+     * against the clock and `b` lies further away. */
+    const strip = (a: T.Vector3[], b: T.Vector3[], paint: number) => {
+      const pos: number[] = [];
+      for (let i = 1; i < a.length; i++) for (const q of [a[i - 1], b[i], b[i - 1], a[i - 1], a[i], b[i]]) pos.push(q.x, q.y, q.z);
+      const g = new T.BufferGeometry();
+      g.setAttribute("position", new T.Float32BufferAttribute(pos, 3));
+      g.computeVertexNormals();
+      p.add(g, flat, paint, { lit: true });
+    };
+    // Pink at the lips and golden at the back, so that an open mouth shines.
+    const warm = [0xd9476b, 0xe65568, 0xf06a62, 0xfa845a, 0xff9f55, 0xffba5a, 0xffd06a];
+    warm.forEach((paint, i) => {
+      const [a, b] = [lerp(from, to, i / warm.length), lerp(from, to, (i + 1) / warm.length)];
+      strip(arch(a), arch((a + b) / 2), paint);
+      strip(arch((a + b) / 2), arch(b), paint);
+      if (i) p.tube(arch(a, -0.12, 12), 0.3, i % 2 ? 0xc93a62 : 0xffe0a0, { lit: true }, 6, 24);
+    });
+    // Gums, from the hole in her face to the first arch, so nothing gapes.
+    const n = 56,
+      edge = skin(skull, 0, lips.pitch, lips.edge, (a) => lips.edge(a) + 0.01, 0.05, 1, n).getAttribute("position");
+    const around = Array.from({ length: n + 1 }, (_, i) => i % n);
+    strip(around.map((i) => v(0, 0, 0).fromBufferAttribute(edge, i)), around.map((i) => {
+      const a = (i / n) * Math.PI * 2,
+        [x, y] = vault(half + 0.8, 6.2, a);
+      return v(x, floor - 0.1 + Math.max(0, y), from);
+    }), 0xb93058);
     p.tube(Array.from({ length: 15 }, (_, k) => vault(5.1, 7.3, (k / 14) * Math.PI)).map(([x, y]) => v(x, floor + y, -11.7)), 0.55, gold, { lit: true, outline: 0.2 }, 8, 28);
-    // Ribs, like in the belly of a ship, and a string of lamps between them.
-    for (let i = 1; i < 6; i++) {
-      const u = i / 6,
-        swell = Math.sin(u * Math.PI),
-        z = lerp(from, to, u);
-      const arch = Array.from({ length: 13 }, (_, k) => {
-        const [x, y] = vault(half + 0.75 + 1.5 * swell, 6.1 + 1.7 * swell, (k / 12) * Math.PI);
-        return v(x, floor + y, z);
-      });
-      p.tube(arch, 0.34, i % 2 ? 0xb8305a : 0xf0718c, { lit: true }, 6, 24);
+    p.box(spot(0, floor - 0.5, -1.2), 2 * half + 3.4, 0.4, 20.4, 0xa82c54, { lit: true });
+    // Lamps on the walls, low and to the side. The middle is for driving.
+    for (let i = 0; i < 4; i++)
       for (const s of [-1, 1]) {
-        p.tube([v(s * 3.1, floor + 7 + swell, z), v(s * 3.1, floor + 5.7 + swell, z)], 0.06, ink, { lit: true }, 4);
-        p.ball(spot(s * 3.1, floor + 5 + swell, z), 0.62, 0.78, 0.62, i % 2 ? 0xffd34d : 0xffa53d, { lit: true }, 12);
+        const z = 5.4 - i * 4.4,
+          x = s * (half + 0.45 + 1.3 * swell(z));
+        p.ball(spot(x, floor + 3.2, z), 0.42, 0.66, 0.52, 0xfff0b8, { lit: true, outline: 0.08 }, 10);
       }
-    }
     // Everything she had for supper.
     const bowlAt = (x: number, y: number, z: number, r: number, paint: number) => p.spin(spot(x, y, z), [[r * 0.45, 0], [r, r * 0.62], [r * 0.9, r * 0.6], [r * 0.4, r * 0.16], [0.01, r * 0.16]], paint, { lit: true }, 0, 360, 14);
-    for (const [x, z, n, r] of [[5.1, 4.6, 5, 1.15], [-5.3, 1.2, 7, 1.1], [5.5, -2.2, 4, 1.2], [-4.9, -6.4, 3, 1.05]]) for (let i = 0; i < n; i++) bowlAt(x + 0.14 * Math.sin(i * 2.7), floor + i * 0.44, z + 0.12 * Math.cos(i * 3.1), r, [cherry, cream, 0x2f8f86, gold][(i + n) % 4]);
+    for (const [x, z, n, r] of [[5.6, 3.2, 5, 1], [-6, 1, 7, 0.95], [6.1, -3.4, 4, 1], [-5.6, -5.6, 3, 0.95]]) for (let i = 0; i < n; i++) bowlAt(x + 0.14 * Math.sin(i * 2.7), floor + i * 0.44, z + 0.12 * Math.cos(i * 3.1), r, [cherry, cream, 0x2f8f86, gold][(i + n) % 4]);
     // And one fish, politely finished.
     const bone = (at: T.Matrix4) => {
       p.box(at, 5.4, 0.22, 0.22, cream, { lit: true });
@@ -310,7 +256,7 @@ export function giantCat(scene: T.Scene) {
       p.add(new T.CylinderGeometry(0.95, 0.95, 0.3, 3).rotateX(Math.PI / 2).rotateZ(-Math.PI / 2), at.clone().multiply(spot(-3, 0, 0)), cream, { lit: true, outline: 0.08 });
       p.ball(at.clone().multiply(spot(3.2, 0.25, 0.2)), 0.22, 0.22, 0.12, ink, { lit: true }, 8);
     };
-    bone(spot(5.5, floor + 4.6, -5.6, -Math.PI / 2, 0, 0.12));
+    bone(spot(-6.2, floor + 3.9, -2.6, Math.PI / 2, -0.12, 0.1));
   });
   const tongue = add("tongue", (p) => {
     // Runs from the lips to the back, a little hollow in the middle.
@@ -335,13 +281,13 @@ export function giantCat(scene: T.Scene) {
     g.setIndex(idx);
     g.computeVertexNormals();
     p.add(g, flat, rose, { lit: true });
-    p.box(spot(0, floor - 0.02, -1.4), 0.34, 0.05, 20, 0xe2527a, { lit: true });
+    // This way, please.
+    for (let i = 0; i < 4; i++) for (const s of [-1, 1]) p.box(spot(s * 0.95, floor + 0.03, 5.4 - i * 4.4, s * 0.72), 2.7, 0.05, 0.72, 0xffd9c4, { lit: true });
   });
   // It hangs out over her lip when she opens wide.
   const tasteAt = v(0, floor - 0.42, 8.2);
   const taste = add("tongue tip", (p) => {
-    p.add(new T.CapsuleGeometry(1, 1, 5, 20).rotateX(Math.PI / 2).scale(4.1, 0.42, 2.7), spot(0, 0, 3), rose, { lit: true, outline: 0.18 });
-    p.box(spot(0, 0.42, 2.6), 0.34, 0.08, 6, 0xe2527a, { lit: true });
+    p.add(new T.CapsuleGeometry(1, 1, 5, 20).rotateX(Math.PI / 2).scale(4.1, 0.42, 2.7), spot(0, 0, 3), rose, { lit: true });
   });
   // The jaw turns under her cheeks. Shut, it is only a chin.
   const hingeAt = v(0, 35.4, 1.5);
@@ -365,11 +311,15 @@ export function giantCat(scene: T.Scene) {
     for (const s of [-1, 1]) p.add(new T.LatheGeometry([[0.7, -0.2], [0.68, 0.7], [0.42, 1.35], [0.05, 1.6]].map(([r, y]) => new T.Vector2(r, y)), 10), spot(s * 4.3, 35.4, 11.2), 0xffffff, { lit: true, outline: 0.12 });
     for (const x of [-1.5, 0, 1.5]) p.ball(spot(x, 35.3, 12.3), 0.62, 0.72, 0.4, 0xffffff, { lit: true, outline: 0.1 }, 8);
   });
+  // The flap in her neck. From inside it is only light, so that the way in
+  // glows and nothing stands in it. The paw print is for those outside.
   const flap = add("cat flap", (p) => {
-    p.add(new T.CylinderGeometry(4.6, 4.6, 0.3, 24, 1, false, 0, Math.PI).rotateX(Math.PI / 2).rotateZ(Math.PI / 2), spot(0, -3.1, 0), 0xffb03a, { lit: true, outline: 0.2 });
-    p.box(spot(0, -4.6, 0), 9.2, 3, 0.3, 0xffb03a, { lit: true, outline: 0.2 });
-    p.ball(spot(0, -3.6, -0.2), 1.5, 1.2, 0.2, wine, { lit: true }, 12);
-    for (const [x, y] of [[-1.7, -1.9], [-0.6, -1.2], [0.6, -1.2], [1.7, -1.9]]) p.ball(spot(x, y, -0.2), 0.55, 0.7, 0.2, wine, { lit: true }, 10);
+    const door = Array.from({ length: 17 }, (_, k) => vault(4.7, 6.9, (k / 16) * Math.PI)) as [number, number][];
+    const sheet = door.map(([x, y]) => [x, y - 7.1] as [number, number]);
+    p.slab(flat, sheet, 0.24, 0xffe59a, { lit: true, outline: 0.16 });
+    p.slab(spot(0, -0.35, -0.16), sheet.map(([x, y]) => [x * 0.9, y * 0.92] as [number, number]), 0.1, 0xffb03a, { lit: true });
+    p.ball(spot(0, -4.4, -0.24), 1.5, 1.2, 0.12, wine, { lit: true }, 12);
+    for (const [x, y] of [[-1.7, -2.7], [-0.6, -2], [0.6, -2], [1.7, -2.7]]) p.ball(spot(x, y, -0.24), 0.55, 0.7, 0.12, wine, { lit: true }, 10);
   });
   const whiskers = [1, -1].map((s) =>
     add("whiskers", (p) => {
@@ -384,34 +334,7 @@ export function giantCat(scene: T.Scene) {
     }),
   );
 
-  // ---- Eyes: real ones, that turn in her head, with lids over them ---------
-  const ball = 3.9;
-  const globe: Shell = { at: v(0, 0, 0), size: v(ball, ball, ball) };
-  const eyes = eyeAt.map(() =>
-    add("eye", (p) => {
-      p.ball(flat, ball, ball, ball, 0xa6dd2a, { lit: true, outline: 0.32 }, 24);
-      p.add(patch(globe, 0, 0, () => 62, 0.03, 5, 32), flat, iris, { lit: true });
-    }),
-  );
-  // A slit in the light, and a big round moon when supper is near.
-  const oval = (wide: number, tall: number): Edge => (a) => 1 / Math.hypot(Math.cos(a) / wide, Math.sin(a) / tall);
-  const slits = eyeAt.map(() => add("slit", (p) => p.add(patch(globe, 0, 0, oval(9, 38), 0.07, 5, 28), flat, ink, { lit: true })));
-  const moons = eyeAt.map(() => add("moon", (p) => p.add(patch(globe, 0, 0, () => 43, 0.07, 5, 28), flat, ink, { lit: true })));
-  const glints = eyeAt.map(() =>
-    add("glint", (p) => {
-      p.add(patch(globe, -14, 18, () => 11, 0.15, 2, 16), flat, 0xffffff, { lit: true });
-      p.add(patch(globe, 15, -15, () => 5, 0.15, 2, 12), flat, 0xffffff, { lit: true });
-    }),
-  );
-  const lids = [1, -1].map((s) =>
-    add("lid", (p) => {
-      const r = ball + 0.24;
-      p.add(new T.SphereGeometry(r, 30, 9, 0, Math.PI * 2, 0, Math.PI / 2), flat, s > 0 ? coal : ginger, { outline: 0.1 });
-      // Lashes along the rim. Shut, they are the line of a sleeping eye.
-      p.add(new T.TorusGeometry(r + 0.06, 0.32, 6, 28, Math.PI * 0.94).rotateX(Math.PI / 2).rotateY(Math.PI * -0.03), flat, s > 0 ? 0x8d6fae : ink, { lit: true });
-    }),
-  );
-  const smiles = eyeAt.map(() => add("smile", (p) => p.tube([v(-3.2, -1.1, 0), v(-1.8, 1, 0.5), v(0, 1.8, 0.7), v(1.8, 1, 0.5), v(3.2, -1.1, 0)], 0.48, ink, { lit: true }, 7)));
+  const look = catEyes(rig, add, v(6.4, 43.3, 10.5), 3.9, [coal, ginger], [0x8d6fae, ink]);
 
   // ---- The arm that calls the city -----------------------------------------
   const upper = 17,
@@ -470,7 +393,7 @@ export function giantCat(scene: T.Scene) {
   const home = place.clone().invert();
 
   // ---- Acting ----------------------------------------------------------------
-  const [B, M, N, E] = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4(), new T.Matrix4()];
+  const [B, M, N] = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4()];
   const turn = new T.Euler(0, 0, 0, "YXZ"),
     spin = new T.Quaternion(),
     scale = v(1, 1, 1);
@@ -481,8 +404,7 @@ export function giantCat(scene: T.Scene) {
   };
   const local = (px: number, py: number, pz: number, y = 0, p = 0, r = 0, sx = 1, sy = sx, sz = sx) => spot(px, py, pz, y, p, r).scale(scale.set(sx, sy, sz));
   const none = 0.0001;
-  const kart = v(0, 0, 0),
-    gaze = v(0, 0, 0);
+  const kart = v(0, 0, 0);
   // What she drifts towards. One number per habit, eased, so nothing jumps.
   const mood = { awake: 0, hunger: 0, feast: 0, shut: 1, flap: 0 };
   let t = 0,
@@ -521,8 +443,9 @@ export function giantCat(scene: T.Scene) {
     rig.set(taste, local(tasteAt.x, tasteAt.y, tasteAt.z, 0, 0.02 + 0.16 * smoothstep(open, 0.6, 1), 0.05 * Math.sin(t * 3) * open, open > 0.3 ? 1 : none, 1, Math.max(none, smoothstep(open, 0.3, 0.9))));
     let close = 99;
     for (const k of clock.karts) close = Math.min(close, Math.hypot(k.x - x, k.z - z));
-    mood.flap += ((close < 26 ? 1 : 0) - mood.flap) * ease(close < 26 ? 8 : 1.4);
-    rig.set(flap, local(0, floor + 7, -11.9, 0, 0.08 + 0.08 * Math.sin(t * 2.6) + 1.15 * mood.flap));
+    // It swings up long before you are there.
+    mood.flap += ((close < 60 ? 1 : 0) - mood.flap) * ease(close < 60 ? 5 : 1.4);
+    rig.set(flap, local(0, floor + 7.1, -11.9, 0, 0.03 * Math.sin(t * 2.6) + 1.75 * mood.flap));
 
     // ---- The face
     ears.forEach((e, i) => {
@@ -533,25 +456,7 @@ export function giantCat(scene: T.Scene) {
     if (t > blink) blink = t + 2 + ((t * 7.3) % 1) * 3.6;
     const shut = Math.max(1 - awake, blink - t < 0.16 ? 1 : 0, yawn * 0.95);
     mood.shut += (shut - mood.shut) * ease(shut > mood.shut ? 26 : 12);
-    const glad = feast > 0.5;
-    eyeAt.forEach((at, i) => {
-      const s = i ? -1 : 1;
-      const show = glad ? none : 1;
-      gaze.copy(kart).sub(at).normalize();
-      // Whoever is behind her is looked for out of the corner of her eye.
-      const gy = clamp(Math.atan2(gaze.x, gaze.z), -0.5, 0.5),
-        gp = clamp(-Math.atan2(gaze.y, Math.hypot(gaze.x, gaze.z)), -0.25, 0.42);
-      rig.set(eyes[i], local(at.x, at.y, at.z, 0, 0, 0, show));
-      E.copy(local(at.x, at.y, at.z, gy, gp, 0, show));
-      const moon = hunger > 0.5 ? 1 : none;
-      rig.set(slits[i], N.copy(E).scale(scale.setScalar(moon === 1 ? none : 1)));
-      rig.set(moons[i], N.copy(E).scale(scale.setScalar(moon)));
-      rig.set(glints[i], E);
-      rig.set(lids[i], local(at.x, at.y, at.z, 0, lerp(-1.05 + 0.34 * (1 - hunger), 0.92, mood.shut), s * -0.1 * (1 - mood.shut), show));
-      // The same line serves twice: up for a happy eye, down for a sleeping one.
-      const dozing = !glad && mood.shut > 0.7;
-      rig.set(smiles[i], local(at.x + s * 0.2, at.y - (glad ? 0.4 : 1), at.z + (glad ? 3 : 3.9), s * 0.3, glad ? -0.08 : 0.16, glad ? 0 : Math.PI, glad || dozing ? 1 : none));
-    });
+    look({ head: flat, at: kart, shut: mood.shut, wide: 0.44 + 0.56 * hunger, moon: hunger > 0.5, glad: feast > 0.5 });
     whiskers.forEach((w, i) => {
       const s = i ? -1 : 1;
       rig.set(w, local(s * 6, 38.4, 13, -s * 0.22, 0, s * (0.05 * Math.sin(t * 2.1) + 0.26 * open + 0.1 * hunger * pulse - 0.08 * (1 - awake))));
