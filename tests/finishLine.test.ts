@@ -45,10 +45,12 @@ describe("finish line rendering", () => {
     }
   });
 
-  it("wires the scene to the decal helper instead of local box stripes", () => {
+  it("leaves the line to the road kit, so that it is not painted twice", () => {
     const source = readFileSync(resolve(projectRoot, "src/main.ts"), "utf8");
+    const kit = readFileSync(resolve(projectRoot, "src/render/underpass.ts"), "utf8");
 
-    expect(source).toContain("createFinishLineGroup(points[0], points[1], roadWidth)");
+    expect(kit).toContain("kit.line");
+    expect(source).not.toContain("createFinishLineGroup");
     expect(source).not.toContain("startStripe");
   });
 });

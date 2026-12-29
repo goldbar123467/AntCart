@@ -101,6 +101,65 @@ export const SCENERY_LIGHT = /* glsl */ `
   }
 `;
 
+/** Light in the street: everything beyond this world X is awake, the rest
+ * sleeps. See `startClock.wake`, which has the same meaning. */
+export const wake = { value: -1e5 };
+/** A wave of light that runs along the street: its world X, or far away. */
+export const flash = { value: -1e5 };
+/** How dark the sky and the far haze are while the street sleeps, 1 when awake. */
+export const nightfall = (edge: number) => (edge < -1e4 ? 1 : 0.3 + 0.7 * T.MathUtils.smoothstep(-edge, -300, 100));
+
+/** The karts' own lamps keep the grid lit: centre X and Z, and how far. */
+const grid = { value: new T.Vector3(-104, 0, 19) };
+
+const sleepers = new WeakSet<T.Material>();
+/** Lets a finished scenery object take part in the waking street. Lamps, signs
+ * and windows go nearly out, bare walls and the road keep a third of their light, so
+ * the way stays visible. A material with `userData.awake` never sleeps. */
+export function letSleep(root: T.Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof T.Mesh || o instanceof T.LineSegments)) return;
+    for (const m of [o.material].flat() as T.Material[]) {
+      // Many meshes in many parts of the scene share one paint.
+      if (sleepers.has(m) || m instanceof T.ShaderMaterial || m.userData.awake) continue;
+      sleepers.add(m);
+      const paint = m.onBeforeCompile,
+        key = m.customProgramCacheKey();
+      m.onBeforeCompile = (prog, renderer) => {
+        paint.call(m, prog, renderer);
+        prog.uniforms.wake = wake;
+        prog.uniforms.grid = grid;
+        prog.uniforms.flash = flash;
+        prog.vertexShader =
+          "varying highp vec3 vStreet;\n" +
+          prog.vertexShader.replace(
+            "#include <fog_vertex>",
+            `#include <fog_vertex>
+    highp vec4 inStreet = vec4(transformed, 1.);
+    #ifdef USE_INSTANCING
+      inStreet = instanceMatrix * inStreet;
+    #endif
+    vStreet = (modelMatrix * inStreet).xyz;`,
+          );
+        prog.fragmentShader =
+          "varying highp vec3 vStreet;\nuniform highp float wake;\nuniform highp vec3 grid;\nuniform highp float flash;\n" +
+          prog.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float glare = smoothstep(.16, .6, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
+    highp float wave = (vStreet.x - flash) * .1;
+    if (abs(wave) < 2.5) outgoingLight = min(vec3(1.), outgoingLight * (1. + (.35 + 1.3 * glare) * exp(-wave * wave)) + .25 * glare * exp(-wave * wave));
+    if (vStreet.x < wake) {
+      float lamps = .8 * (1. - smoothstep(.2, 1., distance(vStreet.xz, grid.xy) / grid.z)) * (1. - smoothstep(.6, 3., vStreet.y));
+      outgoingLight *= mix(mix(.3, .05, glare), 1., max(lamps, smoothstep(wake - 9., wake, vStreet.x)));
+    }
+    #include <opaque_fragment>`,
+          );
+      };
+      m.customProgramCacheKey = () => "street|" + key;
+    }
+  });
+}
+
 export function ink() {
   const mat = new T.MeshBasicMaterial({ toneMapped: false, vertexColors: true });
   mat.onBeforeCompile = (prog) => {

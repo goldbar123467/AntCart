@@ -48,11 +48,10 @@ import {
   type ArcadeKartState,
 } from "./game/arcadeKart";
 import { createRaceState } from "./game/raceState";
+import { breath, countSeconds, setCount, startClock, strikesAt } from "./game/startClock";
 import { SPEED_GAUGE_MAX_MPS } from "./game/speedGauge";
 import { raceMeters } from "./ui/hud/raceMeters";
 import { grid, tune, loadBuild, circuits } from "./game/simulation/roster";
-
-import { createFinishLineGroup } from "./game/finishLine";
 
 import {
   DEFAULT_ARCADE_PHYSICS_TUNING,
@@ -192,7 +191,8 @@ import "./overdrive.css";
 import "./ui/touch.css";
 import { graphics, renderRatio } from "./render/quality";
 import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
-import { instancePickups, finishGrid, groundShadows } from "./render/trackBatches";
+import { instancePickups, groundShadows } from "./render/trackBatches";
+import { flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
 const query = new URLSearchParams(location.search);
@@ -249,10 +249,11 @@ let surge = 0,
   dust = 0,
   rubbed = 0;
 // Count when the throttle went down, or -1 while it is up.
-let revvedAt = -1;
+let revvedAt = -1,
+  throttle = 0;
 let driftVisual = 0,
   chargeCue = 0,
-  countdown = 2.45,
+  countdown = countSeconds + breath,
   lastLapAt = 0,
   lapCue = 0;
 let bestLap = Infinity;
@@ -485,12 +486,16 @@ const tickExpress = road && sushi && (await import("./render/sushiRail")).expres
 const tickRoad = road && await installRoad(scene, road.scene, koi, press, shave, sailRun, pinball, roadArt);
 if (!workshopOnly) installSectors(scene);
 const worldParts = new Set(scene.children.filter((o) => !beforeWorld.has(o)));
+// Only Tokyo has somebody who rings its street awake.
+const sleepy = trackId === "tokyo" && !workshopOnly;
+if (sleepy) for (const part of worldParts) letSleep(part);
 const lensEffects = installImmersion(scene, plan, reduced);
+const sky = scene.background instanceof THREE.Color ? scene.background : undefined,
+  daylit = sky?.clone();
 const kit = await kitReady;
 if (workshopOnly) loadingStage("preview");
 await yieldAtBoot();
 const points = trackSamples;
-if (!workshopOnly) scene.add(finishGrid(createFinishLineGroup(points[0], points[1], roadWidth)));
 const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = singleKart ? [] : makeAiRacers();
 if (!workshopOnly) makeTrackPickups();
@@ -541,6 +546,7 @@ const panels = comicPanels(scene, reduced, camera, kart);
 let finalKick = false;
 
 const cars = [kart, ...aiRacers.map((r) => r.group)];
+startClock.karts = cars.map(() => ({ x: 0, z: 0, speed: 0 }));
 const battle = new Battle(
   [vehicleConfig.mass, ...aiConfigs.map((c) => c.mass)],
   lapLengthMeters,
@@ -1053,6 +1059,7 @@ renderer.setAnimationLoop((time) => {
     if (!paused) updateCamera(dt);
     view.snap();
   }
+  tellTime(racing || (paused && phaseBeforePause === "race"), viewTime);
   aimSun();
   drawn.kart.copy(kart.position);
   drawn.camera.copy(camera.position);
@@ -1078,6 +1085,12 @@ renderer.setAnimationLoop((time) => {
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     sailTails?.(traversal.motion, viewTime);
     lensEffects.update(traversal, dt, viewTime, boostTimer);
+    // The haze belongs to the lights in it. The lens resets its colour each time.
+    if (sleepy && sky && daylit) {
+      const awake = nightfall(startClock.wake);
+      sky.copy(daylit).multiplyScalar(awake);
+      if (scene.fog) scene.fog.color.multiplyScalar(awake);
+    }
     const stamped = (story?.stamps ?? locker.owned).includes(trackId);
     paintDial(traversal, simTime, stamped ? undefined : trailRun, drift.charge);
     ghost?.update(dt, kart, racing && !raceFinished, lag / fixedPhysicsStep);
@@ -1141,6 +1154,8 @@ renderer.setAnimationLoop((time) => {
     paused,
     raceState.lap,
     traversal.mode,
+    countdown > 0 && racing ? throttle : 0,
+    countdown > 0 && (racing || phaseBeforePause === "race"),
   );
   coinBatch?.(kart.position);
   shadowPass(renderer.shadowMap.enabled);
@@ -1158,11 +1173,37 @@ renderer.setAnimationLoop((time) => {
   }
 });
 
+/** Lets everybody at the start know what time it is. */
+function tellTime(started: boolean, time: number) {
+  setCount(!started ? countSeconds + breath : countdown > 0 ? countdown : -time, sleepy && started);
+  wake.value = Math.max(-1e5, startClock.wake);
+  // On GO a wave of light runs ahead of the field, out of the start and away.
+  flash.value = sleepy && startClock.strikes === 4 && startClock.since < 2.2 && !reduced ? -118 + 120 * startClock.since : -1e5;
+  startClock.lap = Math.min(totalRaceLaps, raceState.lap + 1);
+  startClock.lapSince = raceState.lap ? Math.max(0, time - lastLapAt) : Math.max(0, time);
+  startClock.kart.copy(kart.position);
+  startClock.speed = raceState.speed;
+  startClock.karts.forEach((k, i) => {
+    k.x = cars[i].position.x;
+    k.z = cars[i].position.z;
+    k.speed = i ? (countdown > 0 ? 0 : aiRacers[i - 1].speed) : raceState.speed;
+  });
+}
+
 function countOff(dt: number) {
   const pad = raceUI.held;
-  if (!(either("KeyW", "ArrowUp") || pad.gas || pad.drift)) revvedAt = -1;
+  const gas = either("KeyW", "ArrowUp") || pad.gas || pad.drift;
+  throttle = THREE.MathUtils.damp(throttle, gas ? 1 : 0, gas ? 9 : 6, dt);
+  if (!gas) revvedAt = -1;
   else if (revvedAt < 0) revvedAt = countdown;
+  const rung = strikesAt(countdown);
   countdown = Math.max(0, countdown - dt);
+  if (strikesAt(countdown) > rung) {
+    const go = countdown <= 0;
+    drive.strike(go);
+    if (go) drive.startSong();
+    raceUI.pulse(go ? 24 : 12);
+  }
   const launch = countdown > 0 ? 0 : launchBoost(revvedAt);
   if (!launch) return;
   boostTimer = Math.max(boostTimer, launch);
@@ -1640,7 +1681,9 @@ function handleMysteryBoxes(deltaSeconds: number): void {
       box.cooldown = respawnSeconds;
       r.collected++;
       boxesTaken++;
-      const kind = Math.floor(rollItem() * items.length);
+      // The first box of a race is always a kind one: speed, a shield or a magnet.
+      const roll = rollItem();
+      const kind = !i && r.collected === 1 ? [0, 4, 5][Math.floor(roll * 3)] : Math.floor(roll * items.length);
       if (!i) grantMysteryBoxPowerup(kind);
       else {
         r.held = kind;
@@ -2003,6 +2046,9 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
   const m = traversal.motion;
   if (traversal.launch) raceState.speed = Math.max(31, raceState.speed);
+  // Moving uses up the hop. Remember that it was asked for: in the air behind a
+  // ramp it is a trick.
+  const flick = traversal.hopQueued;
   moveOnSurface(
     traversal,
     plan,
@@ -2037,7 +2083,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   }
   if (!traversal.approach) trickArmed = false;
   // Off a crest the hop button is a trick, as it is off a glider ramp.
-  if (traversal.hang > 0 && traversal.hopQueued && !crestTrick) {
+  if (traversal.hang > 0 && flick && !crestTrick) {
     crestTrick = true;
     rollAt = simTime;
     panels.punch("FLIP!!", kart.position, 0x26ffec);
@@ -2962,9 +3008,10 @@ function resetRaceForNextRace(): void {
   player.finish = null;
   surge = jolt = dust = rubbed = 0;
   revvedAt = -1;
+  throttle = 0;
   simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
   accumulator = 0;
-  countdown = 2.45;
+  countdown = countSeconds + breath;
   bestLap = Infinity;
   shift = false;
   drift.tick(0, false, 0, 0);

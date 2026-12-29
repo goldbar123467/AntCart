@@ -50,6 +50,8 @@ export const respawnSeconds = 4;
  * and the player at 13.5, so the same hit cost the player far more road. */
 export const recovery = 27;
 export const shotSpeed = 59;
+/** Nobody picks on the player for this long after GO. */
+export const kindStart = 10;
 /** A rival with a Volt in hand shows itself this long before firing. */
 export const lockOn = 0.8;
 /** A hop must be this high to clear a shot or a slick. It also needs some
@@ -105,6 +107,8 @@ export const spinAngle = (seconds: number) => (seconds > 0 ? (2 * Math.PI * seco
 export class Battle {
   shots: Missile[] = [];
   riders: Fighter[];
+  /** Seconds in which rivals keep what would hurt the player to themselves. */
+  private calm = kindStart;
   constructor(
     masses: number[],
     readonly length: number,
@@ -115,6 +119,7 @@ export class Battle {
   }
   reset() {
     this.shots.length = 0;
+    this.calm = kindStart;
     for (const r of this.riders) Object.assign(r, fighter(r.mass));
   }
   /** The branch under a racer or a shot, and the lap metre it is at. */
@@ -272,12 +277,26 @@ export class Battle {
     }
     return true;
   }
+  /** Would using what this rival holds trouble the player right now? */
+  private unkind(r: Fighter) {
+    const player = this.riders[0];
+    const gap = this.gap(player, r);
+    if (r.held === 1) return this.aim(r) === 0;
+    // An ink blot waits on the road for whoever follows, an aegis rams.
+    if (r.held === 2) return gap < 0 && gap > -90;
+    if (r.held === 3) return Math.abs(gap) < 30;
+    return r.held === 4;
+  }
   tick(dt: number) {
+    this.calm = Math.max(0, this.calm - dt);
     this.riders.forEach((r, i) => {
       for (const k of ["spin", "nitro", "grace", "shield", "phase"] as const) r[k] = Math.max(0, r[k] - dt);
       r.push *= Math.exp(-4 * dt);
       if (r.finished) return;
-      if (i > 0 && r.held >= 0 && (r.delay -= dt) <= 0 && this.fire(i, r.held)) r.held = -1;
+      if (i > 0 && r.held >= 0) {
+        if (this.calm > 0 && this.unkind(r)) r.delay = Math.max(r.delay, lockOn + 0.1);
+        if ((r.delay -= dt) <= 0 && this.fire(i, r.held)) r.held = -1;
+      }
       for (let j = 0; j < i; j++) {
         const b = this.riders[j];
         if (

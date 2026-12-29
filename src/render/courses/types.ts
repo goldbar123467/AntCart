@@ -46,6 +46,11 @@ export interface CourseDef {
   pads: [distance: number, lane: number][];
   /** Cones and other knock-over trouble. `laps` as for islands. */
   hazards: [distance: number, lane: number, laps?: Laps][];
+  /** Coins that stand on the road in lines a kart can follow. `up` lifts one
+   * above the road, for the arc over a ramp. They come back on every lap. A
+   * coin less than `coinChain` metres after the last one rings a note higher.
+   * Away from the listed stretch the old single coins stay. */
+  coins?: Coin[];
   /** Rows of item boxes. Their number and lanes follow the width of the road. */
   items: number[];
   /** Distances for this circuit's own mini game, such as print strips. */
@@ -53,6 +58,7 @@ export interface CourseDef {
   /** What happens on the way round, told in a caption as the kart gets there. */
   story: Beat[];
 }
+export type Coin = [distance: number, lane: number, up?: number, laps?: Laps];
 export interface Kicker {
   at: number;
   lane: number;

@@ -1,6 +1,6 @@
 import { Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { Battle, hopClears } from "../src/game/simulation/battle";
+import { Battle, kindStart, hopClears } from "../src/game/simulation/battle";
 import { mouthLane, type Split } from "../src/game/simulation/junction";
 
 const splits: Split[] = [
@@ -78,6 +78,8 @@ describe("Seeing a shot coming", () => {
   function chase(gap: number) {
     const events: string[] = [];
     const game = new Battle([100, 100], 1000, (e) => events.push(e.type + e.who), splits);
+    // Rivals hold back at the start of a race. This is about the rest of it.
+    game.tick(kindStart + 1);
     Object.assign(game.riders[0], { distance: 600, lane: 0 });
     Object.assign(game.riders[1], { distance: 600 - gap, lane: 0 });
     /** Both hold 28 m/s. */

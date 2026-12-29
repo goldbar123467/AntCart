@@ -1,6 +1,7 @@
 import { GamepadState, menuPress, padsPresent, rumble, type PadButton } from "./gamepad";
 import { installPad } from "./touch";
 import { cupSlate } from "./hud/cupSlate";
+import { countSeconds } from "../game/startClock";
 import type { graphics, Preset } from "../render/quality";
 import "./touch.css";
 interface Options {
@@ -281,7 +282,8 @@ export function installControls(o: Options) {
     ) {
       const msg =
         count > 0
-          ? String(Math.ceil(count / 0.82))
+          ? // Nothing yet while the field holds its breath before the first bell.
+            count > countSeconds ? "" : String(Math.ceil(count))
           : elapsed < 0.74
             ? "GO!"
             : cue > 0
