@@ -64,6 +64,8 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **The road is chosen: Downhill, with the giant cat.** On 29 December 2026 the owner picked it out of four sketches: "make 2, I like it with the cat, but honestly save the other layouts for the future." You start on the top deck of a car park, at the height of her face, race down through a stack of streets past her belly, dive through the flooded arcade, come out between her paws at the very bottom and climb back up inside the car park. The other three are kept in `docs/sketches`.
 
+**A lap takes 65 to 75 seconds.** The owner: "Make the underwater and the jump a little bigger so it finishes in around a minute and 5 to a minute and 15 seconds." The sketch takes the model driver 49 s, who never touches a wall. So the model has to need about 62 to 66 s, and a normal player then lands in between. That makes a race of three laps about three and a half minutes long. The leap and the flooded arcade grow first, the rest comes from new streets, never from straights.
+
 **The story, lap by lap.**
 1. The lift is broken, so the soup goes down by kart, while the hill still sleeps.
 2. Shutters go up, music comes out, and you can race straight through the karaoke bar.
