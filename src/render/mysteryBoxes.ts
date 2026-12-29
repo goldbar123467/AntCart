@@ -15,6 +15,7 @@ import {
   ramp,
   overshoot,
   passing,
+  wreckage,
   shaft,
   shatter,
   shatterSeconds,
@@ -513,7 +514,8 @@ export function createMysteryBoxes(
   const hue = new T.Color(),
     at = new T.Vector3(),
     side = new T.Vector3(),
-    look = new T.Vector3();
+    look = new T.Vector3(),
+    eyeAt = new T.Vector3();
   let won: Box | null = null,
     prizeKind = 0;
   let count = 0;
@@ -576,7 +578,13 @@ export function createMysteryBoxes(
           if (look.lengthSq() < 60 ** 2) at.addScaledVector(look, b.mine ? 0.88 : 0.6);
           at.y += 0.5 * ramp(0, 0.2, age);
         }
-        if (!b.mine) pieces.star *= 0.72;
+        const near = eyeAt.distanceTo(at);
+        pieces.piece *= wreckage(near);
+        // Whole for its first two frames, and white. Not right before the lens.
+        if (!b.mine) {
+          pieces.size *= passing(near);
+          pieces.star *= 0.72 * wreckage(near);
+        }
         glyph = b.mine || reduced ? 0 : 1 - ramp(0.02, 0.12, age);
         gap = 0.1;
       } else if (left < gatherSeconds) {
@@ -688,7 +696,7 @@ export function createMysteryBoxes(
       clock.value = reduced ? 0 : time % 60;
       count = 0;
       camera.getWorldDirection(look);
-      const { x, y, z } = camera.position;
+      const { x, y, z } = eyeAt.copy(camera.position);
       const lx = look.x,
         lz = look.z;
       for (const b of boxes) {

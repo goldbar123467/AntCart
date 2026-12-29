@@ -35,12 +35,14 @@ The same band of noodle cups, the same row of yellow arrows (up to six in one be
 - [ ] 150 to 180 m: whoever misses the mouth and the bend stands before a yellow and black barrier in the noodles. That is the garden, and it should look like one. *(course researcher)*
 - [ ] 840 to 1000 m: beautiful, but nothing lives down there. Fish between the shops, floating lanterns, an ant with a snorkel. *(builder)*
 
-## 4. The screen is too full
+## 4. The screen
 
-- [ ] Captions fade in and out across the view, twice in a row, and over the cat's face. *(lead)*
-- [ ] The item panel turns into an empty black bar while the reel runs. *(lead)*
-- [ ] SLIPSTREAM and PULL OUT stand on the kart itself, now that the camera is closer. *(lead)*
-- [ ] On a phone the shards of an item box are as big as the kart. *(engine)*
+Two of my first complaints were wrong. The scripted camera runs the race faster than real time while the captions and the item panel are animated in real time, so they seemed to flicker and to be empty. Filmed at real speed the panel spins for 0.4 s and captions fade once. Judge anything made with CSS in real time only.
+
+- [x] The first caption covered the cat's face in the jump. It comes after it now and sits at the very top. *(engine)*
+- [x] SLIPSTREAM and PULL OUT stood on the wheels, now that the camera is closer. They sit in the gap below. *(lead, filmed at real speed, wide and upright)*
+- [x] A rival who drove past carried the pieces of his item box right through the lens, up to a quarter of the picture. Pieces near the camera stay small. *(lead, the same)*
+- [x] A hit printed red dots across the whole picture for two frames. Only round the edge now, the road stays in sight. *(lead)*
 
 ## 5. Not looked at yet
 

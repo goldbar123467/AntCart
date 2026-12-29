@@ -62,6 +62,10 @@ export function hop(time: number, slot: number, out: Hop) {
 export const farScale = (metres: number) => 1 + 0.5 * ramp(16, 80, metres);
 /** One that is missed must not swing across the lens as a wall of paint. */
 export const passing = (metres: number) => ramp(3.6, 7.6, metres);
+/** The pieces of a broken box fly along with whoever hit it. The nearer they are
+ * to the camera the smaller they get, so that a rival who drives past does not
+ * carry them through the lens. */
+export const wreckage = (metres: number) => ramp(2.4, 9, metres);
 /** The light shaft is a signal for a distance. Up close it would only cover the road. */
 export const shaft = (metres: number) => ramp(20, 46, metres) * (1 - ramp(120, 150, metres));
 
