@@ -114,6 +114,7 @@ node scripts/corridor-qa.mjs tokyo                       # anything standing whe
 - **We aimed a branch at its exit from the wrong side.** An exit is joined in the direction of travel. A branch that turns back needs room to swing in from behind.
 - **A chord across a full loop saves far too much.** Cut off part of it, or let the branch wander.
 - **We landed jumps in corners.** A boosted kart flies half as far again. Leave about 45 m of straight road after a drop.
+- **We trusted our model driver** without checking it. It hugged the inside of every bend, so corners looked twice as tight as they are, and we believed tracks to be hard that never asked for a drift. Work one simple corner out by hand whenever a tool tells you what you hoped to hear.
 - **We spaced spline points too far apart** and got kinks in tight bends. The drawing tool handles it. Mind it if you ever edit `points` by hand.
 - **Our shortcuts began to repeat.** Coin Return, Fire Escape Leap, Down Escalator and Hour Hand are all a tight U inside a wide one. Look at the last two maps before you invent the next branch.
 

@@ -6,20 +6,24 @@ The owner drove, looked, and said it plainly: the maps have to be made again. Th
 
 `node .claude/skills/design-kart-track/scripts/shape.mjs` on the ten maps, 29 December 2026:
 
-| Map | Corners | U-turns | Lap that bends | Longest straight | Widest against narrowest |
-| --- | --- | --- | --- | --- | --- |
-| Midnight Tokyo | 8 | 3 | 44% | 210 m, 7.5 s | 1.6 |
-| Neon Rooftop | 6 | 4 | 42% | 387 m, 13.8 s | 1.7 |
-| Metro Driftway | 5 | 3 | 36% | 323 m, 11.5 s | 1.9 |
-| Yuzu Breakwater | 7 | 1 | 59% | 125 m, 4.4 s | 1.0 |
-| Koi Kiln Springs | 6 | 2 | 56% | 281 m, 10.0 s | 1.0 |
-| Misprint Mile | 6 | 1 | 47% | 342 m, 12.2 s | 1.0 |
-| Syrup Avalanche | 11 | 1 | 74% | 69 m, 2.5 s | 1.0 |
-| Spindle Riot | 8 | 2 | 59% | 71 m, 2.5 s | 1.0 |
-| Riptide Tilt | 6 | 0 | 49% | 407 m, 14.5 s | 1.0 |
-| Maki Switch | 5 | 3 | 44% | 257 m, 9.2 s | 1.0 |
+| Map | Corners | Need a drift or the brake | U-turns | Lap that bends | Longest straight | Widest against narrowest |
+| --- | --- | --- | --- | --- | --- | --- |
+| Midnight Tokyo | 8 | 3 | 3 | 44% | 210 m, 7.5 s | 1.6 |
+| Neon Rooftop | 6 | 3 | 4 | 42% | 387 m, 13.8 s | 1.7 |
+| Metro Driftway | 5 | 0 | 3 | 36% | 323 m, 11.5 s | 1.9 |
+| Yuzu Breakwater | 7 | 0 | 1 | 59% | 125 m, 4.4 s | 1.0 |
+| Koi Kiln Springs | 6 | 0 | 2 | 56% | 281 m, 10.0 s | 1.0 |
+| Misprint Mile | 6 | 0 | 1 | 47% | 342 m, 12.2 s | 1.0 |
+| Syrup Avalanche | 11 | 0 | 1 | 74% | 69 m, 2.5 s | 1.0 |
+| Spindle Riot | 8 | 0 | 2 | 59% | 71 m, 2.5 s | 1.0 |
+| Riptide Tilt | 6 | 0 | 0 | 49% | 407 m, 14.5 s | 1.0 |
+| Maki Switch | 5 | 0 | 3 | 44% | 257 m, 9.2 s | 1.0 |
 
 A corner here is a bend one way of 25 degrees or more. The studies in `mario-kart-classics.md` and `mario-kart-modern.md` measured the good ones: 6 to 13 corners depending on how gentle a bend one counts, one U-turn a lap in the newer games, roads that are two to three times as wide in one place as in another.
+
+**Eight of the ten maps have not one corner that needs a drift.** You can slide wherever you like, and nowhere do you have to.
+
+(An earlier version of this page said five for Tokyo. The model driver hugged the inside of every bend and made corners look about twice as tight as they are. The designer found it, and a right angle worked out by hand confirms the new one: 33 m by hand on an 11 m street, 30 m by the driver, 15 m by the old one. On wide roads it is still on the strict side.)
 
 So the number of corners is the smaller half of it. The bigger half is this: **their courses are chains of places, ours are ribbons.** A hall, a plank, a slope, a fork round a pillar, a ledge, a spiral: each is a different kind of road and asks for a different kind of driving. Ours keep one width, one height and one feeling, run along right angles, and are joined by the same big U-turn.
 
@@ -29,7 +33,7 @@ This is the owner's picture of it, and it decides everything on this map, also w
 
 > "When I think of the streets of Tokyo, I think of tight corners, drifting, big buildings, flashing lights, ramen, karaoke bars, cats with the little arms that go up and down. What I don't think about is driving around a map that I'm going to be able to maneuver easily, drift wherever I want. It should be tight. It should feel like a Tokyo street race. The in water part, the jumping parts can all be integrated within a nice texturalized tight city environment too."
 
-**Why it is not tight today.** The design tool finds the best line round the lap and says which corners cannot be taken flat out with grip. On today's Tokyo that is five corners in 48 seconds, most of them one long steady slide, with 15 to 24 m of road and seconds of nothing in between. And the corner a city is made of, the right angle, asks for nothing at all at that width. The kart turns inside about 20 m at full speed, 17 in a drift, 13 at 20 m/s. This is the widest single arc round a building corner of 6 m radius, an estimate to design with, `design.mjs` has the last word:
+**Why it is not tight today.** The design tool finds the best line round the lap and says which corners cannot be taken flat out with grip. On today's Tokyo that is three corners in 48 seconds, with 15 to 24 m of road and seconds of nothing in between. And the corner a city is made of, the right angle, asks for nothing at all at that width. The kart turns inside about 20 m at full speed, 17 in a drift, 13 at 20 m/s. This is the widest single arc round a building corner of 6 m radius, an estimate to design with, `design.mjs` has the last word:
 
 | Street | 90 degrees | 120 | 150 | 180 |
 | --- | --- | --- | --- | --- |
@@ -48,7 +52,7 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 **The streets.** (These replace rules 2, 3 and 4 below for this map.)
 - Streets 10 to 12 m, back alleys 8 to 9 m. The grid needs its 20 m, but it squeezes into the first street before 110 m.
 - One single open place in the whole lap, the big crossing, at most 22 m, with all lights flashing. It is there so that the alleys feel narrow again afterwards.
-- 16 to 22 corners of 25 degrees or more. At least twelve of them ask for a drift or the brake according to `design.mjs` (today five), many of them short, one after the other. At most three hairpins.
+- 16 to 22 corners of 25 degrees or more. At least twelve of them ask for a drift or the brake according to `design.mjs` (today three), many of them short, one after the other. At most three hairpins.
 - No straight over 80 m (3 s) apart from the start and the leap. Shorter is better.
 - Buildings stand right at the kerb on both sides, four to ten floors, corner houses included. You do not see round a corner, you see what shines out of it. Sky is a strip.
 - Every corner can be told apart by its light: the pink karaoke corner, the green pharmacy corner, the red lantern corner, the corner with the cat.

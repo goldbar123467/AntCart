@@ -14,13 +14,16 @@ const gripSpeed = (curve) => 1.865 / (curve + 0.01625),
   slideSpeed = (curve) => (1.865 * slide) / (curve + 0.01625 * slide);
 const brake = 22,
   accelerate = 13.5,
-  step = 3,
-  /** Metres to stay away from the paint. The outer 2.6 m slow a kart down. */
-  margin = 2.3;
+  step = 2,
+  /** Metres to stay away from the kerb. Narrow streets have no slow edge. */
+  margin = (half) => clamp(half * 0.32, 1.4, 2.3);
 
 /** The smoothest line inside the road. `straight` weighs gentle bends against a
- * short way round. A small quadratic program, solved by ADMM. */
-function findLine(road, onLap, straight) {
+ * short way round. A small quadratic program, solved by ADMM, and set up again a
+ * few times around the line it found: the inside of a bend is shorter than the
+ * middle of the road, and counting in steps of the middle made the line hug the
+ * inside and every corner look tighter than it is. */
+export function findLine(road, onLap, straight) {
   const { lap, def } = road,
     n = Math.round(lap / step),
     h = lap / n,
@@ -33,81 +36,117 @@ function findLine(road, onLap, straight) {
       t = road.tangent(d),
       { left, right } = road.edges(d);
     centre.push({ x: p.x, z: p.z, nx: -t.z, nz: t.x });
-    low.push(margin - left);
-    high.push(right - margin);
-    // The lower landing deck. The raised one fills the right half.
-    if (d > def.flight.end - 4 && d < def.flight.merge) high[i] = Math.min(high[i], 0.6);
+    low.push(margin(left) - left);
+    high.push(right - margin(right));
   }
-  const H = Array.from({ length: n }, () => new Float64Array(n)),
+  // The points in a folded order, 0, n-1, 1, n-2 and so on: a closed lap then
+  // only touches near neighbours and the sums stay short.
+  const band = 5,
+    fold = Array.from({ length: n }, (_, k) => (k % 2 ? n - (k + 1) / 2 : k / 2)),
+    place = new Int32Array(n);
+  fold.forEach((i, k) => (place[i] = k));
+  let C, g, rho;
+  const setUp = (lanes, sharp) => {
+    const line = lanes.map((l, i) => [centre[i].x + centre[i].nx * l, centre[i].z + centre[i].nz * l]),
+      ds = line.map((p, i) => {
+        const q = line[(i + 1) % n];
+        return Math.max(0.3, Math.hypot(q[0] - p[0], q[1] - p[1]));
+      }),
+      { curve } = measure({ line, n });
+    C = Array.from({ length: n }, () => new Float64Array(band + 1));
     g = new Float64Array(n);
-  const add = (terms, weight) => {
-    let x = 0,
-      z = 0;
-    for (const [i, q] of terms) {
-      x += q * centre[i].x;
-      z += q * centre[i].z;
+    // One squared sum of points, seen along `see`.
+    const add = (terms, weight, see) => {
+      let fixed = 0;
+      const moves = terms.map(([i, q]) => {
+        fixed += q * (centre[i].x * see[0] + centre[i].z * see[1]);
+        return [i, q * (centre[i].nx * see[0] + centre[i].nz * see[1])];
+      });
+      for (const [i, q] of moves) {
+        g[i] += weight * q * fixed;
+        for (const [j, r] of moves) if (place[j] <= place[i]) C[place[i]][place[i] - place[j]] += weight * q * r;
+      }
+    };
+    for (let i = 0; i < n; i++) {
+      const a = mod(i - 1, n),
+        b = (i + 1) % n,
+        along = [line[b][0] - line[a][0], line[b][1] - line[a][1]],
+        size = Math.hypot(...along) || 1,
+        across = [-along[1] / size, along[0] / size],
+        // `sharp` makes the tightest metre count most, so that a corner is spread
+        // over one even arc, the way a good driver takes it.
+        care = clamp((Math.abs(curve[i]) * 20) ** sharp, 0.02, 60);
+      add(
+        [
+          [a, 1 / ds[a]],
+          [i, -1 / ds[a] - 1 / ds[i]],
+          [b, 1 / ds[i]],
+        ],
+        (4 * straight * care) / (ds[a] + ds[i]),
+        across,
+      );
+      add(
+        [
+          [i, -1],
+          [b, 1],
+        ],
+        1 / ds[i],
+        [1, 0],
+      );
+      add(
+        [
+          [i, -1],
+          [b, 1],
+        ],
+        1 / ds[i],
+        [0, 1],
+      );
     }
-    for (const [i, q] of terms) {
-      const a = centre[i];
-      g[i] += weight * q * (x * a.nx + z * a.nz);
-      for (const [j, r] of terms) H[i][j] += weight * q * r * (a.nx * centre[j].nx + a.nz * centre[j].nz);
+    rho = 0;
+    for (let k = 0; k < n; k++) rho += (0.05 * C[k][0]) / n;
+    // Cholesky, once.
+    for (let k = 0; k < n; k++) {
+      C[k][0] += rho + 1e-6;
+      for (let m = Math.max(0, k - band); m <= k; m++) {
+        let s = C[k][k - m];
+        for (let q = Math.max(0, k - band); q < m; q++) s -= C[k][k - q] * C[m][m - q];
+        C[k][k - m] = m === k ? Math.sqrt(s) : s / C[m][0];
+      }
     }
   };
-  for (let i = 0; i < n; i++) {
-    const a = mod(i - 1, n),
-      b = (i + 1) % n;
-    add(
-      [
-        [a, 1],
-        [i, -2],
-        [b, 1],
-      ],
-      (2 * straight) / h ** 3,
-    );
-    add(
-      [
-        [i, -1],
-        [b, 1],
-      ],
-      1 / h,
-    );
-  }
-  const rho = (0.05 * H.reduce((sum, row, i) => sum + row[i], 0)) / n,
-    C = H.map((row, i) => {
-      const copy = row.slice();
-      copy[i] += rho + 1e-6;
-      return copy;
-    });
-  // Cholesky, once.
-  for (let i = 0; i < n; i++)
-    for (let j = 0; j <= i; j++) {
-      let s = C[i][j];
-      for (let k = 0; k < j; k++) s -= C[i][k] * C[j][k];
-      C[i][j] = i === j ? Math.sqrt(s) : s / C[j][j];
-    }
-  const solve = (low, high, z = new Float64Array(n)) => {
+  const solve = (z) => {
     const u = new Float64Array(n),
-      x = new Float64Array(n),
-      y = new Float64Array(n);
-    for (let round = 0; round < 160; round++) {
-      for (let i = 0; i < n; i++) {
-        let s = rho * (z[i] - u[i]) - g[i];
-        for (let k = 0; k < i; k++) s -= C[i][k] * y[k];
-        y[i] = s / C[i][i];
+      x = new Float64Array(n);
+    for (let round = 0; round < 300; round++) {
+      for (let k = 0; k < n; k++) {
+        let s = rho * (z[fold[k]] - u[fold[k]]) - g[fold[k]];
+        for (let q = Math.max(0, k - band); q < k; q++) s -= C[k][k - q] * x[q];
+        x[k] = s / C[k][0];
       }
-      for (let i = n - 1; i >= 0; i--) {
-        let s = y[i];
-        for (let k = i + 1; k < n; k++) s -= C[k][i] * x[k];
-        x[i] = s / C[i][i];
+      for (let k = n - 1; k >= 0; k--) {
+        let s = x[k];
+        for (let q = k + 1; q <= Math.min(n - 1, k + band); q++) s -= C[q][q - k] * x[q];
+        x[k] = s / C[k][0];
       }
       for (let i = 0; i < n; i++) {
-        z[i] = clamp(x[i] + u[i], low[i], high[i]);
-        u[i] += x[i] - z[i];
+        const now = x[place[i]] + u[i];
+        z[i] = clamp(now, low[i], high[i]);
+        u[i] = now - z[i];
       }
     }
     return z;
   };
-  let lanes = solve(low, high);
+  let lanes = new Array(n).fill(0);
+  const settle = () => {
+    for (let q = 0; q < 40; q++) {
+      setUp(lanes, Math.min(5, q * 0.25));
+      // A part of the way at a time, or it swings from side to side.
+      const next = solve(lanes.slice()),
+        part = q < 4 ? 0.7 : 0.35;
+      lanes = lanes.map((l, i) => l + part * (next[i] - l));
+    }
+  };
+  settle();
   // Pass every median on the side the line already leans to.
   const islands = def.islands.filter((s) => road.present(s, onLap));
   for (const s of islands) {
@@ -119,15 +158,18 @@ function findLine(road, onLap, straight) {
       else if (half) low[i] = Math.max(low[i], s.lane + half + 1.3);
     }
   }
-  if (islands.length) lanes = solve(low, high, lanes);
+  if (islands.length) {
+    lanes = lanes.map((l, i) => clamp(l, low[i], high[i]));
+    settle();
+  }
   return {
     lanes,
     h,
     n,
-    line: Array.from(lanes, (l, i) => [centre[i].x + centre[i].nx * l, centre[i].z + centre[i].nz * l]),
+    line: lanes.map((l, i) => [centre[i].x + centre[i].nx * l, centre[i].z + centre[i].nz * l]),
   };
 }
-function measure({ line, n }) {
+export function measure({ line, n }) {
   const raw = [],
     pace = [];
   for (let i = 0; i < n; i++) {
