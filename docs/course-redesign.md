@@ -120,3 +120,26 @@ Fixed by the engine: the lap starts at (-93, 0) towards +X, level and at least 2
 - **Short leaps and short water**, both between walls, both with bends.
 - **Street walls.** Houses, signs and corner buildings that line up along any road by themselves, right at the kerb, so that a new layout is a city within a minute.
 - Later, for other maps: halls up to 40 m, edges without a rail.
+
+## Before the owner tests it
+
+The owner waits politely until Tokyo is all done, and then plays it on Vercel. So nobody says "done" before every line here is true, from the driver's seat, in the version that Vercel built.
+
+- [ ] Tokyo opens in its new dress by itself, without anything in the address. No piece of the old map stands in the wrong place.
+- [ ] The giant cat sits at the end of the grid, snores, wakes on lap 2, is hungry on lap 3 and eats after the finish.
+- [ ] Her mouth opens and closes. In time you go in and slide down her tail, out of time you land in the garden and get out by yourself. A newcomer understands the fork on the first try.
+- [ ] The cook counts you in from the side and throws the bowl.
+- [ ] Kittens the size of houses, and waving cats that nobody can miss.
+- [ ] The jump off the roof, the leap under her arm and the hop in the car park work with eight karts, slow and fast.
+- [ ] The express lift is a trick you can laugh about.
+- [ ] The soup chases you on lap 3.
+- [ ] The roof deck, the leap, the big crossing, the flooded arcade and the car park look as good as karaoke street.
+- [ ] A lap takes 65 to 75 seconds. Three laps fit into the time, for a beginner too.
+- [ ] Nobody gets stuck: twenty full races with eight karts, in all classes, on all branches.
+- [ ] Nothing steers for the player, `steering-qa.mjs`.
+- [ ] Tests describe the new road and pass, apart from the old ones about the maps whose turn has not come.
+- [ ] The grid stays near 100 draw calls and 450k triangles. Pictures on a wide screen and on a phone, upright and sideways, have been looked at.
+- [ ] The other nine maps still open and drive.
+- [ ] The kart work of the other chat is in, and both fit together.
+
+`main` is what ant-cart.vercel.app shows. Merging into it is the owner's decision, never ours.
