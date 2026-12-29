@@ -140,7 +140,7 @@ def fork():
 def bones():
     """The few pieces of metal that somebody added."""
     f.plan("Frame", f.mirror([(0.18, 1.00), (0.26, 0.62), (0.38, 0.34), (0.38, -0.36), (0.30, -0.44)]), 0.150, 0.215, bevel=0.016, ink=0.79)
-    box("Frame", (0, 0.930, 0.365), (0.30, 0.16, 0.34), top=(1.25, 1.0), bevel=0.018, ink=0.6)
+    box("Frame", (0, 0.915, 0.365), (0.30, 0.16, 0.34), top=(1.25, 1.0), bevel=0.018, ink=0.6)
     lathe("Horn", (0, 1.000, 0.260), [(0, 0.105), (0.014, 0.105)], "Y", ink=0.4)
     for s in SIDES:
         # The swing arm, from the drawer round the hub to the mudguard.
@@ -314,7 +314,7 @@ def book():
     One has been to a wedding."""
     root = begin("Nose_book")
     bow = 0.15
-    back = [(-0.005, -0.175), (0.205, -0.175), (0.215, -0.150), (0.055, -0.140), (0.030, -0.100), (0.015, 0.045), (-0.020, 0.075), (-0.030, 0.060), (-0.030, -0.140)]
+    back = [(0.012, -0.175), (0.205, -0.175), (0.215, -0.150), (0.055, -0.140), (0.030, -0.100), (0.030, 0.040), (0.012, 0.062), (0.004, 0.050), (0.004, -0.140)]
     sweep("Body.Kit", back if f.detail else back[::2], 0.84, bow, crease=30, ink=0.79 if f.detail else 1)
     sweep("Trim.Kit", [(0.045, -0.135), (0.200, -0.150), (0.206, -0.142), (0.204, -0.092), (0.190, -0.080), (0.055, -0.056)] if f.detail else [(0.045, -0.135), (0.200, -0.146), (0.197, -0.090), (0.055, -0.060)], 0.80, bow, ink=0.6 if f.detail else 0)
     if f.detail:

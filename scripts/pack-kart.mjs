@@ -12,22 +12,26 @@
 // - corners that became equal by that are one corner again.
 // - normals rounded to 12 bits on an octahedron. glTF Transform's `meshopt --level
 //   high` silently caps them at 8, whatever --quantize-normal says, and a hard band
-//   of light shows it.
+//   of light shows it. Contours take no light, 8 bits do for them.
 // - one compressed stream for each kind of attribute instead of one per shape.
 //
+// It also takes a file that was compressed before, and then keeps its grid.
 // The result is ordinary EXT_meshopt_compression, so GLTFLoader reads it as before.
 import { readFile, writeFile } from "node:fs/promises";
 import { NodeIO, PropertyType } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dedup, prune, quantize, weld } from "@gltf-transform/functions";
-import { MeshoptEncoder } from "meshoptimizer";
+import { MeshoptDecoder, MeshoptEncoder } from "meshoptimizer";
 
 const [from, to, ...flags] = process.argv.slice(2);
 const bits = (name, otherwise) => Number(flags.find((f) => f.startsWith(name + "="))?.split("=")[1] ?? otherwise);
+const FLOAT = 5126;
+const isLine = (shape) => /^(Contour|Outline)/.test(shape.getMaterial()?.getName() ?? "");
 const NORMAL_BITS = bits("normal", 12);
 const POSITION_BITS = bits("position", 16);
 await MeshoptEncoder.ready;
-const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).readBinary(new Uint8Array(await readFile(from)));
+await MeshoptDecoder.ready;
+const doc = await new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder }).readBinary(new Uint8Array(await readFile(from)));
 const root = doc.getRoot();
 
 // ------------------------------------------------------------ what nobody reads
@@ -62,13 +66,17 @@ function roundNormal(x, y, z, steps) {
   return [u / size, v / size, w / size];
 }
 // Never merge materials: a paint is its name, and two paints may share a colour.
-await doc.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }), quantize({ pattern: /^(POSITION|TEXCOORD_\d|COLOR_\d)$/, quantizePosition: POSITION_BITS, quantizeTexcoord: 14, quantizeColor: 8 }));
+await doc.transform(dedup({ propertyTypes: [PropertyType.ACCESSOR, PropertyType.MESH] }));
+const raw = root.listMeshes()[0].listPrimitives()[0].getAttribute("POSITION").getComponentType() === FLOAT;
+if (raw) await doc.transform(quantize({ pattern: /^(POSITION|TEXCOORD_\d|COLOR_\d)$/, quantizePosition: POSITION_BITS, quantizeTexcoord: 14, quantizeColor: 8 }));
 for (const mesh of root.listMeshes())
   for (const shape of mesh.listPrimitives()) {
     const normal = shape.getAttribute("NORMAL")?.clone();
     if (normal) {
-      const list = normal.getArray(),
-        steps = 2 ** (NORMAL_BITS - 1) - 1;
+      const list = new Float32Array(normal.getCount() * 3),
+        steps = 2 ** ((isLine(shape) ? 8 : NORMAL_BITS) - 1) - 1;
+      for (let i = 0; i < normal.getCount(); i++) list.set(normal.getElement(i, []), i * 3);
+      normal.setNormalized(false);
       for (let i = 0; i < list.length; i += 3) list.set(roundNormal(list[i], list[i + 1], list[i + 2], steps), i);
       shape.setAttribute("NORMAL", normal.setArray(list));
     }
@@ -85,7 +93,6 @@ await doc.transform(weld(), prune({ propertyTypes: [PropertyType.ACCESSOR, Prope
 
 // ----------------------------------------------------------------------- writing
 
-const FLOAT = 5126;
 const streams = new Map();
 /** Append to the stream of this kind and return [stream, byte offset]. */
 function put(kind, stride, array, extra) {
@@ -136,8 +143,9 @@ function pack(shape) {
     if (key === "NORMAL") {
       const four = new Float32Array(unique * 4);
       for (let i = 0; i < unique; i++) four.set(moved.subarray(i * 3, i * 3 + 3), i * 4);
-      const stride = NORMAL_BITS > 8 ? 8 : 4;
-      const [stream, at] = put("normal", stride, MeshoptEncoder.encodeFilterOct(four, unique, stride, NORMAL_BITS), { filter: "OCTAHEDRAL" });
+      const fine = isLine(shape) ? 8 : NORMAL_BITS,
+        stride = fine > 8 ? 8 : 4;
+      const [stream, at] = put("normal" + stride, stride, MeshoptEncoder.encodeFilterOct(four, unique, stride, fine), { filter: "OCTAHEDRAL" });
       attributes[key] = describe(stream, at, { componentType: stride === 8 ? 5122 : 5120, normalized: true, count: unique, type });
       continue;
     }
