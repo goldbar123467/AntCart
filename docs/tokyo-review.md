@@ -12,17 +12,19 @@ The owner tested the map on 29 December 2026: "It does still need a ton of work.
 
 Goal: a rival near on lap 3 at least 70% of the time in every class, waits under 6 s.
 
-- [ ] A place in the pack for every rival, and boosts like a player's. E1 in `mario-kart-essence.md`, code and results in the soul skill's `references/tested.md`. *(engine)*
-- [ ] Kindness after a hit, so company does not become a beating. E2. *(engine)*
-- [ ] The two waits of 13 to 15 s: find them on the lap and put something there. *(designer)*
+- [x] A place in the pack for every rival, and boosts like a player's. E1 in `mario-kart-essence.md`, code and results in the soul skill's `references/tested.md`. *(engine)*
+- [x] Kindness after a hit, so company does not become a beating. E2. *(engine)*
+- [x] The two waits of 13 to 15 s: find them on the lap and put something there. *(designer)*
+
+Measured again the same evening with other seeds: a rival near on lap 3 81% (Rookie 11) and 100% (Pro 12), nobody within 60 m 0% on every lap, longest wait 4.2 and 6.2 s, 82 and 77 good things a minute (29 before).
 
 ## 2. Every corner looks like the last one
 
 The same band of noodle cups, the same row of yellow arrows (up to six in one bend), the same pink kerb, the same violet asphalt, from the first corner to the last. The houses behind change, the street does not.
 
-- [ ] **One arrow a corner,** large, straight ahead where the driver looks. Our own studies say so. *(builder)*
-- [ ] **Barriers by district:** noodle cups only in the ramen street, elsewhere beer crates, sake barrels, rice sacks, stacked capsules, taxis, laundry baskets, a queue of ants. Five or six kinds. *(builder)*
-- [ ] **Floors by district:** boards, cobbles, tiles with a pattern, wet asphalt with the signs mirrored in flat shapes, painted zebra, steel plates. "Texturalized", the owner said. Always calm and light enough. *(builder)*
+- [x] **One arrow a corner,** large, straight ahead where the driver looks. Our own studies say so. *(builder)*
+- [x] **Barriers by district:** noodle cups only in the ramen street, elsewhere beer crates, sake barrels, rice sacks, stacked capsules, taxis, laundry baskets, a queue of ants. Five or six kinds. *(builder)*
+- [x] **Floors by district,** except the big crossing and the roof deck: boards, cobbles, tiles with a pattern, wet asphalt with the signs mirrored in flat shapes, painted zebra, steel plates. "Texturalized", the owner said. Always calm and light enough. *(builder)*
 - [ ] Something in the road that asks a question now and then: a ramen cart, a delivery scooter that crosses, a puddle, steam from a grid. *(designer)*
 
 ## 3. Places that are not good yet
@@ -31,8 +33,8 @@ The same band of noodle cups, the same row of yellow arrows (up to six in one be
 - [ ] 1660 to 1850 m: inside the car park and beside it, nothing but grey ceiling and far windows. Neon tubes, floor numbers as tall as a kart, parked cars of ants, colours that change from floor to floor. *(builder)*
 - [ ] 1800 m: a violet minibus stands at the inside of the bend, between camera and kart. The test driver hit the wall there at 13 mph. *(builder, designer)*
 - [ ] 0 to 100 m: wide, flat, brown. The roof deck needs rooftop life: tanks, laundry, vents, a parapet with the skyline behind it, and coins that lead to the lip. *(builder, designer)*
-- [ ] 130 to 180 m: the way to the mouth is a flat red road. It should be a tongue, pink and soft, from the first metre. *(course researcher)*
-- [ ] 150 to 180 m: whoever misses the mouth and the bend stands before a yellow and black barrier in the noodles. That is the garden, and it should look like one. *(course researcher)*
+- [x] 130 to 180 m: the way to the mouth is a flat red road. It should be a tongue, pink and soft, from the first metre. *(course researcher)*
+- [x] 150 to 180 m: whoever misses the mouth and the bend stands before a yellow and black barrier in the noodles. That is the garden, and it should look like one. *(course researcher)*
 - [ ] 840 to 1000 m: beautiful, but nothing lives down there. Fish between the shops, floating lanterns, an ant with a snorkel. *(builder)*
 
 ## 4. The screen
