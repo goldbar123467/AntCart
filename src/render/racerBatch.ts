@@ -319,8 +319,23 @@ function assemble(
 // Sprayed sheets by racer, so that a kart keeps its picture when it gets new parts.
 const sheets = new WeakMap<
   T.Group,
-  { texture: T.Texture | null; lay: (texture: T.Texture | null) => void; skin: () => Skin }
+  {
+    texture: T.Texture | null;
+    hidden: Mark[];
+    lay: (texture: T.Texture | null) => void;
+    skin: () => Skin;
+    print: () => void;
+  }
 >();
+export type Mark = "number" | "decal";
+/** Take the start number or the decals off the body, for a picture below them. What
+ * the kart is meant to wear stays as it is. */
+export function hideMarks(racer: T.Group, marks: readonly Mark[]) {
+  const on = sheets.get(racer);
+  if (!on) return;
+  on.hidden = [...marks];
+  on.print();
+}
 /** What one can touch on a racer in its present pose, as loose triangles in kart
  * space. Ink lines and blank prints are left out. */
 export interface Skin {
@@ -332,6 +347,8 @@ export interface Skin {
   uv: Float32Array;
   /** 1 where the sheet shows. */
   sprayable: Uint8Array;
+  /** Corners of the patch that carries the start number, and of the decals. */
+  marks: { number: Float32Array; decal: Float32Array };
 }
 export const skinOf = (racer: T.Group): Skin | undefined => sheets.get(racer)?.skin();
 /** Lay a sheet of sprayed paint over a racer's body, or take it off with null. */
@@ -470,7 +487,13 @@ export function batchRacer(
   }
   /** Start number, 0 to 99, and the id of a decal in kartPrint.ts. null is blank. */
   function print(number: number | null, decal: string | null) {
-    prints?.set(number, decal);
+    Object.assign(wanted, { number, decal });
+    printed();
+  }
+  const wanted: { number: number | null; decal: string | null } = { number: null, decal: null };
+  function printed() {
+    const hidden = sheets.get(racer)?.hidden ?? [];
+    prints?.set(hidden.includes("number") ? null : wanted.number, hidden.includes("decal") ? null : wanted.decal);
     prints?.match();
   }
   /** A sheet of sprayed paint is up to 2048 square, sRGB with straight alpha, and
@@ -492,11 +515,14 @@ export function batchRacer(
     const { geometry, simple, hydro, wing } = drawSets[0];
     const { position, normal, uv, jointPaint } = geometry.attributes;
     const index = geometry.index!;
-    const corners: number[] = [];
+    const corners: number[] = [],
+      patches = { number: [] as number[], decal: [] as number[] };
     for (let i = simple + hydro, end = index.count - wing; i < end; i += 3) {
       const a = index.getX(i),
         look = jointPaint.getZ(a),
         tile = jointPaint.getW(a);
+      if (tile >= sheet.number && tile < sheet.spray)
+        patches[tile === sheet.number ? "number" : "decal"].push(a, index.getX(i + 1), index.getX(i + 2));
       if ((look >= style.outline && look <= style.innerLine) || (tile >= sheet.number && tile < sheet.spray)) continue;
       corners.push(a, index.getX(i + 1), index.getX(i + 2));
     }
@@ -504,9 +530,12 @@ export function batchRacer(
     const out: Skin = {
       count, position: new Float32Array(count * 9), normal: new Float32Array(count * 9),
       uv: new Float32Array(count * 6), sprayable: new Uint8Array(count),
+      marks: { number: new Float32Array(patches.number.length * 3), decal: new Float32Array(patches.decal.length * 3) },
     };
-    const v = new T.Vector3(),
-      square = matrices.map((m) => new T.Matrix3().getNormalMatrix(m));
+    const v = new T.Vector3();
+    for (const mark of ["number", "decal"] as const)
+      patches[mark].forEach((a, i) => v.fromBufferAttribute(position, a).applyMatrix4(matrices[jointPaint.getX(a)]).toArray(out.marks[mark], i * 3));
+    const square = matrices.map((m) => new T.Matrix3().getNormalMatrix(m));
     corners.forEach((a, i) => {
       const joint = jointPaint.getX(a);
       v.fromBufferAttribute(position, a).applyMatrix4(matrices[joint]).toArray(out.position, i * 3);
@@ -518,7 +547,7 @@ export function batchRacer(
     return out;
   }
   const worn = sheets.get(racer)?.texture ?? null;
-  sheets.set(racer, { texture: worn, lay: spray, skin: touchable });
+  sheets.set(racer, { texture: worn, hidden: sheets.get(racer)?.hidden ?? [], lay: spray, skin: touchable, print: printed });
   spray(worn);
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();

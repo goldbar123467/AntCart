@@ -180,7 +180,7 @@ def flanks():
             continue
         a, b, c, d = hi
         corners = [a.lerp(b, 0.03), b.lerp(a, 0.03), c.lerp(d, 0.03), d.lerp(c, 0.03)]
-        f.decal("Side", corners if s < 0 else [corners[1], corners[0], corners[3], corners[2]], on=B, steps=(1, 1))
+        f.decal("Side", corners if s < 0 else [corners[1], corners[0], corners[3], corners[2]], on=B, steps=(1, 1), fit=False)
         # Struts from the floor, and a pin through each.
         for t in (0.10, 0.52):
             tube("Steel", [(s * 0.300, 0.275 - t, 0.235), side(-0.10, t, -0.02)], 0.020, n=4, curve=1, ink=0.4)

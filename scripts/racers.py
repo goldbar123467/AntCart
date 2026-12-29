@@ -1,4 +1,4 @@
-"""The four drivers, their steering wheel and the last of the old karts.
+"""The four drivers and their steering wheel.
 
 The karts live in works_*.py, one file each. Everything is drawn with the clean
 forms in inkform.py.
@@ -39,7 +39,6 @@ from inkform import (
 )
 from mathutils import Vector
 
-CARS = ("Rail",)  # The last of the old ones, until works_clip.py is in.
 DRIVERS = ("Torso", "Bruiser", "Phantom", "Rebel")
 
 # Dark paints stay well above black. The ink line has to be the darkest thing on
@@ -57,10 +56,10 @@ PAINTS = {
     "Lamp.Kart": "35f0ff",
     "Glow": "ffd23c",
     "Bore": "1a1338",
+    # The gliders in wings.py still wear these.
     "Body.Clip": "ffc021",
     "Rim.Clip": "ff6a2b",
     "Trim.Clip": "ff6a2b",
-    # The gliders in wings.py still wear these.
     "Body.Razor": "b9f51a",
     "Body.Tape": "ff4b93",
     "Body.Flint": "ff3450",
@@ -100,167 +99,6 @@ PAINTS = {
     "Iris.Rebel": "fffdf4",
     "Lens": "6b4dff",
 }
-
-
-def both(call):
-    for s in SIDES:
-        call(s)
-
-
-def arc(cy, cz, r, start, end, n):
-    """Points in the YZ plane. 0 is forward and 90 is up."""
-    return [
-        (cy + r * cos(radians(start + (end - start) * i / n)), cz + r * sin(radians(start + (end - start) * i / n)))
-        for i in range(n + 1)
-    ]
-
-
-def fender(mat, x, half, cy, cz, r, outline, taper=0.03, **kw):
-    """A block with a wheel arch cut out of its lower edge, front to back."""
-    n = 7 if f.detail else 4
-    top = [(y, z, half - taper) for y, z in outline[1:-1]]
-    ends = [(outline[0][0], outline[0][1], half)], [(outline[-1][0], outline[-1][1], half)]
-    cut = [(y, max(z, cz - 0.02), half) for y, z in arc(cy, cz, r, 180, 0, n)]
-    side(mat, ends[0] + top + ends[1] + cut, x=x, **kw)
-
-
-def hoop(mat, x, half, cy, cz, r, thick, start, end, **kw):
-    """A mudguard: a sector of a ring over a wheel."""
-    n = 9 if f.detail else 5
-    outer = [(y, z, half) for y, z in arc(cy, cz, r + thick, start, end, n)]
-    inner = [(y, z, half) for y, z in arc(cy, cz, r, end, start, n)]
-    side(mat, outer + inner, x=x, **kw)
-
-
-def seat(z=0.94, half=0.27, mat="Frame"):
-    side(
-        mat,
-        [(-0.40, 0.30, half), (-0.36, 0.56, half), (-0.47, z, half * 0.78), (-0.60, z, half * 0.74), (-0.56, 0.30, half)],
-        bevel=0.03,
-    )
-
-
-def pipe_end(mat, center, r, axis, length=0.12, bore="Bore", **kw):
-    """An open tailpipe. The dark bore is a flat disk just inside the lip."""
-    a = Vector(axis).normalized()
-    c = Vector(center)
-    lathe(mat, c, [(-length, r * 0.82), (-0.03, r), (0.02, r), (0.02, r * 0.74), (-0.02, r * 0.7)], a, n=16, low=8, **kw)
-    lathe(bore, c, [(-0.03, r * 0.72), (-0.012, r * 0.72)], a, n=14, low=8, ink=0)
-
-
-# ------------------------------------------------------------------- karts
-
-
-def clip():
-    """Clip Rail. A roll cage, a brass band and one very large paperclip."""
-    B = "Body.Clip"
-    begin("Rail")
-    plan("Frame", mirror([(0.26, 1.06), (0.36, 0.40), (0.40, -0.45), (0.30, -1.08)]), 0.16, 0.25)
-    side(B, [(1.20, 0.25, 0.22), (1.20, 0.37, 0.22), (0.56, 0.62, 0.28), (0.30, 0.65, 0.29), (0.30, 0.25, 0.29)], bevel=0.035)
-    slab("Trim.Clip", [(-0.09, 1.10, 0.409), (0.09, 1.10, 0.409), (0.13, 0.62, 0.597), (-0.13, 0.62, 0.597)], (0, 0.364, 0.931), 0.012)
-    for s in SIDES:
-        lathe("Frame", (s * 0.30, 1.13, 0.40), [(-0.08, 0.06), (0.03, 0.095), (0.05, 0.095)], (0, 1, 0.05), n=14, low=7)
-        lathe("Lamp.Kart", (s * 0.30, 1.18, 0.4025), [(0, 0.072), (0.012, 0.072)], (0, 1, 0.05), n=12, low=7, ink=0)
-        tube(B, [(s * 0.24, 1.0, 0.24), (s * 0.44, 0.48, 0.24), (s * 0.50, 0.0, 0.25), (s * 0.44, -0.5, 0.27)], 0.044, n=8, low=5)
-        tube(B, [(s * 0.415, -0.50, 1.02), (s * 0.44, 0.02, 0.70), (s * 0.30, 0.44, 0.60)], 0.04, n=8, low=5)
-        tube(B, [(s * 0.39, -0.55, 1.13), (s * 0.35, -0.88, 0.80), (s * 0.31, -1.16, 0.40)], 0.044, n=8, low=5)
-        tube("Frame", [(s * 0.26, 0.62, 0.33), (s * 0.62, 0.683, 0.35)], 0.04, n=6, low=4, curve=1, ink=0.7)
-        tube("Frame", [(s * 0.26, -0.75, 0.36), (s * 0.60, -0.75, 0.40)], 0.05, n=6, low=4, curve=1, ink=0.7)
-    tube(
-        B,
-        [(-0.43, -0.46, 0.24), (-0.45, -0.49, 0.80), (-0.36, -0.56, 1.20), (0, -0.58, 1.31), (0.36, -0.56, 1.20), (0.45, -0.49, 0.80), (0.43, -0.46, 0.24)],
-        0.05,
-        n=9,
-        low=5,
-    )
-    seat(0.90, 0.25)
-    # Engine: one block and four horns big enough to count at speed.
-    box("Block", (0, -0.86, 0.47), (0.44, 0.46, 0.40), top=(0.8, 0.9), bevel=0.03)
-    for s in SIDES:
-        box("Steel", (s * 0.13, -0.86, 0.70), (0.15, 0.46, 0.13), rot=(0, s * 0.5, 0), bevel=0.02, ink=0.8)
-        for y in (-0.72, -0.98):
-            c = Vector((s * 0.17, y, 0.72))
-            a = Vector((s * 0.42, -0.12, 1)).normalized()
-            lathe("Horn", c, [(0, 0.045), (0.16, 0.05), (0.245, 0.10), (0.26, 0.10), (0.26, 0.075)], a, n=12, low=7, ink=0.8)
-            lathe("Bore", c + a * 0.25, [(0, 0.072), (0.014, 0.072)], a, n=12, low=7, ink=0)
-    box("Stop.Kart", (0, -1.12, 0.60), (0.40, 0.05, 0.075), bevel=0.01, ink=0.8)
-    # The paperclip bumper, bent from a single wire.
-    wire = [(-0.26, 0.44), (0.34, 0.44), (0.43, 0.385), (0.34, 0.33), (-0.46, 0.33), (-0.565, 0.43), (-0.46, 0.53), (0.52, 0.53), (0.655, 0.385), (0.52, 0.24), (-0.30, 0.24)]
-    tube("Steel", [(x, -1.23, z) for x, z in wire], 0.03, n=8, low=4, curve=3, ink=0.85)
-
-
-# ------------------------------------------------------------------ wheels
-
-# name, pivot, radius, width, spokes, chunky tread
-WHEELS = {
-    "Rail": ([("FrontL", (0.697, 0.683, 0.353), 0.350, 0.31), ("RearL", (0.668, -0.75, 0.405), 0.395, 0.38)], "Rim.Clip", 5, True),
-}
-
-
-def tyre(pivot, r, w, rim, spokes, lugs, faces, shift):
-    """One wheel. `faces` lists the sides that show a rim: 1 for +X, -1 for -X."""
-    px, py, pz = pivot
-    c = (px + shift, py, pz)
-    h = w / 2
-    # Dish the open sides, so the bright rim never peeks past the tread.
-    deep = {s: 0.05 if s in faces else 0 for s in SIDES}
-    lathe(
-        "Tar",
-        c,
-        [
-            (deep[-1] - h, r * 0.62),
-            (-h, r * 0.70),
-            (-h, r * 0.86),
-            (-h * 0.68, r),
-            (h * 0.68, r),
-            (h, r * 0.86),
-            (h, r * 0.70),
-            (h - deep[1], r * 0.62),
-        ],
-        n=22,
-        low=12,
-        crease=50,
-    )
-    # Raised blocks show the wheel turning.
-    count = 10 if lugs else 12
-    for i in range(count):
-        a = i * 2 * pi / count
-        if lugs:
-            for s in SIDES:
-                b = a + (pi / count if s > 0 else 0)
-                at = (c[0] + s * h * 0.46, py + cos(b) * r, pz + sin(b) * r)
-                box("Lug", at, (h * 0.86, 0.075, 0.05), rot=(b - pi / 2, 0, 0), top=(0.9, 0.7), bevel=0, ink=0, near=True)
-        else:
-            at = (c[0], py + cos(a) * r, pz + sin(a) * r)
-            box("Lug", at, (w * 0.60, 0.05, 0.016), rot=(a - pi / 2, 0, 0), bevel=0, ink=0, near=True)
-    for s in faces:
-        o = c[0] + s * (h - 0.012)
-        d = (s, 0, 0)
-        lathe(rim, (o, py, pz), [(-0.04, r * 0.67), (0, r * 0.67), (0, r * 0.52), (-0.03, r * 0.48)], d, n=20, low=10, crease=30, ink=0)
-        lathe("Bore", (o, py, pz), [(-0.034, r * 0.50), (-0.022, r * 0.50)], d, n=14, low=8, ink=0)
-        for i in range(spokes):
-            a = i * 2 * pi / spokes + 0.3
-            at = (o - s * 0.01, py + cos(a) * r * 0.30, pz + sin(a) * r * 0.30)
-            box("Steel", at, (0.026, r * 0.13, r * 0.48), rot=(a - pi / 2, 0, 0), top=(1, 1.35), bevel=0, ink=0)
-        lathe("Steel", (o, py, pz), [(-0.02, r * 0.17), (0.008, r * 0.17), (0.02, r * 0.11)], d, n=10, low=6, ink=0)
-
-
-def wheels(name, parent):
-    spec, rim, spokes, lugs = WHEELS[name]
-    prefix = name
-    result = []
-    for tag, pivot, r, w in spec:
-        if tag == "Rear":
-            result.append(begin(prefix + tag, pivot, parent))
-            tyre(pivot, r, w, rim, spokes, lugs, SIDES, 0)
-            finish(result[-1])
-            continue
-        for s, end in ((1, "L"), (-1, "R")):
-            p = (pivot[0] * s, pivot[1], pivot[2])
-            result.append(begin(prefix + tag[:-1] + end, p, parent))
-            tyre(p, r, w, rim, spokes, lugs, (s,), s * 0.02)
-            finish(result[-1])
-    return result
 
 
 def helm(parent):
@@ -729,12 +567,11 @@ def rebel():
 
 # ------------------------------------------------------------------- roster
 
-BUILD_CARS = (clip,)
 BUILD_DRIVERS = (vex, bruiser, phantom, rebel)
 
 
 def roster():
-    """Return drivers, cars and their distant twins. Nothing is decimated.
+    """Return the drivers and all distant twins. Nothing is decimated.
 
     The twins keep their hinges, so heads still turn on the far side of the grid.
     """
@@ -743,7 +580,7 @@ def roster():
     result = {}
     for level in (0, 1):
         f.detail = level
-        drivers, cars, distant = [], [], []
+        drivers, distant = [], []
         for name, build in zip(DRIVERS, BUILD_DRIVERS):
             k.kit[:] = []
             h.thrifty(COARSE)
@@ -760,17 +597,7 @@ def roster():
             distant += k.kit
         else:
             existing += k.kit
-        for name, build in zip(CARS, BUILD_CARS):
-            k.kit[:] = []
-            build()
-            car = finish(k.kit[-1])
-            wheels(name, car)
-            cars.append(car)
-            if not level:
-                distant += k.kit
-            else:
-                existing += k.kit
-        result[level] = distant if not level else (drivers, cars)
+        result[level] = drivers if level else distant
     f.detail = 1
     k.kit[:] = existing
-    return (*result[1], result[0])
+    return result[1], result[0]

@@ -215,9 +215,9 @@ def towers():
             # Round the front of the tower, then up to the card.
             tube("Horn.Copper", [(x, 0.225, z), (x, 0.300, z + 0.02), (x - s * 0.02, 0.335, 0.60), on_card(x - s * 0.03, -0.20, 0.0)], 0.024, n=5, curve=2, ink=0.5)
     # Where a flank has nothing hanging over it, it may be decorated.
-    p = [(-0.640, 0.17, 0.225), (-0.640, -0.27, 0.225), (-0.640, -0.27, 0.42), (-0.640, 0.17, 0.42)]
+    p = [(-0.640, 0.205, 0.222), (-0.640, -0.285, 0.222), (-0.640, -0.285, 0.418), (-0.640, 0.205, 0.418)]
     cut(B, rounded([(-0.29, 0.215), (0.20, 0.215), (0.225, 0.32), (0.18, 0.425), (-0.27, 0.425), (-0.305, 0.32)], 0.025, 1), (-0.645, 0, 0), Y, Z, -0.012, 0.016, ink=0.8, near=True)
-    f.decal("Side", p, on=B)
+    f.decal("Side", p, on=B, fit=False)
 
 
 def cloth(x, t):

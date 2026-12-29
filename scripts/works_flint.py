@@ -112,7 +112,7 @@ def sleeve():
                 slab("Paper.Dot", [at(y + a, u + b) for a, b in ((-0.014, 0), (0, -0.036), (0.014, 0), (0, 0.036))], (s, 0, 0), 0.0085)
         # Where somebody struck one, and missed.
         slab("Wood", [at(y, u) for y, u in ((0.62, 0.17), (0.65, 0.13), (0.84, 0.33), (0.80, 0.35))], (s, 0, 0), 0.0095, near=True)
-        f.decal("Side", [at(y, u, 0.01) for y, u in ((0.70 - s * 0.27, 0.50), (0.70 + s * 0.27, 0.50), (0.70 + s * 0.27, 0.93), (0.70 - s * 0.27, 0.93))], on=B, steps=(1, 1))
+        f.decal("Side", [at(y, u, 0.01) for y, u in ((0.70 - s * 0.31, 0.43), (0.70 + s * 0.31, 0.43), (0.70 + s * 0.31, 0.97), (0.70 - s * 0.31, 0.97))], on=B, steps=(1, 1), fit=False)
 
 
 def fork():

@@ -245,13 +245,15 @@ const RACER = /* glsl */ `
     if (finish == 1.) paint = mix(base, vec3(dot(base, vec3(.3, .55, .15))), .24) * .74 + .015;
     if (finish == 2.) paint *= .66;
     if (finish == 3.) {
-      // Pearl turns through two neighbouring colours as the panel tips away.
-      highp float tip = 1.05 - facing + .55 * level;
+      // Pearl runs through the same four colours on every panel, whichever way it
+      // looks, so that nose and pods belong together. They slide as the kart turns.
       // Halfway mixes of lime and pink are grey, so each step is nearly pure.
       vec3 cool = mix(base, vec3(.14, .76, 1.), .7), lilac = mix(base, vec3(.4, .3, 1.), .88), warm = mix(base, vec3(1., .26, .62), .9);
-      paint = mix(paint, cool, smoothstep(.34, .42, tip));
-      paint = mix(paint, lilac, smoothstep(.6, .66, tip));
-      paint = mix(paint, warm, smoothstep(.8, .88, tip));
+      highp float turn = fract(1.5 * level + .9 * (1. - facing) + .35 * mirror.x);
+      paint = mix(base, cool, smoothstep(.36, .44, turn));
+      paint = mix(paint, lilac, smoothstep(.56, .62, turn));
+      paint = mix(paint, warm, smoothstep(.74, .8, turn));
+      paint = mix(paint, base, smoothstep(.94, 1., turn));
       paint += .05;
     }
     if (over > 0. && finish > 1.5 && finish != 3.) paint = base;

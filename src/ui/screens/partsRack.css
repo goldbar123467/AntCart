@@ -6,6 +6,32 @@
   min-height: 0;
   flex: 1;
   margin-top: 1.2vh;
+  position: relative;
+}
+.rack-more:not([hidden]) {
+  position: absolute;
+  inset: auto 0 0 -6px;
+  height: 52px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 7px;
+  padding-bottom: 5px;
+  pointer-events: none;
+  background: linear-gradient(transparent, #110c22 66%);
+  font: 800 13px/1 "Barlow", sans-serif;
+  letter-spacing: 0.06em;
+  color: var(--acid);
+}
+.rack-more svg {
+  width: 16px;
+  fill: currentColor;
+}
+/* The last card can always be pulled clear of the edge. */
+.rack-shelf::after {
+  content: "";
+  height: 10px;
+  grid-column: 1 / -1;
 }
 .rack-benches {
   display: grid;

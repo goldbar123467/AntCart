@@ -24,6 +24,8 @@ export interface Design {
   size: number;
   pieces: Record<string, Piece>;
   thumb: Blob | null;
+  /** The start number or the decals step aside for a picture. */
+  hides?: ("number" | "decal")[];
 }
 export interface Picture {
   id: string;

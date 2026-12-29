@@ -7,9 +7,9 @@ import {
   saveDesign, savePicture, troubleOf, wearDesignId, wornDesign, type Design, type Picture,
 } from "../../game/economy/designs";
 import { animateRacer, createRacer, disposeRacer, equipRacer } from "../../render/karts";
-import { skinOf, sprayRacer } from "../../render/racerBatch";
+import { hideMarks, skinOf, sprayRacer, type Mark } from "../../render/racerBatch";
 import {
-  blobOf, cast, cutPieces, drip, freshPaint, layPieces, piecesOn, SheetTexture, sheetSize, Sight, SprayPaint,
+  blobOf, cast, covered, cutPieces, drip, freshPaint, layPieces, piecesOn, SheetTexture, sheetSize, Sight, SprayPaint,
   type Art, type Brush, type Hit, type Lay, type Rgb, type Vec,
 } from "../../render/sprayPaint";
 import { artCanvas, hasFront, houseArt, houseStickers, pictureArt, takePicture } from "../../render/stickerArt";
@@ -145,11 +145,22 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   ring.visible = false;
   scene.add(ring);
   const bare = paint.empty;
+  /** Frames that have to be drawn although nothing seems to move. */
+  let again = 0;
 
   // ------------------------------------------------------------- what is chosen
   let tool: Tool = "spray", color = cans[0][0], cap = caps[2], dots = false, mirror = true, asSticker = true;
   let turn = T.MathUtils.degToRad(292), tilt = T.MathUtils.degToRad(17), near = 1;
   const goal = { turn, tilt, near };
+  /** What steps aside for a picture. `aside` has the stroke that asked for it, so
+   * that taking the picture back brings the number back. */
+  let hides: Mark[] = [], aside: { step: number; before: Mark[]; after: Mark[] } | undefined;
+  const marks: Mark[] = [...(wear.number !== null && skin.marks.number.length ? ["number" as const] : []), ...(wear.decal && skin.marks.decal.length ? ["decal" as const] : [])];
+  function hide(next: Mark[]) {
+    hides = next;
+    hideMarks(racer, next);
+    again = 2;
+  }
   let design: Design | null = null, changed = false, busy = false;
   let pictures: Picture[] = [];
   let sticker: { art: Art; source: { house?: string; picture?: Picture }; lay: Lay; name: string } | undefined;
@@ -249,13 +260,13 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
       html = `<div class="sr-place"><strong>${safe(sticker.name)}</strong>
         <label>Size<input type="range" data-size min="0.06" max="1.4" step="0.01" value="${sticker.lay.width}"></label>
         <label>Turn<input type="range" data-turn min="-180" max="180" step="1" value="${Math.round(T.MathUtils.radToDeg(-sticker.lay.turn))}"></label></div>
-        <div class="sr-switches">${sticker.source.picture ? toggle("cutout", asSticker, "Make it a sticker") : ""}${toggle("mirror", mirror, "Both sides")}</div>
+        <div class="sr-switches">${sticker.source.picture ? toggle("cutout", asSticker, "Make it a sticker") : ""}${toggle("mirror", mirror, "Both sides")}${under.map((m) => toggle(`hide="${m}"`, hides.includes(m), `Hide ${m}`)).join("")}</div>
         <div class="sr-done"><button data-drop>Take it off</button><button class="is-go" data-stick>Stick it on</button></div>`;
     else
       html = `<div class="sr-album"><button class="sr-add" data-add>${icon('<path d="M13 3h6v10h10v6H19v10h-6V19H3v-6h10Z"/>')}<span>Add a picture</span></button>
         ${pictures.map((p) => `<span class="sr-photo"><button data-picture="${p.id}" aria-label="Stick on ${safe(p.name)}"></button><button data-toss="${p.id}" aria-label="Throw out ${safe(p.name)}">×</button></span>`).join("")}
         ${houseStickers.map((s) => `<button class="sr-house" data-house="${s.id}" aria-label="${safe(s.name)}" title="${safe(s.name)}"></button>`).join("")}</div>
-        <p class="sr-private">Your pictures and designs stay on this device. Nobody else gets them.</p>`;
+        <div class="sr-foot"><p class="sr-private">Your pictures and designs stay on this device. Nobody else gets them.</p>${hides.map((m) => `<button data-show="${m}">Bring the ${m} back</button>`).join("")}</div>`;
     const had = shelf.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset : undefined;
     shelf.innerHTML = html;
     shelf.dataset.mode = tool === "sticker" ? (sticker ? "place" : "album") : tool;
@@ -282,7 +293,7 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   }
 
   // ----------------------------------------------------------------- the camera
-  let open = true, again = 0;
+  let open = true;
   const aim = new T.Vector3();
   let seen: Sight | undefined, seenFrom = "";
   function stand(dt: number) {
@@ -427,6 +438,8 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     });
   }
   function soil() {
+    // A new stroke instead of the picture that was taken back.
+    if (aside && !paint.canRedo && hides !== aside.after) aside = undefined;
     changed = true;
     label();
   }
@@ -442,8 +455,19 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   }
 
   // --------------------------------------------------------------------- stickers
+  /** Marks that lie on the sticker in hand, and what was hidden before it came. */
+  let under: Mark[] = [], held: Mark[] = [], redress = false;
   function pressSticker() {
     if (!sticker) return;
+    const now = marks.filter((m) => covered(skin, sticker!.lay, m));
+    if (now.join() !== under.join()) {
+      // A number may cover our own prints. A picture of the player goes first.
+      const mine = !!sticker.source.picture;
+      hide([...hides.filter((m) => now.includes(m) || held.includes(m)), ...now.filter((m) => mine && !under.includes(m) && !hides.includes(m))]);
+      under = now;
+      if (hands.size) redress = true;
+      else dress();
+    }
     paint.restart();
     paint.press(sticker.lay);
     // On a lid the other one would lie on top of the first.
@@ -486,10 +510,11 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     paint.begin();
     sticker = {
       art, source, name,
-      lay: old ? { ...old, art } : { art, at: hit!.at, normal: hit!.normal, up: upFor(hit!.normal), width: art.width > art.height * 2 ? 0.52 : 0.3 * Math.sqrt(art.width / art.height), turn: 0, forwards: !!source.house && hasFront(source.house) },
+      lay: old ? { ...old, art } : { ...paint.centre(hit!, art, upFor(hit!.normal)), forwards: !!source.house && hasFront(source.house) },
     };
+    if (!old) held = hides;
     pressSticker();
-    if (!old) say("Drag it about. The knob turns it and changes its size.", 6);
+    if (!old) say(hides.length > held.length ? `The ${hides.at(-1)} steps aside for it. Drag it about, the knob turns and sizes it.` : "Drag it about. The knob turns it and changes its size.", 6);
     dress();
   }
   function moveSticker(hit: Hit | null) {
@@ -502,13 +527,19 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   function stick() {
     if (!sticker) return;
     sticker = undefined;
-    if (paint.end()) soil();
+    under = [];
+    if (paint.end()) {
+      if (hides.join() !== held.join()) aside = { step: paint.steps, before: held, after: hides };
+      soil();
+    }
     slap();
     dress();
   }
   function dropSticker() {
     if (!sticker) return;
     sticker = undefined;
+    under = [];
+    hide(held);
     paint.cancel();
     dress();
   }
@@ -639,7 +670,8 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   function lift(e: PointerEvent) {
     if (!hands.delete(e.pointerId)) return;
     if (doing === "paint") endLine();
-    if ((doing === "knob" || doing === "pinch") && sticker) dress();
+    if ((doing === "knob" || doing === "pinch" || redress) && sticker) dress();
+    redress = false;
     // The finger that stays after a pinch must not start to spray.
     doing = null;
   }
@@ -699,6 +731,8 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     again = 3;
     design = next;
     changed = false;
+    aside = undefined;
+    hide((next?.hides ?? []).filter((m) => marks.includes(m)));
     dress();
   }
   async function portrait(): Promise<Blob | null> {
@@ -747,7 +781,7 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
       const typed = drawer.hidden ? undefined : drawer.querySelector<HTMLInputElement>(".sr-name input")?.value;
       const next: Design = {
         id: design?.id ?? newId(), chassis, name: cleanName(typed ?? design?.name ?? "", design?.name ?? inventName()),
-        changed: Date.now(), size, pieces, thumb: await portrait(),
+        changed: Date.now(), size, pieces, thumb: await portrait(), hides,
       };
       await saveDesign(next);
       if (!open) return true;
@@ -786,7 +820,10 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
   function stepBack(forward = false) {
     dropSticker();
     settle();
-    if (forward ? paint.redo() : paint.undo()) soil();
+    if (!(forward ? paint.redo() : paint.undo())) return;
+    if (aside) hide(paint.steps >= aside.step ? aside.after : aside.before);
+    soil();
+    if (tool === "sticker") dress();
   }
   el.addEventListener("click", async (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>("button");
@@ -808,7 +845,17 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
       dress();
     } else if ("dots" in d) (dots = !dots), dress();
     else if ("mirror" in d) (mirror = !mirror), pressSticker(), dress();
-    else if ("cutout" in d && sticker) (asSticker = !asSticker), await hold(sticker.source, sticker.name);
+    else if (d.hide) {
+      const mark = d.hide as Mark;
+      hide(hides.includes(mark) ? hides.filter((m) => m !== mark) : [...hides, mark]);
+      dress();
+    } else if (d.show) {
+      hide(hides.filter((m) => m !== d.show));
+      aside = undefined;
+      soil();
+      dress();
+      shelf.querySelector<HTMLElement>("[data-add]")?.focus();
+    } else if ("cutout" in d && sticker) (asSticker = !asSticker), await hold(sticker.source, sticker.name);
     else if ("all" in d) {
       settle();
       paint.begin();

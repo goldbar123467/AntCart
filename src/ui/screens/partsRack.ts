@@ -123,7 +123,8 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       .map((b) => `<button data-bench="${b}" aria-label="${benches[b].name}" title="${benches[b].name}">${benches[b].icon}</button>`)
       .join("")}</div>
     <div class="rack-title"><strong></strong><small></small></div>
-    <div class="rack-shelf"></div>`;
+    <div class="rack-shelf"></div>
+    <div class="rack-more" aria-hidden="true" hidden><span></span><svg viewBox="0 0 24 16"><path d="m2 2 10 7L22 2v5l-10 7L2 7Z"/></svg></div>`;
   host.append(el);
   const plate = document.createElement("div");
   plate.className = "g-plate";
@@ -135,6 +136,18 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
   const title = el.querySelector(".rack-title strong")!,
     note = el.querySelector(".rack-title small")!;
   const tabs = [...el.querySelectorAll<HTMLButtonElement>("[data-bench]")];
+
+  /** Says how much lies below the edge. A card cut in half is easily overlooked. */
+  const more = el.querySelector<HTMLElement>(".rack-more")!;
+  function peek() {
+    const end = shelf.getBoundingClientRect().bottom;
+    const hidden = [...shelf.children].filter((c) => c.getBoundingClientRect().bottom > end + 24);
+    const cards = hidden.filter((c) => c.matches(".part")).length;
+    more.hidden = !hidden.length;
+    more.firstElementChild!.textContent = cards ? `${cards} more` : "More";
+  }
+  shelf.addEventListener("scroll", peek, { passive: true });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(peek).observe(shelf);
 
   // Pictures are taken when a card first comes into view, one for each frame.
   const queue: { key: string; slot: Slot; id: string; canvas: HTMLCanvasElement }[] = [];
@@ -305,6 +318,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       }
     }
     mark();
+    peek();
   }
 
   /** The loadout with the part behind this button on it, or nothing to try. */

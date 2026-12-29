@@ -1,11 +1,16 @@
 import { DEFAULT_ARCADE_KART_CONFIG as base } from "../arcadeKart";
 import { kartsOut, loadLoadout, traitsOf, type Loadout } from "../kartParts";
 
+/** `line` is what Tick says about them in the garage. */
 export const drivers = [
-  { name: "Vex", role: "All-round", speed: 0, accel: 0, turn: 0, mass: 0 },
-  { name: "Bruiser", role: "Soldier", speed: -0.5, accel: -0.4, turn: -0.04, mass: 16 },
-  { name: "Phantom", role: "Scout", speed: 1.4, accel: 0.5, turn: -0.05, mass: -7 },
-  { name: "Rebel", role: "Fire ant", speed: -0.3, accel: 0.2, turn: 0.13, mass: -2 },
+  { name: "Vex", role: "All-round", speed: 0, accel: 0, turn: 0, mass: 0,
+    line: "The eyes at the back are closed. One does not stare at those behind." },
+  { name: "Bruiser", role: "Soldier", speed: -0.5, accel: -0.4, turn: -0.04, mass: 16,
+    line: "The eyes at the back are false. The disappointment in them is real." },
+  { name: "Phantom", role: "Scout", speed: 1.4, accel: 0.5, turn: -0.05, mass: -7,
+    line: "Always early, and very reasonably priced. We do not discuss returns." },
+  { name: "Rebel", role: "Fire ant", speed: -0.3, accel: 0.2, turn: 0.13, mass: -2,
+    line: "That is a washing-up brush. It was for a protest. Do mind the wet end." },
 ] as const;
 /** In the order of chassisIds in kartParts.ts. `tag` is the word in the
  * garage and `line` what Tick says. A new kart needs a row here, its id at the end

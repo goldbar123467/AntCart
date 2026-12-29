@@ -557,7 +557,10 @@ All ${circuits.length}</button>
     if ("exit" in d) return back();
     if ("launch" in d) return start({ ...setup });
     if ("trial" in d) setup.ghost = !setup.ghost;
-    if (d.driver) setup.driver = +d.driver;
+    if (d.driver) {
+      setup.driver = +d.driver;
+      say(drivers[setup.driver].line, 4);
+    }
     if (d.kart) {
       setup.kart = +d.kart;
       say(chassis[setup.kart].line, 4);
@@ -583,6 +586,7 @@ All ${circuits.length}</button>
     );
     statsBox.classList.add("comparing");
     if (kart !== undefined) say(chassis[+kart].line);
+    else if (driver !== undefined) say(drivers[+driver].line);
   }
   function resetStats(e: Event) {
     // The rack looks after its own cards.

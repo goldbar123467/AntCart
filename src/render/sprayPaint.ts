@@ -1,7 +1,7 @@
 import * as T from "three";
 import { loadDesign, wornDesign, type Design, type Piece } from "../game/economy/designs";
 import { chassisIds, fittedIn, slotsOf, type Loadout } from "../game/kartParts";
-import { skinOf, sprayRacer, type Skin } from "./racerBatch";
+import { hideMarks, skinOf, sprayRacer, type Mark, type Skin } from "./racerBatch";
 
 // Spray paint on a kart. The body panels of a racer have a place on one square
 // sheet (`unwrap` in scripts/inkform.py). Everything here paints that sheet, but it
@@ -194,6 +194,8 @@ export class SprayPaint {
   private readonly undone: Tiles[] = [];
   private readonly done: Tiles[] = [];
   private kept = 0;
+  /** How many strokes lie on the kart since the room opened. */
+  steps = 0;
   private dirty: Box[] = [];
 
   constructor(readonly skin: Skin, readonly size: number, pixels?: Uint8ClampedArray) {
@@ -309,6 +311,7 @@ export class SprayPaint {
     if (!stroke?.size) return false;
     for (const tile of stroke.values()) tile.mask = undefined;
     this.done.push(stroke);
+    this.steps++;
     this.undone.length = 0;
     this.kept += stroke.size;
     // The memory for steps back is as large as three whole sheets.
@@ -321,6 +324,7 @@ export class SprayPaint {
     const step = this.done.pop();
     if (!step) return false;
     this.kept -= step.size;
+    this.steps--;
     this.swap(step);
     this.undone.push(step);
     return true;
@@ -331,6 +335,7 @@ export class SprayPaint {
     if (!step) return false;
     this.swap(step);
     this.done.push(step);
+    this.steps++;
     this.kept += step.size;
     return true;
   }
@@ -533,6 +538,31 @@ export class SprayPaint {
       }
     return found;
   }
+  /** Lay a picture on the panel that was hit: in the middle, and two thirds of its
+   * width, unless that is higher than the panel. */
+  centre(hit: Hit, art: Art, up: Vec): Lay {
+    const n = unit(hit.normal);
+    const right = unit(cross(up, n)), above = cross(n, right);
+    const p = this.skin.position;
+    const range = [Infinity, -Infinity, Infinity, -Infinity];
+    for (const i of this.panel(hit.face)) {
+      // Not the part of a round pod that has turned away.
+      if (dot(n, [this.flat[i * 3], this.flat[i * 3 + 1], this.flat[i * 3 + 2]]) < 0.6) continue;
+      for (let c = 0; c < 9; c += 3) {
+        const d = less([p[i * 9 + c], p[i * 9 + c + 1], p[i * 9 + c + 2]], hit.at);
+        const u = dot(d, right), v = dot(d, above);
+        range[0] = Math.min(range[0], u);
+        range[1] = Math.max(range[1], u);
+        range[2] = Math.min(range[2], v);
+        range[3] = Math.max(range[3], v);
+      }
+    }
+    const width = Math.min(1.2, Math.max(0.1, Math.min(((range[1] - range[0]) * 2) / 3, ((range[3] - range[2]) * art.width) / art.height)));
+    const middle = plus(plus(hit.at, right, (range[0] + range[1]) / 2), above, (range[2] + range[3]) / 2);
+    const found = cast(this.skin, plus(middle, n, 0.12), [-n[0], -n[1], -n[2]]);
+    const spot = found?.sprayable && dot(found.normal, n) > 0.5 && found.distance < 0.3 ? found : hit;
+    return { art, at: spot.at, normal: spot.normal, up, width, turn: 0 };
+  }
   /** The panel at the same place on the other side of the kart. */
   opposite(face: number): number | null {
     const p = this.skin.position, o = face * 9;
@@ -640,15 +670,34 @@ export class SprayPaint {
   }
 }
 
-/** The frame of a picture on the kart, and what it covers. */
-function sightOf(skin: Skin, { normal, up, turn, at, width, art }: Lay) {
+/** Whether a mark of the kart lies on top of a picture. */
+export function covered({ marks }: Skin, lay: Lay, mark: Mark): boolean {
+  const p = marks[mark];
+  const { r, u, n } = frameOf(lay);
+  const high = (lay.width * lay.art.height) / lay.art.width;
+  for (let i = 0; i < p.length; i += 9)
+    // The rim of a patch is blank, so look inside each triangle.
+    for (const [a, b, c] of [[1, 1, 1], [3, 1, 1], [1, 3, 1], [1, 1, 3]]) {
+      const s = a + b + c;
+      const d = less([0, 1, 2].map((k) => (p[i + k] * a + p[i + 3 + k] * b + p[i + 6 + k] * c) / s) as unknown as Vec, lay.at);
+      if (Math.abs(dot(d, n)) < 0.15 && Math.abs(dot(d, r)) < lay.width / 2 && Math.abs(dot(d, u)) < high / 2) return true;
+    }
+  return false;
+}
+/** The directions of a picture on the kart. */
+function frameOf({ normal, up, turn }: Lay) {
   const n = unit(normal);
   let right = cross(up, n);
   if (Math.hypot(...right) < 0.05) right = cross([0, 0, -1], n);
   right = unit(right);
-  const above = cross(n, right);
   const c = Math.cos(turn), s = Math.sin(turn);
-  const r = plus([right[0] * c, right[1] * c, right[2] * c], above, s), u = cross(n, r);
+  const r = plus([right[0] * c, right[1] * c, right[2] * c], cross(n, right), s);
+  return { n, right, r, u: cross(n, r) };
+}
+/** The same, with what can be seen from outside at that place. */
+function sightOf(skin: Skin, lay: Lay) {
+  const { at, width, art } = lay;
+  const { n, right, r, u } = frameOf(lay);
   const half = Math.hypot(width, (width * art.height) / art.width) / 2;
   // A flat view from outside. The depth goes where a lens keeps its distance.
   const eye = plus(at, n, 1.2);
@@ -966,13 +1015,14 @@ export function dropDesign(racer: T.Group): void {
 }
 async function dress(racer: T.Group, state: Worn) {
   const turn = ++state.turn;
-  let sheet: SheetTexture | undefined;
+  let sheet: SheetTexture | undefined, hides: Mark[] = [];
   try {
     const id = await wornDesign(chassisIds[state.kart]);
     const design = id ? await loadDesign(id) : null;
     const skin = design && turn === state.turn ? skinOf(racer) : undefined;
     if (design && skin) {
       const pixels = await layPieces(design, skin, piecesOn(state.kart, state.wear), state.size);
+      hides = design.hides ?? [];
       if (turn === state.turn) sheet = new SheetTexture({ pixels, size: state.size });
     }
   } catch {
@@ -980,6 +1030,7 @@ async function dress(racer: T.Group, state: Worn) {
   }
   if (turn !== state.turn) return;
   sprayRacer(racer, sheet?.texture ?? null);
+  hideMarks(racer, hides);
   state.sheet?.dispose();
   state.sheet = sheet;
 }

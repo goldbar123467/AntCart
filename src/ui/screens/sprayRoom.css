@@ -336,6 +336,12 @@
   font-size: 14px;
   color: var(--quiet);
 }
+.sr-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
 .sr-album {
   display: flex;
   gap: 6px;
