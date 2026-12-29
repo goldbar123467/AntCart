@@ -1,6 +1,6 @@
 import * as T from "three";
 import { clearance, divisions, forks } from "../course";
-import { lap, onBranch, rail, sample, type Station } from "./ground";
+import { beatStep, lap, onBranch, onRoad, rail, sample, type Station } from "./ground";
 import { INK, type Prop } from "./props";
 import type { Mold } from "./mold";
 import type { KitStyle } from "./style";
@@ -102,6 +102,18 @@ function march(mold: Mold, side: number, path: Row[], out: number, y: number, ga
   }
 }
 
+/** Places behind a run of the main road's rail, one a beat, in step with the
+ * other side. */
+export function inStep([, side, from, to, laps]: Run, out: number): [i: number, at: T.Matrix4][] {
+  const [a, b] = [from, to].map((i) => (i * lap) / divisions);
+  const spots: [number, T.Matrix4][] = [];
+  for (let i = Math.ceil(a / beatStep); i * beatStep < b; i++) {
+    const s = onRoad(i * beatStep);
+    spots.push([i, stand(s, rail(s.d, side, Number(laps[0] ?? 0)) + side * out, 0, side)]);
+  }
+  return spots;
+}
+
 /** Build a run of barrier and everything that stands on it. */
 export function dressRun(mold: Mold, style: KitStyle, run: Run) {
   const [kind, side] = run,
@@ -118,7 +130,7 @@ export function dressRun(mold: Mold, style: KitStyle, run: Run) {
     end(path[0], 0.5, 0.16);
     end(path[path.length - 1], 0.5, 0.16);
     if (double) return march(mold, side, path, 0.55, 0.1, 7.4, style.post, 0.3);
-    march(mold, side, path, 1.25, 0, 9, style.beat, 0.6);
+    for (const [i, m] of inStep(run, 1.25)) if (roomy(m, 0.6)) style.beat(mold, m, i);
     march(mold, side, path, 1.9, -0.4, 36, style.mast, 0.8, 14);
   } else if (kind === "guard") {
     loft(mold, side, path, () => plinth(style, 0.24));

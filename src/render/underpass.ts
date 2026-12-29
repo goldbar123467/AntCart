@@ -11,7 +11,7 @@ import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
 import { bakeRoad } from "./alleyBatches";
 import { dressRoad, movingRoad, roadWear, type Run } from "./kit";
-import { onBranch, onRoad, rail, spot } from "./kit/ground";
+import { onBranch, onRoad, paint, rail, spot } from "./kit/ground";
 import { Mold } from "./kit/mold";
 import { INK } from "./kit/props";
 import { inkPaint } from "./toon";
@@ -41,11 +41,13 @@ function surface(channel: string, art: RoadArt) {
     return map;
   }
   const paint =
-    channel === "Deck"
-      ? floors.deck
-      : branch >= 0
-        ? (floors.forks[branch] ?? floors.forks[0])
-        : (c: CanvasRenderingContext2D) => art.pave(c, false, rand, channel === "Glaze");
+    channel === "Forecourt" && floors.forecourt
+      ? floors.forecourt
+      : channel === "Deck"
+        ? floors.deck
+        : branch >= 0
+          ? (floors.forks[branch] ?? floors.forks[0])
+          : (c: CanvasRenderingContext2D) => art.pave(c, false, rand, channel === "Glaze");
   const res = branch >= 0 ? 512 : 1024;
   const map = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
@@ -54,7 +56,7 @@ function surface(channel: string, art: RoadArt) {
   map.wrapT = T.RepeatWrapping;
   return map;
 }
-const surfaces = new Set(["Asphalt", "Deck", "Glaze", "Service", "ServiceB", "ServiceC", "Verge"]);
+const surfaces = new Set(["Asphalt", "Forecourt", "Deck", "Glaze", "Service", "ServiceB", "ServiceC", "Verge"]);
 
 function base(t: number, lane: number, y: number) {
   const p = curve.getPointAt(t),
@@ -253,13 +255,23 @@ export async function installRoad(
   gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
   gantry(mold, furniture, flight.ramp - 3, 10.1, sail(art.launch), kit.accent[1]);
   for (const g of gaps) gantry(mold, furniture, g.start - 45, 8.4, plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const))), kit.accent[1]);
+  // Two rows of checks on the line, as deep as a kart is long.
+  const [l, r] = [paint(0, -1), paint(0, 1)],
+    [odd, even] = kit.line ?? [kit.dyes.KerbA, kit.dyes.KerbB],
+    checks = Math.round((r - l) / 1.6);
+  for (const row of [0, 1])
+    for (let i = 0; i < checks; i++) {
+      const [a, b] = [l + ((r - l) * i) / checks, l + ((r - l) * (i + 1)) / checks],
+        d = row * 1.7 - 1.7;
+      mold.quad(spot(d, a, 0.11), spot(d, b, 0.11), spot(d + 1.7, b, 0.11), spot(d + 1.7, a, 0.11), (i + row) % 2 ? odd : even, "lit");
+    }
   // Grid boxes behind the line.
   for (const dist of [5, 11, 17])
     for (const x of dist === 5 ? [-7.5, -2.5, 2.5, 7.5] : dist === 11 ? [-3.55, 0, 3.55] : [0]) {
       const d = 1.6 - dist;
-      const bar = (a: number, b: number, l: number, r: number) => mold.quad(spot(a, l, 0.112), spot(a, r, 0.112), spot(b, r, 0.112), spot(b, l, 0.112), 0xc3c2d4, "lit");
-      bar(d, d + 0.16, x - 1.6, x + 1.6);
-      for (const s of [-1, 1]) bar(d - 0.9, d, x + s * 1.5 - 0.1, x + s * 1.5 + 0.1);
+      const bar = (a: number, b: number, l: number, r: number) => mold.quad(spot(a, l, 0.112), spot(a, r, 0.112), spot(b, r, 0.112), spot(b, l, 0.112), 0xfffaf0, "lit");
+      bar(d, d + 0.24, x - 1.7, x + 1.7);
+      for (const s of [-1, 1]) bar(d - 1.1, d, x + s * 1.58 - 0.12, x + s * 1.58 + 0.12);
     }
   const pad = canvas(512, 512, (c) => {
     c.fillStyle = "#07e7ff";
@@ -292,7 +304,7 @@ export async function installRoad(
   furniture.updateMatrixWorld(true);
   const flow = movingRoad(kit, road);
   const changing = bakeRoad(road, furniture);
-  road.add(roadWear(kit));
+  road.add(roadWear(kit, runs));
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   let shown = 0;

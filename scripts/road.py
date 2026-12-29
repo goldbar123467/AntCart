@@ -22,6 +22,9 @@ EVERY = ""  # Present on all three laps.
 UP = Vector((0, 1, 0))
 # Barriers reach this far out from the lane they guard.
 THICK = 1.0
+# The ground in front of the start gate, where a circuit has laid one: metres
+# before the line and after it.
+FORECOURT = {"tokyo": (46, 105)}
 # Paint along the edge of the road keeps its size in metres while the lanes
 # between stretch with the width. A tenth of the print is edge.
 EDGE_BAND, EDGE_PRINT = 2.5, 0.1
@@ -260,6 +263,9 @@ def build(root: Path, out: Path, key: str):
             return "Escape"
         if ice and 45 <= (i - 0.5) * step <= 365:
             return "Glaze"
+        before, after = FORECOURT.get(key, (0, 0))
+        if i * step > length - before or i * step <= after:
+            return "Forecourt"
         return "Deck" if decked[i] else "Asphalt"
 
     # --- Mouths. A rail opens wherever it would stand on another road. -------------
@@ -1109,7 +1115,7 @@ PREVIEW = {
     "Gold": "ffd631", "LitWhite": "f6fdff", "Rust": "a73843", "Launch": "25fbd3", "Eject": "e2ff33",
     "Upper": "255698", "Escape": "9b514a", "Culvert": "195067", "Waterline": "1ba8bc", "Tank": "26cade",
     "Tiles": "225a76", "Glass": "3ccfe7", "Tunnel": "35344e", "Fluoro": "bdffff", "Platform": "665b65",
-    "Asphalt": "383452", "Deck": "6b5a5f", "Service": "444159", "ServiceB": "6d4457", "ServiceC": "3f6260",
+    "Asphalt": "5f5b80", "Forecourt": "7a6480", "Deck": "6b5a5f", "Service": "444159", "ServiceB": "6d4457", "ServiceC": "3f6260",
     "Girders": "15132e", "Concrete": "474264", "Edge": "908592", "Cyan": "24edfb", "Rose": "ff2871",
     "Sodium": "ffb04c", "Apron": "393359", "Verge": "7fa95a", "Island": "d9a65b", "KerbA": "ff5a3c", "KerbB": "fff3d6",
     "RodA": "ff6a3d",
@@ -1117,7 +1123,7 @@ PREVIEW = {
 
 
 # Channels that wear a texture. The rest are flat paint.
-PRINTED = {"Asphalt", "Deck", "Service", "ServiceB", "ServiceC", "Glaze", "Launch", "Eject", "Escape", "Upper", "Tiles",
+PRINTED = {"Asphalt", "Forecourt", "Deck", "Service", "ServiceB", "ServiceC", "Glaze", "Launch", "Eject", "Escape", "Upper", "Tiles",
            "Glass", "Platform", "Verge", "Tank", "Waterline"}
 
 

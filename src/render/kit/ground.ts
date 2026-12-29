@@ -86,6 +86,10 @@ export const paint = (d: number, side: number) => {
   return side < 0 ? -e.left : e.right;
 };
 
+/** What stands along the rail stands in step on both sides. A beat of the song
+ * lasts 0.34 s, which is 9.45 m at 28 m/s, so a clean lap passes one a beat. */
+export const beatStep = lap / Math.round(lap / 9.45);
+
 /** Stretches without ordinary road surface to paint on. */
 export const bare = (d: number) => {
   d = mod(d);

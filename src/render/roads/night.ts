@@ -61,15 +61,18 @@ export function nightArt(trackId: "tokyo" | "roof" | "metro"): RoadArt {
   const pave: RoadArt["pave"] = (c, narrow, rand) => {
     const metro = trackId === "metro",
       roof = trackId === "roof";
-    c.fillStyle = metro ? "#383859" : roof ? "#181735" : narrow ? "#393344" : "#282747";
+    // Tokyo's street is lit from both sides, so its asphalt is a violet of its
+    // own and no longer a hole in the picture. Only its gutters stay dark.
+    const lit = trackId === "tokyo";
+    c.fillStyle = metro ? "#383859" : roof ? "#181735" : lit ? "#625e84" : narrow ? "#393344" : "#282747";
     c.fillRect(0, 0, 1536, 3072);
     for (let i = 0; i < 34; i++) {
-      c.fillStyle = i % 3 ? "#27293d" : "#38364c";
+      c.fillStyle = lit ? (i % 3 ? "#58547a" : "#6f6a90") : i % 3 ? "#27293d" : "#38364c";
       c.globalAlpha = 0.39;
       const x = rand() * 1600 - 130,
         y = rand() * 3072;
       c.fillRect(x, y, rand() * 440 + 30, rand() * 190);
-      c.fillStyle = "#11172a";
+      c.fillStyle = lit ? "#4a4569" : "#11172a";
       c.fillRect(x, y, 110, 3);
     }
     c.globalAlpha = 1;
@@ -152,7 +155,7 @@ export function nightArt(trackId: "tokyo" | "roof" | "metro"): RoadArt {
     c.fillStyle = "#cf9b54";
     if (!narrow) for (const x of [754, 775]) c.fillRect(x, 0, 6, 3072);
     c.fillStyle = "#22213555";
-    for (let i = 0; i < 5200; i++) {
+    for (let i = 0; i < (lit ? 0 : 5200); i++) {
       c.fillRect(rand() * 1536, rand() * 3072, rand() * 16, rand() * 5);
     }
   };

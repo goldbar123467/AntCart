@@ -24,12 +24,15 @@ export interface KitStyle {
   /** Paint for the channels that Blender builds: kerb stripes, the top of the
    * medians and the collars of the columns. */
   dyes: { KerbA: number; KerbB: number; Island: number; RodA: number };
+  /** The two rows of checks on the line. The kerb's colours if left out. */
+  line?: [number, number];
   cord: number;
   /** Shoulder to shoulder round the outside of tight corners. */
   row: { props: Prop[]; spacing: number };
   /** Holds the cords of an open guard, and ends every run of barrier. */
   post: Prop;
-  /** Every 9 m behind the low rail. */
+  /** Behind the low rail, in step on both sides: one every beat of the song
+   * at full speed. */
   beat: Prop;
   /** Every 36 m. The tall thin things that sell the speed. */
   mast: Prop;
@@ -37,8 +40,9 @@ export interface KitStyle {
   hazard: Prop;
   /** Along the middle of a median. */
   totems: Prop[];
-  /** Floor of the high stretches of road, and one for each branch. */
-  floors: { deck: Floor; forks: Floor[] };
+  /** Floor of the high stretches of road, one for each branch, and one for the
+   * ground around the start line if `FORECOURT` in road.py names the circuit. */
+  floors: { deck: Floor; forks: Floor[]; forecourt?: Floor };
   /** One 8 m square of rough ground on a 512 unit canvas that wraps. */
   rough: (c: Brush, random: () => number) => void;
   /** Emblem painted on open road. Drawn about the origin in 220 units. */
@@ -46,6 +50,8 @@ export interface KitStyle {
   /** What moving road is made of, on a 256 unit canvas that wraps and flows
    * upwards. Arrows are added on top. */
   flow: (c: Brush) => void;
+  /** Light that the small things behind the rail throw on the road. */
+  pool?: number;
   /** Spills on the road, and the trail the ants have worn along the fast line. */
   spill: number[];
   trail: number;

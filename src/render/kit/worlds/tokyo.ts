@@ -1,6 +1,6 @@
 import { belt, checks, planks, slats, strands } from "../floors";
 import { INK, bottle, bowl, can, cup, lantern, mast, stack, stake, type Prop } from "../props";
-import type { KitStyle } from "../style";
+import type { Floor, KitStyle } from "../style";
 
 const red = 0xff3d3a,
   cream = 0xfff3dc,
@@ -10,6 +10,36 @@ const fishcake: Prop = (m, at, i) => {
   const lean = at.clone();
   lean.multiply(at.clone().identity().makeRotationX(-0.42 + 0.2 * (i % 2)));
   m.lathe(lean, [[0.78, 0, INK], [0.86, 0.06, cream], [0.86, 0.42, INK], [0.82, 0.46, cream], [0.56, 0.47, 0xff6f9f], [0.4, 0.48, cream], [0.24, 0.49, 0xff6f9f], [0, 0.5]], 10);
+};
+
+/** The ground in front of Night Noodle: long wet boards that run from the grid
+ * towards the cook. Few joints across, so the floor stays calm while the pack
+ * stands on it, and two brass inlays that point the way. */
+const shopBoards: Floor = (c, random) => {
+  planks(["#7d5a70", "#86627a", "#725066", "#80596a"], "#472f48", 8, ["#3a2040", "#fff3dc", "#ffb648"], { nails: "#b58a8c" })(c, random);
+  // Rail light on wet wood, broken by the boards. Cyan left, rose right.
+  for (const [side, glow] of [
+    [-1, "#21eeff"],
+    [1, "#ff3f7c"],
+  ] as const)
+    for (let y = 0; y < 3072; y += 128) {
+      const wide = 120 + random() * 210;
+      for (const [k, alpha] of [
+        [1, "1c"],
+        [0.5, "26"],
+      ] as const) {
+        c.fillStyle = glow + alpha;
+        c.fillRect(side < 0 ? 114 : 1422 - wide * k, y + 6, wide * k, 116);
+      }
+    }
+  for (const x of [576, 960]) {
+    c.fillStyle = "#4a2f3c";
+    c.fillRect(x - 11, 0, 22, 3072);
+    c.fillStyle = "#e2a457";
+    c.fillRect(x - 6, 0, 12, 3072);
+    c.fillStyle = "#ffd894";
+    for (let y = 0; y < 3072; y += 384) c.fillRect(x - 6, y + 30, 12, 150);
+  }
 };
 
 /** Midnight Tokyo: a ramen counter at closing time. */
@@ -26,6 +56,7 @@ export const kit: KitStyle = {
   },
   curb: { top: 0x6d5f86, face: 0x3d3658 },
   dyes: { KerbA: 0xff6f9f, KerbB: cream, Island: 0xc8312f, RodA: red },
+  line: [0xe0313a, cream],
   cord: gold,
   row: {
     props: [cup(cream, [red, 0x2a8f8c, gold], 0xf4e7cb), bottle([0x5a2030], cream, red, 2.2), cup(cream, [0x2a8f8c, red], 0xf4e7cb), can([0x2453a8, 0x8c2f3a], gold)],
@@ -37,8 +68,9 @@ export const kit: KitStyle = {
   hazard: fishcake,
   totems: [stack([bowl(red, cream, gold), 0]), lantern([0xffd069, 0xff8a3c], 2.4)],
   floors: {
+    forecourt: shopBoards,
     // The lacquered counter above the street.
-    deck: slats(["#7a2f36", "#87373a", "#702a35", "#8f3f3d"], "#2a1026", 128, ["#1d0f24", "#ffd069", "#ff5a3c"], { nails: "#e0a052" }),
+    deck: slats(["#a24a49", "#ad5450", "#984443", "#b45c54"], "#4a1c2c", 128, ["#1d0f24", "#ffd069", "#ff5a3c"], { nails: "#e0a052" }),
     forks: [
       // Two chopsticks side by side.
       planks(["#c8312f", "#b92a2f", "#d23a33"], "#2a0c1d", 2, ["#7d1a26", "#ffd069", "#fff3dc"], { split: 96 }),
@@ -64,6 +96,7 @@ export const kit: KitStyle = {
     },
   },
   flow: belt("#5a2433", "#3a1524"),
+  pool: 0xffb765,
   spill: [0xb65a1f, 0xd9822b, 0x7a3016],
   trail: 0xffd9a0,
 };

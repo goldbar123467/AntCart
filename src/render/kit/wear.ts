@@ -1,7 +1,8 @@
 import * as T from "three";
 import { currents, islands } from "../course";
 import { mulberry32 } from "../../game/random";
-import { ahead, bare, corners, lap, line, mouthNear, paint, spot } from "./ground";
+import { ahead, bare, beatStep, corners, lap, line, mouthNear, paint, spot } from "./ground";
+import { inStep, type Run } from "./rails";
 import type { KitStyle } from "./style";
 
 /** Marks on the road: one see-through mesh, so that shadows and the grain of
@@ -37,6 +38,13 @@ class Wash {
       last = pair;
     }
   }
+  /** Lamp light on the ground: a bright middle in a wider, weaker ring. */
+  pool(d: number, lane: number, long: number, wide: number, hex: number, alpha: number) {
+    const ring = (k: number): [number, number][] =>
+      Array.from({ length: 18 }, (_, j) => [Math.cos((j * Math.PI) / 9) * long * k, Math.sin((j * Math.PI) / 9) * wide * k]);
+    this.shape(d, lane, ring(1), hex, alpha * 0.55);
+    this.shape(d, lane, ring(0.62), hex, alpha * 0.6);
+  }
   mesh() {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
@@ -68,7 +76,7 @@ const blob = (random: () => number, long: number, wide: number, n = 9): [number,
     return [Math.cos(a) * long * r, Math.sin(a) * wide * r];
   });
 
-export function roadWear(style: KitStyle) {
+export function roadWear(style: KitStyle, runs: Run[]) {
   const wash = new Wash(),
     random = mulberry32(911);
   const median = (d: number, lane: number, pad: number) =>
@@ -77,6 +85,15 @@ export function roadWear(style: KitStyle) {
   const inside = (d: number, lane: number, pad: number) =>
     !bare(d) && !moving(d) && !median(d, lane, pad) && lane > paint(d, -1) + pad && lane < paint(d, 1) - pad;
 
+  // Every lantern behind a rail lights its own piece of road.
+  if (style.pool !== undefined)
+    for (const run of runs) {
+      if (run[0] !== "rail" || run[4]) continue;
+      for (const [i] of inStep(run, 0)) {
+        const d = i * beatStep;
+        if (!bare(d) && !mouthNear(d, 2, run[1])) wash.pool(d, paint(d, run[1]) - run[1] * 2.6, 3.7, 3.3, style.pool, 0.5);
+      }
+    }
   // The ants wear a trail along the fast line, footprints left and right.
   for (let d = 24, i = 0; d < lap - 4; d += 1.7, i++) {
     const lane = line(d) + (i % 2 ? 0.55 : -0.55);
