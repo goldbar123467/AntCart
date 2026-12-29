@@ -421,7 +421,7 @@ class House {
     this.band(s0, s1, head, y + high, 0.3, tile, null, undefined, [0, 1, split, 1], shut ? 0.5 : Math.min(0.9, k * 1.15));
     this.flat(s0, s1, y + high, y + high, [0.3, 0], trim, 1.2);
     for (const s of [s0, s1 - 0.28]) this.crate(s, s + 0.28, y, head, inside, 0.12, "plain", trim, trim);
-    if (!shut) this.shine((s0 + s1) / 2, head - 1, 0.9, (s1 - s0) * 0.62, 3.6, times(rgb(glow[name]), 0.13));
+    if (!shut) this.shine((s0 + s1) / 2, head - 0.8, 0.7, (s1 - s0) * 0.5, 2.6, times(rgb(glow[name]), 0.15));
   }
   /** Striped cloth over a shop. */
   awning(s0: number, s1: number, y: number, a: number, b: number) {
@@ -677,7 +677,7 @@ function star(h: House, theme: Theme) {
   const size = Math.min(6.5, wide * 0.72);
   h.crate(wide / 2 - size / 2, wide / 2 + size / 2, top + 0.5, top + 0.5 + size, -0.5, 0.1, look.badge, null, INK, { dim: 0.45 });
   h.shine(wide / 2, top + 0.5 + size / 2, 0.5, size, size, times(light, 0.3), 14);
-  h.shine(wide / 2, street + 7, 1.6, wide * 0.8, 9, times(light, 0.16), 14);
+  h.shine(wide / 2, street + 9.5, 1.2, wide * 0.55, 8.5, times(light, 0.18), 14);
   const tall = Math.min(top - street - ground - 0.5, 9);
   if (tall > 4)
     for (const s of [0.4, wide - 0.4])
