@@ -62,7 +62,12 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **Water and leaps belong to the city.** No open pool and no open sky. A flooded shopping arcade or underground passage with shops still lit under water, bends included. A leap from roof to roof through a gap between two towers, or off a multi-storey car park down into a street canyon between the signs, short, with the landing in a street.
 
-**The story stays:** the last ramen has to reach the giant cat. Now it is a street race through the back alleys of Tokyo.
+**The road is chosen: Downhill, with the giant cat.** On 29 December 2026 the owner picked it out of four sketches: "make 2, I like it with the cat, but honestly save the other layouts for the future." You start on the top deck of a car park, at the height of her face, race down through a stack of streets past her belly, dive through the flooded arcade, come out between her paws at the very bottom and climb back up inside the car park. The other three are kept in `docs/sketches`.
+
+**The story, lap by lap.**
+1. The lift is broken, so the soup goes down by kart, while the hill still sleeps.
+2. Shutters go up, music comes out, and you can race straight through the karaoke bar.
+3. The pot on the roof has boiled over, and the soup chases you all the way down. The cat gets her dinner.
 
 ## What a road has to be on the other maps
 
