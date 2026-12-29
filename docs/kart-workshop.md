@@ -8,6 +8,8 @@ How karts are built, dressed and tuned. First the Razor GT, all the way. The oth
 
 > There's a bunch of wheels in the game and you can put them on any kart you want. Separate spoilers, so one spoiler can go on a bunch of different karts. The body can be different, the front spoiler can be different. You can add different modular pieces and make everything really neat. But also it's kind of like an RPG. When you're customizing your kart you can see the different traits, speed, handling, acceleration, all that will change based on what you have.
 
+The whole RPG plan, with traits, slots and rarities, is in `kart-parts.md`. This page is about how the things are made.
+
 So: every part fits every kart, every part looks like something you want to own, and every part changes how the kart drives. Finish, number, decal and underglow are looks only. Nothing is ever sold for real money, and nothing ever steers for the player.
 
 ## The story of the Razor GT

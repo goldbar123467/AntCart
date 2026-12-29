@@ -15,9 +15,14 @@ export const finishes = ["gloss", "matte", "metal", "pearl", "chrome", "glow"] a
 export type Finish = (typeof finishes)[number];
 export const chassisIds = ["razor", "tape", "flint", "clip", "jaw"] as const;
 
+/** What docs/kart-parts.md says about each. Base parts come with the kart. */
+export const partRarities = ["base", "common", "rare", "epic", "legendary", "exclusive"] as const;
+export type PartRarity = (typeof partRarities)[number];
+
 export interface KartPart {
   slot: Slot;
   id: string;
+  rarity: PartRarity;
   name: string;
   /** What humans called it before the ants found it. */
   was: string;
@@ -33,25 +38,25 @@ export interface Traits {
   drift?: number;
 }
 export const kartParts: readonly KartPart[] = [
-  { slot: "nose", id: "guard", name: "Close Shave", was: "The comb of a safety razor" },
-  { slot: "nose", id: "fish", name: "Soy Racer", was: "A soy sauce fish from a bento" },
-  { slot: "nose", id: "peg", name: "Peg Leg", was: "Two wooden clothes pegs" },
-  { slot: "wheels", id: "blade", name: "Double Edge", was: "Razor blades and hair ties" },
-  { slot: "wheels", id: "button", name: "Loose Button", was: "Coat buttons, sewn on with red thread" },
-  { slot: "wheels", id: "cap", name: "Last Orders", was: "Bottle caps from a beer hall" },
-  { slot: "wheels", id: "coin", name: "Lucky Five", was: "Five yen coins with a hole" },
-  { slot: "engine", id: "motor", name: "Buzz Cut", was: "The copper motor of a hair clipper" },
-  { slot: "engine", id: "lighter", name: "Hot Wheel", was: "A see-through lighter, half full" },
-  { slot: "engine", id: "musicbox", name: "Lullaby", was: "The works of a music box" },
-  { slot: "exhaust", id: "foam", name: "Foam Party", was: "Nozzles of two shaving foam cans" },
-  { slot: "exhaust", id: "horn", name: "Birthday Boy", was: "Paper party blowers" },
-  { slot: "exhaust", id: "pens", name: "Four Colours", was: "The barrels of a four colour pen" },
-  { slot: "tail", id: "blade", name: "Sharp End", was: "A razor blade, both edges taped" },
-  { slot: "tail", id: "comb", name: "Bad Hair Day", was: "A pocket comb with one tooth missing" },
-  { slot: "tail", id: "fan", name: "Matsuri", was: "A paper fan from a summer festival" },
-  { slot: "topper", id: "flag", name: "Lunch Flag", was: "The flag from a children's menu" },
-  { slot: "topper", id: "bell", name: "Cat Alarm", was: "The bell from a cat's collar" },
-  { slot: "topper", id: "onigiri", name: "Spare Lunch", was: "A rice ball on a cocktail stick" },
+  { slot: "nose", id: "guard", rarity: "base", name: "Close Shave", was: "The comb of a safety razor" },
+  { slot: "nose", id: "fish", rarity: "epic", name: "Soy Racer", was: "A soy sauce fish from a bento" },
+  { slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs" },
+  { slot: "wheels", id: "blade", rarity: "base", name: "Double Edge", was: "Razor blades and hair ties" },
+  { slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread" },
+  { slot: "wheels", id: "cap", rarity: "rare", name: "Last Orders", was: "Bottle caps from a beer hall" },
+  { slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole" },
+  { slot: "engine", id: "motor", rarity: "base", name: "Buzz Cut", was: "The copper motor of a hair clipper" },
+  { slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full" },
+  { slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box" },
+  { slot: "exhaust", id: "foam", rarity: "base", name: "Foam Party", was: "Nozzles of two shaving foam cans" },
+  { slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers" },
+  { slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen" },
+  { slot: "tail", id: "blade", rarity: "base", name: "Sharp End", was: "A razor blade, both edges taped" },
+  { slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing" },
+  { slot: "tail", id: "fan", rarity: "rare", name: "Matsuri", was: "A paper fan from a summer festival" },
+  { slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu" },
+  { slot: "topper", id: "bell", rarity: "rare", name: "Cat Alarm", was: "The bell from a cat's collar" },
+  { slot: "topper", id: "onigiri", rarity: "common", name: "Spare Lunch", was: "A rice ball on a cocktail stick" },
 ];
 
 export interface Loadout {
