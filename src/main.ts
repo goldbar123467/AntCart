@@ -1237,7 +1237,9 @@ const pipe = vec(),
 /** Smoke from both exhausts of a kart, rolling away to the sides. */
 function cough(car: THREE.Object3D, metres: number, tint: number, haste: number, wheels = false) {
   for (const side of [-1, 1]) {
-    car.localToWorld(pipe.set(side * (wheels ? 0.86 : 0.4), wheels ? 0.14 : 0.42, wheels ? 0.95 : 1.12));
+    // Out of the exhaust it wears. Karts that do not say where that is get a guess.
+    const mouth = wheels ? undefined : (car.userData.pipes as THREE.Vector3[] | undefined)?.[side < 0 ? 0 : 1];
+    car.localToWorld(mouth ? pipe.copy(mouth) : pipe.set(side * (wheels ? 0.86 : 0.4), wheels ? 0.14 : 0.42, wheels ? 0.95 : 1.12));
     roll
       .set(side * (0.8 + haste * (1 + Math.random())), 0.35 + haste * 0.45 * Math.random(), 0.5 + haste * 0.7)
       .applyQuaternion(car.quaternion);
