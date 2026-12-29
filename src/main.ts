@@ -449,7 +449,9 @@ scene.add(sunLight, sunLight.target);
 const trackTemplateId = trackId;
 const seed = course.seed;
 const lapLengthMeters = routeLength();
-const raceLimit = raceLimitFor(lapLengthMeters);
+let raceLimit = raceLimitFor(lapLengthMeters, course.id);
+/** The clock on the screen. On Rookie nobody is cut off, so it only counts up. */
+const shownTime = () => (course.id === "rookie" ? Math.floor(simTime) : raceTimeSeconds);
 const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
 const input: InputState = {
   forward: false,
@@ -818,6 +820,7 @@ const garage = createGarage(
       return;
     }
     course = courses.find((c) => c.id === choice.mode)!;
+    raceLimit = raceLimitFor(lapLengthMeters, course.id);
     circuitKey = [course.id, trackTemplateId, seed].join("-");
     history.replaceState(null, "", url);
     resetRaceForNextRace();
@@ -3049,8 +3052,8 @@ function updateHud() {
   const rank = place(player, aiRacers);
   // The last grid slot is not the player's standing. Show banked points
   // until green, then project the result from the live running order.
-  if (brief && countdown > 0) meters.updateHud(rank, raceState.lap, raceTimeSeconds, brief.bank);
-  else meters.updateHud(rank, raceState.lap, raceTimeSeconds, score, projected?.(player, aiRacers, rank));
+  if (brief && countdown > 0) meters.updateHud(rank, raceState.lap, shownTime(), brief.bank);
+  else meters.updateHud(rank, raceState.lap, shownTime(), score, projected?.(player, aiRacers, rank));
 }
 
 function updateMiniMap(): void {

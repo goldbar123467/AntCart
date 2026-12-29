@@ -17,7 +17,7 @@
 
 | Rule | Why |
 | --- | --- |
-| 1150-1550 m, longer only when the owner asks for it | Three laps have to fit into the time on the clock, also for a beginner. It is 215 s up to 1550 m and grows with the lap beyond, see `raceLimitFor`. Midnight Tokyo is the long one, 65 to 75 s a lap. |
+| 1150-1550 m, longer only when the owner asks for it | Three laps have to fit into the time on the clock, also for a beginner. Rookie has no limit. On Pro and Elite it is 215 s up to 1550 m and grows with the lap beyond, see `raceLimitFor`. Midnight Tokyo is the long one, 65 to 75 s a lap. |
 | First point (-93, 0), heading +X. Straight from 40 m before to 60 m after the line, 10 m half-width, height 0 | The grid stands there. |
 | Within 420 m of the origin | So that the world around it fits. |
 | Paved width 13-28 m, half-width 5-16 on each side, most of the lap 14-20 | 13 m still lets two karts pass, 28 m needs something in the middle of it. |

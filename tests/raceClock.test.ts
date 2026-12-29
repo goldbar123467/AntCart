@@ -14,12 +14,11 @@ describe("the race clock", () => {
   it("stays at 215 seconds on ordinary laps", () => {
     for (const lap of [1150, 1376, 1502, 1550]) expect(raceLimitFor(lap)).toBe(215);
   });
-  it("gives a long lap the same room per metre, and never too much", () => {
-    const usual = 215 / (3 * 1421);
-    for (const lap of [1600, 1926, 2000]) {
-      expect(raceLimitFor(lap) / (3 * lap)).toBeGreaterThan(usual * 0.98);
-      expect(raceLimitFor(lap)).toBeLessThanOrEqual(longestRace);
-    }
+  it("lets a beginner finish the long lap, and never cuts anybody off on Rookie", () => {
+    // Measured on Midnight Tokyo: a first try takes 103 to 134 s a lap.
+    expect(raceLimitFor(1922)).toBeGreaterThan(3 * 130);
+    for (const lap of [1150, 1421, 1922]) expect(raceLimitFor(lap, "rookie")).toBe(longestRace);
+    expect(raceLimitFor(1922, "elite")).toBe(raceLimitFor(1922, "pro"));
     expect(raceLimitFor(1926)).toBeGreaterThan(raceLimitFor(1600));
     expect(raceLimitFor(9999)).toBe(longestRace);
   });
