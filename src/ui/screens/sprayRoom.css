@@ -287,7 +287,7 @@
   border-radius: 50%;
   background: var(--can);
 }
-.sr[data-tool="thinner"] .sr-caps i {
+.sr[data-now="thinner"] .sr-caps i {
   background: none;
   border: 3px solid #fff;
   box-sizing: border-box;

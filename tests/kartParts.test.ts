@@ -159,9 +159,22 @@ describe("the save", () => {
 
   it("cleans rivals, too", () => {
     for (let i = 0; i < 40; i++) {
-      const wear = rivalLoadout(i * 977);
+      const wear = rivalLoadout(i * 977, i % 7);
       expect(sameLoadout(cleanLoadout(wear), wear)).toBe(true);
     }
+  });
+});
+
+describe("rivals", () => {
+  const colors = [0x32d774, 0xffc522, 0x297cff, 0xad4aff, 0x00e5ff, 0xff7821, 0xff54a1];
+  it("come back in the same clothes, and in others than their neighbours", () => {
+    for (const color of colors) expect(rivalLoadout(color, 2)).toEqual(rivalLoadout(color, 2));
+    chassisIds.forEach((_, kart) => {
+      const field = colors.map((color) => rivalLoadout(color, kart));
+      for (const slot of slots.filter((s) => s !== "topper"))
+        expect(new Set(field.map((w) => fittedIn(kart, slot, w))).size, slot).toBeGreaterThanOrEqual(4);
+      for (const wear of field) expect(wear.finish).not.toBe("chrome");
+    });
   });
 });
 

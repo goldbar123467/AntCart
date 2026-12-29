@@ -237,7 +237,7 @@ export function openSprayRoom({ kit, renderer, driver, kart, onClose }: SprayRoo
     save.innerHTML = busy ? "Drying…" : changed || !design ? "Save<span> &amp; wear</span>" : "Saved";
     save.classList.toggle("is-done", !changed && !!design);
     el.style.setProperty("--can", color);
-    el.dataset.tool = tool;
+    el.dataset.now = tool;
   }
 
   const toggle = (name: string, on: boolean, text: string) => `<button class="sr-switch" role="switch" data-${name} aria-checked="${on}"><i aria-hidden="true"></i>${text}</button>`;

@@ -9,6 +9,7 @@
 // `Nose_fish`, `Wheels_button` and so on. The save is separate from the older
 // inventory, which keeps working untouched.
 
+import { mulberry32 } from "./random";
 import sockets from "../render/kartSockets.json";
 
 export const slots = ["nose", "wheels", "engine", "exhaust", "tail", "topper"] as const;
@@ -397,18 +398,50 @@ export function saveLoadout(kart: number, loadout: Loadout): void {
 }
 export const sameLoadout = (a: Loadout, b: Loadout) => JSON.stringify(cleanLoadout(a)) === JSON.stringify(cleanLoadout(b));
 
-/** Rivals dress up too. The same rival always turns up in the same clothes. */
-export function rivalLoadout(seed: number): Loadout {
-  let s = (seed ^ 0x9e3779b9) >>> 0;
-  const roll = (n: number) => {
-    s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0;
-    return ((s ^ (s >>> 13)) >>> 0) % n;
-  };
+/** Every rival has a passion, and it goes with their team colour. The lists are
+ * tastes and not uniforms: see `rivalLoadout`. Unknown ids are skipped. */
+interface Passion extends Record<Slot, readonly string[]> {
+  color: number;
+  finish: Finish;
+  decal: string;
+}
+const passions: readonly Passion[] = [
+  // Green has lost everything on the market, twice.
+  { color: 0x32d774, finish: "metal", decal: "stripes", nose: ["bull"], wheels: ["case", "coin"], engine: ["heater"], exhaust: ["plug", "megaphone"], tail: ["crash", "receipt"], topper: ["protest", "flag"] },
+  // Yellow never stops eating.
+  { color: 0xffc522, finish: "gloss", decal: "noodles", nose: ["fish"], wheels: ["doughnut", "cap"], engine: ["espresso"], exhaust: ["foam", "whoopee"], tail: ["fan", "receipt"], topper: ["onigiri", "flag"] },
+  // Blue lives at the office.
+  { color: 0x297cff, finish: "matte", decal: "tape", nose: ["fangs", "plane"], wheels: ["stamp", "clock"], engine: ["shredder", "ball"], exhaust: ["punch", "extinguisher", "pens"], tail: ["binder", "exit"], topper: ["cone", "protest"] },
+  // Violet still makes mixtapes.
+  { color: 0xad4aff, finish: "gloss", decal: "bolt", nose: ["dial"], wheels: ["reel", "button"], engine: ["walkman", "musicbox"], exhaust: ["speaker", "megaphone"], tail: ["deck"], topper: ["bell"] },
+  // Cyan took everything out of the hotel bathroom.
+  { color: 0x00e5ff, finish: "pearl", decal: "moon", nose: ["guard", "peg"], wheels: ["blade", "button"], engine: ["motor"], exhaust: ["foam"], tail: ["comb", "blade"], topper: ["duck"] },
+  // Orange has been told about matches.
+  { color: 0xff7821, finish: "gloss", decal: "flames", nose: ["book"], wheels: ["striker"], engine: ["cracker", "lighter"], exhaust: ["sparkler"], tail: ["flame"], topper: ["cone", "flag"] },
+  // Pink was on the way to a party.
+  { color: 0xff54a1, finish: "pearl", decal: "checker", nose: ["teeth", "fish"], wheels: ["dice", "doughnut"], engine: ["musicbox", "ball"], exhaust: ["horn", "whoopee"], tail: ["fan"], topper: ["bell", "duck"] },
+];
+const apart = (a: number, b: number) =>
+  [16, 8, 0].reduce((sum, at) => sum + (((a >> at) & 255) - ((b >> at) & 255)) ** 2, 0);
+
+/** Rivals dress up too. The same rival in the same kart always turns up in the same
+ * clothes: mostly what they love, here and there a part the kart came with, and
+ * now and then something nobody can explain. */
+export function rivalLoadout(color: number, kart = 0): Loadout {
+  const random = mulberry32((color + Math.imul(kart + 1, 0x9e3779b1)) >>> 0);
+  const roll = (n: number) => Math.floor(random() * n);
+  const love = passions.reduce((a, b) => (apart(color, b.color) < apart(color, a.color) ? b : a));
   const out = stockLoadout();
   for (const slot of slots) {
-    const pool = kartParts.filter((p) => p.slot === slot && isOut(p));
-    if (pool.length && roll(5)) out[slot] = pool[roll(pool.length)].id;
+    const shop = kartParts.filter((p) => p.slot === slot && isOut(p));
+    const loved = shop.filter((p) => love[slot].includes(p.id));
+    const mood = roll(20);
+    const pool = mood < 14 && loved.length ? loved : mood < 17 ? [] : shop;
+    if (pool.length) out[slot] = pool[roll(pool.length)].id;
   }
+  // Chrome would mirror the team colour away.
+  out.finish = roll(3) ? love.finish : (["gloss", "matte", "metal"] as const)[roll(3)];
+  out.decal = roll(5) < 3 ? love.decal : null;
   out.number = 1 + roll(98);
   return out;
 }

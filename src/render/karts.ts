@@ -59,6 +59,11 @@ interface RacerRig {
   wait?: Waiting;
   /** Metres from the camera where the simple model takes over. */
   farFrom: number;
+  /** The distance set just now, and how many rivals may be drawn in full. */
+  cut: number;
+  fullModels: number;
+  /** Metres from the camera, for the ranking. */
+  away: number;
   gear?: ReturnType<typeof makeCupGear>;
   gearOpen: number;
   wheels: THREE.Object3D[];
@@ -255,6 +260,30 @@ function mouthOf(source: THREE.Object3D) {
   return pair;
 }
 
+/** Below this weight, halved as in the models, a line inside a shape is a hair at
+ * the distance at which rivals are seen. */
+const HAIR = 0.43;
+const lighter = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** Rivals leave out the hairlines, which are a fifth of their triangles. */
+function lightInk(mesh: THREE.Mesh) {
+  if ((mesh.material as THREE.Material).name !== "Contour") return;
+  const full = mesh.geometry as THREE.BufferGeometry,
+    { index } = full,
+    weight = full.attributes.color;
+  if (!index || !weight) return;
+  let less = lighter.get(full);
+  if (!less) {
+    const kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3)
+      if (weight.getX(index.getX(i)) >= HAIR) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    less = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(full.attributes)) less.setAttribute(name, attribute);
+    less.setIndex(kept);
+    lighter.set(full, less);
+  }
+  mesh.geometry = less;
+}
+
 function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Loadout) {
   const { kit, color, driver, kart, atlas } = build;
   const chassis = chassisList[kart] ?? chassisList[0];
@@ -268,6 +297,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   /** Clone a model and its simple twin into the same place. */
   function put(name: string, parent: THREE.Object3D, own = joints, list = movers) {
     const model = node(kit, name).clone();
+    if (color !== undefined) model.traverse((o) => o instanceof THREE.Mesh && lightInk(o));
     parent.add(model);
     articulate(model, own, list);
     const twin = kit.getObjectByName(name + "Lite")?.clone();
@@ -379,7 +409,7 @@ export function createRacer(
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = color === undefined ? "Player" : "Rival";
-  const wear = loadout ?? (color === undefined ? loadLoadout(kartIndex) : rivalLoadout(color + kartIndex * 31));
+  const wear = loadout ?? (color === undefined ? loadLoadout(kartIndex) : rivalLoadout(color, kartIndex));
   const build = { kit, color, driver: driverIndex, kart: kartIndex, atlas };
   const body = assembleRacer(group, build, wear);
   const rig: RacerRig = {
@@ -387,9 +417,12 @@ export function createRacer(
     steer: 0, speed: 0, hit: 0, wasHit: 0, win: false, mobile: !!kit.userData.mobile,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
     glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, boosting: false, gearOpen: 0,
-    farFrom: body.batch.lod?.levels[1].distance ?? 0,
+    farFrom: body.batch.lod?.levels[1].distance ?? 0, cut: 0, fullModels: 2, away: Infinity,
   };
-  if (rig.batch.lod) parts(rig);
+  if (rig.batch.lod) {
+    parts(rig);
+    chooseModel(rig, rig.batch.lod);
+  }
   rigs.set(group, rig);
   if (color !== undefined) {
     paintBody(rig, color);
@@ -413,6 +446,34 @@ function shine(group: THREE.Group, rig: RacerRig) {
   }
   if (glow && !rig.neon) group.add((rig.neon = neonUnder(glow)));
 }
+/** Rivals that are being drawn. The nearest few get the full model, however close
+ * the others are: in a pile-up nobody counts the screws of the fourth. */
+const crowd = new Set<RacerRig>();
+const looking = new THREE.Vector3(),
+  between = new THREE.Vector3();
+function chooseModel(rig: RacerRig, lod: THREE.LOD) {
+  lod.update = function (camera: THREE.Camera) {
+    const near = lod.levels[1];
+    // Somebody else set the distance by hand, such as the photo studio.
+    if (near.distance === rig.cut) {
+      between.setFromMatrixPosition(lod.matrixWorld);
+      looking.setFromMatrixPosition(camera.matrixWorld);
+      between.sub(looking);
+      const away = between.length();
+      looking.setFromMatrixColumn(camera.matrixWorld, 2);
+      // A kart behind the camera takes nobody's place.
+      rig.away = between.dot(looking) > 1.5 ? Infinity : away;
+      // Two that drive side by side must not swap models all the time.
+      const edge = lod.getCurrentLevel() === 0 ? away - 1.2 : away;
+      let closer = 0;
+      for (const other of crowd) if (other !== rig && other.away < edge) closer++;
+      rig.cut = near.distance = closer < rig.fullModels ? rig.farFrom : 0.01;
+    }
+    return THREE.LOD.prototype.update.call(this, camera);
+  };
+  rig.cut = rig.farFrom;
+  crowd.add(rig);
+}
 function parts(rig: RacerRig) {
   rig.parts.distant = () => rig.batch.lod!.getCurrentLevel() === 1;
 }
@@ -434,6 +495,7 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
   if (rig.batch.lod) {
     parts(rig);
     rig.batch.lod.levels[1].distance = rig.farFrom;
+    chooseModel(rig, rig.batch.lod);
   }
   if (rig.rack.parent) rig.stance.add(rig.rack);
   if (rig.build.color !== undefined) paintBody(rig, rig.build.color);
@@ -483,7 +545,8 @@ export function setRacerTier(group: THREE.Group, tier: Tier) {
   const full = rig.mobile ? 11 : 14;
   const low = rig.mobile ? 8 : 9;
   rig.farFrom = tier === "high" ? full : tier === "medium" ? (full + low) / 2 : low;
-  rig.batch.lod.levels[1].distance = rig.farFrom;
+  rig.fullModels = tier === "high" ? 2 : 1;
+  rig.cut = rig.batch.lod.levels[1].distance = rig.farFrom;
 }
 
 /** Release all owned draw data. The kit atlas and flight materials outlive the preview. */
@@ -492,6 +555,7 @@ export function disposeRacer(group: THREE.Group): void {
   if (!rig) return;
   group.removeFromParent();
   dropDesign(group);
+  crowd.delete(rig);
   rig.gear?.dispose();
   rig.batch.dispose();
   rig.neon?.geometry.dispose();
