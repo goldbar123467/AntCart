@@ -53,17 +53,35 @@ Looked at the starting line of about twenty Mario Kart 7 and 8 courses next to o
 7. **The floor.** Lift the asphalt out of the dark and let the lanterns shine in it.
 8. **Laps two and three.** The chopsticks fall past the gate on lap two. On lap three the pot has boiled over and the start is awash with soup and fish cakes.
 
-### Joined with the study
-`docs/mario-kart-essence.md`, part 1, looked at the same ten seconds frame by frame and has the numbers. The two fit together: the cook strikes the order bell (1.1), the shop and the street wake up with it, and the bowl goes on your kart while everybody waits (1.2). Build in this order:
+### The plan, joined from all three studies
+Read `docs/mario-kart-essence.md` part 1 for timing, sound and feel, and "Part 1" at the end of `docs/mario-kart-classics.md` and `docs/mario-kart-modern.md` for the picture. All three came to the same five things: a goal at the end of the road, a gate on the line, a count that is alive, a light floor, and something under the wheels within three seconds.
 
-1. Nobody hits a new player before ten seconds are over (1.5).
-2. The count as one moment: three bells, the street lights up, engines and ants alive, big numbers, a launch worth learning (1.1 to 1.4), with the cook at his bell and the bowl landing on the kart.
-3. The gate with its curtain, and the floor out of the dark.
-4. Coins that stand up and lead to the green pad (1.6).
-5. The street notices you (1.7), customers at the grid.
-6. A quiet picture before GO (1.9).
-7. Laps two and three (1.10).
-8. The look around at the beginning (1.8), last, when there is something worth showing.
+**The one big idea.** The Night Noodle cook is a giant ant who stands at the end of the straight, at about x 70, z 0, inside the corner. You see him from the grid, right through the gate. The queue passes in front of him, Lantern Corner turns round him, the counter runs along his side. The whole first third of the map is his ramen stall. He strikes the bell that counts you in, and ten seconds later you drive past his hands.
+
+| Seconds | Metres | What happens |
+| --- | --- | --- |
+| -3 to 0 | grid | The street is dark, only the ants, the grid and the steam are lit. The cook strikes his bell three times. With each strike a stretch of street wakes up, from him towards you. Karts tremble and smoke, guests drum along. The bowl lands on your kart. |
+| 0 | grid | Bell an octave up, a drum, all lanterns green, music from bar one. Good starters leave with fire. |
+| 1.6 | 0 | Through the shop's front on the line. The curtain flies up over the pack. |
+| 1.8 to 3 | 10 to 42 | A soft S of coins, standing up and spinning, each a little higher in tone. |
+| 3.3 | 48 | A serving tray as a ramp. Over it, a trick, and down on the green pad. |
+| 4 to 5 | 75 to 96 | Guests jump as you pass, the cook leans over, boxes. The first one is always a kind one. |
+| 5.4 | 105 | The queue opens ahead, still wide. |
+
+**Lap 2.** One bell. The chopsticks tumble behind the gate. A waiter with a tower of bowls carries them across the road.
+**Lap 3.** The music stops, four drums, then the song again, faster and higher. Lanterns turn gold, soup runs over the street, the fish cake sits where the tray was and has a small ramp on either side.
+
+Numbers to hold: road lightness 0.40 to 0.45 (now 0.18), sides about 0.28. The gate about half the picture wide, one short word on it, nothing printed over it. The cook about 10% of the width and a quarter of the height, brighter than anything beside him, never swallowed by the fog, and visible on an upright phone.
+
+### Order of work
+1. Nobody hits a new player before ten seconds are over.
+2. Floor out of the dark, the gate with its curtain on the line, the cook at the end of the road.
+3. The count as one moment: bells, light, engines and ants alive, big numbers, a launch worth learning, the bowl.
+4. Coins, tray, pad, boxes as one flowing line.
+5. The street notices you, guests at the grid.
+6. A quiet picture before GO, the caption out of the gate's way.
+7. Laps two and three.
+8. The look around at the beginning, last, when there is something worth showing.
 
 ### Who does what
 Everybody has files of their own, so nobody gets in anybody's way. `src/main.ts` belongs to the lead, who connects the pieces. Hand over a function to call instead of editing it.
@@ -71,9 +89,9 @@ Everybody has files of their own, so nobody gets in anybody's way. `src/main.ts`
 | Who | Piece | Files |
 | --- | --- | --- |
 | Lead | Count, launch, first-box kindness, lights waking up, numbers, coins in the engine, lap ceremony, sound | `main.ts`, `arcadeKart.ts`, `sound.ts`, `ui/controls.ts`, `overdrive.css`, the shared paints in `alleyGeometry.ts` and `stage.ts` |
-| Map builder | Gate, curtain, rail lanterns, floor | new `tokyoGate.ts`, `underpass.ts`, `roads/night.ts`, `kit/` |
-| Track designer | Coin lines, camera flight for the opening, the gap in the roofs that shows the cat, what laps two and three move | `docs/layouts/tokyo.json`, the shop placement in `tokyoWorld.ts` |
-| Course researcher | The cook and his bell, the customers at the grid, balconies that notice you | new `tokyoKitchen.ts`, `tokyoRadio.ts`, `alleyNoodles.ts` |
+| Map builder | Floor, gate on the line with its curtain, rail lanterns in step | new `tokyoGate.ts`, `underpass.ts`, `roads/night.ts`, `kit/` |
+| Track designer | Coins, tray, pad, laps two and three, a clear view to the cook, camera flight for the opening | `docs/layouts/tokyo.json`, the shop placement in `tokyoWorld.ts` |
+| Course researcher | The giant cook and his bell, guests at the grid, balconies that notice you | new `tokyoCook.ts`, `tokyoRadio.ts`, `alleyNoodles.ts` |
 | Deep-study agent | The bowl on the kart, waiting karts and drivers, and the honest judge at the end | new `tokyoBowl.ts`, `karts.ts` |
 
 The part is ready to show when somebody can play the start ten times in a row and still press the throttle a little too early out of excitement.
