@@ -1,0 +1,82 @@
+{
+  "title": "Tab 13, the first set",
+  "about": "Thirteen cards from Tick's shop behind the upside-down can.",
+  "rarities": [
+    { "id": "Common", "medium": "Hand-pulled silkscreen poster in four flat inks, visible halftone dots, bold black outlines, ink edges very slightly out of register, on warm uncoated paper.", "look": "a comic silkscreen print" },
+    { "id": "Rare", "medium": "Hand-painted gouache on board, like a background from a classic animated film: visible brush strokes, soft wet edges in the sky, crisp neon light, deep violet shadows.", "look": "an animation painting" },
+    { "id": "Epic", "medium": "Japanese lacquer painting: glossy deep black ground, raised gold powder and thin gold lines, inlaid mother of pearl that shimmers green and pink, very few other colors.", "look": "gold on black lacquer" },
+    { "id": "Legendary", "medium": "A giant glowing festival lantern sculpture made of painted washi paper over a wire frame, lit from inside at night, black brush contours, translucent saturated reds, blues and yellows, light spilling on to the street.", "look": "a glowing paper festival float" },
+    { "id": "Exclusive", "medium": "Traditional Japanese woodblock print with gold leaf: wood grain visible in the flat colors, carved flowing outlines, a soft gradient in the sky, real gold leaf with tiny cracks.", "look": "a woodblock print with gold leaf" }
+  ],
+  "cards": [
+    {
+      "id": "extra-wasabi", "name": "Extra Wasabi", "rarity": "Common", "kind": "Move", "does": "Breathe green fire: a 2 second boost at once.",
+      "subject": "A tiny cartoon ant courier has just swallowed a whole spoon of wasabi and sits backwards on a small racing kart, breathing a roaring jet of bright green flame that pushes the kart along like a rocket. Cheeks blown up, eyes huge and watering with joy, holding on tight with every hand. Big round violet head, two bent antennae with leaf-shaped tips blown flat, a lime green scarf whipping in the wind.",
+      "who": "the ant and the green flame", "floor": "a dark wet street with a green reflection", "scene": "Behind the ant only a plain hot orange sky with a few speed lines. Strong light from the green flame on the face."
+    },
+    {
+      "id": "paper-umbrella", "name": "Paper Umbrella", "rarity": "Common", "kind": "Move", "does": "Opens over your kart and catches the next hit.",
+      "subject": "A small cartoon ant courier stands calm and smug under a big open red paper umbrella with bamboo ribs, while a storm of glowing blue lightning bolts bounces off it on every side. One eye closed, a tiny smile, one hand in the pocket of a yellow rain coat. Big round teal head, two bent antennae peeking out in front of the umbrella.",
+      "who": "the ant and the umbrella", "floor": "one plain puddle with a few drops", "scene": "Plain deep blue night behind. The umbrella glows warm red from the light above it."
+    },
+    {
+      "id": "rubber-boots", "name": "Rubber Boots", "rarity": "Common", "kind": "Perk", "does": "Rough ground slows you only half as much, all race.",
+      "subject": "A cheerful cartoon ant wades knee-deep through a field of thick yellow ramen noodles, wearing six shiny bright yellow rubber boots, one on every foot, and lifts one boot high with a loose noodle hanging from it. Laughing with the mouth open, arms up for balance. Big round orange head, two bent antennae.",
+      "who": "the ant", "floor": "a smooth surface of golden broth", "scene": "Plain warm cream background with a low sun. Broth splashes frozen in the air around the lifted boot."
+    },
+    {
+      "id": "early-bell", "name": "Early Bell", "rarity": "Common", "kind": "Perk", "does": "A longer launch, and a small kick each time you cross the line.",
+      "subject": "A wide-awake cartoon ant leaps straight out of bed on to a ringing old twin-bell alarm clock as tall as itself and hangs on to it with four arms while it hops. Hair-raised antennae, a grin from cheek to cheek, a sleeping cap flying off. Big round pink head, blue striped pyjamas.",
+      "who": "the ant and the clock", "floor": "a plain wooden floor", "scene": "Plain bright yellow background like a sunrise, ringing lines around the two bells. The clock's face has dots in place of figures.",
+      "avoid": "clock numerals"
+    },
+    {
+      "id": "paper-fan", "name": "Paper Fan", "rarity": "Rare", "kind": "Perk", "does": "The slipstream fills twice as fast and reaches further back, all race.",
+      "subject": "A clever young ant leans far forward into the wind behind a speeding noodle cart and rides its slipstream on a skateboard, holding a folding fan open like a sail. Eyes narrowed with delight, antennae and a long turquoise scarf streaming back, ribbons of glowing wind curling round the body. Big round blue head.",
+      "who": "the ant with the fan", "floor": "a wet dark road with soft neon reflections", "scene": "A narrow Tokyo alley at night, far behind and out of focus, with blurred red and cyan lights. Cool light from the glowing wind on the face."
+    },
+    {
+      "id": "last-train", "name": "Last Train", "rarity": "Rare", "kind": "Move", "does": "For 3 seconds you ride inside a ghost train: nothing can touch you.",
+      "subject": "A see-through ghostly night train made of pale blue light rushes straight towards us, and inside its front window a delighted ant driver in a conductor's cap waves with both hands. The whole train is transparent, so the dark tunnel shows through it. The round headlamps look like two kind eyes.",
+      "who": "the front of the train with the ant in its window", "floor": "two shining rails on dark gravel", "scene": "A round brick tunnel, dark violet, lit only by the cold glow of the train and one warm lamp on the wall."
+    },
+    {
+      "id": "spilled-broth", "name": "Spilled Broth", "rarity": "Rare", "kind": "Move", "does": "A wave of soup rolls back down the road and knocks over whoever is behind you.",
+      "subject": "A mischievous ant tips a ramen bowl ten times its own size over the edge of a wall, and a giant curling wave of golden broth crashes down, with noodles, a slice of fish cake and half an egg surfing on it. The ant looks back over the shoulder at us with one raised eyebrow and a cheeky grin. Big round green head, white cook's apron.",
+      "who": "the ant and the tipping bowl", "floor": "smooth golden broth running towards us", "scene": "A night market street far below with soft lantern light. Warm steam, the broth glows like honey against the violet night."
+    },
+    {
+      "id": "double-order", "name": "Double Order", "rarity": "Rare", "kind": "Perk", "does": "Your first box on every lap holds two things.",
+      "subject": "A proud little ant waiter balances two impossible towers of steaming covered dishes, one in each hand, each tower five times taller than the ant and leaning outwards, while a third pair of hands holds the balance. Tongue between the teeth in concentration, sweat drops flying. Big round red head, a black waistcoat, a white towel over the arm.",
+      "who": "the ant waiter", "floor": "a plain checkered tile floor in soft light", "scene": "A busy tiny restaurant behind, blurred, with round paper lamps. Warm light from above, steam curling round the towers."
+    },
+    {
+      "id": "nine-lives", "name": "Nine Lives", "rarity": "Epic", "kind": "Perk", "does": "Your first three hits hurt far less: you spin once and drive on.",
+      "subject": "A small brave ant sits curled up and safe inside the raised paw of a huge smiling lucky cat, while nine little golden cat spirits circle round them both like a ring of moons. The ant sleeps with a smile, the cat's eyes are two calm crescents of mother of pearl.",
+      "who": "the cat's face and the ant in its paw", "floor": "plain glossy black with one thin gold line", "scene": "Nothing behind them but polished black depth with a dusting of gold like far stars."
+    },
+    {
+      "id": "lights-out", "name": "Lights Out", "rarity": "Epic", "kind": "Move", "does": "The whole city goes dark for 4 seconds. Rivals slow down, only your way glows.",
+      "subject": "An ant thief in a dark cape hangs from a giant electric plug that has just been pulled out of its socket, one finger on the lips, eyes glowing gold in the dark. A last golden spark jumps between plug and socket. Antennae sharp and elegant, the cape spread like a moth's wings.",
+      "who": "the ant and the plug", "floor": "plain glossy black", "scene": "A sleeping city skyline of thin gold lines, all windows unlit. One single path of mother of pearl leads away into the distance."
+    },
+    {
+      "id": "big-paw", "name": "The Big Paw", "rarity": "Legendary", "kind": "Move", "does": "The lucky cat's paw slams down on the road ahead. The three racers in front of you spin, and coins fly.",
+      "subject": "The colossal lucky cat of Midnight Tokyo leans over the rooftops and brings her giant white paw down on the street with a playful wild grin, pink pads towards us, gold coins exploding outwards from under it. Three tiny racing karts with ants tumble through the air around the paw, more surprised than hurt. Lime green eyes, a red collar with a golden bell.",
+      "who": "the cat's face and the paw coming towards us", "floor": "the lit street with scattered gold coins", "scene": "Dark small roofs far below, the night sky plain deep blue. The cat is the light: she glows from inside and colors everything round her.",
+      "character": "the lucky cat with her paw, her collar and bell"
+    },
+    {
+      "id": "dragon-kite", "name": "Dragon Kite", "rarity": "Legendary", "kind": "Move", "does": "A dragon kite lifts you up and carries you over everything for 3 seconds.",
+      "subject": "A long joyful dragon made of painted paper swoops up into the night with a tiny ant in a racing kart hanging from its claws, both of them shouting with delight. The dragon's whiskers and mane stream back, its big round eyes look at the ant like a best friend, the body curls behind them in two wide loops with small lanterns along the back.",
+      "who": "the dragon's head and the ant below it", "floor": "soft glowing clouds", "scene": "A plain starry sky in deep indigo, the lights of a city tiny and far below. The dragon glows from inside in red, gold and turquoise.",
+      "character": "the dragon with the ant and the kart in its claws"
+    },
+    {
+      "id": "cooks-secret", "name": "The Cook's Secret", "rarity": "Exclusive", "kind": "Perk", "does": "Every slide charges a fifth faster, all race.", "how": "Win Midnight Tokyo without spilling the ramen once.",
+      "subject": "A giant old cook ant with a moustache of white steam and a rolled white towel round the head bends down over a tiny young courier ant and lets one glowing golden drop fall from a ladle into the courier's small bowl. The cook winks, the courier looks up in wonder, both faces lit by the drop.",
+      "who": "the old cook's face and the small courier", "floor": "a plain wooden counter", "scene": "Swirls of steam that turn into waves and tiny karts fill the background, on a sky of gold leaf.",
+      "character": "the old cook, the ladle and the small courier"
+    }
+  ]
+}
