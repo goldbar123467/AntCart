@@ -1,3 +1,5 @@
+import { gateLets, type Gate } from "./gate.ts";
+
 /** Lateral dimensions in metres, on the branch's own side of the main road. They
  * hold for a branch that is a lane of a wide road. An alley brings its own. */
 export const mouthLane = 7.6;
@@ -23,8 +25,16 @@ export interface Split {
   run?: number;
   /** What its bends allow, in m/s, evenly spaced from mouth to mouth. */
   pace?: ArrayLike<number>;
+  /** `at` is how far in it stands, in metres along the branch. `distance` and
+   * `lane` are the ground under that spot, as seen from the main road, and
+   * `drop` how far below it lies. */
+  gate?: Gate & { at: number; distance: number; lane: number; drop: number };
+  /** Slower than the main road. */
+  trick?: boolean;
 }
-export const open = (s: Split, lap: number) => !s.laps || s.laps.includes(lap + 1);
+/** Whether whatever stands in a branch lets somebody through at this moment. */
+export const lets = (s: Split, time: number) => !s.gate || gateLets(s.gate, time);
+export const open = (s: { laps?: readonly number[] }, lap: number) => !s.laps || s.laps.includes(lap + 1);
 /** Lane of the main road that a branch starts and ends on. */
 export const mouthOf = (s: Split) => s.side * (s.mouth ?? mouthLane);
 export const edgeOf = (s: Split) => s.edge ?? serviceEdge;

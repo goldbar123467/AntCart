@@ -14,6 +14,7 @@ import { dressRoad, movingRoad, roadWear, type Run } from "./kit";
 import { onBranch, onRoad, paint, rail, spot } from "./kit/ground";
 import { Mold } from "./kit/mold";
 import { INK } from "./kit/props";
+import { roadside, type Pin } from "./kit/signs";
 import { inkPaint } from "./toon";
 
 export { loadRoadArt };
@@ -256,7 +257,19 @@ export async function installRoad(
   // Tokyo has built its own gate, see tokyoGate.ts.
   if (trackId !== "tokyo") gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
   gantry(mold, furniture, flight.ramp - 3, 10.1, sail(art.launch), kit.accent[1]);
-  for (const g of gaps) gantry(mold, furniture, g.start - 45, 8.4, plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const))), kit.accent[1]);
+  for (const g of gaps) {
+    const map = plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const)));
+    if (!kit.openView?.jumps) gantry(mold, furniture, g.start - 45, 8.4, map, kit.accent[1]);
+    else
+      for (const side of [-1, 1]) {
+        const pin: Pin = (map, at, w, h) => {
+          const board = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false, side: T.DoubleSide }));
+          board.applyMatrix4(at);
+          furniture.add(board);
+        };
+        roadside(mold, pin, map, g.start - 24, side, 4.8, 0.8, "", (j) => (j % 2 ? kit.accent[1] : 0xfff6dc));
+      }
+  }
   // Two rows of checks on the line, as deep as a kart is long.
   const [l, r] = [paint(0, -1), paint(0, 1)],
     [odd, even] = kit.line ?? [kit.dyes.KerbA, kit.dyes.KerbB],
@@ -309,7 +322,7 @@ export async function installRoad(
   road.add(roadWear(kit, runs));
   // The streets on trial, see world.ts, have houses and a road and nothing else.
   const query = new URLSearchParams(window.location.search);
-  const gate = trackId === "tokyo" && !query.has("grey") && !query.has("street") ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
+  const gate = trackId === "tokyo" && !query.has("grey") ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   let shown = 0;

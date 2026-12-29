@@ -39,6 +39,7 @@ const data = {
     alley: f.mouth !== undefined,
     laps: f.laps ?? [1, 2, 3],
     points: Array.from({ length: 97 }, (_, i) => point(f.point(i / 96), i / 96, 0)),
+    bare: f.bare ? f.bare.map((metres) => (metres / f.length) * 96) : null,
     gap: f.gap ? { start: f.gap.start * 96, end: f.gap.end * 96 } : null,
   })),
   islands: route.islands.map((o) => ({ ...o, start: sample(o.start), end: sample(o.end), laps: o.laps ?? [1, 2, 3] })),

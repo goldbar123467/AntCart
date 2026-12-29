@@ -11,13 +11,13 @@ export async function loadWorld(id: typeof trackId): Promise<Setup> {
   // ?street=1 does the same in full colour.
   const query = new URLSearchParams(window.location.search);
   if (query.has("grey")) return (await import("./street/grey")).greyCity;
-  if (query.has("street")) {
+  if (query.has("street") && id !== "tokyo") {
     const { nightStreet } = await import("./street/night");
     return (scene) => nightStreet(scene);
   }
   switch (id) {
     case "tokyo":
-      return (await import("./tokyoWorld")).tokyoWorld;
+      return (await import("./tokyoNight")).tokyoNight;
     case "metro":
     case "roof":
       return (await import("./transitWorld")).transitWorld;

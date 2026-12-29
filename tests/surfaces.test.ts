@@ -17,7 +17,8 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
   const plan = readSurfaces(data, name, data.length, data.width);
   const { flight: f, water: w, highLanding: h } = plan;
   it("publishes finite engine-space transforms, bounds and matching intervals", () => {
-    expect(data.width).toBeGreaterThanOrEqual(22);
+    // The widest pair of the grid stands 7.5 m out.
+    expect(data.width).toBeGreaterThanOrEqual(20);
     expect(data.width).toBeLessThanOrEqual(28);
     for (const t of [...data.GLIDER_RAMP, ...data.UPDRAFT_RING, ...data.WATER_VOLUME]) {
       const { position, rotation, size } = t.transform;
@@ -33,7 +34,9 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
     }
     expect(() => readSurfaces(data, name, data.length + 1, data.width)).toThrow();
   });
-  it("directs the stick using the same edges and lift as the high deck", () => {
+  // A short leap between houses lands in a street and has no second deck.
+  const decked = h.raised !== false;
+  it.runIf(decked)("directs the stick using the same edges and lift as the high deck", () => {
     const right = h.lane + h.halfWidth;
     const left = h.lane - h.halfWidth;
     expect(highApproach(left - 0.01, 5, 1, h)).toBe("right");
@@ -59,7 +62,7 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
     expect([s.flights, s.clean, s.landings, s.dips, s.exits, boosts]).toEqual([1, 1, 1, 1, 1, 1]);
     expect(s.mode).toBe("road");
   });
-  it("lets an overtaking rival rejoin without snapping sideways off either deck", () => {
+  it.runIf(decked)("lets an overtaking rival rejoin without snapping sideways off either deck", () => {
     for (const upper of [true, false]) {
       const s = newTraversal();
       const dt = 1 / 60;
@@ -87,9 +90,10 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
       moveOnSurface(s, plan, 1 / 60, 0, 21, 0, 1, false);
     }
     expect(s.upper).toBe(false);
-    expect(landingBounds(s, plan, -11, 11).max).toBeLessThan(h.lane - h.halfWidth);
+    if (decked) expect(landingBounds(s, plan, -11, 11).max).toBeLessThan(h.lane - h.halfWidth);
+    else expect(landingBounds(s, plan, -11, 11)).toEqual({ min: -11, max: 11 });
   });
-  it.each([true, false])("reserves the right-hand roof, merging back smoothly. Clean landing %s", (clean) => {
+  if (decked) it.each([true, false])("reserves the right-hand roof, merging back smoothly. Clean landing %s", (clean) => {
     const s = newTraversal();
     for (let d = f.start; d < f.end; d += 0.5) {
       chooseSurface(s, plan, d, h.lane, false, true);

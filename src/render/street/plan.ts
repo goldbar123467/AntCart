@@ -21,6 +21,9 @@ const WINGS = 3.7;
 /** The arcade: from the front to the wall of the culvert that road.py builds,
  * and from the water to its roof. */
 const ARCADE = { deep: 2, high: 6.3 };
+/** From the rail to the parapet of the roof deck, and to the columns of the car
+ * park. */
+const RIM = { roof: 8.5, park: 2.6 };
 /** Metres of straight front a corner house has on either side of its corner. */
 const CORNER = 5.5;
 /** What a kart, the chase camera and a sign above them need. */
@@ -42,8 +45,25 @@ export interface Corner {
   /** Metres along the road. */
   d: number;
 }
-/** An ordinary street, the canyon under a leap, or the flooded arcade. */
-export type Place = "street" | "leap" | "water";
+/** An ordinary street, the canyon under a leap, or the flooded arcade. On a
+ * roof deck and inside a car park nobody builds houses. */
+export type Place = "street" | "leap" | "water" | "roof" | "park";
+/** A part of the main road with a character of its own, in lap metres. The
+ * big crossing has houses like any street, and screens on every one of them. */
+export interface Quarter {
+  kind: "roof" | "crossing" | "park";
+  from: number;
+  to: number;
+}
+/** The rim of a roof deck, or of a floor of the car park: its outer edge, seen
+ * like the front of a house. */
+export interface Rim {
+  place: "roof" | "park";
+  side: -1 | 1;
+  line: Corner[];
+  /** Lowest street around it. */
+  foot: number;
+}
 export interface Lot {
   place: Place;
   /** Corners of the front, in driving direction. Two on a straight, more where
@@ -64,6 +84,8 @@ export interface Lot {
   wide: number;
   /** Metres it stands back from its neighbours' line. Room for things. */
   yard: number;
+  /** It stands at the big crossing. */
+  crossing: boolean;
   /** The bend it belongs to, or -1. `star` is the one house of a bend that a
    * driver looks at all the way in. */
   bend: number;
@@ -105,6 +127,7 @@ export interface Paving {
   /** Pairs of points, at the rail and at the wall. */
   edge: { d: number; x: number; z: number; y: number; toX: number; toZ: number }[];
   deck: number;
+  place: Place;
 }
 export interface Tower {
   x: number;
@@ -115,8 +138,11 @@ export interface Tower {
   seed: number;
 }
 export interface StreetPlan {
+  /** How high something of this half width may be here, for the landmarks. */
+  view(x: number, z: number, reach: number): number;
   lots: Lot[];
   gates: Gate[];
+  rims: Rim[];
   bends: Bend[];
   paving: Paving[];
   towers: Tower[];
@@ -227,11 +253,12 @@ class Roads {
         }
   }
   /** What may stand at a point whose street lies at height `y`: nothing, or
-   * walls between `low` and `high`. */
-  room(x: number, z: number, y: number, close: number) {
+   * walls between `low` and `high`. `below` asks for a floor, which does not
+   * mind who flies over it. */
+  room(x: number, z: number, y: number, close: number, below = false) {
     let [free, low, high] = [true, -Infinity, Infinity];
     this.near(x, z, close, (_, road, air) => {
-      if (air) high = Math.min(high, road - 6);
+      if (air) high = Math.min(high, below ? Infinity : road - 6);
       else if (road - y > 5.5) high = Math.min(high, road - SLAB);
       else if (road - y < -5.5) low = Math.max(low, road + HEADROOM);
       else free = false;
@@ -289,8 +316,10 @@ interface Spot extends Corner {
   s: number;
 }
 
+const within = (d: number, q: { from: number; to: number }) => mod(d - q.from) <= mod(q.to - q.from);
+
 /** Walk one kerb and note where a house may stand. */
-function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean): Spot[] {
+function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean, quarters: Quarter[] = []): Spot[] {
   const n = Math.ceil(way.length / STEP),
     spots: Spot[] = [];
   for (let i = 0; i <= n; i++) {
@@ -302,10 +331,18 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean): Spot[] {
       const { before, after, wide } = FORECOURT;
       setback += (wide - PAVEMENT) * ease((past + before) / 14) * ease((after - past) / 14);
     }
-    const place: Place = way.air(d) ? "leap" : main && mod(d) > water.start && mod(d) < water.end ? "water" : "street";
+    const quarter = main ? quarters.find((q) => q.kind !== "crossing" && within(d, q)) : undefined;
+    const place: Place = way.air(d) ? "leap" : main && mod(d) > water.start && mod(d) < water.end ? "water" : quarter && quarter.kind !== "crossing" ? quarter.kind : "street";
+    const kerb = side < 0 ? -r.left : r.right;
     if (place === "leap") setback = WINGS;
-    const kerb = side < 0 ? -r.left : r.right,
-      lane = kerb + side * setback;
+    if ((place === "roof" || place === "park") && quarter) {
+      // As wide as there is room for, and narrow where the deck begins and ends.
+      const ends = Math.min(mod(d - quarter.from), mod(quarter.to - d));
+      setback = PAVEMENT + (RIM[place] - PAVEMENT) * ease(ends / 12);
+      const free = (out: number) => roads.room(r.x + r.rx * (kerb + side * out), r.z + r.rz * (kerb + side * out), r.y(kerb), 1.1).free;
+      while (setback > 1.4 && !free(setback)) setback -= 0.6;
+    }
+    const lane = kerb + side * setback;
     const [x, z, y] = [r.x + r.rx * lane, r.z + r.rz * lane, place === "leap" ? way.floor(d) : r.y(kerb)];
     const spot: Spot = { place, x, z, outX: r.rx * side, outZ: r.rz * side, street: y, backX: x, backZ: z, d, free: false, low: -Infinity, high: Infinity, s: 0 };
     const last = spots[spots.length - 1];
@@ -316,9 +353,10 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean): Spot[] {
       if (forward < 0.05) [spot.x, spot.z] = [last.x, last.z];
     }
     Object.assign(spot, roads.room(spot.x, spot.z, y, CLOSE));
+    if (place === "roof" || place === "park") spot.free = false;
     if (place === "water") spot.high = Math.min(spot.high, water.surface + ARCADE.high);
     // The gate stands on the line.
-    if (main && trackId === "tokyo" && Math.min(d, lap - d) < 5) spot.free = false;
+    if (main && place === "street" && trackId === "tokyo" && Math.min(d, lap - d) < 5) spot.free = false;
     spots.push(spot);
   }
   return spots;
@@ -497,6 +535,7 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
     turn,
     wide: s1 - s0,
     yard: plain ? yard : 0,
+    crossing: false,
     bend: -1,
     star: false,
     d: along(spots, (s0 + s1) / 2).d,
@@ -553,17 +592,39 @@ function views(landmarks: Landmark[]) {
   };
 }
 
+export interface Wishes {
+  landmarks?: Landmark[];
+  quarters?: Quarter[];
+  seed?: number;
+}
 /** Plan the city round the selected layout, and round its landmarks. */
-export function planStreet(landmarks: Landmark[] = [], seed = 13): StreetPlan {
+export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes = {}): StreetPlan {
   const random = mulberry32(seed);
   const ways = [mainWay(), ...forks.map(branchWay)],
     roads = new Roads(ways);
   const built = new Built();
   const lots: Lot[] = [],
+    rims: Rim[] = [],
     paving: Paving[] = [];
   ways.forEach((way, deck) => {
     for (const side of [-1, 1] as const) {
-      const spots = walk(way, side, roads, deck === 0);
+      const spots = walk(way, side, roads, deck === 0, quarters);
+      let rim: Spot[] = [];
+      const edge = () => {
+        if (rim.length > 2) rims.push({ place: rim[0].place as Rim["place"], side, line: rim, foot: bedrock(roads, rim[0].x, rim[0].z, rim[0].street - 4) });
+        rim = [];
+      };
+      for (const p of spots) {
+        // In pieces of twelve metres, so that each can have its own things.
+        if (rim.length && (rim[0].place !== p.place || p.s - rim[0].s > 12)) {
+          const last = rim[rim.length - 1];
+          edge();
+          if (last.place === p.place) rim.push(last);
+        }
+        if (landmarks.some((m) => Math.hypot(p.x - m.x, p.z - m.z) < m.clear)) edge();
+        else if (p.place === "roof" || p.place === "park") rim.push(p);
+      }
+      edge();
       let run: Spot[] = [];
       const close = () => {
         if (run.length > 1) lots.push(...plots(run, side, deck, roads, built, random));
@@ -578,14 +639,17 @@ export function planStreet(landmarks: Landmark[] = [], seed = 13): StreetPlan {
       // Paving reaches as far out as nothing is in its way.
       let strip: Paving["edge"] = [];
       const lay = () => {
-        if (strip.length > 1) paving.push({ edge: strip, deck });
+        if (strip.length > 1) paving.push({ edge: strip, deck, place: laid });
         strip = [];
       };
+      let laid: Place = "street";
       for (const p of spots) {
         const r = way.at(p.d);
+        if (p.place !== laid) lay();
+        laid = p.place;
         if (p.place === "leap") {
           // The street far below, from its middle to the houses.
-          if (roads.room(r.x, r.z, p.street, 1).free) strip.push({ d: p.d, x: r.x, z: r.z, y: p.street, toX: p.x, toZ: p.z });
+          if (roads.room(r.x, r.z, p.street, 1, true).free) strip.push({ d: p.d, x: r.x, z: r.z, y: p.street, toX: p.x, toZ: p.z });
           else lay();
           continue;
         }
@@ -622,7 +686,18 @@ export function planStreet(landmarks: Landmark[] = [], seed = 13): StreetPlan {
   const ground = levelGround(roads);
   const bends = findBends();
   castStars(lots, bends);
-  return { lots, gates: findGates(ways), bends, paving, towers: raiseTowers(roads, random, limit), ground };
+  for (const lot of lots) lot.crossing = !lot.deck && quarters.some((q) => q.kind === "crossing" && within(lot.d, q));
+  const roofs = quarters.filter((q) => q.kind === "roof");
+  // From the deck you look out over the city, so there it begins lower down.
+  const open = (x: number, z: number) =>
+    roofs.some((q) => {
+      for (let d = 0; d <= mod(q.to - q.from); d += 15) {
+        const p = curve.getPointAt(mod(q.from + d) / lap);
+        if (Math.hypot(p.x - x, p.z - z) < 75) return true;
+      }
+      return false;
+    });
+  return { lots, view: limit, gates: findGates(ways), rims, bends, paving, towers: raiseTowers(roads, random, limit, open), ground };
 }
 
 /** The corners of the main road, measured like shape.mjs does it. */
@@ -699,7 +774,7 @@ function levelGround(roads: Roads): StreetPlan["ground"] {
 }
 
 /** Taller blocks behind the street, so that the sky stays a strip. */
-function raiseTowers(roads: Roads, random: () => number, limit: ReturnType<typeof views>): Tower[] {
+function raiseTowers(roads: Roads, random: () => number, limit: ReturnType<typeof views>, open: (x: number, z: number) => boolean): Tower[] {
   const towers: Tower[] = [],
     { x0, x1, z0, z1 } = roads.box;
   for (let x = x0 - 60; x < x1 + 60; x += 21)
@@ -713,9 +788,10 @@ function raiseTowers(roads: Roads, random: () => number, limit: ReturnType<typeo
         } else if (g < gap) [gap, street] = [g, y];
       });
       if (gap < half * 1.42 + PAVEMENT + DEEP * 0.62 || gap > 74) continue;
-      const top = Math.min(high, street + 26 + random() ** 1.6 * 48, limit(px, pz, half * 1.42));
-      if (!(top > street + 8)) continue;
-      towers.push({ x: px, z: pz, half, foot: bedrock(roads, px, pz, street), top, seed: Math.floor(random() * 1e6) });
+      const top = Math.min(high, street + (open(px, pz) ? -16 + random() ** 1.5 * 58 : 26 + random() ** 1.6 * 48), limit(px, pz, half * 1.42));
+      const foot = bedrock(roads, px, pz, street);
+      if (!(top > foot + 10)) continue;
+      towers.push({ x: px, z: pz, half, foot, top, seed: Math.floor(random() * 1e6) });
     }
   return towers;
 }

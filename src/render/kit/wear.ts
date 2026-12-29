@@ -78,6 +78,7 @@ class Wash {
       }),
     );
     mesh.name = "Road wear";
+    mesh.userData.reach = 100;
     return mesh;
   }
 }

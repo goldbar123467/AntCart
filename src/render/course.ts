@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { CourseDef, Laps } from "./courses/types";
 import { eased, flowing, mod, smooth } from "./courses/ease.ts";
+import { gateBeat } from "../game/simulation/gate.ts";
 import { branchHalf, mouthLane } from "../game/simulation/junction.ts";
 import { layouts, type TrackId } from "./courses/index.ts";
 
@@ -19,7 +20,6 @@ const def: CourseDef = layouts[trackId];
 export const courseName = def.name;
 export const features = def.features ?? {};
 
-export const divisions = 768;
 // Match Three's finite difference, reusing the endpoints when callers
 // supply a target. The stock Curve.getTangent makes two vectors per sample.
 class Circuit extends THREE.CatmullRomCurve3 {
@@ -39,6 +39,10 @@ export const curve = new Circuit(
 curve.arcLengthDivisions = 4096;
 const total = curve.getLength();
 export const routeLength = () => total;
+/** Samples of the road round a lap, at most 1.75 m apart up to 2000 m. Finer
+ * where a lap is long, so that a corner of 9 m stays round. The Blender meshes
+ * are built on the same samples. */
+export const divisions = total > 1560 ? 1152 : 768;
 const step = (t: number, a: number, b: number) => THREE.MathUtils.smootherstep(t, a, b);
 
 // Physical section seams are snapped to Blender ribbon samples. Flight, water
@@ -231,6 +235,9 @@ function branch(f: CourseDef["forks"][number]) {
     mouth: f.mouth,
     half: f.half ?? branchHalf,
     run: f.mouth === undefined ? undefined : run,
+    gate: f.mouth === undefined ? undefined : f.gate,
+    trick: !!f.trick,
+    bare: f.bare,
     gap,
     pads: (f.pads ?? []).map(([u, lane]) => ({ u, lane })),
     height,
@@ -243,6 +250,10 @@ function branch(f: CourseDef["forks"][number]) {
 /** Branch roads in lap order. Their intervals never overlap, so a distance
  * along the lap is enough to know which one a kart on a branch is on. */
 export const forks = def.forks.map(branch).sort((a, b) => a.cutIn - b.cutIn);
+const gated = forks.find((f) => f.gate);
+/** How far the mouth in one of the alleys is open at a race second, 0 to 1, and
+ * how far whoever it belongs to has breathed in. Shut on courses without one. */
+export const mouthAt = (time: number, out = { open: 0, breath: 0 }) => (gated?.gate ? gateBeat(gated.gate, time, out) : out);
 export function forkNear(t: number) {
   let best = forks[0],
     least = Infinity;

@@ -138,7 +138,9 @@ export function installSectors(scene: T.Scene) {
       g.drawRange.count !== Infinity
     )
       return;
-    if (Array.isArray(m.material) || m.material.transparent || m.material.isShaderMaterial) return;
+    // Flat, see-through marks may be drawn in any order. Who has many of them
+    // says so with a reach.
+    if (Array.isArray(m.material) || (m.material.transparent && !m.userData.reach) || m.material.isShaderMaterial) return;
     if (m.userData.reach > 0) details.push({ update: sectors(m), reach: m.userData.reach });
     else (m.castShadow ? casters : sets).push(sectors(m));
     consumed.add(g);

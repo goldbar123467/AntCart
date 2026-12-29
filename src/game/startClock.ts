@@ -28,6 +28,8 @@ export const startClock = {
   /** The player's lap, 1 to 3, and seconds since it began. */
   lap: 1,
   lapSince: 99,
+  /** Seconds since the player crossed the finish line, -1 while they race. */
+  over: -1,
   /** The player's kart. */
   kart: new Vector3(-110, 0, 0),
   speed: 0,

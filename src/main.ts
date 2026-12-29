@@ -136,6 +136,8 @@ import {
   gaps,
   forks,
   forkNear,
+  edges,
+  mouthAt,
   kickers,
   currents,
   movers,
@@ -162,6 +164,8 @@ import {
   medianAt,
   pavedLimits,
   branchLimits,
+  rampFlank,
+  rampStep,
   throughMouth,
   roadLimits,
   rough,
@@ -172,6 +176,8 @@ import { awake, moverAt, Movers } from "./game/simulation/movers";
 import { Storyline } from "./game/simulation/storyline";
 import { narrator } from "./ui/hud/narrator";
 import { gridLane } from "./game/simulation/grandPrix";
+import { gateLets } from "./game/simulation/gate";
+import { nose as gateNose } from "./game/simulation/express";
 import { createFx } from "./render/fx";
 import { createSkids } from "./render/skids";
 import { driveAudio } from "./game/sound";
@@ -260,6 +266,8 @@ let surge = 0,
 // Count when the throttle went down, or -1 while it is up.
 let revvedAt = -1,
   throttle = 0;
+/** How often a rival misjudges a gate that opens and shuts. */
+const blunders: Record<string, number> = { rookie: 0.25, pro: 0.14, elite: 0.06 };
 let choked = false;
 /** Seconds since the kart last touched a wall, and how hard that was. */
 let offWall = 1;
@@ -1212,6 +1220,7 @@ function tellTime(started: boolean, time: number) {
   flash.value = sleepy && startClock.strikes === 4 && startClock.since < 2.2 && !reduced ? -118 + 120 * startClock.since : -1e5;
   startClock.lap = Math.min(totalRaceLaps, raceState.lap + 1);
   startClock.lapSince = raceState.lap ? Math.max(0, time - lastLapAt) : Math.max(0, time);
+  startClock.over = player.finish === null ? -1 : Math.max(0, time - player.finish);
   startClock.kart.copy(kart.position);
   startClock.speed = raceState.speed;
   startClock.karts.forEach((k, i) => {
@@ -1356,6 +1365,7 @@ function stepRace(dt: number) {
   chargeCue = Math.max(0, chargeCue - dt);
   updatePowerups(dt);
   if (!timeAttack) {
+    tactics.gates = { clock: simTime, blunder: blunders[course.id] ?? 0.2, seed: itemSeed };
     const rush = tactics.tick(
       dt,
       battle.riders,
@@ -1610,6 +1620,9 @@ function updatePowerups(dt: number) {
   lastLanding: traversal.landed,
   clean: traversal.clean,
   camClearance,
+  /** Roll of the picture and turn of the kart, in radians. */
+  roll: Math.asin(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y),
+  kartRoll: [kart.rotation.x, kart.rotation.y, kart.rotation.z],
   deckClearance: traversal.clearance,
   camera: camera.position.toArray(),
   // What the last picture showed, between two simulation steps.
@@ -1655,6 +1668,12 @@ function updatePowerups(dt: number) {
   yaw: playerHeading,
   impact,
   offWall,
+  gate: splits.find((s) => s.gate)?.gate,
+  mouth: { ...mouthAt(simTime) },
+  gatePassed,
+  lost,
+  /** What the next metres of an alley allow, for scripted drivers. */
+  alleyPace: shortcut ? alleyPace() : undefined,
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
@@ -1723,6 +1742,18 @@ function updatePowerups(dt: number) {
     islands: islands.filter((o) => present(o, raceState.lap + 1)),
     forks: forks.map((f) => ({ name: f.name, side: f.side, mouth: f.mouth, run: f.run, start: f.cutIn * lapLengthMeters, end: f.cutOut * lapLengthMeters, open: present(f, raceState.lap + 1) })),
   };
+};
+
+function alleyPace() {
+  const s = splits[forks.indexOf(forkNear(player.distance / lapLengthMeters))];
+  if (!s.pace) return 17;
+  const u = (((player.distance % lapLengthMeters) + 5 - s.start) / (s.end - s.start)) * (s.pace.length - 1);
+  return s.pace[THREE.MathUtils.clamp(Math.round(u), 0, s.pace.length - 1)];
+}
+/** Heading change that points at a spot this many metres into a branch. */
+(window as Window & { antcartsInto?: unknown }).antcartsInto = (i: number, metres: number) => {
+  const to = forks[i].point(metres / forks[i].length).sub(kart.position);
+  return angleTo(playerHeading, Math.atan2(-to.x, -to.z));
 };
 
 /** Lists scenery that stands in the way of a kart on a given lap (1 to 3). */
@@ -2147,6 +2178,8 @@ function updateKart(deltaSeconds: number): void {
       : kartDriveState.speed;
   playerHeading = kartDriveState.heading;
   if (boostTimer <= 0 || raceState.speed >= surge) surge = 0;
+  // Nothing to push against in the air on the way down from a gate.
+  if (lost && traversal.motion.lift > 0.3) raceState.speed = Math.min(raceState.speed, 6);
 
   dragOffRoad(deltaSeconds);
   driftVisual = THREE.MathUtils.damp(
@@ -2157,8 +2190,9 @@ function updateKart(deltaSeconds: number): void {
   );
   applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
   const kick = getNearestTrackSample(kart.position).normal;
-  playerBody.velocity.x += kick.x * pilot.push;
-  playerBody.velocity.z += kick.z * pilot.push;
+  thrown.multiplyScalar(Math.exp(-2.6 * deltaSeconds));
+  playerBody.velocity.x += kick.x * pilot.push + thrown.x;
+  playerBody.velocity.z += kick.z * pilot.push + thrown.z;
   const flow = shortcut || flying ? null : currentAt(player.distance, traversal.lane, raceState.lap);
   if (flow && traversal.motion.lift < 0.5) {
     const { tangent } = getNearestTrackSample(kart.position);
@@ -2184,14 +2218,28 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   }
   let d = n.progress * lapLengthMeters;
   offWall += deltaSeconds;
+  if (meetGate(n, p)) {
+    n = locate(p, splits.find((s) => s.gate)!.gate!.distance, false, kartProjection, 28);
+    d = n.progress * lapLengthMeters;
+    player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
+    playerBody.position.x = p.x;
+    playerBody.position.z = p.z;
+    playerBody.velocity.set(thrown.x, 0, thrown.z);
+  }
   if (shortcut) branchLimits(d, rails);
   else roadLimits(d, raceState.lap, rails);
   // The nose needs more room than the flank, so it does not poke into a house.
   const into = intoWall(n.tangent, Math.sign(n.lateral) || 1);
   let nose = wallBerth(into) - wallBerth(0);
   // Past the rail lies a wall, or the other road of an alley's mouth.
+  // Where rough ground lies beside the road, an alley crosses it on its own
+  // paving, and that begins at the paint.
   const past = Math.max(rails.min - n.lateral, n.lateral - rails.max);
-  const other = past > -nose ? throughMouth(p, d, kart.position.y, shortcut, raceState.lap) : null;
+  const paint = edges(n.progress),
+    ground = kart.position.y - traversal.motion.lift;
+  let other = !shortcut || past > -nose ? throughMouth(p, d, ground, shortcut, raceState.lap) : null;
+  // Inside the street both roads are one. Only a ramp takes a kart up with it.
+  if (other && !shortcut && past <= -nose && n.lateral >= -paint.left && n.lateral <= paint.right && other.height - n.height < rampStep) other = null;
   if (other && (!shortcut || past > 0)) {
     if (shortcut) lastBranchExit = unwrap(player.distance, other.progress, lapLengthMeters);
     shortcut = !shortcut;
@@ -2210,6 +2258,12 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     const sign = n.lateral < bounds.min ? -1 : 1;
     againstWall(n, sign, (sign < 0 ? bounds.min : bounds.max) - n.lateral, air, deltaSeconds);
     n = locate(p, d, shortcut, kartProjection);
+  }
+  const flank = shortcut || air ? null : rampFlank(p, d, ground, raceState.lap);
+  if (flank) {
+    const side = Math.sign(flank.p.lateral) || 1;
+    againstWall(flank.p, -side, side * Math.min(flank.depth, 24 * deltaSeconds), false, deltaSeconds);
+    n = locate(p, d, false, kartProjection);
   }
   const median = shortcut || air || traversal.motion.lift > 1.1 ? null : medianAt(d, n.lateral, raceState.lap);
   if (median) {
@@ -2464,6 +2518,7 @@ function handleBoostPads(): void {
 function dragOffRoad(dt: number) {
   if (shortcut || traversal.mode !== "road" || traversal.upper || traversal.motion.lift > 0.3) return;
   const depth = rough(player.distance, getNearestTrackSample(getPlayerBodyPosition()).lateral);
+  if (depth < 0.3) lost = false;
   if (depth < 0.4 || raceState.speed < 5) return;
   // It rattles and throws grit, so the lost speed has a visible cause.
   jolt = Math.max(jolt, 0.42 * depth);
@@ -2472,8 +2527,9 @@ function dragOffRoad(dt: number) {
     fx.burst(kart.position, 0xb9a6dd, 3);
     raceUI.pulse(6);
   }
-  if (boostTimer <= 0 && pilot.phase <= 0 && raceState.speed > 13)
-    raceState.speed = Math.max(13, raceState.speed - 27 * depth * dt);
+  const crawl = lost ? 9 : 13;
+  if (boostTimer <= 0 && pilot.phase <= 0 && raceState.speed > crawl)
+    raceState.speed = Math.max(crawl, raceState.speed - 27 * depth * dt);
 }
 /** The moving stretch of road under a kart, if any. */
 function currentAt(distance: number, lane: number, lap: number) {
@@ -2483,6 +2539,55 @@ function currentAt(distance: number, lane: number, lap: number) {
   );
 }
 const rails = { min: 0, max: 0 };
+const thrown = vec();
+/** Lets a kart fall from `drop` metres above the ground it now belongs to, after
+ * a small hop. */
+function tumble(s: typeof traversal, drop: number) {
+  const m = s.motion;
+  m.lift = Math.max(0, drop) + 0.05;
+  m.jumping = true;
+  m.velocityY = s.rise = 4.2;
+  s.floor = NaN;
+  s.climb = s.loose = 0;
+  s.hang = 0.01;
+}
+function boing(at: THREE.Vector3) {
+  const pan = THREE.MathUtils.clamp((at.x - kart.position.x) / 20, -1, 1);
+  sfxAudio.play("thud", pan, 0.7);
+  sfxAudio.play("rubber", pan, 1.5);
+  fx.burst(at, 0xff9ec4, 14);
+}
+/** Whether the kart is past the gate of the alley it is in. */
+let gatePassed = false;
+/** From being thrown back by a gate until the wheels are on the road again. */
+let lost = false;
+/** A gate that is shut works like a big soft wall. It throws the kart back and
+ * down to the ground in front of it, and from there on the player drives. */
+function meetGate(n: ReturnType<typeof projection>, p: THREE.Vector3) {
+  if (!shortcut) {
+    gatePassed = false;
+    return false;
+  }
+  const fork = forkNear(n.progress),
+    gate = splits[forks.indexOf(fork)].gate;
+  if (!gate || gatePassed || raceState.speed <= 0) return false;
+  const along = n.raw * fork.length;
+  if (along < gate.at - gateNose || along > gate.at + 2) return false;
+  if (gateLets(gate, simTime)) {
+    gatePassed = true;
+    return false;
+  }
+  thrown.copy(n.tangent).multiplyScalar(-7.5);
+  p.addScaledVector(n.tangent, gate.at - gateNose - 0.2 - along);
+  shortcut = false;
+  lost = true;
+  tumble(traversal, kart.position.y - locate(p, gate.distance, false, kartProjection, 28).height);
+  boing(kart.position);
+  bump(0.18, 0, 0.8, true);
+  raceState.speed = Math.max(4, Math.min(6, raceState.speed));
+  panels.punch("BOING!!", kart.position, 0xff9ec4);
+  return true;
+}
 /** Angle at which the kart drives into the wall on that side, 0 to a quarter
  * turn. Negative sides are left. */
 function intoWall(tangent: THREE.Vector3, side: number) {
@@ -2653,7 +2758,7 @@ function updateAiRacers(dt: number) {
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
     const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
-    const bend = r.service || s.mode === "air" ? Infinity : cmd.corner;
+    const bend = r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold);
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2667,15 +2772,23 @@ function updateAiRacers(dt: number) {
             : cmd.sling > 0
               ? Math.min(spec.boostSpeed, bend, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
+                  bend,
                   cmd.limit,
                   (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
                     Math.min(1, ((quick.includes(i) ? 1.6 : 1) * simTime * spec.acceleration) / 23),
                 );
-    const braking = r.stun > 0 ? 120 : goal >= cmd.limit ? 60 : 18;
+    const braking = r.stun > 0 ? 120 : goal >= cmd.limit || goal >= cmd.hold ? 60 : 18;
     const speed = (r.speed = approach(r.speed, goal, (state.grace > 0 ? recovery : 40) * dt, braking * dt));
     const flow = r.service || s.mode === "air" ? undefined : currentAt(r.distance, r.laneOffset, s.lap);
     r.distance = tactics.advance(i, r.distance, dt * (speed + (flow?.along ?? 0)), r.offset);
     r.service = cmd.service;
+    if (cmd.thrown) {
+      cmd.thrown = false;
+      r.speed = 5;
+      r.offset = 0;
+      tumble(s, splits.find((f) => f.gate)!.gate!.drop);
+      if (r.group.position.distanceToSquared(kart.position) < 60 ** 2) boing(r.group.position);
+    }
     r.body.collisionFilterMask = shortcut === r.service ? -1 : 0;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
@@ -2857,7 +2970,9 @@ function updateCamera(dt: number) {
     const rise = grade(15) - grade(0) + offset;
     const look =
       cam.look +
-      0.54 * rise -
+      // In the air look ahead to the landing, not down at the street below. A
+      // wide lens that points down makes every house fall outwards.
+      (traversal.hang > 0 && !traversal.motion.wing ? 0.2 : 0.54) * rise -
       gliding * ((trackId === "metro" ? 4.2 : 2.58) + 0.19 * traversal.motion.lift) -
       diving * 0.35;
     camLook = snap ? look : THREE.MathUtils.damp(camLook, look, 8, dt);
@@ -3241,6 +3356,9 @@ function resetRaceForNextRace(): void {
   revvedAt = -1;
   throttle = 0;
   launched = -1;
+  thrown.setScalar(0);
+  gatePassed = lost = false;
+  offWall = 1;
   smoke.clear();
   simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
   accumulator = 0;

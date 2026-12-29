@@ -54,6 +54,10 @@ export interface KitStyle {
   pool?: number;
   /** What a trick ramp is made of. The accent colours if left out. */
   kicker?: { face: number; rim: number; side: number; arrow: number };
+  /** Where something behind the signs has to be seen. These branches have no
+   * gate, and with `jumps` there is no board over the road before a gap. Small
+   * boards beside the road say it instead. */
+  openView?: { forks: string[]; jumps: boolean };
   /** Spills on the road, and the trail the ants have worn along the fast line. */
   spill: number[];
   trail: number;

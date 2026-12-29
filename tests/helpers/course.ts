@@ -132,7 +132,8 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
       // Something has to change while the story unfolds.
       expect([...route.forks, ...route.verges, ...route.islands, ...route.cones].some((x) => x.laps)).toBe(true);
       expect(length).toBeGreaterThan(1050);
-      expect(length).toBeLessThan(1700);
+      // Three laps have to fit into the longest race the game allows.
+      expect(length).toBeLessThan(2050);
     });
 
     it("keeps every branch flush at both mouths, open and moving forward", () => {

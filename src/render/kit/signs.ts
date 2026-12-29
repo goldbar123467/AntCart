@@ -55,6 +55,17 @@ function board(c: Brush, w: number, h: number, face: string, rim: string, seed: 
 }
 const lapText = (laps: number[]) => (laps.length === 3 ? "" : laps.join(","));
 
+/** A board on two short legs behind the rail, turned a little to the road. */
+export function roadside(mold: Mold, pin: Pin, map: T.Texture, d: number, side: number, w: number, h: number, laps: string, legs: (j: number) => number) {
+  const s = onRoad(d),
+    lane = rail(d, side) + side * 1.3,
+    y = 1.15 + h / 2,
+    turn = -side * 0.35;
+  pin(map, facing(s.ahead, s.at(lane, y), turn), w, h, laps, true);
+  const m = facing(s.ahead, s.at(lane), turn);
+  for (const x of [-w * 0.32, w * 0.32]) mold.stick(new T.Vector3(x, -0.7, -0.12).applyMatrix4(m), new T.Vector3(x, y, -0.12).applyMatrix4(m), 0.13, 0.11, 6, legs);
+}
+
 /** Everything that tells a driver about a branch: a board well ahead, arrows
  * on the road that drift towards it, and a gate over its own first metres. All
  * of it comes and goes with the branch. While it is gone a small sign says when
@@ -71,13 +82,49 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
     const way = onRoad(mouth).ahead;
     const free = (d: number) => (highLanding.raised && d > flight.end + 12 && d < highLanding.end) || !bare(d);
     const early = [66, 58, 50, 42, 34, 26].find((x) => onRoad(mouth - x).ahead.dot(way) > 0.93 && free(mouth - x) && !mouthNear(mouth - x, 4)) ?? 34;
+    const barber = (j: number) => (j % 2 ? dye : CREAM);
+    const paintArrows = () => {
+      // Arrows start on the main line and slide over to the mouth.
+      for (let i = 0; i < 6; i++) {
+        const u = i / 5,
+          d = mouth - 36 + 34 * u;
+        if (bare(d)) continue;
+        const lane = T.MathUtils.lerp(Math.min(3.4, Math.abs(paint(d, f.side)) * 0.35), f.mouth ?? 7.6, u * u * (3 - 2 * u)) * f.side;
+        const swing = f.side * (0.12 + 1.2 * u * (1 - u));
+        for (const [grow, y, tint] of [
+          [0.16, 0.112, INK],
+          [0, 0.12, dye],
+        ]) {
+          const at = (a: number, r: number) => spot(d + a * Math.cos(swing), lane + r + a * Math.sin(swing), y);
+          const w = 1.15 + grow;
+          for (const side of [-1, 1]) {
+            const p = [at(1.5 + grow, 0), at(0.2 - grow, 0), at(-1.4 - grow, side * w), at(-0.1 + grow, side * w)];
+            if (side < 0) p.reverse();
+            mold.quad(p[0], p[1], p[2], p[3], tint, "lit");
+          }
+        }
+      }
+    };
+    if (style.openView?.forks.includes(f.name)) {
+      // Knee-high and beside the road, a moment before the arrows begin.
+      const lead = print(512, 224, (c) => {
+        board(c, 512, 224, css(dye), css(CREAM), index * 7 + 3);
+        c.fillStyle = css(INK);
+        write(c, name, 84, f.side < 0 ? 312 : 200, 116, 320);
+        c.translate(f.side < 0 ? 82 : 430, 112);
+        c.scale(f.side * 0.92, 0.92);
+        c.fill(new Path2D("M-44 62V8Q-44-30-6-30H8V-62L62-14L8 34V4H-2Q-10 4-10 14V62Z"));
+      });
+      roadside(mold, pin, lead, mouth - Math.min(early, 40), f.side, 4.2, 1.84, laps, barber);
+      paintArrows();
+      return;
+    }
     const s = onRoad(mouth - early),
       edge = rail(s.d, f.side),
       // Hang it over the raised landing deck too, where there is one.
       deck = s.d > flight.end && s.d < highLanding.end ? upperOffset(s.d) : 0,
       base = Math.max(s.at(edge).y, s.at(edge - f.side * 8).y) + deck;
     const foot = s.at(edge + f.side * 1.35, -0.8);
-    const barber = (j: number) => (j % 2 ? dye : CREAM);
     mold.stick(foot, foot.clone().setY(base + 8.6), 0.36, 0.26, 7, barber);
     mold.stick(foot.clone().setY(base + 8.2), s.at(edge - f.side * 7.8).setY(base + 8.2), 0.2, 0.14, 6, INK);
     const lead = print(768, 192, (c) => {
@@ -91,26 +138,7 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
     });
     pin(lead, facing(s.ahead, s.at(edge - f.side * 3.7).setY(base + 7).addScaledVector(s.ahead, -0.3)), 8, 2, laps);
 
-    // Arrows start on the main line and slide over to the mouth.
-    for (let i = 0; i < 6; i++) {
-      const u = i / 5,
-        d = mouth - 36 + 34 * u;
-      if (bare(d)) continue;
-      const lane = T.MathUtils.lerp(Math.min(3.4, Math.abs(paint(d, f.side)) * 0.35), f.mouth ?? 7.6, u * u * (3 - 2 * u)) * f.side;
-      const swing = f.side * (0.12 + 1.2 * u * (1 - u));
-      for (const [grow, y, tint] of [
-        [0.16, 0.112, INK],
-        [0, 0.12, dye],
-      ]) {
-        const at = (a: number, r: number) => spot(d + a * Math.cos(swing), lane + r + a * Math.sin(swing), y);
-        const w = 1.15 + grow;
-        for (const side of [-1, 1]) {
-          const p = [at(1.5 + grow, 0), at(0.2 - grow, 0), at(-1.4 - grow, side * w), at(-0.1 + grow, side * w)];
-          if (side < 0) p.reverse();
-          mold.quad(p[0], p[1], p[2], p[3], tint, "lit");
-        }
-      }
-    }
+    paintArrows();
 
     // The gate stands where the branch has a fence on both sides.
     const first = Math.max(...[-1, 1].map((side) => Math.min(...runs.filter((r) => r[5] === index + 1 && r[1] === side).map((r) => r[2])))) + 2;

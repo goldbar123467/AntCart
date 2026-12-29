@@ -80,6 +80,8 @@ export const kit: KitStyle = {
       slats(["#6d7ba0", "#7785aa", "#64729a"], "#1f2747", 96, ["#1a2040", "#ffc22e", "#21eeff"]),
     ],
   },
+  // The giant cat sits behind both. Her open mouth is the sign.
+  openView: { forks: ["Cat's Mouth"], jumps: true },
   // Noodles that slopped over the rim, with spring onion.
   rough: strands("#b9692a", ["#ffd774", "#ffcb5c", "#f7bd49"], "#6e3417", 62, 17, ["#7ed957", "#4fb848"]),
   stencil: {

@@ -13,19 +13,20 @@ function glb(asset: string) {
   };
 }
 describe("Midnight Tokyo", () => {
-  it("ships both decks, girder and rail channels, plus an independent collision surface", () => {
+  it("ships street, alleys, leap and dive, plus an independent collision surface", () => {
     const parts = glb("maps/tokyo").nodes.map((n) => n.extras?.channel);
     expect(parts).toEqual(
       expect.arrayContaining([
         "Girders",
         "Rose",
         "Cyan",
-        "Sodium",
         "Concrete",
         "Verge",
-        "Island",
         "KerbA",
-        "Deck",
+        "Service",
+        "ServiceB",
+        "Launch",
+        "Tiles",
         "Collision",
         "Asphalt",
       ]),

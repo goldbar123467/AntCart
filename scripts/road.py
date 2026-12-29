@@ -280,11 +280,13 @@ def build(root: Path, out: Path, key: str):
             for mouth, first, last in ((f["mouths"][0], 0, m // 3), (f["mouths"][1], m * 2 // 3, m)):
                 if abs((i - mouth + n / 2) % n - n / 2) > 75 / step:
                     continue
-                p = main.at(i, s * (main.paved(i, s) + THICK * 0.5))
+                # The rail of a street with rough ground stands behind that ground.
+                alley = f.get("alley")
+                p = main.at(i, s * ((reach(i, s) if alley else main.paved(i, s)) + THICK * 0.5))
                 lane, dy, at, ahead = road.nearest(p, first, last)
                 if (at == 0 and ahead < -1.5) or (at == m and ahead > 1.5):
                     continue
-                if abs(lane) < f["half"] + THICK * 0.5 + 0.1 and abs(dy) < 3:
+                if abs(lane) < f["half"] + THICK * 0.5 + 0.1 and abs(dy) < (0.7 if alley else 3):
                     return f
         return None
 
@@ -295,7 +297,8 @@ def build(root: Path, out: Path, key: str):
         for mouth in f["mouths"]:
             c, near = round(mouth), int(75 / step)
             lane, dy, at, _ = main.nearest(p, c - near, c + near)
-            if abs(lane) < reach(at, -1 if lane < 0 else 1) + THICK * 0.5 + 0.1 and abs(dy) < 3 and not missing[at % n]:
+            # The edge of an alley is open only while both grounds are level.
+            if abs(lane) < reach(at, -1 if lane < 0 else 1) + THICK * 0.5 + 0.1 and abs(dy) < (0.7 if f.get("alley") else 3) and not missing[at % n]:
                 return True
         return False
 
@@ -506,7 +509,7 @@ def build(root: Path, out: Path, key: str):
     for f in forks:
         # Every part of a branch comes and goes with it.
         road, half, number, laps = f["path"], f["half"], f["id"], lapset(f.get("laps"))
-        m, hole = road.n, f.get("gap")
+        m, hole, bare = road.n, f.get("gap"), f.get("bare")
         f["span"] = sum((road.center[j + 1] - road.center[j]).length for j in range(m))
         stations = sorted({*range(m + 1), *((hole["start"], hole["end"]) if hole else ())})
         name, repeat = "Service" + ("", "B", "C")[min(number, 2)], max(1, round(f["span"] / 70))
@@ -516,32 +519,35 @@ def build(root: Path, out: Path, key: str):
                 return road.at(j, x, y)
 
             gone = bool(hole) and hole["start"] < j <= hole["end"]
+            drawn = not gone and not (bare and bare[0] < j <= bare[1])
             v = j / m * repeat
-            line(name, (number, "top"), i, at(-half, 0.087), at(half, 0.087), not gone, ((0, v), (1, v)), laps)
+            line(name, (number, "top"), i, at(-half, 0.087), at(half, 0.087), drawn, ((0, v), (1, v)), laps)
             line("Collision", (number, "drive"), i, at(-half), at(half), not gone)
-            line("Girders", (number, "under"), i, at(half, -1.03), at(-half, -1.03), not gone, laps=laps)
-            if hole and j in (hole["start"], hole["end"]):
+            line("Girders", (number, "under"), i, at(half, -1.03), at(-half, -1.03), drawn, laps=laps)
+            if hole and j in (hole["start"], hole["end"]) and not (bare and bare[0] <= j < bare[1]):
                 for k in range(6):
                     x0, x1 = half * (k / 3 - 1), half * ((k + 1) / 3 - 1)
                     strip("Gold" if k % 2 else "Girders", at(x0, 0.1), at(x1, 0.1), at(x1, -0.9), at(x0, -0.9), laps=laps)
             for s in (-1, 1):
                 edge = s * half
-                line("Concrete", (number, "slab", s), i, *((at(edge, 0.05), at(edge, -1.04))[::s]), not gone, laps=laps)
+                line("Concrete", (number, "slab", s), i, *((at(edge, 0.05), at(edge, -1.04))[::s]), drawn, laps=laps)
                 beside = [on_main(road.at(q, s * (half + THICK * 0.5)), f) for q in {stations[max(0, i - 1)], j}]
                 clear = not gone and not any(beside)
                 if rail:
-                    rail(at, edge, s, i, j / m, clear)
+                    rail(at, edge, s, i, j / m, clear and drawn)
                 line("Collision", (number, "wall", s), i, at(edge), at(edge, 1.2), clear)
-                if clear and i:
+                if clear and drawn and i:
                     kit.append(("fence" if rail else "fork", s, stations[i - 1], j, laps, number + 1))
-            if i % 4 == 2 and 0.12 < j / m < 0.88 and not gone:
+            if i % 4 == 2 and 0.12 < j / m < 0.88 and drawn:
                 beam("Girders", at(-half, -1.1), at(half, -1.1), 0.24, 6, laps)
 
         # Fill the wedge where the two roads part with a striped apron, so that
         # nobody looks down a hole between them.
         s = f["side"]
-        for mouth in f["mouths"]:
+        for end, mouth in enumerate(f["mouths"]):
             c, near = round(mouth), int(60 / step)
+            if bare and (bare[1] >= m - 1 if end else bare[0] <= 1):
+                continue
             for i in range(c - near, c + near):
                 edge = main.at(i, s * reach(i, s), 0.03)
                 lane, dy, j, _ = road.nearest(edge, 0, m)
@@ -567,6 +573,8 @@ def build(root: Path, out: Path, key: str):
         every = max(5, round(22 / (f["span"] / road.n))) if f else 11
         for i in range(every // 2, road.n, every):
             if f:
+                if f.get("bare") and f["bare"][0] < i <= f["bare"][1]:
+                    continue
                 if not 0.12 < i / road.n < 0.88 or (f.get("gap") and f["gap"]["start"] < i < f["gap"]["end"]):
                     continue
             elif missing[i] or (tokyo and (submerged[i] or climb < i <= launch["ramp"])):

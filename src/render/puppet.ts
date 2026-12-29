@@ -15,7 +15,7 @@ export class Puppet {
   private readonly unbind: T.Matrix4[] = [];
   readonly glow = { value: 1 };
   /** `light` is a piece of GLSL that changes `diffuseColor` by the normal
-   * `vSide`, `room` a sphere that holds every pose, `far` where the night
+   * `vSide` and the place `vOwn` in the giant's own metres, `room` a sphere that holds every pose, `far` where the night
    * begins and ends to take it. */
   constructor(private readonly light: string, private readonly room: T.Sphere, private readonly far: [number, number] = [205, 330]) {}
   /** Adds a part and returns its number. `bind` is where it rests. The shapes
@@ -86,16 +86,17 @@ export class Puppet {
       prog.uniforms.bones = { value: this.bones };
       prog.uniforms.glow = this.glow;
       prog.vertexShader =
-        `attribute float part;uniform mat4 bones[${this.bones.length}];varying vec3 vSide;varying float vFar;\n` +
+        `attribute float part;uniform mat4 bones[${this.bones.length}];varying vec3 vSide,vOwn;varying float vFar;\n` +
         prog.vertexShader.replace(
           "#include <begin_vertex>",
           `mat4 bone=bones[int(part+.5)];
           vec3 transformed=(bone*vec4(position,1.)).xyz;
+          vOwn=transformed;
           vSide=mat3(modelMatrix)*(mat3(bone)*normal);
           vFar=-(modelViewMatrix*vec4(transformed,1.)).z;`,
         );
       prog.fragmentShader =
-        "uniform float glow;varying vec3 vSide;varying float vFar;\n" +
+        "uniform float glow;varying vec3 vSide,vOwn;varying float vFar;\n" +
         SCENERY_LIGHT +
         prog.fragmentShader.replace(
           "#include <color_fragment>",
