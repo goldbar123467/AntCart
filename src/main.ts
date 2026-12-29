@@ -51,7 +51,7 @@ import {
   type ArcadeKartState,
 } from "./game/arcadeKart";
 import { createRaceState } from "./game/raceState";
-import { breath, countSeconds, setCount, startClock, strikesAt } from "./game/startClock";
+import { bowlLands, breath, countSeconds, setCount, startClock, strikesAt } from "./game/startClock";
 import { SPEED_GAUGE_MAX_MPS } from "./game/speedGauge";
 import { raceMeters } from "./ui/hud/raceMeters";
 import { grid, tune, loadBuild, circuits } from "./game/simulation/roster";
@@ -113,7 +113,7 @@ interface Checkpoint {
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { releaseGraph, capPrintedTextures } from "./render/dispose";
-import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, setRacerTier, type Waiting } from "./render/karts";
+import { disposeRacer, loadKit, createRacer, animateRacer, equipRacer, luggage, setRacerTier, type Waiting } from "./render/karts";
 import { loadWorld } from "./render/world";
 import { yieldAtBoot } from "./render/yieldAtBoot";
 import {
@@ -197,6 +197,7 @@ import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
 import { instancePickups, groundShadows } from "./render/trackBatches";
 import { flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
 import { createFire, createSmoke, fireInks } from "./render/fire";
+import { createBowl, soupInk } from "./render/tokyoBowl";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
 const query = new URLSearchParams(location.search);
@@ -499,7 +500,11 @@ if (!workshopOnly) installSectors(scene);
 const worldParts = new Set(scene.children.filter((o) => !beforeWorld.has(o)));
 // Only Tokyo has somebody who rings its street awake.
 const sleepy = trackId === "tokyo" && !workshopOnly;
-if (sleepy) for (const part of worldParts) letSleep(part);
+if (sleepy) {
+  for (const part of worldParts) letSleep(part);
+  // The cook counts everybody in, so the numbers stand beside him.
+  document.body.style.setProperty("--count-x", "max(20vw, 50vw - 34vh)");
+}
 const lensEffects = installImmersion(scene, plan, reduced);
 const sky = scene.background instanceof THREE.Color ? scene.background : undefined,
   daylit = sky?.clone();
@@ -535,6 +540,8 @@ let playerHeading = startPose.heading;
 kart.rotation.order = "YXZ";
 kart.rotation.y = playerHeading;
 scene.add(kart);
+// Tokyo's order rides on the back of the player's kart.
+const bowl = sleepy ? createBowl(luggage(kart)!) : undefined;
 
 const playerBody = createKartChassisBody(startPose.position, playerHeading, kartPhysicsMaterial);
 playerBody.mass = vehicleConfig.mass;
@@ -1095,6 +1102,7 @@ renderer.setAnimationLoop((time) => {
       trickDone && traversal.mode === "air" && simTime - trickAt < 0.6,
       atTheLine(-1, dt, viewTime),
     );
+    carryBowl(dt, viewTime);
     animateFlightRig(kart, traversal.motion, dt, raceState.speed);
     sailTails?.(traversal.motion, viewTime);
     lensEffects.update(traversal, dt, viewTime, boostTimer);
@@ -1259,6 +1267,35 @@ function atTheLine(i: number, dt: number, time: number): Waiting | undefined {
     if (rev > 0.6) cough(car, 0.3, 0xe9e4f0, 1.2, true);
   }
   return s;
+}
+/** The bowl on the back. It sways by itself, this only tells it about the ride. */
+const spoon = vec();
+const ride = { count: Infinity, kart: kart as THREE.Object3D, heading: 0, speed: 0, hit: 0 };
+function carryBowl(dt: number, time: number) {
+  if (!bowl) return;
+  const phase = screenManager.current === "paused" ? phaseBeforePause : screenManager.current;
+  ride.count = phase === "race" || raceFinished ? (countdown > 0 ? countdown : -Math.max(0, time)) : Infinity;
+  ride.heading = kart.rotation.y;
+  ride.speed = raceState.speed;
+  ride.hit = impact;
+  const { landed, slop, flown } = bowl.frame(dt, performance.now() / 1000, ride);
+  // A string of steam shows the way it came.
+  if (flown && dt > 0) smoke.puff(flown, roll.set(0, 1.5, 0), 0.5 + 2.6 * Math.max(0, countdown - bowlLands), 0xfff1dc, 0.5);
+  if (landed) {
+    sfxAudio.play("thud", 0, 0.7);
+    raceUI.pulse(14);
+    jolt = Math.max(jolt, 0.3);
+  }
+  if (!slop) return;
+  // Soup that jumps over the rim keeps the speed of the kart.
+  bowl.root.localToWorld(spoon.set(0, 0.5, 0));
+  const ahead = getKartForwardVector();
+  for (let i = 0; i < 4 + 8 * slop; i++) {
+    const a = Math.random() * Math.PI * 2,
+      out = 0.8 + 2.2 * Math.random();
+    roll.set(Math.cos(a) * out, 1.6 + 2 * Math.random(), Math.sin(a) * out).addScaledVector(ahead, raceState.speed * 0.9);
+    smoke.puff(spoon, roll, 0.12 + 0.14 * Math.random(), i % 4 ? soupInk : 0xffe28a, 0.35 + 0.3 * Math.random());
+  }
 }
 const inkFor = (timing: number) => (timing > 0.7 ? fireInks.magenta : timing > 0.35 ? fireInks.lime : fireInks.orange);
 

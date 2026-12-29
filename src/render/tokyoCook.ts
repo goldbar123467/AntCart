@@ -150,6 +150,22 @@ interface Arm {
   parts: [upper: number, fore: number, hand: number];
   bend: T.Vector3;
 }
+/** A horn: a tube that swells and thins along its way. */
+function horn(path: T.Curve<T.Vector3>, radius: (u: number) => number, steps = 18, sides = 10) {
+  const g = new T.TubeGeometry(path, steps, 1, sides),
+    p = g.getAttribute("position"),
+    q = v(0, 0, 0);
+  for (let i = 0; i <= steps; i++) {
+    const c = path.getPointAt(i / steps),
+      r = radius(i / steps);
+    for (let j = 0; j <= sides; j++) {
+      const k = i * (sides + 1) + j;
+      q.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c);
+      p.setXYZ(k, q.x, q.y, q.z);
+    }
+  }
+  return g;
+}
 const [upperPose, forePose, handPose] = [new T.Matrix4(), new T.Matrix4(), new T.Matrix4()];
 /** Puts a hand somewhere and finds the elbow. `grip` is where the thing in the
  * hand points. Everything in the frame of the counter. */
@@ -179,7 +195,7 @@ export function nightCook(scene: T.Scene) {
   // ---- The stall he stands in -------------------------------------------
   const stall = add("stall", (p) => {
     p.drum(spot(0, -24, 0), 11, 12.4, 24, plank, { outline: 0.4 }, 28);
-    p.spin(spot(0, 0, 0), [[12.4, -1], [12.9, 7.6]], cherry, {}, 0, 360, 48);
+    p.spin(spot(0, 0, 0), [[12.4, -1], [12.9, 7.6]], cherry, {}, 0, 360, 32);
     // A cloth with a wavy hem and a row of fish cakes runs round the front.
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2,
@@ -191,8 +207,8 @@ export function nightCook(scene: T.Scene) {
         p.ball(m.clone().multiply(spot(0.1, 4.05, 0.42)), 0.62, 0.62, 0.12, 0xff6f91, { lit: true }, 10);
       }
     }
-    p.spin(spot(0, 0, 0), [[13.6, 7.3], [14, 7.8], [14, 9], [13.5, 9.3], [0.1, 9.3]], wood, { outline: 0.35 }, 0, 360, 48);
-    p.spin(spot(0, 0, 0), [[14.05, 8.1], [14.05, 8.7]], brass, { lit: true }, 0, 360, 48);
+    p.spin(spot(0, 0, 0), [[13.6, 7.3], [14, 7.8], [14, 9], [13.5, 9.3], [0.1, 9.3]], wood, { outline: 0.35 }, 0, 360, 32);
+    p.spin(spot(0, 0, 0), [[14.05, 8.1], [14.05, 8.7]], brass, { lit: true }, 0, 360, 32);
   });
 
   // ---- Things on the counter --------------------------------------------
@@ -240,41 +256,41 @@ export function nightCook(scene: T.Scene) {
     for (let i = 0; i < 13; i++) {
       const a = i * 2.4,
         r = i ? 1.7 + (i % 4) * 1.05 : 0;
-      p.ball(spot(Math.sin(a) * r, 0.7 + ((i * 7) % 5) * 0.42, Math.cos(a) * r), 2, 1.8, 2, i % 3 ? 0xfff1cf : 0xffd98a, { lit: i % 3 === 0, outline: 0.22 }, 9);
+      p.ball(spot(Math.sin(a) * r, 0.7 + ((i * 7) % 5) * 0.42, Math.cos(a) * r), 2, 1.8, 2, i % 3 ? 0xfff1cf : 0xffd98a, { lit: i % 3 === 0, outline: 0.22 }, 7);
     }
     for (const [x, z, h] of [[4.6, 1.4, 4], [2.4, 4.4, 5.6], [-3, 4.1, 3.4], [-5, 0.4, 5]]) p.ball(spot(x, 0.4 - h * 0.5, z), 0.95, h * 0.6, 0.95, 0xfff1cf, { outline: 0.2 }, 8);
   }, spot(potAt.x, potAt.y + 6, potAt.z));
 
   // ---- The body ----------------------------------------------------------
   const body = add("body", (p) => {
-    p.ball(spot(0, 9.5, 0), 11, 12, 8.8, coat, { outline: 0.5 }, 24);
+    p.ball(spot(0, 9.5, 0), 11, 12, 8.8, coat, { outline: 0.5 }, 20);
     // The jacket crosses over his chest, a white shirt shows in the gap.
     p.ball(spot(0, 13.4, 3.6), 5, 6.4, 5.4, cloth, {}, 16);
     p.tube([v(-7.4, 18, 4.6), v(-3.6, 13.6, 8.4), v(2.2, 8.4, 9.4)], 1.25, white, { outline: 0.25 }, 8, 14);
     p.tube([v(7.4, 18, 4.6), v(4.4, 14.6, 8), v(1.4, 11.2, 9)], 1.25, white, { outline: 0.25 }, 8, 12);
-    for (const s of [-1, 1]) p.ball(spot(s * 9.8, 15, 1.4), 4.3, 4, 4.3, coat, { outline: 0.4 }, 16);
+    for (const s of [-1, 1]) p.ball(spot(s * 9.8, 15, 1.4), 4.3, 4, 4.3, coat, { outline: 0.4 }, 12);
     // Towel round his neck.
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
-      p.ball(spot(Math.sin(a) * 7.8, 18.4 - Math.cos(a) * 0.9, 1 + Math.cos(a) * 6.8, a), 2.3, 1.75, 1.9, i % 4 === 1 ? 0x59b7ff : white, { outline: 0.24 }, 10);
+      p.ball(spot(Math.sin(a) * 7.8, 18.4 - Math.cos(a) * 0.9, 1 + Math.cos(a) * 6.8, a), 2.3, 1.75, 1.9, i % 4 === 1 ? 0x59b7ff : white, { outline: 0.24 }, 8);
     }
   });
 
   // ---- The head -----------------------------------------------------------
   const medal = spot(0, 41.4, 8.6, 0, -0.6);
   const head = add("head", (p) => {
-    p.ball(spot(0, 29, 0.6), 15, 11.8, 12, skin, { outline: 0.6 }, 32);
+    p.ball(spot(0, 29, 0.6), 15, 11.8, 12, skin, { outline: 0.6 }, 26);
     for (const s of [-1, 1]) {
-      p.ball(spot(s * 8.2, 23.8, 5), 6.6, 5.6, 6.4, skin, { outline: 0.5 }, 18);
+      p.ball(spot(s * 8.2, 23.8, 5), 6.6, 5.6, 6.4, skin, { outline: 0.5 }, 15);
       p.ball(spot(s * 11.2, 25.4, 8.7, s * 0.8), 2.7, 1.8, 0.8, blush, { lit: true }, 12);
     }
     p.ball(spot(0, 21.6, 7.4), 8.6, 5.4, 6, belly, { outline: 0.3 }, 20);
     p.ball(spot(0, 26.7, 13.3), 2.5, 1.9, 1.9, 0xffd0a8, { lit: true, outline: 0.35 }, 14);
     // A towel tied over the top, held by a twisted band.
-    p.add(new T.SphereGeometry(1, 30, 12, 0, Math.PI * 2, 0, Math.PI / 2).scale(12.6, 8.4, 10.6), spot(0, 38, -0.4, 0, -0.08), white, { outline: 0.55 });
+    p.add(new T.SphereGeometry(1, 24, 9, 0, Math.PI * 2, 0, Math.PI / 2).scale(12.6, 8.4, 10.6), spot(0, 38, -0.4, 0, -0.08), white, { outline: 0.55 });
     for (let i = 0; i < 22; i++) {
       const a = (i / 22) * Math.PI * 2;
-      p.ball(spot(Math.sin(a) * 12.6, 38 + Math.cos(a) * 0.8, -0.2 + Math.cos(a) * 10.4, a, 0, 0.5), 2.5, 1.3, 1.6, i % 2 ? white : cherry, { outline: 0.28 }, 10);
+      p.ball(spot(Math.sin(a) * 12.6, 38 + Math.cos(a) * 0.8, -0.2 + Math.cos(a) * 10.4, a, 0, 0.5), 2.5, 1.3, 1.6, i % 2 ? white : cherry, { outline: 0.28 }, 8);
     }
     for (const [x, y, r] of [[16.4, 41.6, 0.7], [17, 37.6, -0.35]]) p.ball(spot(x, y, 0, 0, 0, r), 3.9, 1.5, 1.7, y > 40 ? white : cherry, { outline: 0.32 }, 12);
     // The fish cake he wears like a medal.
@@ -302,7 +318,7 @@ export function nightCook(scene: T.Scene) {
   const brows = [-1, 1].map((s) =>
     add("brow", (p) => {
       for (const [x, y, r] of [[-3.7, -0.7, 0.8], [-2.1, 0, 1.05], [-0.2, 0.3, 1.2], [1.8, 0.1, 1.1], [3.6, -0.6, 0.8]])
-        p.ball(spot(x * s, y, -Math.abs(x) * 0.14), r * 1.35, r, 1, ink, { lit: true }, 10);
+        p.ball(spot(x * s, y, -Math.abs(x) * 0.14), r * 1.35, r, 1, ink, { lit: true }, 8);
     }, spot(s * 5.9, 36.2, 11.6)),
   );
   // His pride: a moustache as white as steam.
@@ -310,12 +326,8 @@ export function nightCook(scene: T.Scene) {
     add("whisker", (p) => {
       const line = [v(0, 0.2, 0), v(s * 3.6, 0.5, 0.2), v(s * 7.6, -1.5, -0.8), v(s * 11.6, -1.6, -3.4), v(s * 14.2, 1.4, -5), v(s * 13, 4, -4.8), v(s * 11.2, 3.2, -4)];
       const path = new T.CatmullRomCurve3(line, false, "centripetal");
-      for (let i = 0; i <= 15; i++) {
-        const u = i / 15,
-          q = path.getPoint(u),
-          r = u < 0.3 ? lerp(1.7, 2.5, u / 0.3) : lerp(2.5, 0.6, (u - 0.3) / 0.7);
-        p.ball(spot(q.x, q.y, q.z), r, r * 0.92, r * 0.8, white, { outline: 0.36 }, 11);
-      }
+      p.add(horn(path, (u) => (u < 0.32 ? lerp(1.5, 2.6, Math.sin((u / 0.32) * 1.57)) : lerp(2.6, 0.35, ((u - 0.32) / 0.68) ** 0.9)), 22, 11), spot(0, 0, 0), white, { outline: 0.38 });
+      p.ball(spot(0, 0.2, 0), 1.5, 1.4, 1.3, white, {}, 9);
     }, spot(0, 23.8, 14.4)),
   );
   const mouth = add("mouth", (p) => {
@@ -343,17 +355,17 @@ export function nightCook(scene: T.Scene) {
       rest = spot(at.x, at.y, at.z);
     const a = add("upper arm", (p) => {
       p.tube([v(0, 0, 0), v(0, upper, 0)], thick, skin, { outline: 0.38 }, 12);
-      p.ball(spot(0, upper, 0), thick * 1.12, thick * 1.12, thick * 1.12, skin, { outline: 0.38 }, 12);
+      p.ball(spot(0, upper, 0), thick * 1.12, thick * 1.12, thick * 1.12, skin, { outline: 0.38 }, 10);
       // Sleeves, rolled up.
       p.tube([v(0, -0.5, 0), v(0, upper * 0.5, 0)], thick * 1.5, coat, { outline: 0.38 }, 14);
-      p.add(new T.TorusGeometry(thick * 1.45, 0.6, 7, 18).rotateX(Math.PI / 2), spot(0, upper * 0.5, 0), cloth, { outline: 0.25 });
+      p.add(new T.TorusGeometry(thick * 1.45, 0.6, 5, 14).rotateX(Math.PI / 2), spot(0, upper * 0.5, 0), cloth, { outline: 0.25 });
     }, rest);
     const b = add("forearm", (p) => p.tube([v(0, 0, 0), v(0, fore, 0)], thick * 0.94, skin, { outline: 0.38 }, 12), rest);
     const palm = high ? 3.1 : 2.4;
     const c = add("hand", (p) => {
-      p.ball(spot(0, 0, 0), palm, palm * 0.95, palm * 0.9, skin, { outline: 0.4 }, 16);
-      for (let k = 0; k < 3; k++) p.ball(spot((k - 1) * palm * 0.62, palm * 0.55, palm * 0.5), palm * 0.42, palm * 0.62, palm * 0.45, skin, { outline: 0.26 }, 9);
-      p.ball(spot(-s * palm * 0.85, 0.2, palm * 0.45, 0, 0, s * 0.6), palm * 0.4, palm * 0.75, palm * 0.42, skin, { outline: 0.26 }, 9);
+      p.ball(spot(0, 0, 0), palm, palm * 0.95, palm * 0.9, skin, { outline: 0.4 }, 12);
+      for (let k = 0; k < 3; k++) p.ball(spot((k - 1) * palm * 0.62, palm * 0.55, palm * 0.5), palm * 0.42, palm * 0.62, palm * 0.45, skin, { outline: 0.26 }, 7);
+      p.ball(spot(-s * palm * 0.85, 0.2, palm * 0.45, 0, 0, s * 0.6), palm * 0.4, palm * 0.75, palm * 0.42, skin, { outline: 0.26 }, 7);
     }, rest);
     return { shoulder, upper, fore, bend, parts: [a, b, c] };
   };
@@ -377,7 +389,7 @@ export function nightCook(scene: T.Scene) {
     p.spin(spot(0, -2.6, 0), [[1.7, 0], [2, 0.6], [4.4, 2.8], [5.2, 5], [4.8, 5], [4, 4.2], [0.1, 4.2]], cherry, { outline: 0.34 }, 0, 360, 24);
     p.spin(spot(0, -2.6, 0), [[5, 4.1], [5.24, 4.9]], white, { lit: true }, 0, 360, 24);
     p.drum(spot(0, 1.5, 0), 4.5, 4.5, 0.3, soup, { lit: true }, 20);
-    for (let i = 0; i < 4; i++) p.add(new T.TorusGeometry(2.2 - i * 0.3, 0.34, 6, 18).rotateX(Math.PI / 2), spot(-1 + i * 0.4, 1.95 + i * 0.34, 0.3 * i), 0xffe28a, { lit: true, outline: 0.12 });
+    for (let i = 0; i < 4; i++) p.add(new T.TorusGeometry(2.2 - i * 0.3, 0.34, 5, 14).rotateX(Math.PI / 2), spot(-1 + i * 0.4, 1.95 + i * 0.34, 0.3 * i), 0xffe28a, { lit: true, outline: 0.12 });
     p.ball(spot(2.4, 2, 1), 1.3, 0.6, 1.5, white, { lit: true }, 10);
     p.ball(spot(2.4, 2.3, 1), 0.75, 0.55, 0.75, 0xff9a2e, { lit: true }, 8);
   }, inHand);

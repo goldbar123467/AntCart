@@ -40,7 +40,7 @@ const until = (test, max = 6000) => page.evaluate(async ({ test, max }) => {
 const press = (code) => page.evaluate((code) => ["keydown", "keyup"].forEach((t) => window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true }))), code);
 const catchIt = async (name, test) => { if (await until(test)) await shoot(name); else console.log(name, "did not happen"); };
 
-for (const left of [3, 2, 1]) await catchIt("count-" + left, `Math.ceil(s.countdown / 0.82) <= ${left}`);
+for (const left of [3, 2, 1]) await catchIt("count-" + left, `Math.ceil(s.countdown) <= ${left}`);
 await catchIt("go", "s.countdown <= 0");
 await run(12); await shoot("go-later");
 await catchIt("slide-step1", "s.drift >= 0.6 && s.drift < 0.75");

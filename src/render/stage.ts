@@ -17,11 +17,11 @@ export interface Look {
 }
 const inkPaint = 0x0d0a1e;
 let material: T.MeshBasicMaterial | undefined;
+const shared = () => (material ??= stagePaint());
 /** The scenery's three tones, worked out per pixel. Per corner, as on the flat
  * walls of the city, the edge of a shadow turns into teeth on anything round. */
-function shared() {
-  if (material) return material;
-  material = new T.MeshBasicMaterial({ toneMapped: false, vertexColors: true });
+export function stagePaint() {
+  const material = new T.MeshBasicMaterial({ toneMapped: false, vertexColors: true });
   material.onBeforeCompile = (prog) => {
     prog.vertexShader =
       "varying vec3 vSide;\n" +
@@ -150,13 +150,13 @@ export class Piece {
     g.computeVertexNormals();
     return this.add(g, identity, paint, look);
   }
-  mesh() {
+  mesh(paint: T.Material = shared()) {
     const g = new T.BufferGeometry();
     g.setAttribute("position", new T.Float32BufferAttribute(this.pos, 3));
     g.setAttribute("normal", new T.BufferAttribute(new Int8Array(this.nor), 3, true));
     g.setAttribute("color", new T.BufferAttribute(new Uint16Array(this.col), 3, true));
     g.setIndex(this.idx);
-    const mesh = new T.Mesh(g, shared());
+    const mesh = new T.Mesh(g, paint);
     mesh.name = this.name;
     return mesh;
   }

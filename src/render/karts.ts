@@ -25,6 +25,10 @@ interface RacerRig {
   /** The drawn body. Leaning it does not touch anything the race knows about. */
   stance: THREE.Object3D;
   wait?: Waiting;
+  /** Metres from the camera where the simple model takes over. It has no
+   * joints, so a waiting field is shown properly up to `close` instead. */
+  farFrom: number;
+  close: number;
   gear?: ReturnType<typeof makeCupGear>;
   gearOpen: number;
   wheels: THREE.Object3D[];
@@ -173,6 +177,8 @@ export function createRacer(
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
     glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
     stance: batch.lod ?? group.children[group.children.length - 1],
+    farFrom: batch.lod?.levels[1].distance ?? 0,
+    close: 30,
   };
   if (batch.lod) {
     parts.distant = () => batch.lod!.getCurrentLevel() === 1;
@@ -201,7 +207,9 @@ export function setRacerTier(group: THREE.Group, tier: Tier) {
   rig.parts.distantBubbles = tier === "low" ? 6 : tier === "medium" ? 12 : rig.parts.spray.instanceMatrix.count;
   const full = rig.mobile ? 11 : 14;
   const low = rig.mobile ? 8 : 9;
-  rig.batch.lod.levels[1].distance = tier === "high" ? full : tier === "medium" ? (full + low) / 2 : low;
+  rig.farFrom = tier === "high" ? full : tier === "medium" ? (full + low) / 2 : low;
+  rig.close = tier === "low" ? 0 : 30;
+  rig.batch.lod.levels[1].distance = rig.farFrom;
 }
 
 /** Release all owned draw data. The kit atlas and flight materials outlive the preview. */
@@ -306,6 +314,7 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   if (!rig || dt <= 0) return;
   rig.time += dt;
   rig.wait = wait;
+  if (rig.batch.lod) rig.batch.lod.levels[1].distance = wait ? Math.max(rig.farFrom, rig.close) : rig.farFrom;
   poseStance(rig);
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
   rig.rearSpin = (rig.rearSpin - (speed + 17 * (wait?.rev ?? 0)) * dt / rig.rearRadius) % (2 * Math.PI);

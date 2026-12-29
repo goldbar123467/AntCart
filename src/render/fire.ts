@@ -109,7 +109,7 @@ export function createFire(scene: T.Scene, karts: number) {
 
 /** Round puffs with a shaded belly and an ink rim. */
 export function createSmoke(scene: T.Scene) {
-  const count = 72;
+  const count = 110;
   const puffs = Array.from({ length: count }, () => ({
     age: 1, life: 1, size: 0, at: new T.Vector3(), v: new T.Vector3(), tint: new T.Color(),
   }));
