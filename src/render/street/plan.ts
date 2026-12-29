@@ -605,13 +605,22 @@ function views(landmarks: Landmark[]) {
   };
 }
 
+/** A railway on a bridge, along X, high above every street. */
+export interface Railway {
+  z: number;
+  /** Height of the rails. */
+  y: number;
+  /** From here to there in X nothing stands between it and the start. */
+  seen: [from: number, to: number];
+}
 export interface Wishes {
+  railway?: Railway;
   landmarks?: Landmark[];
   quarters?: Quarter[];
   seed?: number;
 }
 /** Plan the city round the selected layout, and round its landmarks. */
-export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes = {}): StreetPlan {
+export function planStreet({ landmarks = [], quarters = [], railway, seed = 13 }: Wishes = {}): StreetPlan {
   const random = mulberry32(seed);
   const ways = [mainWay(), ...forks.map(branchWay)],
     roads = new Roads(ways);
@@ -687,7 +696,14 @@ export function planStreet({ landmarks = [], quarters = [], seed = 13 }: Wishes 
       lay();
     }
   });
-  const limit = views(landmarks);
+  const sight = views(landmarks);
+  const limit = (x: number, z: number, reach: number) => {
+    const top = sight(x, z, reach);
+    if (!railway) return top;
+    if (Math.abs(z - railway.z) < 5 + reach) return Math.min(top, railway.y - 3);
+    const between = z * Math.sign(railway.z) > 0 && Math.abs(z) < Math.abs(railway.z) && x > railway.seen[0] && x < railway.seen[1];
+    return between ? Math.min(top, railway.y - 6) : top;
+  };
   for (let i = lots.length - 1; i >= 0; i--) {
     const lot = lots[i],
       [a, b] = [lot.front[0], lot.front[lot.front.length - 1]];

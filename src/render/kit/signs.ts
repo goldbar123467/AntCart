@@ -58,9 +58,10 @@ const lapText = (laps: number[]) => (laps.length === 3 ? "" : laps.join(","));
 /** A board on two short legs behind the rail, turned a little to the road. */
 export function roadside(mold: Mold, pin: Pin, map: T.Texture, d: number, side: number, w: number, h: number, laps: string, legs: (j: number) => number) {
   const s = onRoad(d),
-    lane = rail(d, side) + side * 1.3,
     y = 1.15 + h / 2,
-    turn = -side * 0.35;
+    turn = -side * 0.35,
+    // Its whole width stays outside the rail.
+    lane = rail(d, side) + side * (0.4 + (w / 2) * Math.cos(turn));
   pin(map, facing(s.ahead, s.at(lane, y), turn), w, h, laps, true);
   const m = facing(s.ahead, s.at(lane), turn);
   for (const x of [-w * 0.32, w * 0.32]) mold.stick(new T.Vector3(x, -0.7, -0.12).applyMatrix4(m), new T.Vector3(x, y, -0.12).applyMatrix4(m), 0.13, 0.11, 6, legs);

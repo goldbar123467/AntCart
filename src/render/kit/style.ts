@@ -11,7 +11,7 @@ export type Floor = (c: Brush, random: () => number) => void;
 export interface KitStyle {
   /** A circuit with parts of town. Its floors, kerbs and barriers ask which
    * one they are in, by lap metre, and its corners bring their own arrows. */
-  town?: { at(d: number): DistrictName; kerb(d: number): readonly [number, number]; row(d: number): readonly Prop[] };
+  town?: { at(d: number): DistrictName; tubes(d: number): readonly [number, number]; kerb(d: number): readonly [number, number]; row(d: number): readonly Prop[] };
   /** Two strong colours, for signs and arrows. */
   accent: [bright: number, second: number];
   /** The long low object along open stretches. `paint` gives the dye of facet

@@ -95,7 +95,7 @@ export function probeCorridor(scene: THREE.Scene, skip: (o: THREE.Object3D) => b
         p = f.point(u);
       const n = f.point(u + 0.002).sub(f.point(u - 0.002)).setY(0).normalize();
       return p.add(new THREE.Vector3(-n.z * lane, up, n.x * lane));
-    }, (d) => (f.gap && d / f.length > f.gap.start && d / f.length < f.gap.end ? null : [-3.6, 3.6]));
+    }, (d) => (f.gap && d / f.length > f.gap.start && d / f.length < f.gap.end ? null : [0.5 - f.half, f.half - 0.5]));
   }
 
   // Only triangles that share a cell with the corridor are worth keeping.

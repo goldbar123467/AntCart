@@ -41,6 +41,53 @@ const stone = (c: Pen, color: string, x: number, y: number, w: number, h: number
   c.fill();
 };
 
+/** Wet asphalt with the light of the screens. It is laid twice as large as the
+ * other floors. */
+const puddles = (c: Pen, random: () => number, now: number) => {
+  fill(c, "#504d7c");
+  grain(c, random, 700, "#1a153020", "#ffffff14");
+  const dyes = [["#ff3f9f", "#ffb02e"], ["#1fd6a0", "#ff3f9f"], ["#ffb02e", "#8f5cff"], ["#8f5cff", "#1fd6a0"]];
+  for (let i = 0; i < 12; i++) {
+    const [x, y, w, h] = [random() * SIZE, random() * SIZE, 34 + random() * 58, 90 + random() * 130],
+      dye = dyes[i % 4][now];
+    wrap(c, () => {
+      // Broken by ripples into slabs, each a little off and a little shorter.
+      const n = 4;
+      for (let k = 0; k < n; k++) {
+        const [a, b, o, less] = [y + (h * k) / n, y + (h * (k + 1)) / n - 8, ((i * 5 + k * 7) % 15) - 7, k * w * 0.07];
+        c.globalAlpha = 0.46 - k * 0.07;
+        c.fillStyle = dye;
+        c.beginPath();
+        c.moveTo(x + o + less, a);
+        c.lineTo(x + w + o - less, a + 4);
+        c.lineTo(x + w + o * 0.5 - less, b + 4);
+        c.lineTo(x + o * 0.5 + less, b);
+        c.fill();
+      }
+      c.globalAlpha = 1;
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    const [x, y, r] = [random() * SIZE, random() * SIZE, 20 + random() * 40];
+    wrap(c, () => {
+      c.fillStyle = "#c9d6ff1c";
+      c.beginPath();
+      c.ellipse(x, y, r * 0.8, r * 1.5, 0.15, 0, 7);
+      c.fill();
+    });
+  }
+};
+/** The square thunder line that runs round every ramen bowl. */
+const meander = (c: Pen, x: number, y: number, s: number, color: string) => {
+  c.strokeStyle = color;
+  c.lineWidth = s * 0.13;
+  c.lineJoin = "miter";
+  c.lineCap = "square";
+  c.beginPath();
+  for (const [a, b] of [[0.06, 0.94], [0.06, 0.1], [0.9, 0.1], [0.9, 0.74], [0.34, 0.74], [0.34, 0.4], [0.62, 0.4]]) c.lineTo(x + a * s, y + b * s);
+  c.stroke();
+};
+
 const layers: ((c: Pen, random: () => number) => void)[] = [
   // Ramen street: old paving stones, worn round, wet between them.
   (c, random) => {
@@ -195,18 +242,9 @@ const layers: ((c: Pen, random: () => number) => void)[] = [
       }
     grain(c, random, 300);
   },
-  // The big crossing: good dark asphalt, mended here and there.
-  (c, random) => {
-    fill(c, "#5e5a80");
-    for (let i = 0; i < 7; i++) {
-      const [x, y, w, h] = [random() * SIZE, random() * SIZE, 60 + random() * 160, 40 + random() * 90];
-      wrap(c, () => {
-        c.fillStyle = i % 2 ? "#57537a" : "#66628a";
-        c.fillRect(x, y, w, h);
-      });
-    }
-    grain(c, random, 1500, "#1a153022", "#ffffff18");
-  },
+  // The big crossing after the rain. All screens lie in it once more, large and
+  // flat, and change when they change: this is the first of two pictures.
+  (c, random) => puddles(c, random, 0),
   // Inside the car park: painted concrete, polished by tyres.
   (c, random) => {
     fill(c, "#656280");
@@ -224,11 +262,65 @@ const layers: ((c: Pen, random: () => number) => void)[] = [
     c.fillRect(0, 0, 5, SIZE);
     grain(c, random, 300);
   },
+  // The crossing's second picture.
+  (c, random) => puddles(c, random, 1),
+  // The roof deck: large slabs, a little moss, and the rain that stays.
+  (c, random) => {
+    fill(c, "#4c4866");
+    for (let j = 0; j < 4; j++)
+      for (let i = 0; i < 4; i++) {
+        stone(c, ["#7f7a98", "#777291", "#85809b", "#7b7694"][(i * 3 + j * 5) % 4], i * 128 + 3, j * 128 + 3, 122, 122, 4);
+        if ((i + j * 3) % 5 === 0) stone(c, "#5f7a6a", i * 128 + 3, j * 128 + 104, 60, 21, 9);
+      }
+    for (let i = 0; i < 4; i++) {
+      const [x, y, r] = [random() * SIZE, random() * SIZE, 34 + random() * 40];
+      wrap(c, () => {
+        for (const [k, tone] of [[1, "#7f86b4"], [0.72, "#8d95c2"]] as const) {
+          c.fillStyle = tone;
+          c.globalAlpha = 0.5;
+          c.beginPath();
+          c.ellipse(x, y, r * 1.3 * k, r * 0.7 * k, 0.3, 0, 7);
+          c.fill();
+          c.globalAlpha = 1;
+        }
+      });
+    }
+    grain(c, random, 500);
+  },
+  // The carpet of Night Noodle, eight metres wide, from the grid to the jump.
+  (c, random) => {
+    fill(c, "#a23a50");
+    for (let y = 0; y < SIZE; y += 16) {
+      c.fillStyle = (y / 16) % 2 ? "#99354b" : "#a94056";
+      c.fillRect(0, y, SIZE, 8);
+    }
+    for (const [x, w, tone] of [[0, 10, "#4a1428"], [10, 7, "#d99a3a"], [70, 7, "#d99a3a"], [SIZE - 10, 10, "#4a1428"], [SIZE - 17, 7, "#d99a3a"], [SIZE - 77, 7, "#d99a3a"]] as const) {
+      c.fillStyle = tone;
+      c.fillRect(x, 0, w, SIZE);
+    }
+    for (let y = 0; y < SIZE; y += 51.2) for (const x of [20, SIZE - 66]) meander(c, x, y + 3, 46, "#c98a36");
+    // A fishcake every eight metres, woven in two tones.
+    for (const [r, tone] of [[92, "#ba4f66"], [78, "#a23a50"], [66, "#ba4f66"]] as const) stone(c, tone, SIZE / 2 - r, SIZE / 2 - r, r * 2, r * 2, r);
+    c.strokeStyle = "#a23a50";
+    c.lineWidth = 13;
+    c.lineCap = "round";
+    c.beginPath();
+    for (let k = 0; k < 40; k++) c.lineTo(SIZE / 2 + Math.cos(k * 0.36) * (6 + k * 1.15), SIZE / 2 + Math.sin(k * 0.36) * (6 + k * 1.15));
+    c.stroke();
+    grain(c, random, 260);
+  },
 ];
+const PLAZA = 7,
+  RAIN = 9,
+  CARPET = 11;
+
+/** The song, as an angle: two beats are one turn. night.ts keeps it running, so
+ * that the wet floor changes together with the screens. */
+export const townBeat = { value: 0 };
 
 /** Replaces the print of the road by the floors of the town. The road's own
  * texture runs along the lap, `prints` times from start to start. */
-export function layFloors(roads: T.Mesh[], paint: T.Material, at: (d: number) => DistrictName) {
+export function layFloors(roads: T.Mesh[], paint: T.Material, at: (d: number) => DistrictName, tubes: (d: number) => readonly [number, number]) {
   const lap = routeLength(),
     prints = Math.max(1, Math.round(lap / 85)),
     v = new T.Vector3();
@@ -273,9 +365,10 @@ export function layFloors(roads: T.Mesh[], paint: T.Material, at: (d: number) =>
   // the rail on the left and on the right.
   const map = new Uint8Array(LUT * 3 * 4);
   for (let i = 0; i < LUT; i++) {
-    const { floor, dashes, rail } = districts[at(((i + 0.5) * lap) / LUT)];
-    map.set([floor, dashes ? 255 : 0, 0, 255], i * 4);
-    rail.forEach((hex, k) => map.set([...new T.Color(hex).toArray().map((x) => Math.round(x * 255)), 255], (LUT * (k + 1) + i) * 4));
+    const d = ((i + 0.5) * lap) / LUT,
+      { floor, dashes, carpet } = districts[at(d)];
+    map.set([floor, dashes ? 255 : 0, carpet ? 255 : 0, 255], i * 4);
+    tubes(d).forEach((hex, k) => map.set([...new T.Color(hex).toArray().map((x) => Math.round(x * 255)), 255], (LUT * (k + 1) + i) * 4));
   }
   const where = new T.DataTexture(map, LUT, 3);
   where.needsUpdate = true;
@@ -284,20 +377,26 @@ export function layFloors(roads: T.Mesh[], paint: T.Material, at: (d: number) =>
     key = paint.customProgramCacheKey();
   paint.onBeforeCompile = (prog, renderer) => {
     ink.call(paint, prog, renderer);
-    Object.assign(prog.uniforms, { floors: { value: floors }, townMap: { value: where }, lapLength: { value: lap } });
+    Object.assign(prog.uniforms, { floors: { value: floors }, townMap: { value: where }, lapLength: { value: lap }, townBeat });
     prog.vertexShader = "attribute vec3 ground;\nvarying highp vec3 vGround;\n" + prog.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vGround = ground;");
     prog.fragmentShader =
       `varying highp vec3 vGround;
 uniform mediump sampler2DArray floors;
 uniform mediump sampler2D townMap;
 uniform highp float lapLength;
+uniform highp float townBeat;
 ` +
       prog.fragmentShader.replace(
         "#include <map_fragment>",
         `highp float along = fract(vGround.y / lapLength) * ${LUT}.;
     int spot = int(along);
     vec4 here = texelFetch(townMap, ivec2(spot, 0), 0);
-    vec3 pavement = texture(floors, vec3(vGround.xy / ${METRES}., floor(here.r * 255. + .5))).rgb * .9;
+    float layer = floor(here.r * 255. + .5);
+    bool wet = layer == ${PLAZA}.;
+    if (wet && sin(townBeat) >= 0.) layer = ${RAIN}.;
+    vec3 pavement = texture(floors, vec3(vGround.xy / (wet ? ${METRES * 2}. : ${METRES}.), layer)).rgb * (wet ? 1. : .9);
+    // The carpet lies on whatever floor there is.
+    if (here.b > .5 && abs(vGround.x) < 4.) pavement = texture(floors, vec3(vGround.x / ${METRES}. + .5, vGround.y / ${METRES}., ${CARPET}.)).rgb * .95;
     // The tubes on the rail shine on the ground, in two flat steps.
     vec3 tube = texelFetch(townMap, ivec2(spot, vGround.x < 0. ? 1 : 2), 0).rgb;
     highp float side = vGround.z,

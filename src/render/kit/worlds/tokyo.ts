@@ -64,6 +64,7 @@ const goods: Record<DistrictName, Prop[]> = {
 export const kit: KitStyle = {
   town: {
     at: tokyoTown.at,
+    tubes: tokyoTown.tubes,
     kerb: (d) => districts[tokyoTown.at(d)].kerb,
     // Under the cat's tongue lies a garden, see tokyoGarden.ts.
     row: (d) => (d > 138 && d < 192 ? [picket] : goods[tokyoTown.at(d)]),
@@ -75,7 +76,7 @@ export const kit: KitStyle = {
     height: 0.66,
     sides: 6,
     glow: true,
-    paint: (i, _, side, d) => (i % 8 === 0 ? INK : districts[tokyoTown.at(d)].rail[side < 0 ? 0 : 1]),
+    paint: (i, _, side, d) => (i % 8 === 0 ? INK : tokyoTown.tubes(d)[side < 0 ? 0 : 1]),
     size: (i) => (i % 8 < 2 ? 1.35 : 1),
   },
   curb: { top: 0x6d5f86, face: 0x3d3658 },

@@ -3,33 +3,20 @@ import { mulberry32 } from "../../game/random";
 import { startClock } from "../../game/startClock";
 import { clearance, curve, edges, flight, forks, gaps, laneHeight, routeLength, verge, water } from "../course";
 import { luckyCats, type Seat } from "./cats";
-import { districts, townPlan, type District, type DistrictName, type Town } from "./district";
+import { districts, levels, townPlan, type District, type DistrictName, type Town } from "./district";
 import { crowd, type Stand } from "./crowd";
+import { townBeat } from "./floors";
 import { floorHeight, planStreet, type Corner, type Lot, type Quarter, type StreetPlan, type Wishes } from "./plan";
-import { columnNames, PAIR, paintStreet, shopNames, type Tile } from "./sheet";
+import { columnNames, paintStreet, shopNames } from "./sheet";
 import { paintShows, showNames } from "./shows";
+import { arcadeLife } from "./sea";
+import { farAway } from "./sky";
+import { Glow, INK, mix, rgb, Skin, times, WHITE, type Beat, type Cut, type P3, type RGB } from "./skin";
 
 // The street race at night, in full colour, along any road. plan.ts says where
 // a house stands, sheet.ts has painted what it wears, and this file puts it on.
 // Everything ends up in one mesh with one material. What blinks and sings does
 // so in the shader, on the beat of the song.
-
-type RGB = readonly [number, number, number];
-type P3 = [number, number, number];
-type Cut = [left: number, right: number, bottom: number, top: number];
-const rgb = (hex: number): RGB => new T.Color(hex).toArray() as unknown as RGB;
-const times = (a: RGB, k: number): RGB => [a[0] * k, a[1] * k, a[2] * k];
-const mix = (a: RGB, b: RGB, u: number): RGB => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
-const WHITE: RGB = [1, 1, 1],
-  INK = rgb(0x15112b);
-
-/** What a surface does in time with the music: change to the picture beside it,
- * or go dim every other beat. `phase` 0.5 answers the ones with 0. */
-interface Beat {
-  pair?: boolean;
-  dim?: number;
-  phase?: number;
-}
 
 /** One part of town, and the front its best house wears. */
 interface Theme extends District {
@@ -59,112 +46,6 @@ const paints: [wall: string, color: number][] = [
   ["brick", 0x8f4a6a], ["tile", 0xf0dcc4], ["plaster", 0xd98a8a], ["tile", 0x6f8fd8], ["concrete", 0xc9a9a0], ["metal", 0xb0785f],
 ];
 const trims = [0xf2d9a8, 0x3b3260, 0xb8443f, 0x2f6f78, 0x57406f, 0xd9d2e8];
-
-class Sheet {
-  readonly position: number[] = [];
-  readonly uv: number[] = [];
-  readonly color: number[] = [];
-  readonly beat: number[] = [];
-  readonly index: number[] = [];
-  finish() {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(this.uv, 2));
-    // Sixteen bits: eight would show steps in the dark.
-    g.setAttribute("color", new T.BufferAttribute(Uint16Array.from(this.color, (x) => Math.round(x * 65535)), 3, true));
-    g.setAttribute("beat", new T.Float32BufferAttribute(this.beat, 3));
-    g.setIndex(this.index);
-    return g;
-  }
-}
-/** Collects textured, lit quads: the houses, and the small things on them that
- * nobody misses from afar. */
-class Skin {
-  readonly houses = new Sheet();
-  readonly small = new Sheet();
-  /** Where new quads go. */
-  into = this.houses;
-  constructor(
-    readonly tiles: Map<string, Tile>,
-    /** How far to the right the second picture of a pair lies. */
-    readonly pair = PAIR,
-  ) {}
-  /** Corners run counter-clockwise from the lower left, seen from outside.
-   * `cut` picks a part of the tile. */
-  quad(corners: P3[], tile: string, colors: RGB[] | RGB, beat?: Beat, cut: Cut = [0, 1, 0, 1]) {
-    const { position, uv, color, beat: pulse, index } = this.into,
-      at = position.length / 3,
-      t = this.tiles.get(tile);
-    if (!t) throw new Error(`The street's sheet has no "${tile}"`);
-    const u = [cut[0], cut[1], cut[1], cut[0]],
-      v = [cut[2], cut[2], cut[3], cut[3]];
-    for (let i = 0; i < 4; i++) {
-      const c = (Array.isArray(colors[0]) ? colors[i] : colors) as RGB;
-      position.push(...corners[i]);
-      uv.push(t.u + t.w * u[i], t.v + t.h * v[i]);
-      color.push(Math.min(1, c[0]), Math.min(1, c[1]), Math.min(1, c[2]));
-      pulse.push(beat?.pair ? this.pair : 0, beat?.dim ?? 0, beat?.phase ?? 0);
-    }
-    index.push(at, at + 1, at + 2, at, at + 2, at + 3);
-  }
-}
-
-/** Soft light, added to the picture: round signs, and on the road. */
-class Glow {
-  private readonly position: number[] = [];
-  private readonly color: number[] = [];
-  private readonly index: number[] = [];
-  private point(p: P3, c: RGB) {
-    this.position.push(...p);
-    this.color.push(...c);
-    return this.position.length / 3 - 1;
-  }
-  /** A disc around `at`, spanned by two half axes, that fades to its rim. */
-  disc(at: P3, a: P3, b: P3, color: RGB, sides = 8) {
-    const mid = this.point(at, color);
-    const ring = (k: number, c: RGB) =>
-      Array.from({ length: sides }, (_, i) => {
-        const [x, y] = [Math.cos((i * 2 * Math.PI) / sides) * k, Math.sin((i * 2 * Math.PI) / sides) * k];
-        return this.point([at[0] + a[0] * x + b[0] * y, at[1] + a[1] * x + b[1] * y, at[2] + a[2] * x + b[2] * y], c);
-      });
-    const [inner, outer] = [ring(0.45, times(color, 0.32)), ring(1, [0, 0, 0])];
-    for (let i = 0; i < sides; i++) {
-      const j = (i + 1) % sides;
-      this.index.push(mid, inner[i], inner[j], inner[i], outer[i], outer[j], inner[i], outer[j], inner[j]);
-    }
-  }
-  strip(rows: { p: P3; c: RGB }[][]) {
-    const ids = rows.map((row) => row.map(({ p, c }) => this.point(p, c)));
-    for (let i = 1; i < ids.length; i++)
-      for (let j = 1; j < ids[i].length; j++) {
-        const [a, b, c, d] = [ids[i - 1][j - 1], ids[i - 1][j], ids[i][j], ids[i][j - 1]];
-        this.index.push(a, b, c, a, c, d);
-      }
-  }
-  mesh(name: string) {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.position, 3));
-    g.setAttribute("color", new T.Float32BufferAttribute(this.color, 3));
-    g.setIndex(this.index);
-    const m = new T.MeshBasicMaterial({
-      vertexColors: true,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      side: T.DoubleSide,
-      forceSinglePass: true,
-      toneMapped: false,
-    });
-    // Added light must fade out in the haze, not turn into haze itself.
-    m.onBeforeCompile = (prog) => {
-      prog.fragmentShader = prog.fragmentShader.replace("#include <fog_fragment>", "gl_FragColor.rgb *= 1. - smoothstep(30., 170., vFogDepth);");
-    };
-    const mesh = new T.Mesh(g, m);
-    mesh.name = name;
-    mesh.renderOrder = 4;
-    return mesh;
-  }
-}
 
 /** The front of a house from left to right, as somebody in the road sees it. */
 class Front {
@@ -419,7 +300,7 @@ class House {
     if (lot.foot < street - 0.3) {
       const { foot } = lot,
         y = Math.max(foot, base);
-      this.flat(0, front.wide, y, street, 0, times(paint, 0.5));
+      this.band(0, front.wide, y, street, 0, "concrete", mix(paint, [0.4, 0.36, 0.5], 0.6), undefined, [0, Math.min(1, front.wide / 6), 0, 0.5], 0.42);
       for (const [a, b] of [...ends, [[list[0].x, list[0].z], [list[n].x, list[n].z]]]) {
         const wide = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (wide < 0.3) continue;
@@ -936,29 +817,47 @@ function parked(h: House, s: number, y: number, o: number) {
   for (const ds of [-0.5, 0.26]) h.band(s + ds, s + ds + 0.24, y + 0.34, y + 0.52, o + 2.93, "plain", null, undefined, undefined, 0.95);
 }
 
-/** Inside the car park, round and round: a low wall, columns with the colour of
- * the floor, and light from the ceiling. */
-function carPark(h: House, i: number) {
+/** Inside the car park, round and round. Every floor has its colour, its number
+ * as tall as a kart, and somebody's car. `inner` is the core of the spiral,
+ * which is a wall. On the other side you look out over the town. */
+function carPark(h: House, video: House, i: number, level: number, inner: boolean) {
   const { front, street: y } = h,
     { wide } = front,
-    grey = rgb(0xb0a8cc),
-    // Each floor has its colour, so that you know how far up you are.
-    floor = [0xff4f7a, 0xffc23a, 0x35d0c0, 0x8f6bff][((Math.floor(y / 5) % 4) + 4) % 4];
-  h.crate(0, wide, y - 0.5, y + 1.05, -0.3, 0, "concrete", grey, times(grey, 0.7), undefined, [0, Math.min(1, wide / 8), 0, 0.38]);
-  h.band(0, wide, y + 0.62, y + 0.86, 0.02, "plain", rgb(floor), undefined, undefined, 3);
-  for (const s of [1.2, wide * 0.5 + 1]) {
-    if (s > wide - 1) continue;
-    h.crate(s, s + 0.95, y, y + 5.7, -0.2, 0.55, "concrete", grey, grey, undefined, [0, 0.24, 0, 1]);
-    h.crate(s - 0.04, s + 0.99, y + 1.5, y + 2.9, -0.24, 0.59, "plain", rgb(floor), rgb(floor));
-    h.band(s + 0.14, s + 0.8, y + 1.86, y + 2.52, 0.61, ["badge face", "badge note", "badge bowl"][i % 3], null, undefined, undefined, 0.85);
+    grey = rgb(0xa8a0c8),
+    dye = rgb(levels[level]),
+    tube = (up: number, o: number, k = 5) => h.band(0, wide, y + up, y + up + 0.16, o, "plain", dye, undefined, undefined, k);
+  if (inner) {
+    h.band(0, wide, y - 0.5, y + 5.7, -0.1, "concrete", mix(grey, dye, 0.35), undefined, [0, Math.min(1, wide / 4), 0, 1], 0.8);
+    h.band(0, wide, y, y + 1.15, 0, "plain", dye, undefined, undefined, 0.9);
+    tube(1.2, 0.03);
+    tube(4.9, 0.03);
+    // Number, picture, number, picture.
+    const w = Math.min(wide - 1, 6.6),
+      a = (wide - w) / 2;
+    if (w > 3) video.band(a, a + w, y + 1.75, y + 1.75 + w * 0.365, 0.05, i % 2 ? "level " + level : ["drive", "cat"][(i >> 1) % 2], null, undefined, undefined, 0.92);
+    return;
   }
-  if (i % 3 === 1 && wide > 7) h.crate(wide * 0.3, wide * 0.3 + 1.3, y + 0.1, y + 2.35, 0.05, 0.7, "plain", rgb(0xd92a45), rgb(0x8f1c30));
-  // A cat keeps an eye on every second bay.
-  if (i % 2) h.seat(Math.min(wide - 0.8, 3.4), y + 1.05, -0.15, 1.5);
-  decks(h, y - 0.5);
+  h.crate(0, wide, y - 0.5, y + 1.05, -0.3, 0, "concrete", grey, times(grey, 0.7), undefined, [0, Math.min(1, wide / 8), 0, 0.38]);
+  h.band(0, wide, y + 0.3, y + 0.8, 0.02, "plain", dye, undefined, undefined, 1.1);
+  tube(1.06, -0.12);
+  tube(5.3, 0.1);
+  for (const s of [0.8, wide * 0.5 + 0.8]) {
+    if (s > wide - 1) continue;
+    h.crate(s, s + 0.95, y, y + 5.7, -0.25, 0.5, "concrete", grey, grey, undefined, [0, 0.24, 0, 1]);
+    h.crate(s - 0.04, s + 0.99, y + 1.2, y + 3.4, -0.29, 0.54, "plain", dye, times(dye, 0.8));
+    // A tube on the column, and the light it throws.
+    h.band(s + 0.4, s + 0.55, y + 1.35, y + 3.25, 0.58, "plain", null, undefined, undefined, 1);
+    h.shine(s + 0.48, y + 2.3, 0.7, 1.3, 2, times(dye, 0.2));
+  }
+  if (i % 3 === 0 && wide > 8) {
+    const [a, w] = [2.3, Math.min(5.4, wide * 0.5 - 2)];
+    h.crate(a - 0.1, a + w + 0.1, y + 3.1, y + 3.3 + w * 0.365, -0.1, 0.06, "plain", INK, INK);
+    video.band(a, a + w, y + 3.2, y + 3.2 + w * 0.365, 0.08, i % 2 ? "level " + level : "exit", null, undefined, undefined, 0.95);
+  } else if (i % 3 === 1 && wide > 9) cab(h, wide * 0.5 + 2.1, 0.25);
+  else if (wide > 6) h.seat(Math.min(wide - 0.8, 3.4), y + 1.05, -0.15, 1.7);
 }
 /** The ceiling of the car park, wherever nothing drives or flies there. */
-function ceiling(quarter: Quarter, skin: Skin, halo: Glow) {
+function ceiling(quarter: Quarter, level: (d: number) => number, skin: Skin, halo: Glow) {
   const step = 4;
   for (let d = quarter.from; mod(quarter.to - d) > step && mod(quarter.to - d) <= mod(quarter.to - quarter.from); d += step) {
     const rows = [d, d + step].map((x) => {
@@ -972,8 +871,12 @@ function ceiling(quarter: Quarter, skin: Skin, halo: Glow) {
       [x, , z] = a.at(0, 0);
     const jump = gaps.some((g) => mod(d - g.start + 16) < g.end - g.start + 26);
     if (jump || clearance(x, z, a.y + 4, a.y + 5) < 4) continue;
-    const dark: RGB = [0.05, 0.043, 0.1];
-    skin.quad([a.at(a.left, 5.7), a.at(a.right, 5.7), b.at(b.right, 5.7), b.at(b.left, 5.7)], "concrete", [0.115, 0.1, 0.19]);
+    const dark: RGB = [0.05, 0.043, 0.1],
+      dye = rgb(levels[level(d)]);
+    skin.quad([a.at(a.left, 5.7), a.at(a.right, 5.7), b.at(b.right, 5.7), b.at(b.left, 5.7)], "concrete", mix([0.1, 0.085, 0.17], times(dye, 0.4), 0.4));
+    // A coloured band along the middle and a tube on either side of it.
+    skin.quad([a.at(-1.9, 5.66), a.at(1.9, 5.66), b.at(1.9, 5.66), b.at(-1.9, 5.66)], "plain", times(dye, 0.16));
+    for (const lane of [-1.95, 1.95]) skin.quad([a.at(lane - 0.09, 5.63), a.at(lane + 0.09, 5.63), b.at(lane + 0.09, 5.63), b.at(lane - 0.09, 5.63)], "plain", dye);
     skin.quad([a.at(a.left, 6.3), a.at(a.right, 6.3), b.at(b.right, 6.3), b.at(b.left, 6.3)], "roof", dark);
     for (const [k, r] of [[a.left, b.left], [a.right, b.right]]) skin.quad([a.at(k, 5.7), b.at(r, 5.7), b.at(r, 6.3), a.at(k, 6.3)], "plain", [0.2, 0.17, 0.32]);
     // A beam, two pipes, and arrows of light that run ahead of you.
@@ -989,10 +892,10 @@ function ceiling(quarter: Quarter, skin: Skin, halo: Glow) {
       skin.quad([a.at(lane + 0.3, 5.02), b.at(lane + 0.3, 5.02), b.at(lane + 0.3, 5.3), a.at(lane + 0.3, 5.3)], "plain", times(c, 0.55));
     }
     const lit = { dim: 0.8, phase: (Math.round((d - quarter.from) / step) % 2) / 2 };
-    for (const s of [-1, 1]) skin.quad([inner(s * 1.35, 5.6, 0.25), inner(s * 1.35, 5.6, 0.5), inner(0, 5.6, 0.85), inner(0, 5.6, 0.6)], "plain", rgb(0xffc53a), lit);
-    for (const lane of [-2.6, 2.6]) {
+    for (const s of [-1, 1]) skin.quad([inner(s * 1.35, 5.6, 0.25), inner(s * 1.35, 5.6, 0.5), inner(0, 5.6, 0.85), inner(0, 5.6, 0.6)], "plain", mix(dye, WHITE, 0.55), lit);
+    for (const lane of [-3.1, 3.1]) {
       skin.quad([a.at(lane - 0.22, 5.62), a.at(lane + 0.22, 5.62), b.at(lane + 0.22, 5.62), b.at(lane - 0.22, 5.62)].map((p, i): P3 => (i > 1 ? [p[0] * 0.75 + a.at(lane, 5.62)[0] * 0.25, p[1], p[2] * 0.75 + a.at(lane, 5.62)[2] * 0.25] : p)), "plain", [0.9, 0.95, 1]);
-      halo.strip([[{ p: a.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: a.at(lane, 0.13), c: [0.05, 0.06, 0.08] }, { p: a.at(lane + 1.6, 0.13), c: [0, 0, 0] }], [{ p: b.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: b.at(lane, 0.13), c: [0.05, 0.06, 0.08] }, { p: b.at(lane + 1.6, 0.13), c: [0, 0, 0] }]]);
+      halo.strip([[{ p: a.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: a.at(lane, 0.13), c: [0.026, 0.03, 0.042] }, { p: a.at(lane + 1.6, 0.13), c: [0, 0, 0] }], [{ p: b.at(lane - 1.6, 0.13), c: [0, 0, 0] }, { p: b.at(lane, 0.13), c: [0.026, 0.03, 0.042] }, { p: b.at(lane + 1.6, 0.13), c: [0, 0, 0] }]]);
     }
   }
 }
@@ -1322,7 +1225,7 @@ function skyline(plan: StreetPlan, skin: Skin) {
 export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town> = {}) {
   scene.background = new T.Color(0x362b61);
   scene.fog = new T.Fog(0x362b61, 31, 214);
-  const { names } = townPlan({ quarters: wishes.quarters ?? [], streets: wishes.streets }),
+  const { names, level: townLevel } = townPlan({ quarters: wishes.quarters ?? [], streets: wishes.streets }),
     plan = planStreet(wishes),
     { map, tiles } = paintStreet();
   const skin = new Skin(tiles),
@@ -1359,10 +1262,14 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town>
   for (const [i, { place, side, line: front, foot }] of plan.rims.entries()) {
     const h = new House(skin, halo, seats, line(front, side, front[0].street, foot, 40 + i * 7), rgb(place === "roof" ? 0xffb070 : 0xb0a8ff), WHITE, true);
     if (place === "roof") roofDeck(h, i, plan.view);
-    else carPark(h, i);
+    else {
+      const d = front[front.length >> 1].d,
+        inner = plan.bends.some((b) => Math.abs(b.degrees) > 200 && d > b.from && d < b.to && side === (b.degrees > 0 ? 1 : -1));
+      carPark(h, new House(video, halo, seats, h.lot, WHITE, WHITE, true), i, townLevel(d), inner);
+    }
   }
   for (const quarter of wishes.quarters ?? []) {
-    if (quarter.kind === "park") ceiling(quarter, skin, halo);
+    if (quarter.kind === "park") ceiling(quarter, townLevel, skin, halo);
     if (quarter.kind === "crossing") zebra(quarter, skin);
   }
   names.forEach((name, i) => pointer(plan, i, name, skin, video, halo, owners));
@@ -1370,7 +1277,8 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town>
   overhead(plan, names, skin, halo, seats);
   roadLight(plan, names, halo);
 
-  const now = { value: 0 };
+  // Shared with the wet floor of the crossing.
+  const now = townBeat;
   const paper = (map: T.Texture) => {
     const m = new T.MeshBasicMaterial({ map, vertexColors: true, side: T.DoubleSide, toneMapped: false });
     m.onBeforeCompile = (prog) => {
@@ -1388,6 +1296,7 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town>
   const screen = paper(shows.map);
   // Arrows are cut out of their field.
   screen.alphaTest = 0.5;
+  const sky = farAway(scene, plan, skin, shows.tiles, screen, wishes.railway);
   const signs = new T.Mesh(video.houses.finish(), screen);
   signs.name = "Screens and arrows";
   scene.add(signs);
@@ -1404,12 +1313,15 @@ export async function nightStreet(scene: T.Scene, wishes: Wishes & Partial<Town>
   scene.add(houses, small, light);
   const wave = luckyCats(scene, seats),
     wait = crowd(scene, stands),
+    swim = plan.lots.some((lot) => lot.place === "water") ? arcadeLife(scene) : undefined,
     calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  return (dt: number, _player: T.Vector3, time: number, lap = 1) => {
+  return (dt: number, player: T.Vector3, time: number, lap = 1) => {
     // Two beats of the song make one blink.
     if (!calm) now.value = (time * 9.33) % (Math.PI * 2);
     wave(calm ? 0 : time);
     wait(calm ? 0 : time);
     roll(dt, lap);
+    sky(time);
+    swim?.(player, calm ? 0 : time);
   };
 }

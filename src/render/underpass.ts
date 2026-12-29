@@ -255,7 +255,7 @@ export async function installRoad(
         forceSinglePass: true,
         opacity: glass ? 0.85 : 1,
       });
-    } else if (kit.town && (id === "Asphalt" || id === "Deck")) {
+    } else if (kit.town && (id === "Asphalt" || id === "Deck" || id === "Forecourt")) {
       o.receiveShadow = true;
       streets.push(o);
     } else if (surfaces.has(id)) {
@@ -279,7 +279,7 @@ export async function installRoad(
   if (kit.town && streets.length) {
     const paint = inkPaint(0xffffff);
     paint.side = T.DoubleSide;
-    (await import("./street/floors")).layFloors(streets, paint, kit.town.at);
+    (await import("./street/floors")).layFloors(streets, paint, kit.town.at, kit.town.tubes);
   }
   scene.add(road);
   const furniture = new T.Group(),

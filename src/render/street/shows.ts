@@ -224,13 +224,107 @@ const arrows: Record<string, Show> = {
 };
 export const arrowNames = Object.keys(arrows);
 
+// --- Walls of the car park: the number of each floor, and what somebody
+// painted there while waiting for the lift.
+const wall =
+  (paper: string, dark: string, text: string): Show =>
+  (c, w, h) => {
+    box(c, paper, 0, 0, w, h);
+    c.fillStyle = dark;
+    for (let k = -2; k < 9; k++) {
+      c.beginPath();
+      c.moveTo(300 + k * 34, 0);
+      c.lineTo(318 + k * 34, 0);
+      c.lineTo(258 + k * 34, h);
+      c.lineTo(240 + k * 34, h);
+      c.fill();
+    }
+    box(c, paper, 0, 0, 250, h);
+    word(c, text, 128, h * 0.53, 176, "#fff", 230, INK, 22);
+    // Up is where the kitchen is.
+    disc(c, "#fff", 424, h / 2, 66);
+    line(c, dark, 22, [392, h * 0.56, 424, h * 0.32, 456, h * 0.56]);
+    line(c, dark, 22, [424, h * 0.34, 424, h * 0.74]);
+  };
+const walls: Record<string, Show> = {
+  "level 0": wall("#ff3f7a", "#a81a4a", "B4"),
+  "level 1": wall("#ffb02e", "#b8641a", "B3"),
+  "level 2": wall("#2ce0b8", "#0f7f72", "B2"),
+  "level 3": wall("#9a6bff", "#5a2fc0", "B1"),
+  "level 4": wall("#38b6ff", "#1a5fb0", "RF"),
+  // Three ants in one car, two of them steering.
+  drive(c, w, h) {
+    fade(c, "#3a2f86", "#1c1650", 0, 0, w, h);
+    for (let k = 0; k < 7; k++) line(c, "#ff4fa8", 6, [20 + k * 74, 40 + ((k * 37) % 60), 60 + k * 74, 40 + ((k * 37) % 60)]);
+    for (const x of [170, 330]) {
+      disc(c, INK, x, h - 34, 32);
+      disc(c, "#fff3d6", x, h - 34, 14);
+    }
+    box(c, INK, 96, 72, 306, 92, 26);
+    box(c, "#ffd23f", 102, 78, 294, 80, 22);
+    box(c, "#fff3d6", 102, 118, 294, 12);
+    for (const [x, skin] of [[176, "#7a2f3c"], [254, "#24426e"], [330, "#3d1b52"]] as const) ant(c, x, 56, 26, skin, { arms: [0.6, 0.6] });
+  },
+  // She is everywhere.
+  cat(c, w, h) {
+    fade(c, "#ff8a3d", "#c92a44", 0, 0, w, h);
+    for (const [x, dye] of [[120, "#fffaf0"], [252, "#ffc53a"], [384, "#2d2440"]] as const) {
+      for (const s of [-1, 1]) {
+        c.fillStyle = dye;
+        c.beginPath();
+        c.moveTo(x + s * 50, 92);
+        c.lineTo(x + s * 46, 30);
+        c.lineTo(x + s * 6, 66);
+        c.fill();
+      }
+      disc(c, dye, x, 108, 56, 0.84);
+      const ink = dye === "#2d2440" ? "#ffd23f" : INK;
+      for (const s of [-1, 1]) line(c, ink, 7, [x + s * 34, 106, x + s * 22, 98, x + s * 10, 106]);
+      line(c, ink, 6, [x - 12, 124, x, 130, x + 12, 124]);
+    }
+  },
+  // On the side of the airship.
+  radio(c, w, h) {
+    box(c, "#0aa6a6", 0, 0, w, h);
+    box(c, "#fff27a", 0, 14, w, 9);
+    box(c, "#fff27a", 0, h - 23, w, 9);
+    word(c, "TAB 13 FM", w * 0.42, h * 0.52, 92, "#fff27a", w * 0.74, INK, 16);
+    disc(c, INK, w * 0.89, h * 0.5, 47);
+    disc(c, "#ff4f7a", w * 0.89, h * 0.5, 40);
+    word(c, "♪", w * 0.89, h * 0.53, 78, "#fff", 60, INK, 0);
+  },
+  // The side of a railway carriage: doors, lit windows, and who sits there.
+  train(c, w, h) {
+    box(c, "#ffc23a", 0, 0, w, h);
+    box(c, "#c92a44", 0, h * 0.7, w, 22);
+    box(c, "#fff3d6", 0, 0, w, 16);
+    for (let k = 0; k < 6; k++) {
+      const x = 14 + k * 82;
+      box(c, INK, x, 34, 70, 82, 8);
+      box(c, "#ffe9b0", x + 6, 40, 58, 70, 5);
+      if (k % 3 !== 1) ant(c, x + 35, 84, 17, ["#5a2744", "#24426e", "#7a2f3c"][k % 3], { arms: [k % 2 ? 1.2 : 0.2, 0.3] });
+    }
+    for (const x of [92, 338]) box(c, "#d99a1e", x, 30, 4, h - 40);
+  },
+  exit(c, w, h) {
+    box(c, "#0a5a44", 0, 0, w, h);
+    box(c, "#2cf08a", 14, 14, w - 28, h - 28, 10);
+    word(c, "屋上", 130, h * 0.54, 104, "#0a3d2c", 220, "#0a3d2c", 0);
+    word(c, "KITCHEN", 366, h * 0.36, 52, "#0a3d2c", 220, "#0a3d2c", 0);
+    line(c, "#0a3d2c", 20, [286, h * 0.7, 436, h * 0.7]);
+    line(c, "#0a3d2c", 20, [408, h * 0.56, 440, h * 0.7, 408, h * 0.84]);
+  },
+};
+
 export function paintShows() {
   const el = document.createElement("canvas"),
     tiles = new Map<string, Tile>(),
     [w, h] = [WIDE + GAP, HIGH + GAP];
   // Two pairs in a row: the programmes above, the arrows below.
   el.width = w * 4;
-  el.height = Math.ceil(showNames.length / 2) * h + Math.ceil(arrowNames.length / 2) * ARROW;
+  const [below, last] = [Math.ceil(showNames.length / 2) * h, (Math.ceil(showNames.length / 2) * h + Math.ceil(arrowNames.length / 2) * ARROW)];
+  // The walls stand still and need no second picture: four in a row.
+  el.height = last + Math.ceil(Object.keys(walls).length / 4) * ARROW;
   const c = el.getContext("2d")!;
   const put = (name: string, draw: Show, i: number, top: number, high: number) => {
     const [x, y] = [(i % 2) * w * 2, top + Math.floor(i / 2) * high];
@@ -247,7 +341,18 @@ export function paintShows() {
     tiles.set(name, { u: (x + GAP / 2) / el.width, v: 1 - (y + high - GAP / 2) / el.height, w: WIDE / el.width, h: (high - GAP) / el.height });
   };
   showNames.forEach((name, i) => put(name, shows[name], i, 0, h));
-  arrowNames.forEach((name, i) => put("arrow " + name, arrows[name], i, Math.ceil(showNames.length / 2) * h, ARROW));
+  arrowNames.forEach((name, i) => put("arrow " + name, arrows[name], i, below, ARROW));
+  Object.entries(walls).forEach(([name, draw], i) => {
+    const [x, y] = [(i % 4) * w, last + Math.floor(i / 4) * ARROW];
+    c.save();
+    c.beginPath();
+    c.rect(x, y, w, ARROW);
+    c.clip();
+    c.translate(x, y);
+    draw(c, w, ARROW, 0);
+    c.restore();
+    tiles.set(name, { u: (x + GAP / 2) / el.width, v: 1 - (y + ARROW - GAP / 2) / el.height, w: WIDE / el.width, h: (ARROW - GAP) / el.height });
+  });
   const map = new T.CanvasTexture(el);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
