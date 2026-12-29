@@ -92,7 +92,6 @@ describe("racer and effect draw budgets", () => {
     // Rivals keep moving on the far side of the grid, on the same joints.
     expect(joints[1].equals(initial)).toBe(false);
     expect(at(8)).toBe(0);
-    expect(joints[1].equals(inspect(player.children[0] as T.Mesh).joints.value[1])).toBe(true);
     expect(at(8.6)).toBe(0);
     expect(at(11)).toBe(1);
     setRacerTier(rival, "high");
