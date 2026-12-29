@@ -4,7 +4,7 @@ import { type Group, Mesh, Raycaster, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { gridLane, startOffset } from "../../src/game/simulation/grandPrix";
-import { mouthLane, serviceEdge } from "../../src/game/simulation/junction";
+import { edgeOf, mouthOf } from "../../src/game/simulation/junction";
 import { chooseSurface, moveOnSurface, newTraversal, readSurfaces } from "../../src/game/simulation/surfaces";
 
 type Route = typeof import("../../src/render/course");
@@ -139,6 +139,9 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
       const { route, deck, length } = c;
       let end = 0;
       for (const [i, f] of route.forks.entries()) {
+        const split = deck.splits[i],
+          mouth = mouthOf(split),
+          deckEdge = edgeOf(split);
         const start = f.cutIn * length;
         expect(start).toBeGreaterThan(end);
         end = f.cutOut * length;
@@ -151,13 +154,15 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
           [0, start],
           [1, end],
         ]) {
-          expect(f.point(u).distanceTo(c.at(d, f.side * mouthLane))).toBeLessThan(0.2);
+          expect(f.point(u).distanceTo(c.at(d, mouth))).toBeLessThan(0.2);
           const e = route.edges(d / length);
-          expect(f.side < 0 ? e.left : e.right).toBeGreaterThan(mouthLane + serviceEdge + 0.9);
+          // A lane of a wide road needs all of its deck there. An alley only has
+          // to start where a kart can be.
+          expect(f.side < 0 ? e.left : e.right).toBeGreaterThan(Math.abs(mouth) + (split.run ? 1.5 : deckEdge + 0.9));
         }
         let previous = start;
         for (let k = 1; k <= 96; k++) {
-          for (const lane of [-serviceEdge, serviceEdge]) {
+          for (const lane of [-deckEdge, deckEdge]) {
             const pose = deck.servicePose(start + ((end - start) * k) / 96, lane, {
               position: new Vector3(),
               heading: 0,
@@ -176,9 +181,17 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
         };
         for (const lap of [0, 1, 2]) {
           const open = !f.laps || f.laps.includes(lap + 1);
-          expect(enter(f.side * mouthLane, lap)).toBe(open);
-          expect(enter(0, lap)).toBe(false);
-          expect(enter(-f.side * mouthLane, lap)).toBe(false);
+          if (split.run) {
+            // Nobody is taken into an alley. Whoever steers through its opening
+            // is let in, and stands before a wall on the laps it is shut.
+            expect(enter(mouth, lap)).toBe(false);
+            const p = f.point((split.run + 9) / f.length);
+            expect(!!deck.throughMouth(p, start + split.run + 6, p.y, false, lap)).toBe(open);
+          } else {
+            expect(enter(mouth, lap)).toBe(open);
+            expect(enter(0, lap)).toBe(false);
+            expect(enter(-mouth, lap)).toBe(false);
+          }
         }
         expect(deck.splits[i].length).toBeGreaterThan(25);
       }
@@ -190,8 +203,11 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
         for (let d = o.start; d <= o.end; d += 2) {
           const { min, max } = deck.pavedLimits(d);
           const half = route.islandHalf(o, d);
-          expect(o.lane - half - min).toBeGreaterThan(3);
-          expect(max - (o.lane + half)).toBeGreaterThan(3);
+          // A cart in a street leaves 3.2 m from wall to cart, enough for one.
+          const { left, right } = route.edges(d / length);
+          const room = left + right < 14 ? 1.7 : 3;
+          expect(o.lane - half - min).toBeGreaterThan(room);
+          expect(max - (o.lane + half)).toBeGreaterThan(room);
         }
         const inside = (d: number, lane: number) =>
           d > o.start - 3 && d < o.end + 3 && Math.abs(lane - o.lane) < o.half + 1.2;
@@ -227,7 +243,7 @@ export function checkCourse(id: string, extra?: (course: () => Course) => void) 
         const { min, max } = deck.roadLimits(d, 0);
         const lane = [min + 0.4, 0, max - 0.4][i % 3];
         worst = Math.max(worst, gap(c.at(d, lane)));
-        if (d > route.flight.end && d < route.highLanding.end) {
+        if (route.highLanding.raised && d > route.flight.end && d < route.highLanding.end) {
           const p = c.at(d, route.highLanding.lane);
           p.y += route.upperOffset(d);
           worst = Math.max(worst, gap(p));

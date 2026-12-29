@@ -6,7 +6,9 @@ import {
   launchBoost,
   launchWindow,
   wallForce,
-  wallKeep,
+  wallBerth,
+  wallCrawl,
+  wallSlide,
   packPace,
   stepArcadeKart,
 } from "../src/game/arcadeKart";
@@ -125,14 +127,21 @@ describe("braking", () => {
 });
 
 describe("walls", () => {
-  it("cost more the harder they are met", () => {
+  it("cost more the harder they are met, and never stop a kart", () => {
     expect(wallForce(2)).toBe(0);
     expect(wallForce(6)).toBeGreaterThan(wallForce(3));
     expect(wallForce(40)).toBe(1);
-    expect(wallKeep(wallForce(2.6), false)).toBeGreaterThan(0.9);
-    expect(wallKeep(1, false)).toBeLessThan(0.65);
-    // The shortcut is narrow and stays the riskier way round.
-    for (const force of [0, 0.5, 1]) expect(wallKeep(force, true)).toBeLessThan(wallKeep(force, false));
+    const degrees = Math.PI / 180, dt = 1 / 60;
+    // A brush costs next to nothing, a crash a lot, and nothing stops a kart.
+    expect(wallSlide(28, 5 * degrees, true, dt)).toBeGreaterThan(27);
+    expect(wallSlide(28, 30 * degrees, true, dt)).toBeLessThan(19);
+    let speed = wallSlide(28, 90 * degrees, true, dt);
+    for (let i = 0; i < 120; i++) speed = wallSlide(speed, 90 * degrees, false, dt);
+    expect(speed).toBe(wallCrawl);
+    for (const into of [0, 20, 45, 90]) for (const v of [3, 12, 28, 42])
+      for (const fresh of [true, false]) expect(wallSlide(v, into * degrees, fresh, dt)).toBeLessThanOrEqual(v);
+    // The nose needs more room than the flank.
+    expect(wallBerth(0)).toBeLessThan(wallBerth(40 * degrees));
   });
 });
 

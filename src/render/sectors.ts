@@ -111,6 +111,8 @@ export function installSectors(scene: T.Scene) {
   scene.updateMatrixWorld();
   const sets: ReturnType<typeof sectors>[] = [],
     casters: ReturnType<typeof sectors>[] = [],
+    // Small things rest beyond `userData.reach` metres, cell by cell.
+    details: { update: ReturnType<typeof sectors>; reach: number }[] = [],
     fading: { mesh: T.Mesh; box: T.Box3; reach: number }[] = [];
   const identity = new T.Matrix4();
   const consumed = new Set<T.BufferGeometry>();
@@ -137,7 +139,8 @@ export function installSectors(scene: T.Scene) {
     )
       return;
     if (Array.isArray(m.material) || m.material.transparent || m.material.isShaderMaterial) return;
-    (m.castShadow ? casters : sets).push(sectors(m));
+    if (m.userData.reach > 0) details.push({ update: sectors(m), reach: m.userData.reach });
+    else (m.castShadow ? casters : sets).push(sectors(m));
     consumed.add(g);
   });
   const before = scene.onBeforeRender,
@@ -172,5 +175,10 @@ export function installSectors(scene: T.Scene) {
     for (const { mesh, box, reach } of fading) mesh.visible = box.distanceToPoint(eye) < reach;
     for (const update of sets) update(inView);
     for (const update of casters) update(inLight);
+    for (const { update, reach } of details)
+      update((box) => {
+        const near = inView(box);
+        return near < reach ? near : -1;
+      });
   };
 }

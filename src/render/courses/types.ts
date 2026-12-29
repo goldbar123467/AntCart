@@ -25,10 +25,14 @@ export interface CourseDef {
    * entry-exit intervals never overlap, whatever side they are on. */
   forks: Fork[];
   /** Launch ramp, take-off, landing, end of the raised landing deck, and the
-   * heights of the lip and the touchdown. */
-  flight: { ramp: number; start: number; end: number; merge: number; from: number; to: number };
-  /** Submerged stretch. `level` is the water surface. */
-  water: { start: number; end: number; level: number };
+   * heights of the lip and the touchdown. A short leap between houses has no
+   * raised landing deck (`deck: false`). It may be 50 m long, bend, and land in
+   * a street, where the road takes over 4 m after the touchdown. */
+  flight: { ramp: number; start: number; end: number; merge: number; from: number; to: number; deck?: boolean };
+  /** Submerged stretch. `level` is the water surface and `depth` how far below
+   * it the road runs, 10 m if left out. A flooded passage of 60 m wants about 5.
+   * The way out is 1.9 times as long as the water is deep. */
+  water: { start: number; end: number; level: number; depth?: number };
   /** Missing road. The kart sails across on an arc this many metres high. */
   gaps?: { start: number; end: number; arc: number }[];
   /** How far the road curls up into a half-pipe, 0 to 1. */
@@ -124,6 +128,17 @@ export interface Fork {
   gap?: { start: number; end: number; arc: number };
   /** Closed off by a barrier on the other laps. */
   laps?: Laps;
+  /** Makes it an alley: a real opening in the wall of a street, that a kart
+   * enters by driving through it. Metres from the centre line to the middle of
+   * the alley, where it starts beside the street. The road needs `mouth` + `half`
+   * on that side for a few metres, or less where the alley turns off at once.
+   * Without it a branch is a lane of a wide road, 7.6 m out. */
+  mouth?: number;
+  /** Half the width of its deck, 4.15 if left out. An alley may have 3. */
+  half?: number;
+  /** Metres it runs beside the street at both ends before it may turn, 10 if
+   * left out. */
+  run?: number;
 }
 export interface Verge {
   side: -1 | 1;

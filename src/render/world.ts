@@ -8,7 +8,13 @@ type Setup = (scene: Scene, points: Vector3[], width: number) => Tick | Promise<
 // imports so Vite can preload the shared modules of just that district.
 export async function loadWorld(id: typeof trackId): Promise<Setup> {
   // ?grey=1 puts plain houses along the road of any layout, and nothing else.
-  if (new URLSearchParams(window.location.search).has("grey")) return (await import("./street/grey")).greyCity;
+  // ?street=1 does the same in full colour.
+  const query = new URLSearchParams(window.location.search);
+  if (query.has("grey")) return (await import("./street/grey")).greyCity;
+  if (query.has("street")) {
+    const { nightStreet } = await import("./street/night");
+    return (scene) => nightStreet(scene);
+  }
   switch (id) {
     case "tokyo":
       return (await import("./tokyoWorld")).tokyoWorld;

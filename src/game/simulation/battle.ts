@@ -1,4 +1,4 @@
-import { entryLane, mouthLane, serviceEdge, splitAt, type Split } from "./junction";
+import { edgeOf, entryOf, mouthOf, splitAt, type Split } from "./junction";
 
 // IDs keep old inventory saves usable while the race uses compact GLB part indices.
 export const items = [
@@ -132,9 +132,23 @@ export class Battle {
     const split = a.service ? this.on(a).split : undefined;
     return (d - Math.round(d / this.length) * this.length) * (split ? split.length / (split.end - split.start) : 1);
   }
-  near(a: Location, b: Location, r: number) {
+  /** The first and last metres of an alley run beside its street. There the two
+   * are one place, and this is where on the street somebody in it is. */
+  private beside(p: Location): Location | undefined {
+    const { lap, split } = this.on(p);
+    if (!split?.run) return undefined;
+    const { start, end, length, run } = split,
+      along = ((p.distance - lap - start) * length) / (end - start);
+    if (along > run && along < length - run) return undefined;
+    const distance = lap + (along <= run ? start + along : end - (length - along));
+    return { distance, lane: p.lane + mouthOf(split), lift: p.lift, service: false };
+  }
+  near(a: Location, b: Location, r: number): boolean {
+    if (a.service !== b.service) {
+      const p = this.beside(a.service ? a : b);
+      return !!p && this.near(p, a.service ? b : a, r);
+    }
     return (
-      a.service === b.service &&
       ((a.lift ?? 0) - (b.lift ?? 0)) ** 2 + (a.lane - b.lane) ** 2 + this.gap(a, b) ** 2 <= r * r
     );
   }
@@ -168,18 +182,19 @@ export class Battle {
       shot.distance += metres;
       return;
     }
-    const { start, end, length, side } = split;
+    const { start, end, length, side } = split,
+      mouth = mouthOf(split);
     const toStart = base + start - shot.distance;
     if (
       !shot.service &&
       takeCut &&
       toStart >= 0 &&
       metres >= toStart &&
-      Math.abs(shot.lane - side * mouthLane) <= serviceEdge &&
-      shot.lane * side > entryLane
+      Math.abs(shot.lane - mouth) <= edgeOf(split) &&
+      shot.lane * side > entryOf(split)
     ) {
       shot.distance = base + start;
-      shot.lane -= side * mouthLane;
+      shot.lane -= mouth;
       shot.service = true;
       metres -= toStart;
     }
@@ -192,7 +207,7 @@ export class Battle {
     const remaining = (boundary - shot.distance) / ratio;
     if (metres < 0 ? metres < remaining : metres >= remaining) {
       shot.distance = boundary + (metres - remaining);
-      shot.lane += side * mouthLane;
+      shot.lane += mouth;
       shot.service = false;
     } else shot.distance += metres * ratio;
   }
@@ -354,7 +369,8 @@ export class Battle {
           const gap = this.pursuit(target, s);
           if (gap >= 0 && gap < 110) {
             const same = target.service === s.service;
-            const aim = same ? target.lane : s.service ? 0 : (this.on(target).split?.side ?? 0) * mouthLane;
+            const { split } = this.on(target);
+            const aim = same ? target.lane : s.service || !split ? 0 : mouthOf(split);
             const lift = same ? target.lift : 0;
             s.lift = (s.lift ?? 0) + (lift - (s.lift ?? 0)) * Math.min(1, dt * 10);
             s.lane += (aim - s.lane) * Math.min(1, dt * (gap < 10 ? 17 : 6));

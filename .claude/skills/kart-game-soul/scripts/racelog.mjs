@@ -14,7 +14,7 @@ for (const seed of seeds.split(",").map(Number)) {
   const rows = await page.evaluate(async () => {
     const rows = [], tap = (code) => ["keydown", "keyup"].forEach((t) => window.dispatchEvent(new KeyboardEvent(t, { code, bubbles: true })));
     let held = 0;
-    for (let i = 0; i < 60 * 215; i++) {
+    for (let i = 0; i < 60 * 330; i++) {
       let s = window.__drive({ cut: false });
       if (s.phase !== "race" || s.lap >= 3) break;
       window.__pump(1000 / 60);

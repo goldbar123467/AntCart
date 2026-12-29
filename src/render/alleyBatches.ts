@@ -147,26 +147,29 @@ const quiet = (m: Solid) => {
  * A mesh or group with `userData.laps`, such as "2,3", exists on those laps
  * only. Each such set is merged by itself and returned with its laps. */
 export function bakeRoad(road: T.Group, furniture: T.Group) {
-  const sets = new Map<string, { paint: Solid[]; shadow: Solid[]; prints: Solid[]; strips: Solid[]; rest: T.Mesh[] }>();
+  const sets = new Map<string, { paint: Solid[]; small: Solid[]; shadow: Solid[]; prints: Solid[]; strips: Solid[]; rest: T.Mesh[] }>();
   const visit = (o: T.Object3D, laps: string) => {
     laps = o.userData.laps ?? laps;
     let set = sets.get(laps);
-    if (!set) sets.set(laps, (set = { paint: [], shadow: [], prints: [], strips: [], rest: [] }));
+    if (!set) sets.set(laps, (set = { paint: [], small: [], shadow: [], prints: [], strips: [], rest: [] }));
     if (o instanceof T.Mesh && o.visible) {
       if (!(o.material instanceof T.MeshBasicMaterial) || o.material.transparent) set.rest.push(o);
-      else if (!o.material.map) (o.castShadow ? set.shadow : set.paint).push(o as Solid);
+      else if (!o.material.map) (o.userData.reach ? set.small : o.castShadow ? set.shadow : set.paint).push(o as Solid);
       else (o.material.map.wrapT === T.RepeatWrapping ? set.strips : set.prints).push(o as Solid);
     }
     for (const child of o.children) visit(child, laps);
   };
   visit(road, "");
   visit(furniture, "");
-  return Array.from(sets).flatMap(([laps, { paint, shadow, prints, strips, rest }]) => {
+  return Array.from(sets).flatMap(([laps, { paint, small, shadow, prints, strips, rest }]) => {
     const home = laps ? new T.Group() : road,
       when = laps && " on lap " + laps;
     // What comes and goes is small. It gives up the shadow of its girders to
     // save a draw, and rests while it is far away in the haze.
-    bakeStatic(home, laps ? [...paint, ...shadow.map(quiet)] : paint, "Road markings and barriers" + when);
+    bakeStatic(home, laps ? [...paint, ...small, ...shadow.map(quiet)] : paint, "Road markings and barriers" + when);
+    // What nobody misses from afar. On single laps there is too little of it.
+    const props = bakeStatic(home, laps ? [] : small, "Barrier props");
+    if (props) props.userData.reach = small[0].userData.reach;
     if (!laps) bakeStatic(home, shadow, "Girders");
     bakeStatic(home, strips, "Track panels" + when, true);
     bakeStatic(home, prints, "Track signs" + when);
@@ -186,6 +189,8 @@ interface District {
   far?: T.BufferGeometry | null;
   moving?: boolean;
   active?: number;
+  /** Not drawn beyond this many times its own radius. */
+  reach?: number;
 }
 /** Cull individual objects within each instance buffer. Static transforms and
  * bounds are cached at load. Upload a matrix only if a visible slot changes. */
@@ -273,7 +278,7 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
         }
         const d = camera.position.distanceToSquared(sphere.center);
         if (
-          (!source.moving && d >= (limit + sphere.radius) ** 2) ||
+          (!source.moving && d >= Math.min(limit + sphere.radius, (source.reach ?? Infinity) * sphere.radius) ** 2) ||
           !frustum.intersectsSphere(sphere) ||
           !frustum.intersectsBox(box)
         )

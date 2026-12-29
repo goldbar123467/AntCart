@@ -1,5 +1,5 @@
 import type { Fighter } from "./battle";
-import { mouthLane, open, splitAt, type Split } from "./junction";
+import { edgeOf, mouthOf, open, splitAt, type Split } from "./junction";
 
 const mod = (d: number, length: number) => d - Math.floor(d / length) * length;
 const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
@@ -42,39 +42,43 @@ export class Express {
   ): number {
     const self = pack[id], d = mod(self.distance, this.lapLength);
     const { fork, turn } = this.next(d, lap);
-    const { side } = fork, mouth = side * mouthLane;
+    const { side } = fork, mouth = mouthOf(fork), alley = fork.mouth !== undefined;
     // Everything below thinks in metres towards the branch's own side.
     const across = (lane: number) => lane * side;
     const keepOff = (limit: number) => side * Math.min(limit, across(c.target));
     const ahead = fork.start - d;
     // Keep the main-line side of the merge open for a driver about to rejoin.
     const merge = fork.end - d;
-    if (merge > -6 && merge < 30 && across(c.target) > 4.6) {
+    const aside = Math.abs(mouth) - (alley ? 2.75 : 3);
+    if (merge > -6 && merge < 30 && across(c.target) > aside) {
       const scale = (fork.end - fork.start) / fork.length;
       for (const other of pack) {
         if (!other.service || other.finished) continue;
         const left = (fork.end - mod(other.distance, this.lapLength)) / scale;
-        if (Math.abs(left - merge) < 12) return side * 4.6;
+        if (Math.abs(left - merge) < 12) return side * aside;
       }
     }
-    if (ahead <= 0 || ahead > 84 || !open(fork, lap)) return c.target;
+    if (ahead <= 0 || ahead > (alley ? 46 : 84) || !open(fork, lap)) return c.target;
+    // In a street everybody may drive past an alley on any lane. Only a lane of
+    // a wide road has to be left free by those who stay.
+    const past = () => (alley || ahead >= 35 ? c.target : keepOff(3.35));
     // Commit from the near side only. Rotate opportunities through the pack
     // rather than letting one fast starter take every cut.
     const reachable = Math.abs(mouth - self.lane) < (ahead / Math.max(18, speed) - 0.45) * agility;
-    if (!c.approach && this.reserved[turn] < 2 && turn - c.lastCut > 1 && ahead > 38 &&
-        !self.spin && !self.airborne && across(self.lane) > -0.5 && reachable) {
+    if (!c.approach && this.reserved[turn] < 2 && turn - c.lastCut > 1 && ahead > (alley ? 20 : 38) &&
+        !self.spin && !self.airborne && across(self.lane) > (alley ? -3 : -0.5) && reachable) {
       // Two cars heading into the same narrowing side by side can shut
       // both out. The driver closest to it gets first choice in each cluster.
       for (let j = 1; j < pack.length; ++j) {
         const other = pack[j], plan = plans[j - 1];
         if (j === id || other.finished || other.service || Math.abs(other.distance - self.distance) > 13) continue;
         if (plan.approach || (!other.spin && turn - plan.lastCut > 1 && across(other.lane) > across(self.lane) + 0.5))
-          return ahead < 35 ? keepOff(3.35) : c.target;
+          return past();
       }
       c.approach = true;
       this.reserved[turn]++;
     }
-    if (!c.approach) return ahead < 35 ? keepOff(3.35) : c.target;
+    if (!c.approach) return past();
     c.clear = !self.spin;
     c.tactic = "fork";
     // Give the driver already in the mouth right of way. On a blocked entry
@@ -97,7 +101,7 @@ export class Express {
     const d = mod(distance, this.lapLength), lap = Math.floor(distance / this.lapLength);
     if (!c.service) {
       const { fork, turn } = this.next(d, lap);
-      const { start, end, side } = fork, mouth = side * mouthLane;
+      const { start, end } = fork, mouth = mouthOf(fork);
       if (d >= start || d + travel < start) {
         if (turn === c.lastCut && d >= end && d < end + 18) this.blendPush(c, offset, d - end + travel);
         return distance + travel;
@@ -114,14 +118,14 @@ export class Express {
       const toGate = start - d;
       return distance + toGate + (travel - toGate) * ((end - start) / fork.length);
     }
-    const { fork: { end, side }, scale } = this.under(d);
+    const { fork, scale } = this.under(d), { end } = fork;
     const toExit = (end - d) / scale;
     if (travel < toExit) {
       this.blendPush(c, offset, toExit - travel);
       return distance + travel * scale;
     }
     c.service = false;
-    c.lane += side * mouthLane;
+    c.lane += mouthOf(fork);
     c.target = c.lane;
     c.decision = c.lateralSpeed = 0;
     c.tactic = "merge";
@@ -141,10 +145,14 @@ export class Express {
     c: Command, pack: readonly Fighter[], speeds: ArrayLike<number>, id: number, dt: number,
   ) {
     const me = pack[id], d = mod(me.distance, this.lapLength);
-    const { fork: { end, side }, scale } = this.under(d);
-    const mouth = side * mouthLane;
+    const { fork, scale } = this.under(d), { end } = fork;
+    const mouth = mouthOf(fork), edge = edgeOf(fork);
     const remaining = (end - d) / scale;
     c.limit = me.phase > 0 ? Infinity : 24;
+    if (fork.pace) {
+      const u = Math.min(1, Math.max(0, (d - fork.start) / (end - fork.start)));
+      c.limit = Math.min(c.limit, fork.pace[Math.round(u * (fork.pace.length - 1))]);
+    }
     c.tactic = remaining < 28 ? "merge" : "express";
     let target = 0;
     for (let j = 0; j < pack.length; j++) {
@@ -157,7 +165,7 @@ export class Express {
         const away = Math.abs(other.lane) > 0.55 ? -Math.sign(other.lane)
           : Math.sign(me.lane - other.lane) || (id > j ? 1 : -1);
         if (remaining > 30 && Math.abs(me.lane - other.lane) < 2.6) {
-          target = clamp(other.lane + away * 2.8, 2.55);
+          target = clamp(other.lane + away * 2.8, edge - 0.54);
         }
         if (gap > 0 && gap < 7 && (remaining < 30 || Math.abs(me.lane - other.lane) < 2.1)) {
           c.limit = Math.min(c.limit, Math.max(6, speeds[j] + (gap - 4.2) * 2));
@@ -177,7 +185,7 @@ export class Express {
     // change of tangent. Preserve the external push spring independently.
     c.target = target;
     c.lateralSpeed = me.spin && remaining > 30 ? 0 : clamp((target - c.lane) * 5, 4.8);
-    c.lane = clamp(c.lane + dt * c.lateralSpeed, 2.8);
+    c.lane = clamp(c.lane + dt * c.lateralSpeed, edge - 0.29);
     c.steer = -c.lateralSpeed / 7;
   }
 }

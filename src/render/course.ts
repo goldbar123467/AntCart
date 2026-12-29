@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import type { CourseDef, Laps } from "./courses/types";
 import { eased, flowing, mod, smooth } from "./courses/ease.ts";
-import { mouthLane } from "../game/simulation/junction.ts";
+import { branchHalf, mouthLane } from "../game/simulation/junction.ts";
 import { layouts, type TrackId } from "./courses/index.ts";
 
 // Each circuit is data in ./courses. This module turns the selected one into
@@ -49,9 +49,13 @@ export const water = {
   start: snap(def.water.start),
   end: snap(def.water.end),
   surface: def.water.level,
-  exitRamp: snap(def.water.end - 19),
+  exitRamp: snap(def.water.end - 1.9 * (def.water.depth ?? 10)),
 };
-export const highLanding = { lane: 6.5, halfWidth: 4, end: snap(def.flight.merge) };
+/** Metres of road under the surface, as a share of the full 10 m dive. */
+const dive = (def.water.depth ?? 10) / 10;
+/** A second deck above the landing, for whoever glides in high. Without `raised`
+ * it is only the place where the leap is over and the street goes on. */
+export const highLanding = { lane: 6.5, halfWidth: 4, end: snap(def.flight.merge), raised: def.flight.deck !== false };
 /** Missing stretches of road that the kart sails across. */
 export const gaps = (def.gaps ?? []).map((g) => ({ start: snap(g.start), end: snap(g.end), arc: g.arc }));
 export const kickers = def.kickers ?? [];
@@ -105,7 +109,7 @@ export function curvature(t: number) {
 }
 
 export const upperOffset = (d: number) =>
-  5.2 *
+  (highLanding.raised ? 5.2 : 0) *
   THREE.MathUtils.smoothstep(d, THREE.MathUtils.lerp(flight.start, flight.end, 0.69), flight.end) *
   (1 - THREE.MathUtils.smoothstep(d, flight.end + 24, highLanding.end));
 export function glideY(d: number) {
@@ -117,8 +121,10 @@ export const rings = [0.28, 0.63].map((u, i) => {
   const distance = THREE.MathUtils.lerp(flight.start, flight.end, u);
   return { distance, lane: [-1.5, 2.5][i], height: glideY(distance) + 2.1, radius: 4.6 };
 });
+/** Metres over which the road levels out before and after the water. */
+const shore = Math.max(12, 30 * dive);
 function dryWeight(d: number) {
-  return 1 - step(d, water.start - 33, water.start - 3) + step(d, water.end + 3, water.end + 33);
+  return 1 - step(d, water.start - shore - 3, water.start - 3) + step(d, water.end + 3, water.end + shore + 3);
 }
 const ground = flowing(def.height, total);
 export function elevation(t: number) {
@@ -130,21 +136,21 @@ export function elevation(t: number) {
     return THREE.MathUtils.lerp(ground(flight.ramp), def.flight.from, u * (0.2 + 0.8 * u));
   }
   if (d > flight.end && d < highLanding.end)
-    return THREE.MathUtils.lerp(def.flight.to, ground(d), step(d, flight.end + 14, highLanding.end));
+    return THREE.MathUtils.lerp(def.flight.to, ground(d), step(d, flight.end + (highLanding.raised ? 14 : 1), highLanding.raised ? highLanding.end : flight.end + 14));
   if (d >= water.start && d <= water.end) {
     const { surface, exitRamp, start, end } = water;
     if (d > exitRamp) {
       const u = (d - exitRamp) / (end - exitRamp);
-      return surface - 5.36 * (1 - u * u);
+      return surface - dive * 5.36 * (1 - u * u);
     }
     const reach = Math.min(56, 0.42 * (exitRamp - start));
-    return surface - 10 * step(d, start, start + reach) + 4.64 * step(d, exitRamp - reach * 0.75, exitRamp);
+    return surface - dive * (10 * step(d, start, start + reach) - 4.64 * step(d, exitRamp - reach * 0.75, exitRamp));
   }
   // Meet the waterline exactly even if a height key is slightly off.
-  if (d < water.start && d > water.start - 29)
-    return THREE.MathUtils.lerp(ground(d), water.surface, step(d, water.start - 29, water.start));
-  if (d > water.end && d < water.end + 32)
-    return THREE.MathUtils.lerp(water.surface, ground(d), step(d, water.end, water.end + 32));
+  if (d < water.start && d > water.start - shore + 1)
+    return THREE.MathUtils.lerp(ground(d), water.surface, step(d, water.start - shore + 1, water.start));
+  if (d > water.end && d < water.end + shore + 2)
+    return THREE.MathUtils.lerp(water.surface, ground(d), step(d, water.end, water.end + shore + 2));
   for (const g of gaps)
     if (d > g.start && d < g.end) {
       const u = (d - g.start) / (g.end - g.start);
@@ -163,7 +169,9 @@ export function jumpAt(t: number) {
 }
 export function bank(t: number) {
   const d = mod(t, 1) * total;
-  const weight = 1 - step(d, flight.ramp - 36, flight.ramp) + step(d, flight.end + 18, flight.end + 64);
+  const weight = highLanding.raised
+    ? 1 - step(d, flight.ramp - 36, flight.ramp) + step(d, flight.end + 18, flight.end + 64)
+    : 1 - step(d, flight.ramp - 14, flight.ramp) + step(d, flight.end + 4, highLanding.end);
   return THREE.MathUtils.degToRad(eased(def.bank, d, total)) * weight * dryWeight(d);
 }
 // Canal walls steepen outside the centre lanes, capped at 25 degrees.
@@ -190,16 +198,17 @@ export type Branch = ReturnType<typeof branch>;
 function branch(f: CourseDef["forks"][number]) {
   const cutIn = f.entry / total,
     cutOut = f.exit / total;
-  // Run ten metres along the main road at both mouths, so the kart never has
+  // Run a few metres along the main road at both mouths, so the kart never has
   // to snap to a new direction.
+  const run = f.run ?? 10;
   const mouth = (t: number, along: number) => {
     const p = curve.getPointAt(t),
       v = curve.getTangentAt(t);
-    const lane = f.side * mouthLane;
+    const lane = f.side * (f.mouth ?? mouthLane);
     return new THREE.Vector3(p.x - v.z * lane + v.x * along, 0, p.z + v.x * lane + v.z * along);
   };
   const path = new THREE.CatmullRomCurve3(
-    [mouth(cutIn, 0), mouth(cutIn, 10), ...f.via.map(([x, z]) => new THREE.Vector3(x, 0, z)), mouth(cutOut, -10), mouth(cutOut, 0)],
+    [mouth(cutIn, 0), mouth(cutIn, run), ...f.via.map(([x, z]) => new THREE.Vector3(x, 0, z)), mouth(cutOut, -run), mouth(cutOut, 0)],
     false,
     "centripetal",
   );
@@ -218,6 +227,10 @@ function branch(f: CourseDef["forks"][number]) {
     cutIn,
     cutOut,
     length: path.getLength(),
+    /** An alley opens in the wall of a street. Undefined for a lane of a wide road. */
+    mouth: f.mouth,
+    half: f.half ?? branchHalf,
+    run: f.mouth === undefined ? undefined : run,
     gap,
     pads: (f.pads ?? []).map(([u, lane]) => ({ u, lane })),
     height,
@@ -256,9 +269,15 @@ export const cones = def.hazards.map(([distance, lane, laps]) => ({ distance, la
 export const story = def.story;
 export const itemRows = def.items.map((d) => d / total);
 /** Lanes of one row of boxes: seven where the road is wide, four where it is
- * tight, always spread over the paved width. */
+ * tight, two or three in a street, always spread over the paved width. */
 export function itemLanes(t: number) {
   const { left, right } = edges(t);
+  if (left + right < 13.5) {
+    // Two metres to the wall, and a gap that a kart fits through on purpose.
+    const span = left + right - 4,
+      n = span > 5.4 ? 3 : span > 2 ? 2 : 1;
+    return Array.from({ length: n }, (_, i) => 2 - left + (n > 1 ? (span * i) / (n - 1) : span / 2));
+  }
   const low = 2.6 - left,
     high = right - 2.6;
   const n = Math.min(7, Math.floor((high - low) / 2.7) + 1);
@@ -297,7 +316,7 @@ function footprint() {
   for (const f of forks)
     for (let i = 0; i <= 96; i++) {
       const p = f.point(i / 96);
-      rows.push(p.x, p.z, 4.15, p.y);
+      rows.push(p.x, p.z, f.half, p.y);
     }
   return Float32Array.from(rows);
 }

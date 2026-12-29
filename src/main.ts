@@ -44,8 +44,11 @@ import {
   launchShove,
   launchTiming,
   launchWindow,
+  wallBerth,
+  wallBounce,
+  wallCrawl,
   wallForce,
-  wallKeep,
+  wallSlide,
   packPace,
   stepArcadeKart,
   type ArcadeKartState,
@@ -158,12 +161,13 @@ import {
   berth,
   medianAt,
   pavedLimits,
+  branchLimits,
+  throughMouth,
   roadLimits,
   rough,
   splits,
   servicePose,
 } from "./game/simulation/deck";
-import { serviceEdge } from "./game/simulation/junction";
 import { awake, moverAt, Movers } from "./game/simulation/movers";
 import { Storyline } from "./game/simulation/storyline";
 import { narrator } from "./ui/hud/narrator";
@@ -175,7 +179,7 @@ import { installControls } from "./ui/controls";
 import { formatPlacement, formatRaceTime } from "./ui/screens/resultsScreen";
 import {
   courses,
-  raceLimit,
+  raceLimitFor,
   laps as totalRaceLaps,
   rivals,
   place,
@@ -257,6 +261,8 @@ let surge = 0,
 let revvedAt = -1,
   throttle = 0;
 let choked = false;
+/** Seconds since the kart last touched a wall, and how hard that was. */
+let offWall = 1;
 /** How well the start was timed, for the first moments of the race. */
 let launched = -1;
 /** The same for two of the rivals, so that everybody sees it can be done. */
@@ -435,6 +441,7 @@ scene.add(sunLight, sunLight.target);
 const trackTemplateId = trackId;
 const seed = course.seed;
 const lapLengthMeters = routeLength();
+const raceLimit = raceLimitFor(lapLengthMeters);
 const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
 const input: InputState = {
   forward: false,
@@ -704,7 +711,6 @@ const graphicsManager = graphics(renderer.getContext(), touchDevice, (tier, scal
   }
   resize(tier, scale);
 });
-const serviceRails = { min: -serviceEdge, max: serviceEdge };
 let crestTrick = false;
 let trickArmed = false,
   trickDone = false,
@@ -940,7 +946,7 @@ screenManager.setOnChange((phase, previous) => {
     locker = loadTrails();
     setFlightTrail(kart, locker.equipped);
     startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
-    const best = recordFor(circuitKey);
+    const best = recordFor(circuitKey, undefined, lapLengthMeters);
     startScreen.querySelector(".record")!.textContent = best
       ? formatPlacement(best.place) + "  ·  PB " + formatRaceTime(best.time)
       : "";
@@ -1401,9 +1407,10 @@ function stepRace(dt: number) {
 
 /** `force` runs from 0 for a brush to 1. Only a real hit stops the picture and
  * throws away a drift. */
-function bump(factor: number, pan = 0, force = 1) {
+function bump(factor: number, pan = 0, force = 1, wall = false) {
   if (impact > 0 || pilot.grace > 0 || Math.abs(raceState.speed) < 7) return;
-  if (pilot.shield > 0) {
+  // Streets have walls everywhere. A shield is for what the others throw.
+  if (pilot.shield > 0 && !wall) {
     battle.hit(0, -1, 7);
     return;
   }
@@ -1647,6 +1654,7 @@ function updatePowerups(dt: number) {
   pace: Math.hypot(playerBody.velocity.x, playerBody.velocity.z),
   yaw: playerHeading,
   impact,
+  offWall,
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
@@ -1711,8 +1719,9 @@ function updatePowerups(dt: number) {
     curvature: curvature(t),
     min,
     max,
+    guide: tactics.guide(d),
     islands: islands.filter((o) => present(o, raceState.lap + 1)),
-    forks: forks.map((f) => ({ name: f.name, side: f.side, start: f.cutIn * lapLengthMeters, end: f.cutOut * lapLengthMeters, open: present(f, raceState.lap + 1) })),
+    forks: forks.map((f) => ({ name: f.name, side: f.side, mouth: f.mouth, run: f.run, start: f.cutIn * lapLengthMeters, end: f.cutOut * lapLengthMeters, open: present(f, raceState.lap + 1) })),
   };
 };
 
@@ -1729,6 +1738,48 @@ function updatePowerups(dt: number) {
     lap, from, to,
   );
 };
+
+/** Checks the camera: which parts of the kart are hidden and by what, and how
+ * many metres of the road ahead can be seen before a wall takes it away. */
+let sightOf: ReturnType<typeof import("./render/corridorProbe").sight> | undefined;
+(window as Window & { antcartsSight?: unknown }).antcartsSight = async () => {
+  const open = /^(Waterline|Updraft|FinishLine|Collision|Tank|Culvert)/i;
+  sightOf ??= (await import("./render/corridorProbe")).sight(
+    scene,
+    (o) => (o.parent === scene && !worldParts.has(o)) || open.test(o.name) || open.test(String(o.userData.channel ?? "")) || !!o.userData.passable,
+  );
+  camera.updateMatrixWorld();
+  const eye = camera.position,
+    hidden: string[] = [];
+  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.1, 1.6], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
+  const by: Record<string, number> = {};
+  for (const [name, at] of Object.entries(parts)) {
+    const hit = sightOf.block(eye, kart.localToWorld(vec().fromArray(at)));
+    if (!hit) continue;
+    hidden.push(name);
+    const place = locate(hit.at, player.distance, shortcut, projection());
+    const what = `${hit.by} lane ${place.lateral.toFixed(1)} up ${(hit.at.y - place.height).toFixed(1)}`;
+    by[what] = (by[what] ?? 0) + 1;
+  }
+  const near = sightOf.clutter(camera, eye.distanceTo(kart.position) + 1, (p) => {
+    const place = locate(p, player.distance, shortcut, projection());
+    return p.y - place.height > 0.3;
+  });
+  let ahead = 0;
+  for (let s = 6; s <= 60; s += 2) {
+    const pose = shortcut ? servicePose(player.distance + (s * (splitsAt().end - splitsAt().start)) / splitsAt().length, 0, { position: vec(), heading: 0, pitch: 0 }) : lanePose(player.distance + s, 0, { position: vec(), heading: 0 });
+    const p = pose.position.clone().add(new THREE.Vector3(0, 0.6, 0)),
+      screen = p.clone().project(camera);
+    if (Math.abs(screen.x) > 0.98 || Math.abs(screen.y) > 0.98 || screen.z > 1 || sightOf.block(eye, p)) break;
+    ahead = s;
+  }
+  const box = new THREE.Vector3(0, 0, 0).applyMatrix4(kart.matrixWorld).project(camera),
+    top = new THREE.Vector3(0, 1.95, 0).applyMatrix4(kart.matrixWorld).project(camera);
+  const inside = locate(eye, player.distance, shortcut, projection()),
+    rail = shortcut ? branchLimits(player.distance) : roadLimits(inside.progress * lapLengthMeters, raceState.lap);
+  return { hidden, by, near, ahead, tall: (top.y - box.y) / 2, foot: (1 - box.y) / 2, x: box.x, wall: Math.min(inside.lateral - rail.min, rail.max - inside.lateral) };
+};
+const splitsAt = () => battle.splits.find((s) => Math.abs(player.distance % lapLengthMeters - (s.start + s.end) / 2) < (s.end - s.start) / 2 + 9) ?? battle.splits[0];
 
 function shouldAutoStartRace(): boolean {
   return new URLSearchParams(window.location.search).get("start") === "1";
@@ -2131,38 +2182,41 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     shortcut = service;
     n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
   }
-  const d = n.progress * lapLengthMeters;
+  let d = n.progress * lapLengthMeters;
+  offWall += deltaSeconds;
+  if (shortcut) branchLimits(d, rails);
+  else roadLimits(d, raceState.lap, rails);
+  // The nose needs more room than the flank, so it does not poke into a house.
+  const into = intoWall(n.tangent, Math.sign(n.lateral) || 1);
+  let nose = wallBerth(into) - wallBerth(0);
+  // Past the rail lies a wall, or the other road of an alley's mouth.
+  const past = Math.max(rails.min - n.lateral, n.lateral - rails.max);
+  const other = past > -nose ? throughMouth(p, d, kart.position.y, shortcut, raceState.lap) : null;
+  if (other && (!shortcut || past > 0)) {
+    if (shortcut) lastBranchExit = unwrap(player.distance, other.progress, lapLengthMeters);
+    shortcut = !shortcut;
+    n = locate(p, other.progress * lapLengthMeters, shortcut, kartProjection, 40);
+    d = n.progress * lapLengthMeters;
+    player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
+    if (shortcut) branchLimits(d, rails);
+    else roadLimits(d, raceState.lap, rails);
+  }
   traversal.lap = raceState.lap;
   chooseSurface(traversal, plan, d, n.lateral, shortcut, raceState.speed >= 0);
   const air = traversal.mode === "air";
-  const rails = shortcut ? serviceRails : roadLimits(d, raceState.lap);
-  const bounds = landingBounds(traversal, plan, rails.min, rails.max);
-  if (n.lateral < bounds.min || n.lateral > bounds.max) {
+  if (air) nose = 0;
+  const bounds = landingBounds(traversal, plan, rails.min + nose, rails.max - nose);
+  if (!other && (n.lateral < bounds.min || n.lateral > bounds.max)) {
     const sign = n.lateral < bounds.min ? -1 : 1;
-    const out = sign * (playerBody.velocity.x * n.normal.x + playerBody.velocity.z * n.normal.z);
-    const force = wallForce(out);
-    if (!air && force > 0 && (n.lateral < rails.min || n.lateral > rails.max))
-      bump(wallKeep(force, shortcut), sign * 0.8, force);
-    p.addScaledVector(n.normal, (sign < 0 ? bounds.min : bounds.max) - n.lateral);
-    playerBody.position.x = p.x;
-    playerBody.position.z = p.z;
-    if (out > 0) {
-      playerBody.velocity.x -= n.normal.x * sign * out * 1.3;
-      playerBody.velocity.z -= n.normal.z * sign * out * 1.3;
-      glance(n.tangent, sign, 3 * deltaSeconds);
-      if (!air && boostTimer <= 0 && raceState.speed > 15) raceState.speed -= 16 * deltaSeconds;
-    }
-    n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
+    againstWall(n, sign, (sign < 0 ? bounds.min : bounds.max) - n.lateral, air, deltaSeconds);
+    n = locate(p, d, shortcut, kartProjection);
   }
   const median = shortcut || air || traversal.motion.lift > 1.1 ? null : medianAt(d, n.lateral, raceState.lap);
   if (median) {
     // Straight into the nose is a crash. The flank is a wall like any other.
-    if (median.depth > 0.6) bump(median.nose ? 0.5 : 0.78, median.side * -0.8, median.nose ? 1 : 0.4);
-    p.addScaledVector(n.normal, median.side * Math.min(median.depth, 24 * deltaSeconds));
-    playerBody.position.x = p.x;
-    playerBody.position.z = p.z;
-    glance(n.tangent, -median.side, 4 * deltaSeconds);
-    n = locate(p, n.progress * lapLengthMeters, false, kartProjection);
+    if (median.nose && median.depth > 0.6) bump(0.5, median.side * -0.8, 1, true);
+    againstWall(n, -median.side, median.side * Math.min(median.depth, 24 * deltaSeconds), false, deltaSeconds);
+    n = locate(p, d, false, kartProjection);
   }
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
   const m = traversal.motion;
@@ -2283,7 +2337,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     Math.sign(raceState.speed || actualForwardSpeed || 1) *
     Math.max(actualHorizontalSpeed, Math.abs(raceState.speed) * 0.45);
 
-  if (!air && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
+  if (!air && offWall > 0 && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
     raceState.speed = THREE.MathUtils.lerp(
       raceState.speed,
       Math.max(targetSpeed, nudgeAhead()),
@@ -2428,13 +2482,50 @@ function currentAt(distance: number, lane: number, lap: number) {
     (c) => present(c, lap + 1) && d >= c.start && d < c.end && lane >= (c.from ?? -Infinity) && lane <= (c.to ?? Infinity),
   );
 }
-/** Slide along whatever was hit. The nose turns until it runs parallel to it,
- * and never away from it. `side` points into the wall. */
-function glance(tangent: THREE.Vector3, side: number, most: number) {
-  if (raceState.speed <= 0) return;
-  const yaw = angleTo(Math.atan2(-tangent.x, -tangent.z), playerHeading);
-  const into = Math.asin(THREE.MathUtils.clamp(-side * Math.sin(yaw), -1, 1));
-  if (into > 0) playerHeading += side * (Math.cos(yaw) < 0 ? -1 : 1) * Math.min(into, most);
+const rails = { min: 0, max: 0 };
+/** Angle at which the kart drives into the wall on that side, 0 to a quarter
+ * turn. Negative sides are left. */
+function intoWall(tangent: THREE.Vector3, side: number) {
+  const heading = playerHeading + (raceState.speed < 0 ? Math.PI : 0);
+  const yaw = angleTo(Math.atan2(-tangent.x, -tangent.z), heading);
+  return Math.asin(THREE.MathUtils.clamp(-side * Math.sin(yaw), 0, 1));
+}
+/** A wall, a rail or the flank of a median. It costs speed and throws the kart a
+ * little way back. It never turns it: the nose stays where the player points it,
+ * and the kart slides along like that. `side` points into the wall and `shift` is
+ * how far the kart has to go sideways to be out of it. */
+function againstWall(n: ReturnType<typeof projection>, side: number, shift: number, air: boolean, dt: number) {
+  const v = playerBody.velocity,
+    p = playerBody.position;
+  p.x += n.normal.x * shift;
+  p.z += n.normal.z * shift;
+  bodyPoint.set(p.x, p.y, p.z);
+  const out = side * (v.x * n.normal.x + v.z * n.normal.z);
+  if (out <= 0) return;
+  v.x -= n.normal.x * side * out;
+  v.z -= n.normal.z * side * out;
+  if (air) return;
+  const into = intoWall(n.tangent, side),
+    speed = Math.abs(raceState.speed),
+    sign = Math.sign(raceState.speed) || 1;
+  // Pressed against it for a while is one touch, not sixty a second.
+  const fresh = offWall > 0.25;
+  offWall = 0;
+  const hit = speed * Math.sin(into);
+  if (fresh) {
+    pilot.push -= side * wallBounce(hit);
+    const force = wallForce(hit);
+    if (force > 0) bump(1, side * 0.8, force, true);
+  }
+  raceState.speed = sign * wallSlide(speed, into, fresh, dt);
+  // Head on, the throttle still pushes it along, whichever way it leans.
+  const way = Math.sign(Math.cos(angleTo(Math.atan2(-n.tangent.x, -n.tangent.z), playerHeading)) * sign) || 1;
+  const along = v.x * n.tangent.x + v.z * n.tangent.z,
+    least = Math.min(speed, wallCrawl);
+  if (input.forward && along * way < least) {
+    v.x += n.tangent.x * (way * least - along);
+    v.z += n.tangent.z * (way * least - along);
+  }
 }
 function missingRoad() {
   return [
@@ -2562,6 +2653,7 @@ function updateAiRacers(dt: number) {
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
     const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
+    const bend = r.service || s.mode === "air" ? Infinity : cmd.corner;
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2571,9 +2663,9 @@ function updateAiRacers(dt: number) {
         : r.stun > 0
           ? 4
           : r.nitro > 0 || s.boost > 0
-            ? spec.boostSpeed
+            ? Math.min(spec.boostSpeed, bend)
             : cmd.sling > 0
-              ? Math.min(spec.boostSpeed, Math.max(35, r.speed + dt * spec.acceleration))
+              ? Math.min(spec.boostSpeed, bend, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
                   cmd.limit,
                   (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
@@ -2592,7 +2684,8 @@ function updateAiRacers(dt: number) {
     const previousLane = r.laneOffset;
     r.laneOffset = cmd.lane + r.offset;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
-    if (!r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
+    const raised = plan.highLanding.raised !== false;
+    if (raised && !r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
       const mix =
         ease(plan.flight.ramp, plan.rings[1].distance, d) *
         (1 - ease(plan.highLanding.end - 12, plan.highLanding.end, d));
@@ -2600,9 +2693,9 @@ function updateAiRacers(dt: number) {
     }
     s.lap = THREE.MathUtils.clamp(Math.floor(r.distance / lapLengthMeters), 0, 2);
     chooseSurface(s, plan, d, r.laneOffset, r.service, true);
-    const rails = r.service ? serviceRails : roadLimits(d, s.lap);
+    const rails = r.service ? branchLimits(d) : roadLimits(d, s.lap);
     const bounds = landingBounds(s, plan, rails.min, rails.max);
-    if (!r.service && d >= plan.highLanding.end - 12 && d < plan.highLanding.end + 52)
+    if (raised && !r.service && d >= plan.highLanding.end - 12 && d < plan.highLanding.end + 52)
       r.laneOffset = mergeRivalLane(previousLane, r.laneOffset, dt);
     r.laneOffset = THREE.MathUtils.clamp(r.laneOffset, bounds.min, bounds.max);
     positionRival(r, dt);
@@ -2691,6 +2784,12 @@ const skidProjection = projection();
 const skidGround = (p: THREE.Vector3) =>
   locate(p, player.distance, shortcut, skidProjection).height + upperHeight(traversal, plan, traversal.d);
 // What the camera looks at eases. Ramps, landings, forks and hits step it.
+/** Where the camera hangs, in metres behind and above the kart. Between houses
+ * it comes closer: half as much wall and barrier stands in front of the lens,
+ * and just as much road can be seen. `tall` and `wide` are for upright phones. */
+const roomy = { dist: 7.1, pull: 1.1, up: 3.38, rise: 0.21, fov: 61, look: 0.92, tall: 8.7, wide: 75 };
+const close = { dist: 5.85, pull: 1.6, up: 2.82, rise: 0.24, fov: 56, look: 0.66, tall: 7.4, wide: 71 };
+const cam = new URLSearchParams(location.search).get("cam") === "far" || trackId !== "tokyo" ? roomy : close;
 let camAhead = 7,
   camLook = 0;
 let camClearance = 0,
@@ -2733,7 +2832,7 @@ function updateCamera(dt: number) {
     const damp = snap ? 1 : 1 - Math.exp(-9 * dt);
     camera.fov = THREE.MathUtils.lerp(
       camera.fov,
-      (tall ? 75 : 61) +
+      (tall ? cam.wide : cam.fov) +
         speed * 7 +
         gliding * (tall ? 7 : -6) -
         diving * 3 +
@@ -2742,10 +2841,10 @@ function updateCamera(dt: number) {
         (reduced ? 0 : countdown > 0 && countdown <= 1 ? -5 : countdown <= 0 && launched >= 0 && simTime < 0.5 ? 5 : 0),
       damp,
     );
-    const dist = (tall ? 8.7 : 7.1 - speed * 1.1) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
+    const dist = (tall ? cam.tall : cam.dist - speed * cam.pull) + (tall ? 2.5 : 0.14) * gliding - 0.45 * diving;
     desired.addScaledVector(forward, -dist);
     desired.y +=
-      3.38 + speed * 0.21 + gliding * 1.12 - diving * 0.56 + Math.max(0, 1 - simTime * 0.64) * 0.85;
+      cam.up + speed * cam.rise + gliding * 1.12 - diving * 0.56 + Math.max(0, 1 - simTime * 0.64) * 0.85;
     const fork = forkNear(t),
       u = along(fork, t);
     const lane = getNearestTrackSample(kart.position).lateral;
@@ -2757,7 +2856,7 @@ function updateCamera(dt: number) {
     const offset = upperHeight(traversal, plan, traversal.d + 15) - upperHeight(traversal, plan, traversal.d);
     const rise = grade(15) - grade(0) + offset;
     const look =
-      0.92 +
+      cam.look +
       0.54 * rise -
       gliding * ((trackId === "metro" ? 4.2 : 2.58) + 0.19 * traversal.motion.lift) -
       diving * 0.35;
@@ -2775,7 +2874,8 @@ function updateCamera(dt: number) {
     // Keep the boom inside the walls even when the pilot is facing across
     // the lane, and lift it off the actual deck behind the kart on descents.
     const behind = locate(camera.position, player.distance, shortcut, cameraProjection);
-    const rails = shortcut ? serviceRails : roadLimits(behind.progress * lapLengthMeters, raceState.lap);
+    const at = behind.progress * lapLengthMeters;
+    const rails = shortcut ? branchLimits(at) : roadLimits(at, raceState.lap);
     const bounds = landingBounds(traversal, plan, rails.min + 0.2, rails.max - 0.2);
     const lateral = THREE.MathUtils.clamp(behind.lateral, bounds.min, bounds.max);
     // The camera trails the axle by almost a full kart grid. Give it room
@@ -2791,6 +2891,13 @@ function updateCamera(dt: number) {
     camClearance = camera.position.y - ground;
   }
   camera.lookAt(aim);
+  if (!menu) {
+    // Uphill the lens looks up the road. The wheels stay in the picture.
+    camera.updateMatrixWorld();
+    const foot = camera.worldToLocal(kart.localToWorld(cameraAim.set(0, 0.1, 1.5)));
+    const below = Math.atan2(-foot.y, -foot.z) - Math.atan(0.86 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+    if (foot.z < 0 && below > 0) camera.rotateX(-below);
+  }
   if (!menu && !reduced)
     camera.rotateZ(
       -0.022 * kartDriveState.steer * speed +
@@ -3250,7 +3357,7 @@ function finishRace() {
     laps: raceState.lap,
     circuit: circuit.name,
     mode: course.name,
-    previousBest: trialHud ? trialBestAtStart : recordFor(circuitKey)?.time,
+    previousBest: trialHud ? trialBestAtStart : recordFor(circuitKey, undefined, lapLengthMeters)?.time,
     trialTimes: lapTape?.times,
     tapeBest: lapTape?.best ? lapTape.best.ticks / 60 : undefined,
     lapTimes,
@@ -3271,7 +3378,7 @@ function finishRace() {
     /* In a storage-restricted browser the race still finishes. */
   }
   if (!data.retired) {
-    recordFor(circuitKey, { place: data.placement, time: data.time });
+    recordFor(circuitKey, { place: data.placement, time: data.time }, lapLengthMeters);
     data.paintPrize = awardFinishPaint(trackId);
     addCoins(computeCoinsEarned(data));
     unlockAchievement("first-crumb");

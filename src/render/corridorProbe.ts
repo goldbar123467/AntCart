@@ -82,11 +82,11 @@ export function probeCorridor(scene: THREE.Scene, skip: (o: THREE.Object3D) => b
     // A kart keeps its middle 1.08 m from a rail and is not quite as wide.
     const low = -e.left - v.left + 0.5;
     // Under the raised landing the ordinary road ends at its supports.
-    const right = d > flight.start && d < highLanding.end ? highLanding.lane - highLanding.halfWidth - 1 : e.right + v.right - 0.5;
+    const right = highLanding.raised && d > flight.start && d < highLanding.end ? highLanding.lane - highLanding.halfWidth - 1 : e.right + v.right - 0.5;
     return [low, right];
   });
   deck("landing", length, (d, lane, up) => main(d, lane, up, upperOffset(d)), (d) =>
-    d > flight.end + 1 && d < highLanding.end - 3 && d >= from && d <= to
+    highLanding.raised && d > flight.end + 1 && d < highLanding.end - 3 && d >= from && d <= to
       ? [highLanding.lane - highLanding.halfWidth + 0.5, highLanding.lane + highLanding.halfWidth - 0.5] : null);
   for (const f of forks) {
     if (!present(f, lap) || f.cutOut * length < from || f.cutIn * length > to) continue;
@@ -134,4 +134,83 @@ export function probeCorridor(scene: THREE.Scene, skip: (o: THREE.Object3D) => b
       }
   }
   return { segments: segments.length, triangles: soup.owner.length, found: [...found.values()].sort((a, b) => a.d - b.d) };
+}
+
+/** What stands between the camera and the kart, and how far round the bend the
+ * road can be seen. The scenery is read once, so build it anew for another lap. */
+export function sight(scene: THREE.Scene, skip: (o: THREE.Object3D) => boolean) {
+  scene.updateMatrixWorld(true);
+  const { v, owner, names } = collect(scene, skip);
+  const e1 = new THREE.Vector3(),
+    e2 = new THREE.Vector3(),
+    q = new THREE.Vector3(),
+    w = new THREE.Vector3(),
+    s = new THREE.Vector3(),
+    a = new THREE.Vector3();
+  /** The first thing in the way from one point to another, or null. */
+  const block = (from: THREE.Vector3, to: THREE.Vector3) => {
+    const ray = to.clone().sub(from);
+    const x0 = Math.min(from.x, to.x), x1 = Math.max(from.x, to.x), z0 = Math.min(from.z, to.z), z1 = Math.max(from.z, to.z);
+    let first = 0.995, by = -1;
+    for (let i = 0, k = 0; i < v.length; i += 9, k++) {
+      if (Math.max(v[i], v[i + 3], v[i + 6]) < x0 || Math.min(v[i], v[i + 3], v[i + 6]) > x1 ||
+          Math.max(v[i + 2], v[i + 5], v[i + 8]) < z0 || Math.min(v[i + 2], v[i + 5], v[i + 8]) > z1) continue;
+      a.fromArray(v, i);
+      e1.fromArray(v, i + 3).sub(a);
+      e2.fromArray(v, i + 6).sub(a);
+      q.crossVectors(ray, e2);
+      const det = e1.dot(q);
+      if (Math.abs(det) < 1e-9) continue;
+      s.subVectors(from, a);
+      const u = s.dot(q) / det;
+      if (u < 0 || u > 1) continue;
+      w.crossVectors(s, e1);
+      const r = ray.dot(w) / det;
+      if (r < 0 || u + r > 1) continue;
+      const t = e2.dot(w) / det;
+      if (t > 0.02 && t < first) [first, by] = [t, k];
+    }
+    return by < 0 ? null : { by: names[owner[by]], at: from.clone().addScaledVector(ray, first) };
+  };
+  /** Share of the picture covered by things nearer than `reach`, and by what.
+   * `solid` says whether a point counts, so that the road itself does not. */
+  const clutter = (camera: THREE.PerspectiveCamera, reach: number, solid: (p: THREE.Vector3) => boolean) => {
+    const eye = camera.position,
+      close: number[] = [];
+    for (let i = 0, k = 0; i < v.length; i += 9, k++) {
+      if (Math.min(v[i], v[i + 3], v[i + 6]) > eye.x + reach || Math.max(v[i], v[i + 3], v[i + 6]) < eye.x - reach ||
+          Math.min(v[i + 2], v[i + 5], v[i + 8]) > eye.z + reach || Math.max(v[i + 2], v[i + 5], v[i + 8]) < eye.z - reach) continue;
+      close.push(k);
+    }
+    const by: Record<string, number> = {},
+      wide = 24, tall = 14, dir = new THREE.Vector3();
+    let covered = 0;
+    for (let x = 0; x < wide; x++)
+      for (let y = 0; y < tall; y++) {
+        dir.set(((x + 0.5) / wide) * 2 - 1, ((y + 0.5) / tall) * 2 - 1, 0.5).unproject(camera).sub(eye).normalize();
+        let first = reach, hit = -1;
+        for (const k of close) {
+          const i = k * 9;
+          a.fromArray(v, i);
+          e1.fromArray(v, i + 3).sub(a);
+          e2.fromArray(v, i + 6).sub(a);
+          q.crossVectors(dir, e2);
+          const det = e1.dot(q);
+          if (Math.abs(det) < 1e-9) continue;
+          s.subVectors(eye, a);
+          const u = s.dot(q) / det;
+          if (u < 0 || u > 1) continue;
+          w.crossVectors(s, e1);
+          const r = dir.dot(w) / det;
+          if (r < 0 || u + r > 1) continue;
+          const t = e2.dot(w) / det;
+          if (t > camera.near && t < first) [first, hit] = [t, k];
+        }
+        if (hit < 0 || !solid(q.copy(eye).addScaledVector(dir, first))) continue;
+        covered++;
+        by[names[owner[hit]]] = (by[names[owner[hit]]] ?? 0) + 1;
+      }
+    return { share: covered / (wide * tall), by };
+  };
+  return { block, clutter, names };
 }

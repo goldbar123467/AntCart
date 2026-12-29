@@ -1,5 +1,6 @@
 import { Vector3, MathUtils } from "three";
-import { entryLane, mouthLane, open, serviceEdge, type Split } from "./junction";
+import { branchBerth, edgeOf, entryOf, mouthOf, open, type Split } from "./junction";
+import { roadPace } from "./raceLine";
 import {
   curve,
   laneTilt,
@@ -24,6 +25,10 @@ export const splits: Split[] = forks.map((f) => ({
   length: f.length,
   side: f.side,
   laps: f.laps,
+  mouth: f.mouth,
+  edge: f.half - branchBerth,
+  run: f.run,
+  pace: f.mouth === undefined ? undefined : roadPace(branchSamples.get(f)!),
 }));
 export const heightAt = (t: number, lane = 0) => 0.055 + laneHeight(t, lane);
 export const pitchAt = (t: number, lane = 0) =>
@@ -134,7 +139,8 @@ export function projection() {
   };
 }
 const delta = new Vector3();
-export function locate(position: Vector3, distance: number, service: boolean, out = projection()) {
+/** `reach` is how many samples to either side of `distance` are looked at. */
+export function locate(position: Vector3, distance: number, service: boolean, out = projection(), reach = 12) {
   const t = mod(distance / routeLength(), 1);
   const fork = service ? forkNear(t) : undefined;
   const points = fork ? branchSamples.get(fork)! : trackSamples;
@@ -143,7 +149,7 @@ export function locate(position: Vector3, distance: number, service: boolean, ou
   const index = (i: number) => (service ? clamp(i, 0, n) : mod(i, n));
   let best = Infinity,
     closest = 0;
-  for (let i = start - 12; i <= start + 12; i++) {
+  for (let i = start - reach; i <= start + reach; i++) {
     const p = points[index(i)];
     const d = (p.x - position.x) ** 2 + (p.z - position.z) ** 2;
     if (d < best) {
@@ -197,13 +203,45 @@ export function chooseDeck(
     const { length } = forkNear(before);
     return projection.raw < 1 && (projection.raw > 0 || (!reversing && projection.raw * length >= -3.1));
   }
+  // An alley is not a lane to choose. See `throughMouth`.
   return forks.some(
     (f, i) =>
+      f.mouth === undefined &&
       open(splits[i], lap) &&
-      projection.lateral * f.side > entryLane &&
-      projection.lateral * f.side < mouthLane + serviceEdge + 1 &&
+      projection.lateral * f.side > entryOf(splits[i]) &&
+      projection.lateral * f.side < Math.abs(mouthOf(splits[i])) + edgeOf(splits[i]) + 1 &&
       before < f.cutIn &&
       projection.progress >= f.cutIn &&
       projection.progress < f.cutIn + 0.01,
   );
+}
+
+/** The rails of the branch near a lap metre, as lanes a kart can hold on it. */
+export function branchLimits(distance: number, out = { min: 0, max: 0 }) {
+  const s = splits[forks.indexOf(forkNear(mod(distance / routeLength(), 1)))];
+  out.max = edgeOf(s);
+  out.min = -out.max;
+  return out;
+}
+const beyond = projection();
+/** Alleys. The street and its alley overlap at the mouth, and there is no wall
+ * between them until they have parted. A kart that would run into a rail is let
+ * through if it is on the other road as well. Which way it points, or on which
+ * half of the street it was, does not matter: it goes where it is driven.
+ * Returns where it is on the other road, or null for a wall. */
+export function throughMouth(position: Vector3, distance: number, height: number, service: boolean, lap: number) {
+  const t = mod(distance / routeLength(), 1),
+    fork = forkNear(t),
+    s = splits[forks.indexOf(fork)];
+  if (!fork || fork.mouth === undefined || !open(s, lap)) return null;
+  const d = t * routeLength();
+  if (service) {
+    const p = locate(position, distance, false, beyond, 40);
+    const rails = roadLimits(p.progress * routeLength(), lap);
+    return p.lateral > rails.min && p.lateral < rails.max && Math.abs(p.height - height) < 2.5 ? p : null;
+  }
+  // Only in at the front. The far mouth is one way.
+  if (d < s.start - 4 || d > s.start + 60) return null;
+  const p = locate(position, distance, true, beyond, 97);
+  return p.raw > 0 && p.raw < 0.6 && Math.abs(p.lateral) < edgeOf(s) && Math.abs(p.height - height) < 2.5 ? p : null;
 }

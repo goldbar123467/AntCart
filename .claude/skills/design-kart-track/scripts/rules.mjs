@@ -1,7 +1,26 @@
 // The numeric rules a layout has to keep. `check(def)` returns a list of plain
 // sentences for everything that breaks one, with the lap metre where it does.
 // What the numbers mean and where they come from: ../references/numbers.md
-import { THREE, divisions, eased, halfDeck, mirror, mod } from "./mirror.mjs";
+import { THREE, divisions, eased, mirror, mod, mouthLane, streets } from "./mirror.mjs";
+
+/** What a wide circuit has to keep to, and what a lap of tight streets does. A
+ * layout is made of streets when its leap has no raised landing (`deck: false`).
+ * The street numbers come from docs/course-redesign.md and from what the game's
+ * karts have been driven through. */
+const WIDE = {
+  half: [5, 16], width: [13, 28], cosy: [14, 20], fold: 3, ground: 8, storey: 9,
+  ramp: [24, 30], air: [80, 150], landing: [50, 75], airHalf: 10, landHalf: 12,
+  water: [110, 200], waterHalf: 9, island: [14, 45], islandHalf: [1.2, 3.5], beside: 6,
+  verge: [4, 14], vergeLong: [20, 90], mover: 5, mouthHalf: () => 12, mouthReach: 25, mouthLevel: 15,
+  mouthFree: 30, branch: 14, saves: 90, airBend: 60, straightBefore: 40, lap: 1550,
+};
+const STREET = {
+  half: [3.8, 12], width: [8, 24], cosy: [8, 12], fold: 2.5, ground: 6, storey: 7,
+  ramp: [12, 24], air: [50, 100], landing: [20, 45], airHalf: 5, landHalf: 5,
+  water: [60, 180], waterHalf: 4.5, island: [4, 45], islandHalf: [0.6, 5], beside: 3.2,
+  verge: [3, 14], vergeLong: [12, 90], mover: 4, mouthHalf: (f) => (f.mouth ?? mouthLane) + 1.5, mouthReach: 6, mouthLevel: 8,
+  mouthFree: 12, branch: 9, saves: 100, airBend: 60, straightBefore: 40, lap: 2000,
+};
 const { clamp } = THREE.MathUtils;
 const degree = Math.PI / 180,
   gravity = 12.7;
@@ -84,6 +103,7 @@ function collector() {
 }
 
 export function check(def) {
+  const R = streets(def) ? STREET : WIDE;
   const road = mirror(def),
     { lap } = road,
     { flight, water, gaps = [], kickers = [], currents = [], movers = [], coins = [] } = def;
@@ -116,7 +136,7 @@ export function check(def) {
   };
 
   // The lap and the grid.
-  if (lap < 1150 || lap > 1550) fail(`the lap is ${m0(lap)} m, aim for 1150-1550`);
+  if (lap < 1150 || lap > R.lap) fail(`the lap is ${m0(lap)} m, aim for 1150-${R.lap}`);
   if (def.points[0][0] !== -93 || def.points[0][1] !== 0) fail("the first point has to be (-93, 0)");
   every(-40, 60, 4, (d) =>
     Math.abs(road.point(d).z) > 1.2 ? (fail(`the start straight bends at ${d}`), false) : true,
@@ -134,13 +154,14 @@ export function check(def) {
     const width = s.left + s.right,
       radius = 1 / Math.max(Math.abs(s.curve), 1e-6),
       inside = s.curve > 0 ? s.right + s.vergeRight : s.left + s.vergeLeft;
-    if (width >= 13.9 && width <= 20.1) comfortable++;
-    if (Math.min(s.left, s.right) < 4.95 || Math.max(s.left, s.right) > 16.05)
-      span("half", s.d, `half-width ${m1(s.left)}/${m1(s.right)} is outside 5-16`);
-    if (width < 12.9 || width > 28.1) span("width", s.d, `paved width ${m1(width)} is outside 13-28`);
+    if (width >= R.cosy[0] - 0.1 && width <= R.cosy[1] + 0.1) comfortable++;
+    if (Math.min(s.left, s.right) < R.half[0] - 0.05 || Math.max(s.left, s.right) > R.half[1] + 0.05)
+      span("half", s.d, `half-width ${m1(s.left)}/${m1(s.right)} is outside ${R.half.join("-")}`);
+    if (width < R.width[0] - 0.1 || width > R.width[1] + 0.1)
+      span("width", s.d, `paved width ${m1(width)} is outside ${R.width.join("-")}`);
     if (radius < tightest.radius) tightest = { radius, d: s.d };
-    if (radius < inside + 3)
-      span("fold", s.d, `radius ${m1(radius)} is too tight for ${m1(inside)} m of road inside it, keep 3 m spare`);
+    if (radius < inside + R.fold)
+      span("fold", s.d, `radius ${m1(radius)} is too tight for ${m1(inside)} m of road inside it, keep ${R.fold} m spare`);
     if (Math.hypot(s.p.x, s.p.z) > 420) span("far", s.d, "more than 420 m from the origin");
   }
   flush();
@@ -189,17 +210,17 @@ export function check(def) {
         b = stations[j];
       if (Math.min(b.d - a.d, lap - b.d + a.d) < 44 || Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z) > 66) continue;
       const clear = apart(a.across, b.across);
-      if (clear >= 8 || (inAir(a) && inAir(b))) continue;
+      if (clear >= R.ground || (inAir(a) && inAir(b))) continue;
       const tilt = Math.abs(a.tilt) * Math.max(a.left, a.right) + Math.abs(b.tilt) * Math.max(b.left, b.right),
         height = Math.abs(a.y - b.y) - tilt * (clear < 0.5 ? 1 : 0.5);
-      if (height >= 9) continue;
+      if (height >= R.storey) continue;
       const key = `${Math.round(a.d / 60)}/${Math.round(b.d / 60)}`,
         old = close.get(key);
       if (!old || height - clear < old.height - old.clear) close.set(key, { a: a.d, b: b.d, clear, height });
     }
   for (const c of close.values())
     fail(
-      `the road at ${m0(c.a)} and ${m0(c.b)} m is ${m1(c.clear)} m apart with ${m1(c.height)} m of height, give it 8 m of ground or 9 m of height`,
+      `the road at ${m0(c.a)} and ${m0(c.b)} m is ${m1(c.clear)} m apart with ${m1(c.height)} m of height, give it ${R.ground} m of ground or ${R.storey} m of height`,
     );
 
   // The glide.
@@ -208,13 +229,15 @@ export function check(def) {
     deck = flight.merge - flight.end;
   if (!(flight.ramp < flight.start && flight.start < flight.end && flight.end < flight.merge))
     fail("the glide must not cross the start line");
-  if (rampLength < 24 || rampLength > 30.2) fail(`the launch ramp is ${m0(rampLength)} m, use 24-30`);
-  if (glide < 80 || glide > 150) fail(`the glide is ${m0(glide)} m, use 80-150`);
-  if (deck < 50 || deck > 75) fail(`the landing deck is ${m0(deck)} m, use 50-75`);
+  if (rampLength < R.ramp[0] - 0.2 || rampLength > R.ramp[1] + 0.2)
+    fail(`the launch ramp is ${m0(rampLength)} m, use ${R.ramp.join("-")}`);
+  if (glide < R.air[0] || glide > R.air[1]) fail(`the glide is ${m0(glide)} m, use ${R.air.join("-")}`);
+  if (deck < R.landing[0] - 0.1 || deck > R.landing[1] + 0.1) fail(`the landing is ${m0(deck)} m, use ${R.landing.join("-")}`);
   every(flight.ramp, flight.end, 3, (d) => {
     const { left, right } = road.edges(d),
       radius = 1 / Math.max(1e-6, Math.abs(road.curvature(d, 6)));
-    if (Math.min(left, right) < 9.95) span("glide", d, `glide half-width ${m1(Math.min(left, right))}, needs 10`);
+    if (Math.min(left, right) < R.airHalf - 0.05)
+      span("glide", d, `glide half-width ${m1(Math.min(left, right))}, needs ${R.airHalf}`);
     if (radius < 58) span("glide bend", d, `the glide bends at ${m0(radius)} m radius, needs 60`);
   });
   every(
@@ -222,8 +245,8 @@ export function check(def) {
     flight.merge,
     3,
     (d) =>
-      road.edges(d).right < 11.95 &&
-      span("deck", d, `right half ${m1(road.edges(d).right)} beside the raised deck, needs 12`),
+      road.edges(d).right < R.landHalf - 0.05 &&
+      span("deck", d, `right half ${m1(road.edges(d).right)} at the landing, needs ${R.landHalf}`),
   );
   every(
     flight.ramp - 40,
@@ -236,15 +259,15 @@ export function check(def) {
   if (lip > 0.36 || lip < 0.05) fail(`the launch ramp climbs ${m0(lip * 100)}%, use 5-36`);
 
   // The water.
-  if (water.end - water.start < 110 || water.end - water.start > 200)
-    fail(`the water is ${m0(water.end - water.start)} m, use 110-200`);
+  if (water.end - water.start < R.water[0] || water.end - water.start > R.water[1])
+    fail(`the water is ${m0(water.end - water.start)} m, use ${R.water.join("-")}`);
   for (const d of [water.start, water.end])
     if (Math.abs(road.ground(d) - water.level) > 0.35)
       fail(`the road is at ${m1(road.ground(d))} where the water starts at ${water.level} (${m0(d)} m)`);
   every(water.start - 30, water.end + 30, 4, (d) => {
     const { left, right } = road.edges(d);
-    if (d >= water.start && d <= water.end && Math.min(left, right) < 8.95)
-      span("water", d, `water half-width ${m1(Math.min(left, right))}, needs 9`);
+    if (d >= water.start && d <= water.end && Math.min(left, right) < R.waterHalf - 0.05)
+      span("water", d, `water half-width ${m1(Math.min(left, right))}, needs ${R.waterHalf}`);
     if (Math.abs(eased(def.bank, d, lap)) > 0.6) span("water bank", d, "banked within 30 m of the water");
   });
   flush();
@@ -274,7 +297,7 @@ export function check(def) {
     );
   }
 
-  const branches = road.forks.map((f) => checkBranch(f, { def, road, stations, zones, fail }));
+  const branches = road.forks.map((f) => checkBranch(f, { def, road, stations, zones, fail, notes, R }));
   if (branches.length < 1 || branches.length > 3) fail("use one to three branches");
   branches.forEach((a, i) =>
     branches.slice(i + 1).forEach((b) => {
@@ -288,21 +311,25 @@ export function check(def) {
   // Medians and rough ground.
   for (const s of def.islands) {
     const length = mod(s.end - s.start, lap);
-    if (length < 13.9 || length > 45.1) fail(`the island at ${m0(s.start)} is ${m0(length)} m long, use 14-45`);
-    if (s.half < 1.2 || s.half > 3.5) fail(`the island at ${m0(s.start)} has half ${s.half}, use 1.2-3.5`);
+    if (length < R.island[0] - 0.1 || length > R.island[1] + 0.1)
+      fail(`the island at ${m0(s.start)} is ${m0(length)} m long, use ${R.island.join("-")}`);
+    if (s.half < R.islandHalf[0] || s.half > R.islandHalf[1])
+      fail(`the island at ${m0(s.start)} has half ${s.half}, use ${R.islandHalf.join("-")}`);
     every(s.start, s.start + length, 2, (d) => {
       const { left, right } = road.edges(d),
         half = road.islandHalf(s, d),
         room = Math.min(s.lane - half + left, right - s.lane - half);
-      return room < 5.9 ? (fail(`only ${m1(room)} m beside the island at ${m0(d)}, needs 6`), false) : true;
+      return room < R.beside - 0.1 ? (fail(`only ${m1(room)} m beside the island at ${m0(d)}, needs ${R.beside}`), false) : true;
     });
     for (const [name, from, to] of zones)
       if (s.start < to && s.end > from) fail(`the island at ${m0(s.start)} is in the ${name}`);
   }
   for (const v of def.verges) {
     const length = mod(v.end - v.start, lap);
-    if (v.width < 3.9 || v.width > 14.1) fail(`the verge at ${m0(v.start)} is ${v.width} m deep, use 4-14`);
-    if (length < 19.9 || length > 90.1) fail(`the verge at ${m0(v.start)} is ${m0(length)} m long, use 20-90`);
+    if (v.width < R.verge[0] - 0.1 || v.width > R.verge[1] + 0.1)
+      fail(`the verge at ${m0(v.start)} is ${v.width} m deep, use ${R.verge.join("-")}`);
+    if (length < R.vergeLong[0] - 0.1 || length > R.vergeLong[1] + 0.1)
+      fail(`the verge at ${m0(v.start)} is ${m0(length)} m long, use ${R.vergeLong.join("-")}`);
     for (const [name, from, to] of zones)
       if (v.start < to && v.end > from) fail(`the verge at ${m0(v.start)} is in the ${name}`);
   }
@@ -356,7 +383,7 @@ export function check(def) {
       const lane = m.lane + u * (m.reach ?? 0);
       least = Math.min(least, Math.max(lane - half + left, right - lane - half));
     }
-    if (least < 5) fail(`the ${m.kind} mover at ${m0(m.at)} leaves only ${m1(least)} m to pass, needs 5`);
+    if (least < R.mover - 0.1) fail(`the ${m.kind} mover at ${m0(m.at)} leaves only ${m1(least)} m to pass, needs ${R.mover}`);
   }
   for (const c of currents) if (!(c.start < c.end)) fail(`the current at ${m0(c.start)} must not cross the start line`);
   for (const d of def.items) {
@@ -405,7 +432,7 @@ export function check(def) {
   };
 }
 
-function checkBranch(f, { def, road, stations, zones, fail }) {
+function checkBranch(f, { def, road, stations, zones, fail, notes, R }) {
   const { lap } = road,
     side = f.side < 0 ? "left" : "right",
     main = mod(f.exit - f.entry, lap),
@@ -413,17 +440,20 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
     pace = f.length / n;
   const say = (text) => fail(`${f.name}: ${text}`);
   if (f.entry > f.exit) say("must not cross the start line");
-  for (const [name, from, to] of zones) if (f.entry < to && f.exit > from) say(`overlaps the ${name}`);
+  // A gap may lie beside a branch, the game keeps the two roads apart.
+  for (const [name, from, to] of zones)
+    if (f.entry < to && f.exit > from && !(R === STREET && name.startsWith("gap") && f.entry < from - 20 && f.exit > to + 20)) say(`overlaps the ${name}`);
 
   for (const mouth of [f.entry, f.exit]) {
     const around = (reach) => Array.from({ length: Math.round((2 * reach) / 5) + 1 }, (_, i) => mouth - reach + 5 * i);
-    const narrow = around(25).find((d) => road.edges(d)[side] < 11.95);
+    const wanted = R.mouthHalf(f),
+      narrow = around(R.mouthReach).find((d) => road.edges(d)[side] < wanted - 0.05);
     if (narrow !== undefined)
       say(
-        `the ${side} half is only ${m1(road.edges(narrow)[side])} at ${m0(narrow)}, needs 12 for 25 m round the mouth at ${m0(mouth)}`,
+        `the ${side} half is only ${m1(road.edges(narrow)[side])} at ${m0(narrow)}, needs ${wanted} for ${R.mouthReach} m round the mouth at ${m0(mouth)}`,
       );
-    const uneven = around(15).find((d) => Math.abs(road.elevation(d) - road.elevation(mouth)) > 0.35);
-    if (uneven !== undefined) say(`the road is not level for 15 m round the mouth at ${m0(mouth)}`);
+    const uneven = around(R.mouthLevel).find((d) => Math.abs(road.elevation(d) - road.elevation(mouth)) > 0.35);
+    if (uneven !== undefined) say(`the road is not level for ${R.mouthLevel} m round the mouth at ${m0(mouth)}`);
     const pieces = [
       ...def.verges.filter((v) => v.side === f.side),
       ...def.islands.filter((s) => Math.sign(s.lane - s.half * f.side) === f.side || Math.abs(s.lane) < 2),
@@ -431,8 +461,13 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
     for (const v of pieces) {
       const half = mod(v.end - v.start, lap) / 2,
         away = Math.abs(mod(v.start + half - mouth + lap / 2, lap) - lap / 2) - half;
-      if (away < 30) say(`the verge or island at ${m0(v.start)} is within 30 m of the mouth at ${m0(mouth)}`);
+      if (away < R.mouthFree) say(`the verge or island at ${m0(v.start)} is within ${R.mouthFree} m of the mouth at ${m0(mouth)}`);
     }
+  }
+
+  if (f.mouth !== undefined) {
+    const soon = [4, 8, 12].find((m) => Math.abs(road.curvature(f.entry + m)) > 1 / 30);
+    if (soon) notes.push(`${f.name}: the street already bends ${soon} m behind the opening at ${m0(f.entry)}, 12 m straight are easier to steer into`);
   }
 
   // The branch as a road of its own.
@@ -464,7 +499,8 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
       steep = i;
     }
   }
-  if (tightest.radius < 13.8) say(`radius ${m1(tightest.radius)} at ${m0(tightest.m)} of ${m0(f.length)} m, needs 14`);
+  if (tightest.radius < R.branch - 0.2)
+    say(`radius ${m1(tightest.radius)} at ${m0(tightest.m)} of ${m0(f.length)} m, needs ${R.branch}`);
   for (const [u, d] of [
     [0, f.entry],
     [1, f.exit],
@@ -472,7 +508,11 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
     if (Math.abs(f.height(u) - road.elevation(d)) > 0.3)
       say(`the mouth at ${m0(d)} is ${m1(road.elevation(d))} high, the branch says ${m1(f.height(u))}`);
   const saved = main - f.length;
-  if (saved > 90 || saved < -2) say(`saves ${m0(saved)} m, keep it between 0 and 90`);
+  // A trick looks like the best way of all and costs a few seconds. It may well
+  // be shorter, its bends make it slow, so it is judged by the clock instead.
+  // One that catches the late ones in a garden may win more, it costs as much.
+  const most = f.gap && R === STREET ? 140 : R.saves;
+  if (f.trick ? Math.abs(saved) > 90 : saved > most || saved < -2) say(`saves ${m0(saved)} m, keep it between 0 and ${most}`);
   if (f.gap) {
     const length = (f.gap.end - f.gap.start) * f.length,
       middle = places[Math.round(((f.gap.start + f.gap.end) / 2) * n)];
@@ -486,8 +526,8 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
     banked = [];
   for (const p of places) {
     const across = [
-      [p.x + p.t[1] * halfDeck, p.z - p.t[0] * halfDeck],
-      [p.x - p.t[1] * halfDeck, p.z + p.t[0] * halfDeck],
+      [p.x + p.t[1] * f.half, p.z - p.t[0] * f.half],
+      [p.x - p.t[1] * f.half, p.z + p.t[0] * f.half],
     ];
     for (const s of stations) {
       if (Math.hypot(s.p.x - p.x, s.p.z - p.z) > 40) continue;
@@ -496,16 +536,18 @@ function checkBranch(f, { def, road, stations, zones, fail }) {
         lapOff = Math.min(Math.abs(s.d - f.entry), Math.abs(s.d - f.exit)),
         branchOff = Math.min(p.m, f.length - p.m);
       if (lapOff < 72 && branchOff < 64) {
-        if (clear < 0.3 && Math.abs(height) > 0.8 && Math.abs(height) < 9)
+        // Round its gap a branch stands over the garden that catches the late ones.
+        const garden = f.gap && height > 0.8 && p.m > f.gap.start * f.length - 14 && p.m < f.gap.end * f.length + 8;
+        if (clear < 0.3 && !garden && Math.abs(height) > 0.8 && Math.abs(height) < R.storey)
           clashes.set(
             "mouth",
             `${m1(height)} m above the road while still over it, ${m0(p.m)} m along (lap ${m0(s.d)})`,
           );
-        if (clear < 0.3 && Math.abs(height) < 9 && Math.abs(road.bank(s.d)) > 0.8) banked.push(s.d);
+        if (clear < 0.3 && Math.abs(height) < R.storey && Math.abs(road.bank(s.d)) > 0.8) banked.push(s.d);
         continue;
       }
       const underGlide = s.d > def.flight.start && s.d < def.flight.end && s.y > p.y + 7;
-      if (clear < 3 && Math.abs(height) < 9 && !underGlide)
+      if (clear < 3 && Math.abs(height) < R.storey && !underGlide)
         clashes.set(
           Math.round(s.d / 40),
           `${m1(clear)} m beside the road at ${m0(s.d)}, ${m1(height)} m of height (${m0(p.m)} m along)`,

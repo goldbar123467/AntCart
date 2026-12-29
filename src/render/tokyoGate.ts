@@ -1,7 +1,7 @@
 import * as T from "three";
 import { startClock, type StartClock } from "../game/startClock";
 import { present } from "./course";
-import { beatStep, onRoad } from "./kit/ground";
+import { beatStep, onRoad, snug } from "./kit/ground";
 import { INK } from "./kit/props";
 import { inStep, roomy, type Run } from "./kit/rails";
 import { Piece, spot } from "./stage";
@@ -356,6 +356,8 @@ function railLanterns(runs: Run[]) {
       // Not in the mouth of a branch, and the gate has lanterns of its own.
       if (!roomy(m, 0.85) || (Math.abs(at.x - LINE) < 5 && Math.abs(at.z) < 17)) continue;
       const s = onRoad(i * beatStep);
+      // In a narrow street they would hang between the player and the kart.
+      if (snug(s.d) > 0.5) continue;
       lamps.push({
         d: s.d,
         at,

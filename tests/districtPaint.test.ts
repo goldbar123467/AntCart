@@ -7,7 +7,7 @@ import {
   ownCosmetic,
   addPowerup,
 } from "../src/game/economy/inventory";
-import { recordFor } from "../src/game/simulation/grandPrix";
+import { longestRace, recordFor } from "../src/game/simulation/grandPrix";
 import { circuits } from "../src/game/simulation/roster";
 import { addCoins, getWallet } from "../src/game/economy/currency";
 const storage = new Map<string, string>();
@@ -33,7 +33,7 @@ describe("District paints", () => {
   it("protects locked designs from purchases, time trials and corrupt records", () => {
     addCoins(10000);
     storage.set("antcarts:mixtape:v1:tokyo:rookie", "{}");
-    recordFor("rookie-tokyo-1", { place: 8, time: 250 });
+    recordFor("rookie-tokyo-1", { place: 8, time: longestRace + 1 });
     for (const p of districtPaint) {
       expect(buyItem(p.id).ok).toBe(false);
       expect(equipCosmetic(p.id).equippedCosmetic).toBeNull();

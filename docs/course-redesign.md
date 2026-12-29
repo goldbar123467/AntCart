@@ -62,7 +62,28 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **Water and leaps belong to the city.** No open pool and no open sky. A flooded shopping arcade or underground passage with shops still lit under water, bends included. A leap from roof to roof through a gap between two towers, or off a multi-storey car park down into a street canyon between the signs, short, with the landing in a street.
 
-**The story stays:** the last ramen has to reach the giant cat. Now it is a street race through the back alleys of Tokyo.
+**The road is chosen: Downhill, with the giant cat.** On 29 December 2026 the owner picked it out of four sketches: "make 2, I like it with the cat, but honestly save the other layouts for the future." You start on the top deck of a car park, eye to eye with her: she stands straight ahead, about 48 m tall, her paws 40 m below. The first jump goes off the end of the roof straight towards her face, the hill winds down beside her, the balcony leap flies past her belly under her raised arm, the street goes round behind her back and comes out between her paws on to the big crossing. Then the flooded arcade, the karaoke street and the climb back up inside the car park. The cook counts you in from the side of the grid now. The trick shortcut is a proud "EXPRESS LIFT" that is broken, so you wind up the stairs round the empty shaft. The other three are kept in `docs/sketches`.
+
+**Approved.** The owner saw this road and the cat on 29 December 2026 and said: "full approval, I love it, make it." The approved drawing is `docs/sketches/tokyo/approved.json`: 1926 m, 29 corners of which 25 need a drift or the brake, a jump at her face, the balcony leap of 72 m, a hop in the car park, 174 m under water, the cat's mouth, the karaoke bar and the broken express lift. Corners may still move while it is being driven. Its places, its order and its jokes stay.
+
+**A lap takes 65 to 75 seconds.** The owner: "Make the underwater and the jump a little bigger so it finishes in around a minute and 5 to a minute and 15 seconds." The sketch takes the model driver 49 s, who never touches a wall. So the model has to need about 62 to 66 s, and a normal player then lands in between. That makes a race of three laps about three and a half minutes long. The leap and the flooded arcade grow first, the rest comes from new streets, never from straights.
+
+**One shortcut is a trick.** The owner: "You should also add one shortcut that's slower than the actual one, that throws off drivers that would assume every shortcut is shorter." It looks like the best of them all, and it costs two to three seconds. Whoever knows the map knows better, and now and then a rival falls for it. It is fair: once you have been in, you can tell why it was slow and laugh about it, and there is something small to find inside.
+
+**One shortcut goes through the cat.** The owner: "One of the shortcuts [...] if you time it right, you can go in a cat's mouth that's opening and closing, and then spiral down around the cat's body, and it's a shortcut. And if you miss that, then it's a penalty where you hit a slower patch of out of bounds, grassy or dirt area, and then have to slowly make it back to the path and work your way back onto the thing. So it's got a little bit of skill."
+- She snores, that is why the mouth opens and closes. The rhythm is steady, you hear it and you see it from the grid, so it can be learned and never feels like luck. It changes with the lap: a slow snore on lap 1, a yawn on lap 2, hungry and quicker on lap 3.
+- In time: through her teeth, a short warm surprise inside her head, out through a cat flap in her neck, and down on her tail, which winds round her body like a slide with a raised edge. Out lower on the hill with a clear gain, about three to four seconds. You see the city going round, and those below see who made it.
+- Too early or too late: her lips are shut, you bounce off (*boing*) and land in her garden, soft grass and dirt that hold you back. You steer out of it yourself, back on to the road. Together about three seconds lost. Nobody is stuck and nobody is put back by magic.
+- Rivals try it too, and miss it too.
+
+**More than one cat.** "Can we have more than one cat?" Yes, a family. The giant mother in the middle. Five to eight kittens the size of houses, each with a colour, a character and something to do on the road: one sleeps across a street so you drive under her belly, one bats at karts from a corner, one sits on a water tank and turns her head after you. And small waving ones by the dozen, in windows, on counters and roofs.
+
+**At least two big jumps.** The balcony leap, longer than in the sketch, and at least one more somewhere else in the lap, with a feeling of its own ("we also need at least one more jump").
+
+**The story, lap by lap.**
+1. The lift is broken, so the soup goes down by kart, while the hill still sleeps.
+2. Shutters go up, music comes out, and you can race straight through the karaoke bar.
+3. The pot on the roof has boiled over, and the soup chases you all the way down. The cat gets her dinner.
 
 ## What a road has to be on the other maps
 
@@ -99,3 +120,26 @@ Fixed by the engine: the lap starts at (-93, 0) towards +X, level and at least 2
 - **Short leaps and short water**, both between walls, both with bends.
 - **Street walls.** Houses, signs and corner buildings that line up along any road by themselves, right at the kerb, so that a new layout is a city within a minute.
 - Later, for other maps: halls up to 40 m, edges without a rail.
+
+## Before the owner tests it
+
+The owner waits politely until Tokyo is all done, and then plays it on Vercel. So nobody says "done" before every line here is true, from the driver's seat, in the version that Vercel built.
+
+- [ ] Tokyo opens in its new dress by itself, without anything in the address. No piece of the old map stands in the wrong place.
+- [ ] The giant cat sits at the end of the grid, snores, wakes on lap 2, is hungry on lap 3 and eats after the finish.
+- [ ] Her mouth opens and closes. In time you go in and slide down her tail, out of time you land in the garden and get out by yourself. A newcomer understands the fork on the first try.
+- [ ] The cook counts you in from the side and throws the bowl.
+- [ ] Kittens the size of houses, and waving cats that nobody can miss.
+- [ ] The jump off the roof, the leap under her arm and the hop in the car park work with eight karts, slow and fast.
+- [ ] The express lift is a trick you can laugh about.
+- [ ] The soup chases you on lap 3.
+- [ ] The roof deck, the leap, the big crossing, the flooded arcade and the car park look as good as karaoke street.
+- [ ] A lap takes 65 to 75 seconds. Three laps fit into the time, for a beginner too.
+- [ ] Nobody gets stuck: twenty full races with eight karts, in all classes, on all branches.
+- [ ] Nothing steers for the player, `steering-qa.mjs`.
+- [ ] Tests describe the new road and pass, apart from the old ones about the maps whose turn has not come.
+- [ ] The grid stays near 100 draw calls and 450k triangles. Pictures on a wide screen and on a phone, upright and sideways, have been looked at.
+- [ ] The other nine maps still open and drive.
+- [ ] The kart work of the other chat is in, and both fit together.
+
+`main` is what ant-cart.vercel.app shows. Merging into it is the owner's decision, never ours.

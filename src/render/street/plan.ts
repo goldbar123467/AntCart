@@ -16,6 +16,11 @@ const FLOOR = 4;
 const STEP = 1.5;
 const DEEP = 13;
 const THIN = 0.4;
+/** Wings are wider than wheels, and signs stick out. */
+const WINGS = 3.7;
+/** The arcade: from the front to the wall of the culvert that road.py builds,
+ * and from the water to its roof. */
+const ARCADE = { deep: 2, high: 6.3 };
 /** Metres of straight front a corner house has on either side of its corner. */
 const CORNER = 5.5;
 /** What a kart, the chase camera and a sign above them need. */
@@ -37,7 +42,10 @@ export interface Corner {
   /** Metres along the road. */
   d: number;
 }
+/** An ordinary street, the canyon under a leap, or the flooded arcade. */
+export type Place = "street" | "leap" | "water";
 export interface Lot {
+  place: Place;
   /** Corners of the front, in driving direction. Two on a straight, more where
    * a house wraps round a bend. */
   front: Corner[];
@@ -54,12 +62,49 @@ export interface Lot {
   turn: number;
   /** Length of the front. */
   wide: number;
+  /** Metres it stands back from its neighbours' line. Room for things. */
+  yard: number;
+  /** The bend it belongs to, or -1. `star` is the one house of a bend that a
+   * driver looks at all the way in. */
+  bend: number;
+  star: boolean;
+  /** Metres along its road, at the middle of the front. */
+  d: number;
   seed: number;
+}
+/** A corner of the main road, 25 degrees or more. */
+export interface Bend {
+  from: number;
+  to: number;
+  /** Positive turns right. */
+  degrees: number;
+}
+/** What closes the mouth of an alley on the laps on which it is shut. */
+export interface Gate {
+  /** The laps on which it is open. */
+  laps: readonly number[];
+  side: -1 | 1;
+  /** Along the kerb, from house to house, in driving direction. */
+  front: Corner[];
+}
+/** Something big that the story needs, and that people should see. */
+export interface Landmark {
+  x: number;
+  z: number;
+  /** Nobody builds nearer than this. */
+  clear: number;
+  /** Half the width that should be seen. */
+  half: number;
+  /** From lap metre `from` to `to` it is seen from height `low` upwards. Houses
+   * in between stay lower, and where even a shop would be in the way there is
+   * none. */
+  views: { from: number; to: number; low: number }[];
 }
 /** Paving between the rail and whatever stands behind it. */
 export interface Paving {
   /** Pairs of points, at the rail and at the wall. */
-  edge: { x: number; z: number; y: number; toX: number; toZ: number }[];
+  edge: { d: number; x: number; z: number; y: number; toX: number; toZ: number }[];
+  deck: number;
 }
 export interface Tower {
   x: number;
@@ -71,6 +116,8 @@ export interface Tower {
 }
 export interface StreetPlan {
   lots: Lot[];
+  gates: Gate[];
+  bends: Bend[];
   paving: Paving[];
   towers: Tower[];
   /** Ground under and between the houses. NaN where a road runs too deep. */
@@ -82,9 +129,10 @@ interface Way {
   loop: boolean;
   /** Centre, right-hand unit vector, height and reach of the road at `d`. */
   at(d: number): { x: number; z: number; rx: number; rz: number; y(lane: number): number; left: number; right: number };
-  /** Nobody drives on it here: a leap, or open water. */
-  open(d: number): boolean;
+  /** Nobody drives here, everybody flies. */
   air(d: number): boolean;
+  /** Under a leap the houses stand on a street of their own, this deep. */
+  floor(d: number): number;
 }
 const lap = routeLength();
 const mod = (d: number) => ((d % lap) + lap) % lap;
@@ -106,8 +154,12 @@ function mainWay(): Way {
         v = verge(t);
       return { x: p.x, z: p.z, rx: -f.z, rz: f.x, y: (lane) => laneHeight(t, lane), left: e.left + v.left, right: e.right + v.right };
     },
-    open: (d) => air(mod(d)) || (mod(d) > water.start - 6 && mod(d) < water.end + 6),
     air: (d) => air(mod(d)),
+    floor(d) {
+      const hop = [flight, ...gaps].find((g) => mod(d) >= g.start && mod(d) <= g.end);
+      // A little below the landing, so that you fly in over the shop signs.
+      return hop ? Math.min(laneHeight(mod(hop.start - 0.5) / lap, 0), laneHeight(mod(hop.end + 0.5) / lap, 0)) - 4 : 0;
+    },
   };
 }
 function branchWay(f: (typeof forks)[number]): Way {
@@ -121,10 +173,10 @@ function branchWay(f: (typeof forks)[number]): Way {
         a = f.point(Math.max(0, u - 0.004)),
         b = f.point(Math.min(1, u + 0.004)),
         n = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      return { x: p.x, z: p.z, rx: -(b.z - a.z) / n, rz: (b.x - a.x) / n, y: () => p.y, left: 4.15, right: 4.15 };
+      return { x: p.x, z: p.z, rx: -(b.z - a.z) / n, rz: (b.x - a.x) / n, y: () => p.y, left: f.half, right: f.half };
     },
-    open: air,
     air,
+    floor: () => (f.gap ? Math.min(f.height(f.gap.start), f.height(f.gap.end)) - 4 : 0),
   };
 }
 
@@ -143,13 +195,13 @@ class Roads {
           s = way.at(d),
           shift = (s.right - s.left) / 2,
           half = (s.right + s.left) / 2;
-        this.add(s.x + s.rx * shift, s.z + s.rz * shift, half, s.y(shift), way.air(d), Math.min(s.y(-s.left), s.y(s.right)));
+        this.add(s.x + s.rx * shift, s.z + s.rz * shift, half, s.y(shift), way.air(d), way.air(d) ? way.floor(d) : Math.min(s.y(-s.left), s.y(s.right)));
         // Whoever glides in high lands on a deck of its own.
-        if (!k && d > flight.end && d < highLanding.end) this.add(s.x + s.rx * highLanding.lane, s.z + s.rz * highLanding.lane, highLanding.halfWidth + 1, s.y(highLanding.lane) + upperOffset(d), false);
+        if (highLanding.raised && !k && d > flight.end && d < highLanding.end) this.add(s.x + s.rx * highLanding.lane, s.z + s.rz * highLanding.lane, highLanding.halfWidth + 1, s.y(highLanding.lane) + upperOffset(d), false);
       }
     });
   }
-  /** `edge` is the lower side of a banked road. */
+  /** `edge` is the lower side of a banked road, or the street under a leap. */
   private add(x: number, z: number, half: number, y: number, air: boolean, edge = y) {
     const id = this.disc.length;
     this.disc.push(x, z, half, y, air ? 1 : 0, edge);
@@ -218,7 +270,18 @@ class Built {
   }
 }
 
+/** On a hill streets lie above each other. Whatever stands there has to reach
+ * down to the lowest one around it, or it hangs in the air for those below. */
+function bedrock(roads: Roads, x: number, z: number, otherwise: number) {
+  let least = Infinity;
+  roads.near(x, z, 42, (_, y, air) => {
+    if (!air) least = Math.min(least, y);
+  });
+  return Math.min(least, otherwise) - 3;
+}
+
 interface Spot extends Corner {
+  place: Place;
   free: boolean;
   low: number;
   high: number;
@@ -239,10 +302,12 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean): Spot[] {
       const { before, after, wide } = FORECOURT;
       setback += (wide - PAVEMENT) * ease((past + before) / 14) * ease((after - past) / 14);
     }
+    const place: Place = way.air(d) ? "leap" : main && mod(d) > water.start && mod(d) < water.end ? "water" : "street";
+    if (place === "leap") setback = WINGS;
     const kerb = side < 0 ? -r.left : r.right,
       lane = kerb + side * setback;
-    const [x, z, y] = [r.x + r.rx * lane, r.z + r.rz * lane, r.y(kerb)];
-    const spot: Spot = { x, z, outX: r.rx * side, outZ: r.rz * side, street: y, backX: x, backZ: z, d, free: false, low: -Infinity, high: Infinity, s: 0 };
+    const [x, z, y] = [r.x + r.rx * lane, r.z + r.rz * lane, place === "leap" ? way.floor(d) : r.y(kerb)];
+    const spot: Spot = { place, x, z, outX: r.rx * side, outZ: r.rz * side, street: y, backX: x, backZ: z, d, free: false, low: -Infinity, high: Infinity, s: 0 };
     const last = spots[spots.length - 1];
     // Inside a very tight bend the kerb line can run backwards. Stand still.
     if (last) {
@@ -250,7 +315,8 @@ function walk(way: Way, side: -1 | 1, roads: Roads, main: boolean): Spot[] {
       spot.s = last.s + (forward < 0.05 ? 0 : Math.hypot(x - last.x, z - last.z));
       if (forward < 0.05) [spot.x, spot.z] = [last.x, last.z];
     }
-    if (!way.open(d)) Object.assign(spot, roads.room(spot.x, spot.z, y, CLOSE));
+    Object.assign(spot, roads.room(spot.x, spot.z, y, CLOSE));
+    if (place === "water") spot.high = Math.min(spot.high, water.surface + ARCADE.high);
     // The gate stands on the line.
     if (main && trackId === "tokyo" && Math.min(d, lap - d) < 5) spot.free = false;
     spots.push(spot);
@@ -263,7 +329,7 @@ const between = (a: Spot, b: Spot, u: number): Spot => {
   const [ox, oz] = [mix(a.outX, b.outX), mix(a.outZ, b.outZ)],
     n = Math.hypot(ox, oz) || 1;
   return {
-    x: mix(a.x, b.x), z: mix(a.z, b.z), outX: ox / n, outZ: oz / n, street: mix(a.street, b.street), backX: 0, backZ: 0, d: mix(a.d, b.d),
+    place: a.place, x: mix(a.x, b.x), z: mix(a.z, b.z), outX: ox / n, outZ: oz / n, street: mix(a.street, b.street), backX: 0, backZ: 0, d: mix(a.d, b.d),
     free: true, low: Math.max(a.low, b.low), high: Math.min(a.high, b.high), s: mix(a.s, b.s),
   };
 };
@@ -312,12 +378,15 @@ function plots(spots: Spot[], side: -1 | 1, deck: number, roads: Roads, built: B
     const corner = turning(a, b, side) > 28 && whole < 38;
     const n = corner ? 1 : Math.max(1, Math.round(whole / (8.5 + random() * 4)));
     // Neighbours are never equally wide.
-    const shares = Array.from({ length: n }, () => 0.75 + random() * 0.5),
+    const shares = Array.from({ length: n }, () => 0.6 + random() * 0.95),
       sum = shares.reduce((p, q) => p + q, 0);
     let s = cuts[c];
     for (const share of shares) {
       const end = s + (whole * share) / sum;
-      const lot = house(spots, s, end, side, deck, roads, built, random);
+      // Now and then a slit is left between two houses, just wide enough for
+      // a drainpipe and a cat.
+      const slit = !corner && end - s > 7 && random() < 0.3 ? 0.8 + random() * 0.8 : 0;
+      const lot = house(spots, s + slit, end, side, deck, roads, built, random, lots[lots.length - 1]?.floors ?? 0);
       if (lot) lots.push(lot);
       s = end;
     }
@@ -325,19 +394,48 @@ function plots(spots: Spot[], side: -1 | 1, deck: number, roads: Roads, built: B
   return lots;
 }
 
-function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number, roads: Roads, built: Built, random: () => number): Lot | null {
-  // Add corners until no part of a front cuts more than a hand into the
-  // pavement outside a bend, or stands back more than a step inside one.
-  const front: Spot[] = [along(spots, s0)];
-  const split = (a: number, b: number, level: number) => {
-    const [p, q, m] = [along(spots, a), along(spots, b), along(spots, (a + b) / 2)];
-    const sag = (m.x - (p.x + q.x) / 2) * m.outX + (m.z - (p.z + q.z) / 2) * m.outZ;
-    if (level < 4 && b - a > 2.4 && (sag > 0.22 || sag < -0.6)) {
-      split(a, (a + b) / 2, level + 1);
-      split((a + b) / 2, b, level + 1);
-    } else front.push(q);
-  };
-  split(s0, s1, 0);
+/** A plain house has a straight front. It stands back far enough to stay off
+ * the pavement where the kerb curves, or further if it likes. */
+function straight(spots: Spot[], s0: number, s1: number, yard: number, roads: Roads): Spot[] | null {
+  const [p, q] = [along(spots, s0), along(spots, s1)],
+    n = Math.hypot(q.x - p.x, q.z - p.z);
+  if (n < 2) return null;
+  let [ox, oz] = [(q.z - p.z) / n, (p.x - q.x) / n];
+  if (ox * p.outX + oz * p.outZ < 0) [ox, oz] = [-ox, -oz];
+  let back = 0;
+  for (let k = 1; k < 8; k++) {
+    const m = along(spots, s0 + ((s1 - s0) * k) / 8);
+    back = Math.max(back, (m.x - p.x) * ox + (m.z - p.z) * oz);
+  }
+  back += yard;
+  const front = [p, q].map((c) => ({ ...c, x: c.x + ox * back, z: c.z + oz * back, outX: ox, outZ: oz }));
+  if (back > 0.05)
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+      const r = roads.room(front[0].x + (front[1].x - front[0].x) * u, front[0].z + (front[1].z - front[0].z) * u, p.street, CLOSE);
+      if (!r.free) return null;
+    }
+  return front;
+}
+
+function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number, roads: Roads, built: Built, random: () => number, before: number): Lot | null {
+  const bent = turning(along(spots, s0), along(spots, s1), side);
+  const yard = s1 - s0 > 5 && random() < 0.42 ? 0.5 + random() * 1.7 : 0;
+  let front = Math.abs(bent) < 30 ? (straight(spots, s0, s1, yard, roads) ?? straight(spots, s0, s1, 0, roads)) : null;
+  const plain = !!front;
+  if (!front) {
+    // Corner houses follow the kerb. Add corners until no part of the front
+    // cuts more than a hand into the pavement, or stands back a whole step.
+    const bow = (front = [along(spots, s0)]);
+    const split = (a: number, b: number, level: number) => {
+      const [p, q, m] = [along(spots, a), along(spots, b), along(spots, (a + b) / 2)];
+      const sag = (m.x - (p.x + q.x) / 2) * m.outX + (m.z - (p.z + q.z) / 2) * m.outZ;
+      if (level < 4 && b - a > 2.4 && (sag > 0.22 || sag < -0.6)) {
+        split(a, (a + b) / 2, level + 1);
+        split((a + b) / 2, b, level + 1);
+      } else bow.push(q);
+    };
+    split(s0, s1, 0);
+  }
   const street = Math.max(...front.map((p) => p.street));
   let [low, high] = [-Infinity, Infinity];
   for (let s = s0; s <= s1 + 0.01; s += Math.max(0.5, (s1 - s0) / 6)) {
@@ -350,9 +448,11 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
     turn = turning(p, q, side);
   const cross = p.outX * q.outZ - p.outZ * q.outX,
     meet = Math.abs(cross) > 0.3 ? ((q.x - p.x) * q.outZ - (q.z - p.z) * q.outX) / cross : 0;
-  const block = turn > 30 && meet > 1.5 && meet < DEEP * 1.6;
+  const { place } = front[0],
+    deep = place === "water" ? ARCADE.deep : DEEP;
+  const block = !plain && turn > 30 && meet > 1.5 && meet < deep * 1.6;
   front.forEach((c, i) => {
-    let most = DEEP;
+    let most = deep;
     if (block) [c.backX, c.backZ] = [p.x + p.outX * meet, p.z + p.outZ * meet];
     else {
       // Walls that lean towards each other must not cross behind the front.
@@ -377,23 +477,84 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
   });
   if (high - street < 5) return null;
   built.claim(front);
-  const floors = 4 + Math.floor(random() ** 1.3 * 7);
+  // A skyline, not a wall: neighbours differ by two floors or more, and now
+  // and then one of them is a tower.
+  let floors = 4 + Math.floor(random() ** 1.2 * 7);
+  if (Math.abs(floors - before) < 2) floors = before > 6 ? before - 2 - Math.floor(random() * 2) : before + 2 + Math.floor(random() * 3);
+  if (random() < 0.08 && before < 11) floors = 12 + Math.floor(random() * 5);
+  // A canyon has to be deeper than the leap is high.
+  if (place === "leap") floors += 4;
   return {
+    place,
     front,
     street,
-    foot: Math.max(low, Math.min(...front.map((p) => p.street)) - 7),
+    // Straight above another street it stops: that one leads under the house.
+    foot: low > -Infinity ? low : bedrock(roads, front[0].x, front[0].z, Math.min(...front.map((p) => p.street)) - 4),
     ceiling: high,
     floors: Math.max(1, Math.min(floors, Math.floor((high - street - 1) / FLOOR))),
     deck,
     side,
     turn,
     wide: s1 - s0,
+    yard: plain ? yard : 0,
+    bend: -1,
+    star: false,
+    d: along(spots, (s0 + s1) / 2).d,
     seed: Math.floor(random() * 1e6),
   };
 }
 
-/** Plan the city round the selected layout. */
-export function planStreet(seed = 13): StreetPlan {
+/** Where houses would stand along the main road if a branch were not there. */
+function findGates(ways: Way[]): Gate[] {
+  const all = new Roads(ways),
+    gates: Gate[] = [];
+  forks.forEach((f, k) => {
+    if (!f.laps || f.laps.length > 2) return;
+    const [now, without] = [all, new Roads(ways.filter((_, i) => i !== k + 1))].map((roads) => walk(ways[0], f.side, roads, true));
+    const near = (d: number) => mod(d - f.cutIn * lap + 12) < (f.cutOut - f.cutIn) * lap + 24;
+    let from = -1;
+    for (let i = 0; i <= now.length; i++) {
+      const shut = i < now.length && near(now[i].d) && !now[i].free && without[i].free;
+      if (shut && from < 0) from = i;
+      if (shut || from < 0) continue;
+      // Up to the houses on either side.
+      const line = without.slice(Math.max(0, from - 1), Math.min(now.length, i + 1));
+      from = -1;
+      if (line[line.length - 1].s - line[0].s > 3) gates.push({ laps: f.laps, side: f.side, front: line.filter((_, j) => j % 3 === 0 || j === line.length - 1) });
+    }
+  });
+  return gates;
+}
+
+/** How high a house may be at a point without hiding a landmark. */
+function views(landmarks: Landmark[]) {
+  const eyes = landmarks.flatMap((m) =>
+    m.views.flatMap(({ from, to, low }) => {
+      const span = mod(to - from),
+        n = Math.max(1, Math.ceil(span / 9));
+      return Array.from({ length: n + 1 }, (_, i) => {
+        const t = mod(from + (span * i) / n) / lap,
+          p = curve.getPointAt(t),
+          far = Math.hypot(m.x - p.x, m.z - p.z);
+        return { x: p.x, z: p.z, y: laneHeight(t, 0) + 3.6, ux: (m.x - p.x) / far, uz: (m.z - p.z) / far, far, low, half: m.half };
+      });
+    }),
+  );
+  /** NaN where nobody may build at all. `reach` is half the width of a house. */
+  return (x: number, z: number, reach: number) => {
+    if (landmarks.some((m) => Math.hypot(x - m.x, z - m.z) < m.clear + reach)) return NaN;
+    let top = Infinity;
+    for (const e of eyes) {
+      const u = ((x - e.x) * e.ux + (z - e.z) * e.uz) / e.far,
+        off = Math.abs((x - e.x) * e.uz - (z - e.z) * e.ux);
+      if (u > 0.02 && u < 1 && off < e.half * u + reach) top = Math.min(top, e.y + (e.low - e.y) * u - 0.5);
+    }
+    return top;
+  };
+}
+
+/** Plan the city round the selected layout, and round its landmarks. */
+export function planStreet(landmarks: Landmark[] = [], seed = 13): StreetPlan {
   const random = mulberry32(seed);
   const ways = [mainWay(), ...forks.map(branchWay)],
     roads = new Roads(ways);
@@ -409,23 +570,29 @@ export function planStreet(seed = 13): StreetPlan {
         run = [];
       };
       for (const p of spots) {
+        if (!p.free || (run.length && run[run.length - 1].place !== p.place)) close();
         if (p.free) run.push(p);
-        else close();
       }
       close();
 
       // Paving reaches as far out as nothing is in its way.
       let strip: Paving["edge"] = [];
       const lay = () => {
-        if (strip.length > 1) paving.push({ edge: strip });
+        if (strip.length > 1) paving.push({ edge: strip, deck });
         strip = [];
       };
       for (const p of spots) {
-        const r = way.at(p.d),
-          kerb = side < 0 ? -r.left : r.right,
+        const r = way.at(p.d);
+        if (p.place === "leap") {
+          // The street far below, from its middle to the houses.
+          if (roads.room(r.x, r.z, p.street, 1).free) strip.push({ d: p.d, x: r.x, z: r.z, y: p.street, toX: p.x, toZ: p.z });
+          else lay();
+          continue;
+        }
+        const kerb = side < 0 ? -r.left : r.right,
           setback = Math.hypot(p.x - r.x - r.rx * kerb, p.z - r.z - r.rz * kerb);
         let out = 0;
-        if (!way.open(p.d) && roads.room(r.x + r.rx * (kerb + side * 1.1), r.z + r.rz * (kerb + side * 1.1), p.street, 1).free)
+        if (roads.room(r.x + r.rx * (kerb + side * 1.1), r.z + r.rz * (kerb + side * 1.1), p.street, 1).free)
           for (out = 1.1; out < setback; out += 0.6) if (!roads.room(r.x + r.rx * (kerb + side * (out + 0.6)), r.z + r.rz * (kerb + side * (out + 0.6)), p.street, 0.9).free) break;
         if (out < 1.2) {
           lay();
@@ -433,13 +600,76 @@ export function planStreet(seed = 13): StreetPlan {
         }
         out = Math.min(out, setback) + (p.free ? 0.25 : 0);
         const [a, b] = [kerb + side * 0.9, kerb + side * out];
-        strip.push({ x: r.x + r.rx * a, z: r.z + r.rz * a, y: p.street + 0.12, toX: r.x + r.rx * b, toZ: r.z + r.rz * b });
+        strip.push({ d: p.d, x: r.x + r.rx * a, z: r.z + r.rz * a, y: p.street + 0.12, toX: r.x + r.rx * b, toZ: r.z + r.rz * b });
       }
       lay();
     }
   });
+  const limit = views(landmarks);
+  for (let i = lots.length - 1; i >= 0; i--) {
+    const lot = lots[i],
+      [a, b] = [lot.front[0], lot.front[lot.front.length - 1]];
+    // Ask at both ends of the front and of the back, and in the middle.
+    const spots = [[a.x, a.z], [b.x, b.z], [a.backX, a.backZ], [b.backX, b.backZ], [(a.x + b.x + a.backX + b.backX) / 4, (a.z + b.z + a.backZ + b.backZ) / 4]];
+    const top = spots.reduce((least, [x, z]) => Math.min(least, limit(x, z, 1.5)), lot.ceiling);
+    if (!(top - lot.street > FLOOR + 1.8)) {
+      lots.splice(i, 1);
+      continue;
+    }
+    lot.ceiling = top;
+    lot.floors = Math.min(lot.floors, Math.floor((top - lot.street - 1) / FLOOR));
+  }
   const ground = levelGround(roads);
-  return { lots, paving, towers: raiseTowers(roads, random), ground };
+  const bends = findBends();
+  castStars(lots, bends);
+  return { lots, gates: findGates(ways), bends, paving, towers: raiseTowers(roads, random, limit), ground };
+}
+
+/** The corners of the main road, measured like shape.mjs does it. */
+function findBends(): Bend[] {
+  const step = 1.5,
+    n = Math.round(lap / step),
+    turn = Array.from({ length: n }, (_, i) => {
+      // Averaged over nine metres, so that a wobble is no corner.
+      const [a, b] = [curve.getTangentAt(mod(i * step - 4.5) / lap), curve.getTangentAt(mod(i * step + 4.5) / lap)];
+      return Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z) / 9;
+    });
+  const bends: Bend[] = [];
+  for (let i = 0; i < n; ) {
+    const way = Math.sign(turn[i]);
+    let [j, sum] = [i, 0];
+    while (j < n && Math.sign(turn[j]) === way && Math.abs(turn[j]) > 1 / 120) sum += turn[j++] * step;
+    const degrees = (sum * 180) / Math.PI;
+    if (Math.abs(degrees) >= 25) bends.push({ from: i * step, to: j * step, degrees });
+    i = Math.max(j, i + 1);
+  }
+  return bends;
+}
+/** Tell every house near a bend which one it is, and pick the one house that
+ * stands right ahead of a driver on the way in. */
+function castStars(lots: Lot[], bends: Bend[]) {
+  for (const lot of lots) {
+    if (lot.deck) continue;
+    let least = 16;
+    bends.forEach((b, i) => {
+      const away = lot.d >= b.from && lot.d <= b.to ? 0 : Math.min(mod(b.from - lot.d), mod(lot.d - b.to));
+      if (away < least) [least, lot.bend] = [away, i];
+    });
+  }
+  bends.forEach((b, i) => {
+    const t = mod(b.from - 6) / lap,
+      p = curve.getPointAt(t),
+      f = curve.getTangentAt(t);
+    let [best, most]: [Lot | null, number] = [null, 0.8];
+    for (const lot of lots) {
+      if (lot.star || lot.bend !== i || lot.side !== (b.degrees > 0 ? -1 : 1)) continue;
+      const [a, z] = [lot.front[0], lot.front[lot.front.length - 1]],
+        [dx, dz] = [(a.x + z.x) / 2 - p.x, (a.z + z.z) / 2 - p.z];
+      const ahead = (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1);
+      if (ahead > most) [best, most] = [lot, ahead];
+    }
+    if (best) best.star = true;
+  });
 }
 
 /** A coarse floor for the whole city: the height of the lowest road nearby. */
@@ -455,8 +685,7 @@ function levelGround(roads: Roads): StreetPlan["ground"] {
     for (let i = 0; i < cols; i++) {
       let [least, level, lowest] = [Infinity, 0, Infinity];
       for (const reach of [12, 40, 110]) {
-        roads.near(x + i * cell, z + j * cell, reach, (gap, _, air, road) => {
-          if (air) return;
+        roads.near(x + i * cell, z + j * cell, reach, (gap, _, __, road) => {
           if (gap < 10) lowest = Math.min(lowest, road);
           if (gap < least) [least, level] = [gap, road];
         });
@@ -470,7 +699,7 @@ function levelGround(roads: Roads): StreetPlan["ground"] {
 }
 
 /** Taller blocks behind the street, so that the sky stays a strip. */
-function raiseTowers(roads: Roads, random: () => number): Tower[] {
+function raiseTowers(roads: Roads, random: () => number, limit: ReturnType<typeof views>): Tower[] {
   const towers: Tower[] = [],
     { x0, x1, z0, z1 } = roads.box;
   for (let x = x0 - 60; x < x1 + 60; x += 21)
@@ -484,9 +713,9 @@ function raiseTowers(roads: Roads, random: () => number): Tower[] {
         } else if (g < gap) [gap, street] = [g, y];
       });
       if (gap < half * 1.42 + PAVEMENT + DEEP * 0.62 || gap > 74) continue;
-      const top = Math.min(high, street + 26 + random() ** 1.6 * 48);
-      if (top < street + 8) continue;
-      towers.push({ x: px, z: pz, half, foot: street - 12, top, seed: Math.floor(random() * 1e6) });
+      const top = Math.min(high, street + 26 + random() ** 1.6 * 48, limit(px, pz, half * 1.42));
+      if (!(top > street + 8)) continue;
+      towers.push({ x: px, z: pz, half, foot: bedrock(roads, px, pz, street), top, seed: Math.floor(random() * 1e6) });
     }
   return towers;
 }

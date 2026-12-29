@@ -55,7 +55,7 @@ export const kit: KitStyle = {
     size: (i) => (i % 8 < 2 ? 1.35 : 1),
   },
   curb: { top: 0x6d5f86, face: 0x3d3658 },
-  dyes: { KerbA: 0xff6f9f, KerbB: cream, Island: 0xc8312f, RodA: red },
+  dyes: { KerbA: 0xe4567f, KerbB: 0xe6d3b8, Island: 0xc8312f, RodA: red },
   line: [0xe0313a, cream],
   cord: gold,
   row: {

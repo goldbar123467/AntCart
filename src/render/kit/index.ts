@@ -1,6 +1,6 @@
 import * as T from "three";
 import { cones, currents, islandHalf, islands, kickers } from "../course";
-import { ahead, bare, corners, lap, mod, mouthNear, onRoad, paint, spot } from "./ground";
+import { ahead, bare, corners, lap, mod, mouthNear, onRoad, paint, snug, spot } from "./ground";
 import { Mold } from "./mold";
 import { currentEdges, kicker, movingRoad } from "./motion";
 import { INK } from "./props";
@@ -88,6 +88,7 @@ function stencils(style: KitStyle, into: T.Group) {
 }
 /** A big bent arrow on the road where a tight corner begins. */
 function turnIn(mold: Mold, dye: number, d: number, way: number) {
+  const size = 1 - 0.36 * snug(d);
   for (const [grow, y, tint] of [
     [0.2, 0.112, INK],
     [0, 0.12, dye],
@@ -97,7 +98,7 @@ function turnIn(mold: Mold, dye: number, d: number, way: number) {
       [[1.6 - grow, -1], [1.6 - grow, 1.1], [2.7 + grow, 1.1], [2.7 + grow, -1.6 - grow]],
       [[0.2 - grow * 1.6, 1 - grow], [2.15, 3 + grow * 1.8], [2.15, 3 + grow * 1.8], [4.1 + grow * 1.6, 1 - grow]],
     ]) {
-      const p = outline.map(([a, r]) => spot(d + a, way * (1.2 + r), y));
+      const p = outline.map(([a, r]) => spot(d + a * size, way * (1.2 + r) * size, y));
       if (way < 0) p.reverse();
       mold.quad(p[0], p[1], p[2], p[3], tint, "lit");
     }
@@ -128,7 +129,9 @@ export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
     mesh.applyMatrix4(at);
     layer(laps).group.add(mesh);
   };
-  for (const run of runs) dressRun(molds(run[4]), style, run);
+  // Cups and cans are many and small. They rest while they are far away.
+  const props = new Mold();
+  for (const run of runs) dressRun(molds(run[4]), style, run, run[4] ? undefined : props);
   forkSigns(style, runs, molds, pin);
   cornerSigns(style, molds(""), pin);
   dressIslands(style, molds, pin);
@@ -138,6 +141,11 @@ export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
   kickers.forEach((k) => kicker(molds(lapText(k.laps)), style, k));
   currents.forEach((c) => currentEdges(molds(lapText(c.laps)), c));
   for (const { group, mold } of layers.values()) if (!mold.empty) group.add(mold.finish());
+  if (!props.empty) {
+    const mesh = props.finish();
+    mesh.userData.reach = 115;
+    into.add(mesh);
+  }
   into.updateMatrixWorld(true);
 }
 export { movingRoad, roadWear };

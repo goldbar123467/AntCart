@@ -190,6 +190,8 @@ def build(root: Path, out: Path, key: str):
     launch, pool = data["sections"]["flight"], data["sections"]["water"]
     waterline = data["surfaces"]["water"]["surface"]
     landing = data["sections"]["highLanding"]
+    deck_above = data["surfaces"]["highLanding"].get("raised", True)
+    dive = (waterline - min(p["y"] for p in data["main"][pool["start"]:pool["end"] + 1])) / 10
     length, jumps = data["length"], data.get("jumps", [])
     buffers = Buffers()
     strip, beam, line, sheet = buffers.strip, buffers.beam, buffers.line, buffers.sheet
@@ -390,10 +392,11 @@ def build(root: Path, out: Path, key: str):
 
         # The landing deck above the road, for whoever glides in high.
         upper = data["main"][w].get("upper", 0)
-        raised, high = within(i, launch["end"], landing["end"]), v * 18 / prints
+        raised = deck_above and within(i, launch["end"], landing["end"])
+        high = v * 18 / prints
         line("Upper", "sky", i, at(2.5, upper + 0.082), at(10.5, upper + 0.082), raised, ((0, high), (1, high)))
         line("Collision", "sky drive", i, at(2.5, upper), at(10.5, upper), raised)
-        if i == launch["end"]:
+        if deck_above and i == launch["end"]:
             strip("Gold", at(2.5, upper - 0.17), at(10.5, upper - 0.17), at(10.5, upper + 0.09), at(2.5, upper + 0.09))
         for x in (2.5, 10.5):
             line("Gold", ("bevel", x), i, at(x, upper - 0.09), at(x, upper + 0.156), raised and upper > 0.1)
@@ -417,11 +420,11 @@ def build(root: Path, out: Path, key: str):
             line("Tank" if open_tank else "Tunnel" if metro else "Culvert", ("wet", s), i,
                  flat(x, waterline - 18), flat(x, waterline + 7), wet, ((0, tall), (1, tall)))
             line("Fluoro", ("mark", s), i, flat(0.99 * x, waterline + 0.3), flat(0.99 * x, waterline + 0.54), wet)
-            line("Cyan", ("low mark", s), i, flat(0.99 * x, waterline - 5.75), flat(0.99 * x, waterline - 5.48), wet)
+            line("Cyan", ("low mark", s), i, flat(0.99 * x, waterline - 5.75 * dive), flat(0.99 * x, waterline - 5.48 * dive), wet)
             if wet and i % 7 == 0:
                 beam("Girders", flat(x, waterline - 17), flat(x, waterline + 7), 0.3, 6)
                 if not open_tank:
-                    beam("Fluoro", flat(0.95 * x, waterline - 8.6), flat(0.95 * x, waterline - 4.4), 0.119, 5)
+                    beam("Fluoro", flat(0.95 * x, waterline - 8.6 * dive), flat(0.95 * x, waterline - 4.4 * dive), 0.119, 5)
                 elif s > 0:
                     beam("Girders", flat(tank[-1], waterline + 6.25), flat(x, waterline + 6.25), 0.22, 6)
         if not open_tank:
