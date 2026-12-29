@@ -136,14 +136,16 @@ export function buildExpress(batch: Batch, signs: Signs) {
     }
   }
   // A lit fascia separates the raised landing from the normal route below it.
-  const landing = mainFrame(flight.end);
-  for (const side of sides) {
-    const x = highLanding.lane + side * highLanding.halfWidth;
-    signs.add(signs.halo, landing, x, 5.22, 0.36, 3.6, 3.6, 0, gold);
+  if (highLanding.raised) {
+    const landing = mainFrame(flight.end);
+    for (const side of sides) {
+      const x = highLanding.lane + side * highLanding.halfWidth;
+      signs.add(signs.halo, landing, x, 5.22, 0.36, 3.6, 3.6, 0, gold);
+    }
+    solid(landing, ink, highLanding.lane, 5.04, -0.18, 8.12, 0.48, 0.55);
+    for (let i = 0; i < 9; i++)
+      bar(landing, gold, highLanding.lane + (i - 4) * 0.89, 5.02, 0.13, 0.62, 0.27, 0.13);
   }
-  solid(landing, ink, highLanding.lane, 5.04, -0.18, 8.12, 0.48, 0.55);
-  for (let i = 0; i < 9; i++)
-    bar(landing, gold, highLanding.lane + (i - 4) * 0.89, 5.02, 0.13, 0.62, 0.27, 0.13);
 
   // One repeated water symbol across all districts, lined up with the edge of
   // the pool. Its silhouette remains visible when the corner is in shadow.

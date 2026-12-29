@@ -94,7 +94,7 @@ export const beatStep = lap / Math.round(lap / 9.45);
 export const bare = (d: number) => {
   d = mod(d);
   return (
-    (d > flight.ramp - 2 && d < highLanding.end) ||
+    (d > flight.ramp - 2 && d < (highLanding.raised ? highLanding.end : flight.end + 6)) ||
     (d > water.start - 2 && d < water.end + 2) ||
     gaps.some((g) => d > g.start - 18 && d < g.end + 2)
   );

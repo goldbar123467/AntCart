@@ -35,7 +35,8 @@ const data = {
     cutIn: f.cutIn,
     cutOut: f.cutOut,
     length: f.length,
-    half: 4.15,
+    half: f.half,
+    alley: f.mouth !== undefined,
     laps: f.laps ?? [1, 2, 3],
     points: Array.from({ length: 97 }, (_, i) => point(f.point(i / 96), i / 96, 0)),
     gap: f.gap ? { start: f.gap.start * 96, end: f.gap.end * 96 } : null,
@@ -77,8 +78,8 @@ for (const [category, definition] of Object.entries(surfaces)) {
       .map(([k, d]) => [k, section(d)]),
   );
 }
-for (let i = section(flight.end); i <= section(highLanding.end); i++)
-  main[i].upper = route.upperOffset((i * length) / divisions);
+if (highLanding.raised)
+  for (let i = section(flight.end); i <= section(highLanding.end); i++) main[i].upper = route.upperOffset((i * length) / divisions);
 function trigger(id, a, b, left, right, low, high) {
   const mid = (a + b) * 0.5,
     center = pose(mid / length, (left + right) * 0.5);

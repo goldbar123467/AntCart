@@ -69,7 +69,7 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
       name = f.name.toUpperCase();
     // As early as the road allows without the board pointing somewhere else.
     const way = onRoad(mouth).ahead;
-    const free = (d: number) => (d > flight.end + 12 && d < highLanding.end) || !bare(d);
+    const free = (d: number) => (highLanding.raised && d > flight.end + 12 && d < highLanding.end) || !bare(d);
     const early = [66, 58, 50, 42, 34, 26].find((x) => onRoad(mouth - x).ahead.dot(way) > 0.93 && free(mouth - x) && !mouthNear(mouth - x, 4)) ?? 34;
     const s = onRoad(mouth - early),
       edge = rail(s.d, f.side),
@@ -96,7 +96,7 @@ export function forkSigns(style: KitStyle, runs: Run[], molds: Molds, pin: Pin) 
       const u = i / 5,
         d = mouth - 36 + 34 * u;
       if (bare(d)) continue;
-      const lane = T.MathUtils.lerp(Math.min(3.4, Math.abs(paint(d, f.side)) * 0.35), 7.6, u * u * (3 - 2 * u)) * f.side;
+      const lane = T.MathUtils.lerp(Math.min(3.4, Math.abs(paint(d, f.side)) * 0.35), f.mouth ?? 7.6, u * u * (3 - 2 * u)) * f.side;
       const swing = f.side * (0.12 + 1.2 * u * (1 - u));
       for (const [grow, y, tint] of [
         [0.16, 0.112, INK],

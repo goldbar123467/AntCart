@@ -13,9 +13,9 @@ async function plan(id: string, layout?: CourseDef) {
   const start = performance.now(),
     street = planStreet(),
     ms = performance.now() - start;
-  const { lots, towers } = street;
+  const { lots, towers, bends } = street;
   const built = lots.filter((l) => l.deck === 0).reduce((s, l) => s + l.wide, 0) / 2 / course.routeLength();
-  if (process.env.SHOW) console.log(`${id}: ${lots.length} houses, ${towers.length} towers, ${Math.round(built * 100)}% of both kerbs, ${ms.toFixed(0)} ms`);
+  if (process.env.SHOW) console.log(`${id}: ${lots.length} houses, ${towers.length} towers, ${lots.filter((l) => l.star).length} stars in ${bends.length} bends, ${Math.round(built * 100)}% of both kerbs, ${ms.toFixed(0)} ms`);
   return { ...street, ...course, built };
 }
 /** Everything a wall may touch, checked against every road on every lap. */
@@ -58,5 +58,8 @@ describe("Street walls along any road", () => {
     expect(standClear(street)).toBeGreaterThan(1.3);
     // Every tight bend has a corner house of its own on the inside.
     expect(street.lots.filter((l) => l.deck === 0 && l.turn > 45).length).toBeGreaterThan(5);
+    // And nearly every one has a best front, right where a driver looks.
+    expect(street.bends.length).toBeGreaterThan(12);
+    expect(street.lots.filter((l) => l.star).length).toBeGreaterThan(street.bends.length * 0.7);
   });
 });

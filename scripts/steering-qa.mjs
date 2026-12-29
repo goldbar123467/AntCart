@@ -1,6 +1,6 @@
 // The game must not steer for the player. Points the kart a few degrees off the
 // road's direction, lets go of the wheel and checks that it keeps going that
-// way until it reaches the rail. Then holds a lane away from the middle.
+// way until it reaches the rail, and along the rail as well.
 //   ANTCARTS_URL=http://127.0.0.1:4174/ node scripts/steering-qa.mjs [track]
 import assert from "node:assert/strict";
 import { openRace } from "./pump.mjs";
@@ -24,10 +24,26 @@ await Promise.all(tracks.map(async (track) => {
       drift = Math.max(drift, Math.abs(s.heading - held.heading));
       reached = Math.max(reached, s.lateral);
     }
-    return { held, drift, reached, d: s.distance };
+    const road = { held, drift, reached, d: s.distance };
+    // Now on into the rail, hands off the wheel. A wall costs speed and pushes
+    // the kart back a little. It may not touch the nose either.
+    while (s.offWall > 0.05 && s.distance < 160) s = step();
+    const nose = s.heading;
+    let turned = 0, slowest = s.speedMps, scraped = 0;
+    for (let i = 0; i < 50; i++) {
+      s = step();
+      turned = Math.max(turned, Math.abs(s.yaw - nose), Math.abs(s.heading - nose));
+      slowest = Math.min(slowest, s.speedMps);
+      if (s.offWall < 0.05) scraped++;
+    }
+    press("KeyW", false);
+    return { ...road, wall: { at: s.distance, turned, slowest, scraped } };
   });
   console.log(track, JSON.stringify(out));
   assert.ok(out.drift < 0.004, "the heading moved by itself: " + out.drift);
   assert.ok(out.reached > out.held.lateral + 1, "the kart was pulled back towards the middle");
+  assert.ok(out.wall.scraped > 0, "never reached the rail");
+  assert.ok(out.wall.turned < 0.004, "a wall turned the kart: " + out.wall.turned);
+  assert.ok(out.wall.slowest > 6, "a wall stopped the kart: " + out.wall.slowest);
   await browser.close();
 }));

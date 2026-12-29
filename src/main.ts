@@ -44,8 +44,11 @@ import {
   launchShove,
   launchTiming,
   launchWindow,
+  wallBerth,
+  wallBounce,
+  wallCrawl,
   wallForce,
-  wallKeep,
+  wallSlide,
   packPace,
   stepArcadeKart,
   type ArcadeKartState,
@@ -158,12 +161,13 @@ import {
   berth,
   medianAt,
   pavedLimits,
+  branchLimits,
+  throughMouth,
   roadLimits,
   rough,
   splits,
   servicePose,
 } from "./game/simulation/deck";
-import { serviceEdge } from "./game/simulation/junction";
 import { awake, moverAt, Movers } from "./game/simulation/movers";
 import { Storyline } from "./game/simulation/storyline";
 import { narrator } from "./ui/hud/narrator";
@@ -257,6 +261,8 @@ let surge = 0,
 let revvedAt = -1,
   throttle = 0;
 let choked = false;
+/** Seconds since the kart last touched a wall, and how hard that was. */
+let offWall = 1;
 /** How well the start was timed, for the first moments of the race. */
 let launched = -1;
 /** The same for two of the rivals, so that everybody sees it can be done. */
@@ -704,7 +710,6 @@ const graphicsManager = graphics(renderer.getContext(), touchDevice, (tier, scal
   }
   resize(tier, scale);
 });
-const serviceRails = { min: -serviceEdge, max: serviceEdge };
 let crestTrick = false;
 let trickArmed = false,
   trickDone = false,
@@ -1401,9 +1406,10 @@ function stepRace(dt: number) {
 
 /** `force` runs from 0 for a brush to 1. Only a real hit stops the picture and
  * throws away a drift. */
-function bump(factor: number, pan = 0, force = 1) {
+function bump(factor: number, pan = 0, force = 1, wall = false) {
   if (impact > 0 || pilot.grace > 0 || Math.abs(raceState.speed) < 7) return;
-  if (pilot.shield > 0) {
+  // Streets have walls everywhere. A shield is for what the others throw.
+  if (pilot.shield > 0 && !wall) {
     battle.hit(0, -1, 7);
     return;
   }
@@ -1647,6 +1653,7 @@ function updatePowerups(dt: number) {
   pace: Math.hypot(playerBody.velocity.x, playerBody.velocity.z),
   yaw: playerHeading,
   impact,
+  offWall,
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
@@ -1711,8 +1718,9 @@ function updatePowerups(dt: number) {
     curvature: curvature(t),
     min,
     max,
+    guide: tactics.guide(d),
     islands: islands.filter((o) => present(o, raceState.lap + 1)),
-    forks: forks.map((f) => ({ name: f.name, side: f.side, start: f.cutIn * lapLengthMeters, end: f.cutOut * lapLengthMeters, open: present(f, raceState.lap + 1) })),
+    forks: forks.map((f) => ({ name: f.name, side: f.side, mouth: f.mouth, run: f.run, start: f.cutIn * lapLengthMeters, end: f.cutOut * lapLengthMeters, open: present(f, raceState.lap + 1) })),
   };
 };
 
@@ -2131,38 +2139,41 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     shortcut = service;
     n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
   }
-  const d = n.progress * lapLengthMeters;
+  let d = n.progress * lapLengthMeters;
+  offWall += deltaSeconds;
+  if (shortcut) branchLimits(d, rails);
+  else roadLimits(d, raceState.lap, rails);
+  // The nose needs more room than the flank, so it does not poke into a house.
+  const into = intoWall(n.tangent, Math.sign(n.lateral) || 1);
+  let nose = wallBerth(into) - wallBerth(0);
+  // Past the rail lies a wall, or the other road of an alley's mouth.
+  const past = Math.max(rails.min - n.lateral, n.lateral - rails.max);
+  const other = past > -nose ? throughMouth(p, d, kart.position.y, shortcut, raceState.lap) : null;
+  if (other && (!shortcut || past > 0)) {
+    if (shortcut) lastBranchExit = unwrap(player.distance, other.progress, lapLengthMeters);
+    shortcut = !shortcut;
+    n = locate(p, other.progress * lapLengthMeters, shortcut, kartProjection, 40);
+    d = n.progress * lapLengthMeters;
+    player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
+    if (shortcut) branchLimits(d, rails);
+    else roadLimits(d, raceState.lap, rails);
+  }
   traversal.lap = raceState.lap;
   chooseSurface(traversal, plan, d, n.lateral, shortcut, raceState.speed >= 0);
   const air = traversal.mode === "air";
-  const rails = shortcut ? serviceRails : roadLimits(d, raceState.lap);
-  const bounds = landingBounds(traversal, plan, rails.min, rails.max);
-  if (n.lateral < bounds.min || n.lateral > bounds.max) {
+  if (air) nose = 0;
+  const bounds = landingBounds(traversal, plan, rails.min + nose, rails.max - nose);
+  if (!other && (n.lateral < bounds.min || n.lateral > bounds.max)) {
     const sign = n.lateral < bounds.min ? -1 : 1;
-    const out = sign * (playerBody.velocity.x * n.normal.x + playerBody.velocity.z * n.normal.z);
-    const force = wallForce(out);
-    if (!air && force > 0 && (n.lateral < rails.min || n.lateral > rails.max))
-      bump(wallKeep(force, shortcut), sign * 0.8, force);
-    p.addScaledVector(n.normal, (sign < 0 ? bounds.min : bounds.max) - n.lateral);
-    playerBody.position.x = p.x;
-    playerBody.position.z = p.z;
-    if (out > 0) {
-      playerBody.velocity.x -= n.normal.x * sign * out * 1.3;
-      playerBody.velocity.z -= n.normal.z * sign * out * 1.3;
-      glance(n.tangent, sign, 3 * deltaSeconds);
-      if (!air && boostTimer <= 0 && raceState.speed > 15) raceState.speed -= 16 * deltaSeconds;
-    }
-    n = locate(p, n.progress * lapLengthMeters, shortcut, kartProjection);
+    againstWall(n, sign, (sign < 0 ? bounds.min : bounds.max) - n.lateral, air, deltaSeconds);
+    n = locate(p, d, shortcut, kartProjection);
   }
   const median = shortcut || air || traversal.motion.lift > 1.1 ? null : medianAt(d, n.lateral, raceState.lap);
   if (median) {
     // Straight into the nose is a crash. The flank is a wall like any other.
-    if (median.depth > 0.6) bump(median.nose ? 0.5 : 0.78, median.side * -0.8, median.nose ? 1 : 0.4);
-    p.addScaledVector(n.normal, median.side * Math.min(median.depth, 24 * deltaSeconds));
-    playerBody.position.x = p.x;
-    playerBody.position.z = p.z;
-    glance(n.tangent, -median.side, 4 * deltaSeconds);
-    n = locate(p, n.progress * lapLengthMeters, false, kartProjection);
+    if (median.nose && median.depth > 0.6) bump(0.5, median.side * -0.8, 1, true);
+    againstWall(n, -median.side, median.side * Math.min(median.depth, 24 * deltaSeconds), false, deltaSeconds);
+    n = locate(p, d, false, kartProjection);
   }
   player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
   const m = traversal.motion;
@@ -2283,7 +2294,7 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     Math.sign(raceState.speed || actualForwardSpeed || 1) *
     Math.max(actualHorizontalSpeed, Math.abs(raceState.speed) * 0.45);
 
-  if (!air && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
+  if (!air && offWall > 0 && Math.abs(raceState.speed) > 8 && actualHorizontalSpeed < Math.abs(raceState.speed) * 0.52) {
     raceState.speed = THREE.MathUtils.lerp(
       raceState.speed,
       Math.max(targetSpeed, nudgeAhead()),
@@ -2428,13 +2439,50 @@ function currentAt(distance: number, lane: number, lap: number) {
     (c) => present(c, lap + 1) && d >= c.start && d < c.end && lane >= (c.from ?? -Infinity) && lane <= (c.to ?? Infinity),
   );
 }
-/** Slide along whatever was hit. The nose turns until it runs parallel to it,
- * and never away from it. `side` points into the wall. */
-function glance(tangent: THREE.Vector3, side: number, most: number) {
-  if (raceState.speed <= 0) return;
-  const yaw = angleTo(Math.atan2(-tangent.x, -tangent.z), playerHeading);
-  const into = Math.asin(THREE.MathUtils.clamp(-side * Math.sin(yaw), -1, 1));
-  if (into > 0) playerHeading += side * (Math.cos(yaw) < 0 ? -1 : 1) * Math.min(into, most);
+const rails = { min: 0, max: 0 };
+/** Angle at which the kart drives into the wall on that side, 0 to a quarter
+ * turn. Negative sides are left. */
+function intoWall(tangent: THREE.Vector3, side: number) {
+  const heading = playerHeading + (raceState.speed < 0 ? Math.PI : 0);
+  const yaw = angleTo(Math.atan2(-tangent.x, -tangent.z), heading);
+  return Math.asin(THREE.MathUtils.clamp(-side * Math.sin(yaw), 0, 1));
+}
+/** A wall, a rail or the flank of a median. It costs speed and throws the kart a
+ * little way back. It never turns it: the nose stays where the player points it,
+ * and the kart slides along like that. `side` points into the wall and `shift` is
+ * how far the kart has to go sideways to be out of it. */
+function againstWall(n: ReturnType<typeof projection>, side: number, shift: number, air: boolean, dt: number) {
+  const v = playerBody.velocity,
+    p = playerBody.position;
+  p.x += n.normal.x * shift;
+  p.z += n.normal.z * shift;
+  bodyPoint.set(p.x, p.y, p.z);
+  const out = side * (v.x * n.normal.x + v.z * n.normal.z);
+  if (out <= 0) return;
+  v.x -= n.normal.x * side * out;
+  v.z -= n.normal.z * side * out;
+  if (air) return;
+  const into = intoWall(n.tangent, side),
+    speed = Math.abs(raceState.speed),
+    sign = Math.sign(raceState.speed) || 1;
+  // Pressed against it for a while is one touch, not sixty a second.
+  const fresh = offWall > 0.25;
+  offWall = 0;
+  const hit = speed * Math.sin(into);
+  if (fresh) {
+    pilot.push -= side * wallBounce(hit);
+    const force = wallForce(hit);
+    if (force > 0) bump(1, side * 0.8, force, true);
+  }
+  raceState.speed = sign * wallSlide(speed, into, fresh, dt);
+  // Head on, the throttle still pushes it along, whichever way it leans.
+  const way = Math.sign(Math.cos(angleTo(Math.atan2(-n.tangent.x, -n.tangent.z), playerHeading)) * sign) || 1;
+  const along = v.x * n.tangent.x + v.z * n.tangent.z,
+    least = Math.min(speed, wallCrawl);
+  if (input.forward && along * way < least) {
+    v.x += n.tangent.x * (way * least - along);
+    v.z += n.tangent.z * (way * least - along);
+  }
 }
 function missingRoad() {
   return [
@@ -2562,6 +2610,7 @@ function updateAiRacers(dt: number) {
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
     const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
+    const bend = r.service || s.mode === "air" ? Infinity : cmd.corner;
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2571,9 +2620,9 @@ function updateAiRacers(dt: number) {
         : r.stun > 0
           ? 4
           : r.nitro > 0 || s.boost > 0
-            ? spec.boostSpeed
+            ? Math.min(spec.boostSpeed, bend)
             : cmd.sling > 0
-              ? Math.min(spec.boostSpeed, Math.max(35, r.speed + dt * spec.acceleration))
+              ? Math.min(spec.boostSpeed, bend, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
                   cmd.limit,
                   (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
@@ -2592,7 +2641,8 @@ function updateAiRacers(dt: number) {
     const previousLane = r.laneOffset;
     r.laneOffset = cmd.lane + r.offset;
     const d = THREE.MathUtils.euclideanModulo(r.distance, lapLengthMeters);
-    if (!r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
+    const raised = plan.highLanding.raised !== false;
+    if (raised && !r.service && d >= plan.flight.ramp && d < plan.highLanding.end && gridLane(i) > 1) {
       const mix =
         ease(plan.flight.ramp, plan.rings[1].distance, d) *
         (1 - ease(plan.highLanding.end - 12, plan.highLanding.end, d));
@@ -2600,9 +2650,9 @@ function updateAiRacers(dt: number) {
     }
     s.lap = THREE.MathUtils.clamp(Math.floor(r.distance / lapLengthMeters), 0, 2);
     chooseSurface(s, plan, d, r.laneOffset, r.service, true);
-    const rails = r.service ? serviceRails : roadLimits(d, s.lap);
+    const rails = r.service ? branchLimits(d) : roadLimits(d, s.lap);
     const bounds = landingBounds(s, plan, rails.min, rails.max);
-    if (!r.service && d >= plan.highLanding.end - 12 && d < plan.highLanding.end + 52)
+    if (raised && !r.service && d >= plan.highLanding.end - 12 && d < plan.highLanding.end + 52)
       r.laneOffset = mergeRivalLane(previousLane, r.laneOffset, dt);
     r.laneOffset = THREE.MathUtils.clamp(r.laneOffset, bounds.min, bounds.max);
     positionRival(r, dt);
@@ -2775,7 +2825,8 @@ function updateCamera(dt: number) {
     // Keep the boom inside the walls even when the pilot is facing across
     // the lane, and lift it off the actual deck behind the kart on descents.
     const behind = locate(camera.position, player.distance, shortcut, cameraProjection);
-    const rails = shortcut ? serviceRails : roadLimits(behind.progress * lapLengthMeters, raceState.lap);
+    const at = behind.progress * lapLengthMeters;
+    const rails = shortcut ? branchLimits(at) : roadLimits(at, raceState.lap);
     const bounds = landingBounds(traversal, plan, rails.min + 0.2, rails.max - 0.2);
     const lateral = THREE.MathUtils.clamp(behind.lateral, bounds.min, bounds.max);
     // The camera trails the axle by almost a full kart grid. Give it room

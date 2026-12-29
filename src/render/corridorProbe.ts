@@ -82,11 +82,11 @@ export function probeCorridor(scene: THREE.Scene, skip: (o: THREE.Object3D) => b
     // A kart keeps its middle 1.08 m from a rail and is not quite as wide.
     const low = -e.left - v.left + 0.5;
     // Under the raised landing the ordinary road ends at its supports.
-    const right = d > flight.start && d < highLanding.end ? highLanding.lane - highLanding.halfWidth - 1 : e.right + v.right - 0.5;
+    const right = highLanding.raised && d > flight.start && d < highLanding.end ? highLanding.lane - highLanding.halfWidth - 1 : e.right + v.right - 0.5;
     return [low, right];
   });
   deck("landing", length, (d, lane, up) => main(d, lane, up, upperOffset(d)), (d) =>
-    d > flight.end + 1 && d < highLanding.end - 3 && d >= from && d <= to
+    highLanding.raised && d > flight.end + 1 && d < highLanding.end - 3 && d >= from && d <= to
       ? [highLanding.lane - highLanding.halfWidth + 0.5, highLanding.lane + highLanding.halfWidth - 0.5] : null);
   for (const f of forks) {
     if (!present(f, lap) || f.cutOut * length < from || f.cutIn * length > to) continue;

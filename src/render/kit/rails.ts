@@ -37,7 +37,7 @@ function rows([, side, from, to, laps, fork]: Run): Row[] {
   const n = Math.max(1, Math.round(metres / (lap / divisions)));
   return Array.from({ length: n + 1 }, (_, j) => ({
     station: onBranch(f, (f.length * (from + ((to - from) * j) / n)) / 96),
-    lane: side * 4.15,
+    lane: side * f.half,
     i: j,
   }));
 }

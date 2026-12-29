@@ -14,9 +14,47 @@ export function installAutopilot() {
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   /** cut: names or numbers of the branches to take, or true for all of them.
    * lane: hold a fixed lane instead of a racing line. drift: false never slides. */
-  window.__drive = ({ cut = [], lane, drift = true, throttle = true } = {}) => {
+  /** Between houses there is one good way round. Follows the rivals' own line,
+   * brakes for what comes and slides where grip is not enough. `skill` below 1
+   * brakes late and reads the road later, like somebody on their first lap. */
+  function street(s, { cut, drift, skill = 1 }) {
+    const v = s.speedMps,
+      reach = clamp(v * 0.36, 5, 11);
+    const here = window.antcartsAhead(reach, 0),
+      d = s.distance - s.lap * s.lapLengthMeters;
+    let goal = s.shortcut ? 0 : (here.guide?.lane ?? 0);
+    here.forks.forEach((f, i) => {
+      const ahead = f.start - d,
+        wanted = f.open && (cut === true || (cut && (cut.includes(i) || cut.includes(f.name))));
+      if (f.mouth === undefined) {
+        // A lane of a wide road: be on it, or leave it alone.
+        if (!s.shortcut && ahead > -4 && ahead < 70) goal = wanted ? f.side * 7.6 : f.side < 0 ? Math.max(goal, -3) : Math.min(goal, 3);
+        return;
+      }
+      if (wanted && !s.shortcut && ahead > -14 && ahead < 26) goal = f.side * f.mouth;
+      // In the mouth itself, turn in: aim past the wall of the street.
+      if (wanted && !s.shortcut && ahead <= 0 && ahead > -14) goal = f.side * (f.mouth + 1.5 - ahead * 0.6);
+    });
+    for (const o of here.islands) {
+      if (d < o.start - 30 || d > o.end) continue;
+      const room = o.half + 1.5;
+      if (Math.abs(goal - o.lane) < room) goal = o.lane + ((o.lane - here.min > here.max - o.lane) ? -1 : 1) * room;
+    }
+    const { turn } = window.antcartsAhead(reach, goal);
+    const pace = s.shortcut ? 17 : Math.min(...[2, 6, 11, 16].map((a) => window.antcartsAhead(a * skill, 0).guide?.pace ?? 40));
+    key("KeyW", v < pace + 1.5);
+    key("KeyS", v > pace + 4);
+    key("ShiftLeft", drift && Math.abs(turn) > 0.28 && v > 13);
+    const dead = 0.04;
+    key("KeyA", turn > dead);
+    key("KeyD", turn < -dead);
+    return s;
+  }
+  window.__drive = ({ cut = [], lane, drift = true, throttle = true, skill = 1 } = {}) => {
     const s = window.antcartsDebug();
     if (s.phase !== "race" || s.countdown > 0) return s;
+    if (lane === undefined && throttle && (s.shortcut ? s.cuts.some((c) => c.mouth !== undefined) : window.antcartsAhead(8, 0).guide)) return street(s, { cut, drift, skill });
+    key("KeyS", false);
     key("KeyW", throttle);
     const d = s.distance - s.lap * s.lapLengthMeters;
     const reach = clamp(s.speedMps * 0.42, 7, 15);
@@ -35,10 +73,13 @@ export function installAutopilot() {
       const ahead = f.start - d;
       const wanted = f.open && (cut === true || (cut && (cut.includes(i) || cut.includes(f.name))));
       if (!s.shortcut && ahead > -4 && ahead < 70) {
-        if (wanted) goal = f.side * 7.6;
+        if (wanted) goal = f.side * (f.mouth ?? 7.6);
         else goal = f.side < 0 ? Math.max(goal, -3) : Math.min(goal, 3);
       }
     });
+    // The deck above a landing stands on posts. Nobody drives through those.
+    const { flight, highLanding: deck } = s.surfaces;
+    if (deck.raised !== false && !s.onHighLine && d > flight.end - 20 && d < deck.end - 30) goal = Math.min(goal, deck.lane - deck.halfWidth - 2.2);
     if (s.shortcut) goal = 0;
     else
       for (const o of probe.islands) {

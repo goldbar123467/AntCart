@@ -149,10 +149,29 @@ export function wallForce(out: number): number {
   return clamp((out - 2.4) / 8, 0, 1);
 }
 
-/** Share of speed left after a wall. A brush used to cost as much as a crash. */
-export function wallKeep(force: number, narrow: boolean): number {
-  return narrow ? 0.8 - 0.36 * force : 0.93 - 0.33 * force;
+// Walls. A wall costs speed and a little space, and nothing else. The nose stays
+// where the player points it: the kart slides along with it, however steep it
+// drives in, and never comes to a stop as long as the throttle is held.
+/** Half the size of a kart as a wall feels it. */
+const half = { width: 1.08, length: 1.42 };
+/** Slowest slide along a wall, in m/s. */
+export const wallCrawl = 8;
+/** Room a kart needs between its middle and a wall it drives into at this
+ * angle, 0 alongside to a quarter turn head on. */
+export const wallBerth = (into: number) =>
+  Math.max(half.width, half.width * Math.cos(into) + half.length * Math.sin(into));
+/** Speed after one step against a wall. `fresh` is the moment of contact. */
+export function wallSlide(speed: number, into: number, fresh: boolean, dt: number): number {
+  const along = Math.cos(into),
+    out = Math.sin(into);
+  const crawl = Math.min(speed, wallCrawl);
+  if (fresh) return Math.max(crawl, speed * along * (1 - 0.32 * wallForce(speed * out)));
+  // A brush barely slows a kart. Leaning on the wall wears it down to a crawl.
+  const least = Math.max(crawl, speed * along ** 2);
+  return Math.max(least, speed - (6 + 46 * out) * dt);
 }
+/** Speed at which it is thrown back from the wall, in m/s. */
+export const wallBounce = (out: number) => clamp(0.34 * out, 0, 4.2);
 
 /** Press the throttle while the count shows 1. Later is longer. Holding it from
  * earlier in the count is an ordinary start. */

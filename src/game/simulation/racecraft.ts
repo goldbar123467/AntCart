@@ -2,6 +2,7 @@ import { Express, branchState } from "./express";
 import type { Split } from "./junction";
 import type { Fighter } from "./battle";
 import { gridLane } from "./grandPrix";
+import { raceLine } from "./raceLine";
 import { tune, type Build } from "./roster";
 
 type Point = { x: number; z: number };
@@ -117,8 +118,13 @@ function command(i: number) {
   return {
     ...branchState(), lane: gridLane(i), steer: 0, cruise: 0, limit: Infinity, sling: 0,
     tactic: "grid", target: gridLane(i), lateralSpeed: 0, decision: 0,
+    /** What the bend allows, even with a boost. Only streets set it. */
+    corner: Infinity,
   };
 }
+
+/** Two karts side by side, middle to middle, and what they can live with. */
+const abreast = 2.75;
 
 export class Racecraft {
   readonly commands;
@@ -130,6 +136,9 @@ export class Racecraft {
   private readonly wakes: Wake[];
   private readonly profiles;
   private readonly express?: Express;
+  /** 1 in a street, 0 on a wide road, and the way a tidy driver takes there. */
+  private readonly street: Float32Array;
+  private readonly line?: Float32Array;
 
   constructor(
     entries: readonly Build[], private readonly length: number, private readonly road: Terrain,
@@ -164,6 +173,37 @@ export class Racecraft {
     }
     for (let i = 0; i < n; i++)
       for (let k = 0; k <= reach; k++) this.corners[i] = Math.min(this.corners[i], pace[(i + k) % n]);
+    // Between houses there is one good way round, and it uses all of the street.
+    this.street = new Float32Array(n);
+    const room = (i: number) => this.road.paved((i * length) / n, 0);
+    for (let i = 0; i < n; i++) {
+      const { min, max } = room(i),
+        u = clamp((18 - (max - min + 2.9)) / 4, 0, 1);
+      this.street[i] = u * u * (3 - 2 * u);
+    }
+    if (this.street.some(u => u > 0)) {
+      const best = raceLine(line, i => {
+        const { min, max } = room(i);
+        return { min: min + 0.3, max: max - 0.3 };
+      });
+      this.line = best.lane;
+      for (let i = 0; i < n; i++)
+        this.corners[i] += ((this.street[i] > 0 ? best.pace[i] * 0.95 : 0) - this.corners[i]) * this.street[i];
+    }
+  }
+
+  /** The best way round and what it allows, where the road is a street. For
+   * scripted drivers. Nothing in the race shows it to the player. */
+  guide(distance: number) {
+    if (!this.line || this.read(this.street, distance) < 0.5) return undefined;
+    return { lane: this.read(this.line, distance), pace: this.read(this.corners, distance) / 0.95 };
+  }
+
+  /** Reads one of the tables above at a lap metre, between its samples. */
+  private read(table: Float32Array, distance: number) {
+    const t = positive(distance, this.length) * table.length / this.length;
+    const i = Math.floor(t) % table.length;
+    return table[i] + (table[(i + 1) % table.length] - table[i]) * (t - Math.floor(t));
   }
 
   advance(i: number, distance: number, travel: number, offset = 0) {
@@ -202,8 +242,10 @@ export class Racecraft {
       c.compensation = 0;
       const lap = clamp(Math.floor(me.distance / this.length), 0, 2);
       const d = positive(me.distance, this.length);
-      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035),
-        this.corners[Math.floor(d * this.corners.length / this.length)]);
+      const corner = this.corners[Math.floor(d * this.corners.length / this.length)];
+      const street = this.read(this.street, d);
+      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035), corner);
+      c.corner = street > 0.5 ? corner * 1.1 : Infinity;
       const wake = this.wakes[i + 1];
       const launch = wake.tick(dt, i + 1, pack, this.speeds, c.steer,
         r.surface.mode !== "road" || r.surface.boost > 0 || c.sling > 0);
@@ -224,7 +266,7 @@ export class Racecraft {
       // Where the road narrows ahead, be inside it before the rail arrives.
       const here = this.road.paved(me.distance, lap), soon = this.road.paved(me.distance + 11, lap);
       const min = Math.max(here.min, soon.min), max = Math.min(here.max, soon.max);
-      let left = min, right = max;
+      let left = min, right = max, blocker = Infinity;
       for (const island of this.road.islands) {
         if (island.laps && !island.laps.includes(lap + 1)) continue;
         const past = gap(d - island.start, this.length);
@@ -241,7 +283,11 @@ export class Racecraft {
         const room = 2.75 - 0.32 * Math.max(0, Math.abs(distance) - 3);
         if (side > 0 || (side === 0 && i + 1 > j)) left = Math.max(left, other.lane + room);
         else right = Math.min(right, other.lane - room);
+        if (this.speeds[j] >= 6 && (distance > 0.2 || (distance > -0.2 && j < i + 1))) blocker = Math.min(blocker, this.speeds[j]);
       }
+      // Squeezed from both sides, by karts or by walls: whoever is behind lifts.
+      if (street > 0 && left > right + 0.1) c.limit = Math.min(c.limit, Math.max(7, blocker - 4));
+      if (street > 0 && !me.airborne) this.queue(i, pack, max - min);
       const goal = this.express?.approach(c, pack, i + 1, lap, r.speed, rate, this.commands) ?? c.target;
       let target = left <= right ? clamp(goal, left, right) : (left + right) * 0.5;
       // A kinematic bot can push a parked player down the track indefinitely.
@@ -250,9 +296,12 @@ export class Racecraft {
       if (this.elapsed > 2 && Math.abs(playerSpeed) < 6 && !parked.service && !parked.finished) {
         const d = gap(parked.distance - me.distance, this.length);
         if (d >= -9 && d <= 40) {
-          const side = parked.lane + 3.55 > max ? -1 : parked.lane - 3.55 < min ? 1
+          // In a street a kart squeezes past on the side with more room.
+          const shoulder = 3.55 - 1.2 * street;
+          const middle = parked.lane * 2 > min + max;
+          const side = parked.lane + shoulder > max || street > 0.5 && middle ? -1 : parked.lane - shoulder < min || street > 0.5 ? 1
             : Math.sign(c.lane - parked.lane) || Math.sign(gridLane(i)) || 1;
-          target = parked.lane + side * Math.max(3.55, (target - parked.lane) * side);
+          target = parked.lane + side * Math.max(shoulder, (target - parked.lane) * side);
         }
       }
       const velocity = me.spin ? 0 : clamp((target - c.lane) * 3.1, -rate, rate);
@@ -261,6 +310,26 @@ export class Racecraft {
       c.steer = clamp(-turn * 0.6 - c.lateralSpeed / 7.5, -1, 1);
     }
     return bonus;
+  }
+
+  /** Where a street has no room for one more, whoever is behind waits, as at a
+   * zip. Without this a field of eight ends up on one patch of road. */
+  private queue(i: number, pack: readonly Fighter[], room: number) {
+    const id = i + 1, me = pack[id], c = this.commands[i];
+    const places = 1 + Math.floor(Math.max(0, room) / abreast);
+    let taken = 0, slowest = Infinity;
+    for (let j = 0; j < pack.length; j++) {
+      const other = pack[j];
+      if (j === id || other.finished || other.service || other.spin || Math.abs(other.lift - me.lift) > 1.3 || this.speeds[j] < 6) continue;
+      const d = gap(other.distance - me.distance, this.length);
+      if (d < -0.4 || d > 5 || (Math.abs(d) <= 0.4 && j > id)) continue;
+      taken++;
+      slowest = Math.min(slowest, this.speeds[j]);
+      // Right in front of the nose. Fall back to a kart's length.
+      if (d < 4.2 && Math.abs(other.lane - me.lane) < 2)
+        c.limit = Math.min(c.limit, Math.max(6, this.speeds[j] - (4.2 - d) * 2.2));
+    }
+    if (taken >= places) c.limit = Math.min(c.limit, Math.max(7, slowest - 3.5));
   }
 
   private choose(i: number, pack: readonly Fighter[], turn: number, lap: number) {
@@ -273,6 +342,11 @@ export class Racecraft {
     const spread = clamp((here - 8) / 42, 0, 1);
     const line = gridLane(i) * p.home + p.apex * turn - p.entry * setup;
     let goal = gridLane(i) + (line - gridLane(i)) * spread;
+    if (this.line) {
+      // Everybody has the same best way. A little of their own keeps them apart.
+      const street = this.read(this.street, here + 12) * spread;
+      goal += (this.read(this.line, here + 9) + gridLane(i) * 0.12 - goal) * street;
+    }
     let leader = -1, ahead = 36;
     c.limit = Infinity;
     c.tactic = Math.abs(turn) > 0.3 ? "apex" : "line";

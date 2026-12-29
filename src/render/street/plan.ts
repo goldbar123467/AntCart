@@ -54,7 +54,22 @@ export interface Lot {
   turn: number;
   /** Length of the front. */
   wide: number;
+  /** Metres it stands back from its neighbours' line. Room for things. */
+  yard: number;
+  /** The bend it belongs to, or -1. `star` is the one house of a bend that a
+   * driver looks at all the way in. */
+  bend: number;
+  star: boolean;
+  /** Metres along its road, at the middle of the front. */
+  d: number;
   seed: number;
+}
+/** A corner of the main road, 25 degrees or more. */
+export interface Bend {
+  from: number;
+  to: number;
+  /** Positive turns right. */
+  degrees: number;
 }
 /** Paving between the rail and whatever stands behind it. */
 export interface Paving {
@@ -71,6 +86,7 @@ export interface Tower {
 }
 export interface StreetPlan {
   lots: Lot[];
+  bends: Bend[];
   paving: Paving[];
   towers: Tower[];
   /** Ground under and between the houses. NaN where a road runs too deep. */
@@ -121,7 +137,7 @@ function branchWay(f: (typeof forks)[number]): Way {
         a = f.point(Math.max(0, u - 0.004)),
         b = f.point(Math.min(1, u + 0.004)),
         n = Math.hypot(b.x - a.x, b.z - a.z) || 1;
-      return { x: p.x, z: p.z, rx: -(b.z - a.z) / n, rz: (b.x - a.x) / n, y: () => p.y, left: 4.15, right: 4.15 };
+      return { x: p.x, z: p.z, rx: -(b.z - a.z) / n, rz: (b.x - a.x) / n, y: () => p.y, left: f.half, right: f.half };
     },
     open: air,
     air,
@@ -145,7 +161,7 @@ class Roads {
           half = (s.right + s.left) / 2;
         this.add(s.x + s.rx * shift, s.z + s.rz * shift, half, s.y(shift), way.air(d), Math.min(s.y(-s.left), s.y(s.right)));
         // Whoever glides in high lands on a deck of its own.
-        if (!k && d > flight.end && d < highLanding.end) this.add(s.x + s.rx * highLanding.lane, s.z + s.rz * highLanding.lane, highLanding.halfWidth + 1, s.y(highLanding.lane) + upperOffset(d), false);
+        if (highLanding.raised && !k && d > flight.end && d < highLanding.end) this.add(s.x + s.rx * highLanding.lane, s.z + s.rz * highLanding.lane, highLanding.halfWidth + 1, s.y(highLanding.lane) + upperOffset(d), false);
       }
     });
   }
@@ -312,12 +328,15 @@ function plots(spots: Spot[], side: -1 | 1, deck: number, roads: Roads, built: B
     const corner = turning(a, b, side) > 28 && whole < 38;
     const n = corner ? 1 : Math.max(1, Math.round(whole / (8.5 + random() * 4)));
     // Neighbours are never equally wide.
-    const shares = Array.from({ length: n }, () => 0.75 + random() * 0.5),
+    const shares = Array.from({ length: n }, () => 0.6 + random() * 0.95),
       sum = shares.reduce((p, q) => p + q, 0);
     let s = cuts[c];
     for (const share of shares) {
       const end = s + (whole * share) / sum;
-      const lot = house(spots, s, end, side, deck, roads, built, random);
+      // Now and then a slit is left between two houses, just wide enough for
+      // a drainpipe and a cat.
+      const slit = !corner && end - s > 7 && random() < 0.3 ? 0.8 + random() * 0.8 : 0;
+      const lot = house(spots, s + slit, end, side, deck, roads, built, random, lots[lots.length - 1]?.floors ?? 0);
       if (lot) lots.push(lot);
       s = end;
     }
@@ -325,19 +344,48 @@ function plots(spots: Spot[], side: -1 | 1, deck: number, roads: Roads, built: B
   return lots;
 }
 
-function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number, roads: Roads, built: Built, random: () => number): Lot | null {
-  // Add corners until no part of a front cuts more than a hand into the
-  // pavement outside a bend, or stands back more than a step inside one.
-  const front: Spot[] = [along(spots, s0)];
-  const split = (a: number, b: number, level: number) => {
-    const [p, q, m] = [along(spots, a), along(spots, b), along(spots, (a + b) / 2)];
-    const sag = (m.x - (p.x + q.x) / 2) * m.outX + (m.z - (p.z + q.z) / 2) * m.outZ;
-    if (level < 4 && b - a > 2.4 && (sag > 0.22 || sag < -0.6)) {
-      split(a, (a + b) / 2, level + 1);
-      split((a + b) / 2, b, level + 1);
-    } else front.push(q);
-  };
-  split(s0, s1, 0);
+/** A plain house has a straight front. It stands back far enough to stay off
+ * the pavement where the kerb curves, or further if it likes. */
+function straight(spots: Spot[], s0: number, s1: number, yard: number, roads: Roads): Spot[] | null {
+  const [p, q] = [along(spots, s0), along(spots, s1)],
+    n = Math.hypot(q.x - p.x, q.z - p.z);
+  if (n < 2) return null;
+  let [ox, oz] = [(q.z - p.z) / n, (p.x - q.x) / n];
+  if (ox * p.outX + oz * p.outZ < 0) [ox, oz] = [-ox, -oz];
+  let back = 0;
+  for (let k = 1; k < 8; k++) {
+    const m = along(spots, s0 + ((s1 - s0) * k) / 8);
+    back = Math.max(back, (m.x - p.x) * ox + (m.z - p.z) * oz);
+  }
+  back += yard;
+  const front = [p, q].map((c) => ({ ...c, x: c.x + ox * back, z: c.z + oz * back, outX: ox, outZ: oz }));
+  if (back > 0.05)
+    for (const u of [0, 0.25, 0.5, 0.75, 1]) {
+      const r = roads.room(front[0].x + (front[1].x - front[0].x) * u, front[0].z + (front[1].z - front[0].z) * u, p.street, CLOSE);
+      if (!r.free) return null;
+    }
+  return front;
+}
+
+function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number, roads: Roads, built: Built, random: () => number, before: number): Lot | null {
+  const bent = turning(along(spots, s0), along(spots, s1), side);
+  const yard = s1 - s0 > 5 && random() < 0.42 ? 0.5 + random() * 1.7 : 0;
+  let front = Math.abs(bent) < 30 ? (straight(spots, s0, s1, yard, roads) ?? straight(spots, s0, s1, 0, roads)) : null;
+  const plain = !!front;
+  if (!front) {
+    // Corner houses follow the kerb. Add corners until no part of the front
+    // cuts more than a hand into the pavement, or stands back a whole step.
+    const bow = (front = [along(spots, s0)]);
+    const split = (a: number, b: number, level: number) => {
+      const [p, q, m] = [along(spots, a), along(spots, b), along(spots, (a + b) / 2)];
+      const sag = (m.x - (p.x + q.x) / 2) * m.outX + (m.z - (p.z + q.z) / 2) * m.outZ;
+      if (level < 4 && b - a > 2.4 && (sag > 0.22 || sag < -0.6)) {
+        split(a, (a + b) / 2, level + 1);
+        split((a + b) / 2, b, level + 1);
+      } else bow.push(q);
+    };
+    split(s0, s1, 0);
+  }
   const street = Math.max(...front.map((p) => p.street));
   let [low, high] = [-Infinity, Infinity];
   for (let s = s0; s <= s1 + 0.01; s += Math.max(0.5, (s1 - s0) / 6)) {
@@ -350,7 +398,7 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
     turn = turning(p, q, side);
   const cross = p.outX * q.outZ - p.outZ * q.outX,
     meet = Math.abs(cross) > 0.3 ? ((q.x - p.x) * q.outZ - (q.z - p.z) * q.outX) / cross : 0;
-  const block = turn > 30 && meet > 1.5 && meet < DEEP * 1.6;
+  const block = !plain && turn > 30 && meet > 1.5 && meet < DEEP * 1.6;
   front.forEach((c, i) => {
     let most = DEEP;
     if (block) [c.backX, c.backZ] = [p.x + p.outX * meet, p.z + p.outZ * meet];
@@ -377,7 +425,11 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
   });
   if (high - street < 5) return null;
   built.claim(front);
-  const floors = 4 + Math.floor(random() ** 1.3 * 7);
+  // A skyline, not a wall: neighbours differ by two floors or more, and now
+  // and then one of them is a tower.
+  let floors = 4 + Math.floor(random() ** 1.2 * 7);
+  if (Math.abs(floors - before) < 2) floors = before > 6 ? before - 2 - Math.floor(random() * 2) : before + 2 + Math.floor(random() * 3);
+  if (random() < 0.08 && before < 11) floors = 12 + Math.floor(random() * 5);
   return {
     front,
     street,
@@ -388,6 +440,10 @@ function house(spots: Spot[], s0: number, s1: number, side: -1 | 1, deck: number
     side,
     turn,
     wide: s1 - s0,
+    yard: plain ? yard : 0,
+    bend: -1,
+    star: false,
+    d: along(spots, (s0 + s1) / 2).d,
     seed: Math.floor(random() * 1e6),
   };
 }
@@ -439,7 +495,56 @@ export function planStreet(seed = 13): StreetPlan {
     }
   });
   const ground = levelGround(roads);
-  return { lots, paving, towers: raiseTowers(roads, random), ground };
+  const bends = findBends();
+  castStars(lots, bends);
+  return { lots, bends, paving, towers: raiseTowers(roads, random), ground };
+}
+
+/** The corners of the main road, measured like shape.mjs does it. */
+function findBends(): Bend[] {
+  const step = 1.5,
+    n = Math.round(lap / step),
+    turn = Array.from({ length: n }, (_, i) => {
+      // Averaged over nine metres, so that a wobble is no corner.
+      const [a, b] = [curve.getTangentAt(mod(i * step - 4.5) / lap), curve.getTangentAt(mod(i * step + 4.5) / lap)];
+      return Math.atan2(a.x * b.z - a.z * b.x, a.x * b.x + a.z * b.z) / 9;
+    });
+  const bends: Bend[] = [];
+  for (let i = 0; i < n; ) {
+    const way = Math.sign(turn[i]);
+    let [j, sum] = [i, 0];
+    while (j < n && Math.sign(turn[j]) === way && Math.abs(turn[j]) > 1 / 120) sum += turn[j++] * step;
+    const degrees = (sum * 180) / Math.PI;
+    if (Math.abs(degrees) >= 25) bends.push({ from: i * step, to: j * step, degrees });
+    i = Math.max(j, i + 1);
+  }
+  return bends;
+}
+/** Tell every house near a bend which one it is, and pick the one house that
+ * stands right ahead of a driver on the way in. */
+function castStars(lots: Lot[], bends: Bend[]) {
+  for (const lot of lots) {
+    if (lot.deck) continue;
+    let least = 16;
+    bends.forEach((b, i) => {
+      const away = lot.d >= b.from && lot.d <= b.to ? 0 : Math.min(mod(b.from - lot.d), mod(lot.d - b.to));
+      if (away < least) [least, lot.bend] = [away, i];
+    });
+  }
+  bends.forEach((b, i) => {
+    const t = mod(b.from - 6) / lap,
+      p = curve.getPointAt(t),
+      f = curve.getTangentAt(t);
+    let [best, most]: [Lot | null, number] = [null, 0.8];
+    for (const lot of lots) {
+      if (lot.star || lot.bend !== i || lot.side !== (b.degrees > 0 ? -1 : 1)) continue;
+      const [a, z] = [lot.front[0], lot.front[lot.front.length - 1]],
+        [dx, dz] = [(a.x + z.x) / 2 - p.x, (a.z + z.z) / 2 - p.z];
+      const ahead = (dx * f.x + dz * f.z) / (Math.hypot(dx, dz) || 1);
+      if (ahead > most) [best, most] = [lot, ahead];
+    }
+    if (best) best.star = true;
+  });
 }
 
 /** A coarse floor for the whole city: the height of the lowest road nearby. */

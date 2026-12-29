@@ -4,7 +4,8 @@ export interface SurfacePlan {
   flight: { ramp: number; start: number; end: number };
   water: { start: number; end: number; surface: number; exitRamp: number };
   rings: { distance: number; lane: number; height: number; radius: number }[];
-  highLanding: { lane: number; halfWidth: number; end: number };
+  /** `raised: false` is a leap without a second deck above its landing. */
+  highLanding: { lane: number; halfWidth: number; end: number; raised?: boolean };
   /** Stretches of missing road, on the main deck or on a branch. The floor
    * already follows the arc across. */
   voids?: { start: number; end: number; service: boolean }[];
@@ -186,7 +187,7 @@ export function chooseSurface(
     }
     // Reserve the fast deck before the last third of the glide. Ease into
     // the dedicated corridor rather than snapping five metres on contact.
-    if (!s.decision && s.progress >= 0.69) {
+    if (highLanding.raised !== false && !s.decision && s.progress >= 0.69) {
       s.decision = true;
       s.upper = highApproach(lane, s.motion.lift, s.rings, highLanding) === "aligned";
       if (s.upper) s.upperCount++;
@@ -213,7 +214,7 @@ export function mergeRivalLane(previous: number, desired: number, dt: number) {
 
 export function landingBounds(s: Traversal, { flight, highLanding }: SurfacePlan, min: number, max: number) {
   const d = s.d;
-  if (d >= flight.start && d < highLanding.end) {
+  if (highLanding.raised !== false && d >= flight.start && d < highLanding.end) {
     const w =
       ease(flight.start + 0.69 * (flight.end - flight.start), flight.end - 2, d) *
       (1 - ease(highLanding.end - 5, highLanding.end, d));
