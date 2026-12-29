@@ -9,6 +9,7 @@ import {
   wallBerth,
   wallCrawl,
   wallSlide,
+  wallWay,
   stepArcadeKart,
 } from "../src/game/arcadeKart";
 
@@ -106,6 +107,30 @@ describe("arcade kart controller", () => {
     expect(approach(25, 42, 0.6, 0.3)).toBeCloseTo(25.6);
     expect(approach(42, 25, 0.6, 0.3)).toBeCloseTo(41.7);
     expect(approach(25.1, 25, 0.6, 0.3)).toBe(25);
+  });
+});
+
+describe("straight against a curved wall", () => {
+  it("slides on instead of trembling on the spot", () => {
+    // Outside of a bend with 12 m radius, the nose fixed, the throttle down.
+    const roam = (keep: boolean) => {
+      let at = 0.02, way = 0, least = 0, most = 0;
+      for (let i = 0; i < 240; i++) {
+        way = wallWay(-Math.sin(at), keep ? way : 0);
+        at += (way * wallCrawl) / 60 / 12;
+        least = Math.min(least, at);
+        most = Math.max(most, at);
+      }
+      return (most - least) * 12;
+    };
+    expect(roam(false)).toBeLessThan(0.5);
+    expect(roam(true)).toBeGreaterThan(5);
+  });
+  it("turns round when the nose clearly points the other way", () => {
+    expect(wallWay(0.9, -1)).toBe(1);
+    expect(wallWay(-0.9, 1)).toBe(-1);
+    expect(wallWay(0.2, -1)).toBe(-1);
+    expect(wallWay(0, 0)).toBe(1);
   });
 });
 

@@ -162,6 +162,14 @@ export function wallForce(into: number, speed: number): number {
   const u = clamp((into - 13 * degree) / (37 * degree), 0, 1);
   return u * u * (3 - 2 * u) * clamp((speed * Math.sin(into)) / 9, 0, 1);
 }
+/** Which way along a wall a kart slides, 1 forwards and -1 backwards. `lean` is
+ * the cosine between its nose and the wall, `last` the way it slid a step ago.
+ * Straight against a curved wall the nose leans one way and then the other. So
+ * it keeps its way until it clearly points the other one, or it would tremble
+ * on the spot for ever. */
+export function wallWay(lean: number, last: number): number {
+  return last && lean * last > -0.5 ? last : lean < 0 ? -1 : 1;
+}
 /** Speed after one step against a wall. `fresh` is the moment of contact. */
 export function wallSlide(speed: number, into: number, fresh: boolean, dt: number): number {
   const along = Math.cos(into),

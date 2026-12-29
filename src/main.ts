@@ -49,6 +49,7 @@ import {
   wallCrawl,
   wallForce,
   wallSlide,
+  wallWay,
   stepArcadeKart,
   type ArcadeKartState,
 } from "./game/arcadeKart";
@@ -274,8 +275,10 @@ let revvedAt = -1,
 /** How often a rival misjudges a gate that opens and shuts. */
 const blunders: Record<string, number> = { rookie: 0.25, pro: 0.14, elite: 0.06 };
 let choked = false;
-/** Seconds since the kart last touched a wall, and how hard that was. */
+/** Seconds since the kart last touched a wall. */
 let offWall = 1;
+/** Which way along the wall the kart slides, as long as it touches it. */
+let slideWay = 0;
 /** How well the start was timed, for the first moments of the race. */
 let launched = -1;
 /** The same for two of the rivals, so that everybody sees it can be done. */
@@ -2729,7 +2732,8 @@ function againstWall(n: ReturnType<typeof projection>, side: number, shift: numb
   }
   raceState.speed = sign * wallSlide(speed, into, fresh, dt);
   // Head on, the throttle still pushes it along, whichever way it leans.
-  const way = Math.sign(Math.cos(angleTo(Math.atan2(-n.tangent.x, -n.tangent.z), playerHeading)) * sign) || 1;
+  const lean = Math.cos(angleTo(Math.atan2(-n.tangent.x, -n.tangent.z), playerHeading)) * sign;
+  const way = (slideWay = wallWay(lean, fresh ? 0 : slideWay));
   const along = v.x * n.tangent.x + v.z * n.tangent.z,
     least = Math.min(speed, wallCrawl);
   if (input.forward && along * way < least) {
@@ -3478,6 +3482,7 @@ function resetRaceForNextRace(): void {
   launched = -1;
   thrown.setScalar(0);
   gatePassed = lost = false;
+  slideWay = 0;
   soup?.reset();
   offWall = 1;
   smoke.clear();
