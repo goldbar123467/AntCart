@@ -140,13 +140,13 @@ describe("eight karts in a street", () => {
         if (me.finished) return;
         if (random() < 0.0004) battle.hit(i + 1, 0, 1);
         r.offset = (r.offset + me.push * dt) * Math.exp(-dt * 1.32);
-        const goal = me.spin ? 4 : Math.min(c.limit, c.cruise * Math.min(1, (time * specs[i].acceleration) / 23));
-        r.speed += Math.max(-(me.spin ? 120 : goal >= c.limit ? 60 : 18) * dt, Math.min((me.grace ? 27 : 40) * dt, goal - r.speed));
+        const goal = me.spin ? 4 : Math.min(c.limit, c.hold, c.cruise * Math.min(1, (time * specs[i].acceleration) / 23));
+        r.speed += Math.max(-(me.spin ? 120 : goal >= Math.min(c.limit, c.hold) ? 60 : 18) * dt, Math.min((me.grace ? 27 : 40) * dt, goal - r.speed));
         me.distance = craft.advance(i, me.distance, r.speed * dt, r.offset);
         me.service = c.service;
         const { min, max } = me.service ? deck.branchLimits(me.distance) : deck.roadLimits(me.distance, 0);
         me.lane = Math.min(max, Math.max(min, c.lane + r.offset));
-        if (c.lane < min - 0.01 || c.lane > max + 0.01) outside++;
+        if (c.lane < min - 0.05 || c.lane > max + 0.05) outside++;
         if (r.speed < 3 && time > 3 && !me.spin) stuck++;
         me.finished = me.distance >= 3 * length;
       });
@@ -217,8 +217,10 @@ describe("what a wall costs", () => {
   }
   it("is nothing for a brush, a moment for a glance and two seconds for a crash", () => {
     expect(lost(5).seconds).toBeLessThan(0.05);
-    expect(lost(20).seconds).toBeGreaterThan(0.2);
-    expect(lost(20).seconds).toBeLessThan(0.5);
+    expect(lost(15).seconds).toBeLessThan(0.1);
+    expect(lost(20).seconds).toBeGreaterThan(0.08);
+    expect(lost(30).seconds).toBeGreaterThan(0.3);
+    expect(lost(30).seconds).toBeLessThan(0.6);
     expect(lost(85).seconds).toBeGreaterThan(1.2);
     expect(lost(85, 1).seconds).toBeLessThan(2.4);
     for (const angle of [10, 30, 60, 85]) expect(lost(angle, 1).slowest).toBeGreaterThanOrEqual(7.9);

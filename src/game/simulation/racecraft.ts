@@ -8,6 +8,8 @@ import { tune, type Build } from "./roster";
 type Point = { x: number; z: number };
 type Hazard = { distance: number; lane: number; laps?: readonly number[] };
 type Opponent = {
+  /** Share of its usual pace a rival uses, to stay with the pack. */
+  pull?: number;
   speed: number;
   baseSpeed: number;
   surface: { mode: string; boost: number };
@@ -16,7 +18,7 @@ type Opponent = {
 /** What the road allows at a lap metre. Laps count from 0. */
 export interface Terrain {
   /** Paved lanes a kart can hold, already clear of rails. */
-  paved(distance: number, lap: number): { min: number; max: number };
+  paved(distance: number, lap: number, bound?: boolean): { min: number; max: number };
   islands: readonly { start: number; end: number; lane: number; half: number; laps?: readonly number[] }[];
   forks: readonly Split[];
   /** Lane a mover will be in when a kart gets to it, for those close ahead. */
@@ -120,6 +122,10 @@ function command(i: number) {
     tactic: "grid", target: gridLane(i), lateralSpeed: 0, decision: 0,
     /** What the bend allows, even with a boost. Only streets set it. */
     corner: Infinity,
+    /** What the karts in front allow, even with a boost. Only streets set it. */
+    hold: Infinity,
+    /** On the way out of a bend, where a slide pays its boost. */
+    exit: false,
   };
 }
 
@@ -144,7 +150,10 @@ export class Racecraft {
     entries: readonly Build[], private readonly length: number, private readonly road: Terrain,
     line: readonly Point[], private readonly hazards: readonly Hazard[],
   ) {
-    if (road.forks.length) this.express = new Express(road.forks, length);
+    if (road.forks.length) {
+      this.express = new Express(road.forks, length);
+      this.express.dreamers = entries.flatMap((e, i) => (styles[e.driver].name === "Bruiser" ? [i + 1] : []));
+    }
     this.commands = entries.map((_, i) => command(i));
     this.profiles = entries.map(e => ({ ...styles[e.driver], top: tune(e).maxSpeed }));
     this.speeds = new Float32Array(entries.length + 1);
@@ -210,6 +219,12 @@ export class Racecraft {
     return this.express?.advance(this.commands[i], distance, travel, offset) ?? distance + travel;
   }
 
+  /** What the rivals need to know about gates: the race second, how often one of
+   * them misjudges it, and the seed of this race. */
+  set gates(g: { clock: number; blunder: number; seed: number; lead?: { start: number; distance: number } | null }) {
+    if (this.express) Object.assign(this.express, g);
+  }
+
   get wake() { return this.wakes[0].charge; }
 
   reset() {
@@ -240,11 +255,18 @@ export class Racecraft {
       if (me.finished) continue;
       c.lane += c.compensation;
       c.compensation = 0;
+      c.hold = Infinity;
       const lap = clamp(Math.floor(me.distance / this.length), 0, 2);
       const d = positive(me.distance, this.length);
       const corner = this.corners[Math.floor(d * this.corners.length / this.length)];
       const street = this.read(this.street, d);
-      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035), corner);
+      // Hurrying ends at what the kart can do. Waiting works in bends as well.
+      const pull = r.pull ?? 1, base = r.baseSpeed * (1 + lap * 0.035);
+      c.cruise = Math.min(p.top, base * pull, corner * Math.min(1, pull));
+      const later = this.corners[Math.floor(positive(d + 11, this.length) * this.corners.length / this.length)];
+      // On a wide road a bend slows nobody down, and still ends somewhere.
+      const bending = Math.abs(this.bend(me.distance));
+      c.exit = (corner < 27.5 && later > corner + 2.5) || (bending > 0.22 && Math.abs(this.bend(me.distance + 14)) < bending * 0.6);
       c.corner = street > 0.5 ? corner * 1.1 : Infinity;
       const wake = this.wakes[i + 1];
       const launch = wake.tick(dt, i + 1, pack, this.speeds, c.steer,
@@ -260,11 +282,28 @@ export class Racecraft {
         this.choose(i, pack, turn, lap);
         c.decision += 0.1;
       }
+      if (c.garden) {
+        // Back through the grass, to the nearest edge of the road.
+        const { min, max } = this.road.paved(me.distance + 3, lap);
+        const edge = clamp(c.lane, min, max);
+        const way = Math.sign(edge - c.lane);
+        // Somebody comes past on the road. Wait at its edge.
+        const busy = pack.some((o, j) => j !== i + 1 && !o.finished && !o.service && Math.abs(gap(o.distance - me.distance, this.length)) < 4.5 &&
+          (o.lane - me.lane) * way > 0 && Math.abs(o.lane - me.lane) < 2.7);
+        if (!busy) c.lane += clamp(edge - c.lane, -4.6 * dt, 4.6 * dt);
+        c.target = edge;
+        c.lateralSpeed = Math.sign(edge - c.lane) * 4.6;
+        c.steer = clamp(-c.lateralSpeed / 7.5, -1, 1);
+        c.limit = 12;
+        c.garden = Math.abs(edge - c.lane) > 0.05;
+        if (!c.garden) c.lateralSpeed = 0;
+        continue;
+      }
       const rate = me.airborne ? 3.2 : p.agility;
       // Reserve lateral clearance while running side by side. Unlike a line
       // choice (10 Hz), separation must respond on the very next physics tick.
       // Where the road narrows ahead, be inside it before the rail arrives.
-      const here = this.road.paved(me.distance, lap), soon = this.road.paved(me.distance + 11, lap);
+      const here = this.road.paved(me.distance, lap, c.approach), soon = this.road.paved(me.distance + 11, lap, c.approach);
       const min = Math.max(here.min, soon.min), max = Math.min(here.max, soon.max);
       let left = min, right = max, blocker = Infinity;
       for (const island of this.road.islands) {
@@ -282,14 +321,17 @@ export class Racecraft {
         const side = me.lane - other.lane;
         const room = 2.75 - 0.32 * Math.max(0, Math.abs(distance) - 3);
         // Between a kart and the wall it leans on there is no way through.
-        const inside = street > 0 && other.lane + room > max + 0.4, outside = street > 0 && other.lane - room < min - 0.4;
+        // Two who are side by side already keep their sides.
+        const open = street > 0 && Math.abs(side) < 0.6;
+        const inside = open && other.lane + room > max + 0.4, outside = open && other.lane - room < min - 0.4;
         if (inside !== outside ? outside : side > 0 || (side === 0 && i + 1 > j)) left = Math.max(left, other.lane + room);
         else right = Math.min(right, other.lane - room);
         if (this.speeds[j] >= 6 && (distance > 0.2 || (distance > -0.2 && j < i + 1))) blocker = Math.min(blocker, this.speeds[j]);
       }
       // Squeezed from both sides, by karts or by walls: whoever is behind lifts.
-      if (street > 0 && left > right + 0.1) c.limit = Math.min(c.limit, Math.max(7, blocker - 4));
-      if (street > 0 && !me.airborne) this.queue(i, pack, max - min);
+      if (street > 0 && left > right + 0.1) c.hold = Math.min(c.hold, Math.max(7, blocker - 4));
+      // On a course with streets the field has to sort itself out before them.
+      if (this.line && !me.airborne) this.queue(i, pack, max - min);
       const goal = this.express?.approach(c, pack, i + 1, lap, r.speed, rate, this.commands) ?? c.target;
       let target = left <= right ? clamp(goal, left, right) : (left + right) * 0.5;
       // A kinematic bot can push a parked player down the track indefinitely.
@@ -308,7 +350,9 @@ export class Racecraft {
       }
       const velocity = me.spin ? 0 : clamp((target - c.lane) * 3.1, -rate, rate);
       c.lateralSpeed += (velocity - c.lateralSpeed) * (1 - Math.exp(-11 * dt));
-      c.lane = clamp(c.lane + c.lateralSpeed * dt, here.min, here.max);
+      const lane = clamp(c.lane + c.lateralSpeed * dt, here.min, here.max);
+      // Whoever just missed an alley slides off its ramp, and is not moved.
+      c.lane = street > 0 ? c.lane + clamp(lane - c.lane, -9 * dt, 9 * dt) : lane;
       c.steer = clamp(-turn * 0.6 - c.lateralSpeed / 7.5, -1, 1);
     }
     return bonus;
@@ -326,7 +370,7 @@ export class Racecraft {
       const d = gap(other.distance - me.distance, this.length);
       if (other.spin || this.speeds[j] < 6) {
         // Somebody spins across the way. Lift until there is a gap to go for.
-        if (d > 0 && d < 8 && Math.abs(other.lane - me.lane) < 1.9) c.limit = Math.min(c.limit, 9);
+        if (d > 0 && d < 8 && Math.abs(other.lane - me.lane) < 1.9) c.hold = Math.min(c.hold, 9);
         continue;
       }
       if (d < -0.4 || d > 5 || (Math.abs(d) <= 0.4 && j > id)) continue;
@@ -334,9 +378,9 @@ export class Racecraft {
       slowest = Math.min(slowest, this.speeds[j]);
       // Right in front of the nose. Fall back to a kart's length.
       if (d < 4.2 && Math.abs(other.lane - me.lane) < 2)
-        c.limit = Math.min(c.limit, Math.max(6, this.speeds[j] - (4.2 - d) * 2.2));
+        c.hold = Math.min(c.hold, Math.max(6, this.speeds[j] - (4.2 - d) * 2.2));
     }
-    if (taken >= places) c.limit = Math.min(c.limit, Math.max(7, slowest - 3.5));
+    if (taken >= places) c.hold = Math.min(c.hold, Math.max(7, slowest - 3.5));
   }
 
   private choose(i: number, pack: readonly Fighter[], turn: number, lap: number) {

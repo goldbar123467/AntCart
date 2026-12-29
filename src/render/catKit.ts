@@ -24,16 +24,18 @@ export const fur = 0xfff3e2,
   cream = 0xffefd2,
   iris = 0xd6ff3e;
 
-/** Cream fur in a neon street: violet shade, pink light from below in front and
- * cyan at the back. */
-export const neonLight = `
+/** Cream fur in a neon street: violet shade, pink light from below on one side
+ * and cyan on the other. The city is dark further down, so a cat is brightest
+ * in the face, which begins at height `face`. */
+export const neonLight = (face: number) => `
           if(dot(vSide,vSide)>.01){
             vec3 n=normalize(vSide),paint=diffuseColor.rgb;
             float key=dot(n,vec3(-.62,.66,-.42));
             vec3 lit=key>-.08?paint:key>-.55?paint*vec3(.76,.6,.82):paint*vec3(.52,.38,.68);
             float low=smoothstep(.2,.28,-n.y);
             lit=mix(lit,n.x<.35?paint*vec3(1.,.5,.66):paint*vec3(.42,.84,1.),low*.55);
-            diffuseColor.rgb=lit;
+            float night=1.-smoothstep(${(face * 0.2).toFixed(1)},${face.toFixed(1)},vOwn.y);
+            diffuseColor.rgb=lit*mix(vec3(1.),vec3(.78,.64,.82),night);
           }`;
 
 export interface Shell {
@@ -106,6 +108,11 @@ type Add = (name: string, build: (p: Piece) => void) => number;
 /** A pair of eyes that turn in the head, with lids over them. `at` is where
  * the left one sits, `ball` its radius. Colours are for left and right. */
 export function catEyes(rig: Puppet, add: Add, at: T.Vector3, ball: number, lid: [number, number], lash: [number, number], paint: [number, number] = [0xa6dd2a, iris]) {
+  // A giant is looked at from very near, a kitten from across the street.
+  const fine = ball > 2 ? 1 : 0.62,
+    f = (n: number) => Math.max(5, Math.round(n * fine)),
+    // Coarse balls have flat sides, so what lies on them has to stand off more.
+    off = fine < 1 ? 2.4 : 1;
   const flat = new T.Matrix4(),
     globe: Shell = { at: v(0, 0, 0), size: v(ball, ball, ball) },
     k = ball / 3.9,
@@ -113,22 +120,22 @@ export function catEyes(rig: Puppet, add: Add, at: T.Vector3, ball: number, lid:
   const places = [1, -1].map((s) => v(s * at.x, at.y, at.z));
   const each = (name: string, build: (p: Piece, i: number) => void) => places.map((_, i) => add(name, (p) => build(p, i)));
   const eyes = each("eye", (p) => {
-    p.ball(flat, ball, ball, ball, paint[0], { lit: true, outline: 0.32 * k }, 22);
-    p.add(patch(globe, 0, 0, () => 62, 0.03 * k, 5, 28), flat, paint[1], bold);
+    p.ball(flat, ball, ball, ball, paint[0], { lit: true, outline: 0.32 * k }, f(22));
+    p.add(patch(globe, 0, 0, () => 62, 0.03 * k * off, fine < 1 ? 4 : 5, f(28)), flat, paint[1], bold);
   });
-  const slits = each("slit", (p) => p.add(patch(globe, 0, 0, oval(9, 38), 0.07 * k, 5, 24), flat, ink, bold));
-  const moons = each("moon", (p) => p.add(patch(globe, 0, 0, () => 43, 0.07 * k, 5, 24), flat, ink, bold));
+  const slits = each("slit", (p) => p.add(patch(globe, 0, 0, oval(9, 38), 0.07 * k * off, fine < 1 ? 4 : 5, f(24)), flat, ink, bold));
+  const moons = each("moon", (p) => p.add(patch(globe, 0, 0, () => 43, 0.07 * k * off, fine < 1 ? 4 : 5, f(24)), flat, ink, bold));
   const glints = each("glint", (p) => {
-    p.add(patch(globe, -14, 18, () => 11, 0.15 * k, 2, 14), flat, 0xffffff, bold);
-    p.add(patch(globe, 15, -15, () => 5, 0.15 * k, 2, 10), flat, 0xffffff, bold);
+    p.add(patch(globe, -14, 18, () => 11, 0.13 * k * off, 2, 14), flat, 0xffffff, bold);
+    p.add(patch(globe, 15, -15, () => 5, 0.13 * k * off, 2, 10), flat, 0xffffff, bold);
   });
   const lids = each("lid", (p, i) => {
-    const r = ball + 0.24 * k;
-    p.add(new T.SphereGeometry(r, 26, 8, 0, Math.PI * 2, 0, Math.PI / 2), flat, lid[i], { outline: 0.1 * k });
-    p.add(new T.TorusGeometry(r + 0.06 * k, 0.32 * k, 5, 24, Math.PI * 0.94).rotateX(Math.PI / 2).rotateY(Math.PI * -0.03), flat, lash[i], bold);
+    const r = ball + 0.22 * k * off;
+    p.add(new T.SphereGeometry(r, f(26), f(8), 0, Math.PI * 2, 0, Math.PI / 2), flat, lid[i], { outline: 0.1 * k });
+    p.add(new T.TorusGeometry(r + 0.06 * k, 0.32 * k, 5, f(24), Math.PI * 0.94).rotateX(Math.PI / 2).rotateY(Math.PI * -0.03), flat, lash[i], bold);
   });
   // One line serves twice: up for a happy eye, down for a sleeping one.
-  const lines = each("line", (p) => p.tube([v(-3.2, -1.1, 0), v(-1.8, 1, 0.5), v(0, 1.8, 0.7), v(1.8, 1, 0.5), v(3.2, -1.1, 0)].map((q) => q.multiplyScalar(k)), 0.48 * k, ink, bold, 6, 18));
+  const lines = each("line", (p) => p.tube([v(-3.2, -1.1, 0), v(-1.8, 1, 0.5), v(0, 1.8, 0.7), v(1.8, 1, 0.5), v(3.2, -1.1, 0)].map((q) => q.multiplyScalar(k)), 0.48 * k, ink, bold, f(7), f(18)));
 
   const M = new T.Matrix4(),
     E = new T.Matrix4(),

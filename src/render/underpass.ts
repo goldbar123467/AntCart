@@ -6,14 +6,15 @@ import type { BankShot } from "../game/simulation/bankShot";
 import { flightHoops } from "./flightHoops";
 import type { KoiCurrent } from "../game/simulation/koiCurrent";
 import * as T from "three";
-import { curve, flight, forks, gaps, laneHeight, laneTilt, pads, routeLength, trackId } from "./course";
+import { divisions, curve, flight, forks, gaps, laneHeight, laneTilt, pads, routeLength, trackId } from "./course";
 import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
 import { bakeRoad, HAZE } from "./alleyBatches";
 import { dressRoad, movingRoad, roadWear, type Run } from "./kit";
-import { onBranch, onRoad, paint, rail, spot } from "./kit/ground";
+import { onBranch, onRoad, paint, rail, sample, spot } from "./kit/ground";
 import { Mold } from "./kit/mold";
 import { INK } from "./kit/props";
+import { roadside, type Pin } from "./kit/signs";
 import { inkPaint } from "./toon";
 
 export { loadRoadArt };
@@ -149,6 +150,27 @@ function gantry(mold: Mold, into: T.Group, d: number, h: number, map: T.Texture,
   });
 }
 
+/** Paint every kerb stone in the colours of its part of town. */
+function kerbs(o: T.Mesh, dyes: (d: number) => readonly [number, number], which: 0 | 1) {
+  o.updateWorldMatrix(true, false);
+  const { position } = o.geometry.attributes,
+    rgb = new Float32Array(position.count * 3),
+    p = new T.Vector3(),
+    c = new T.Color();
+  for (let i = 0; i < position.count; i++) {
+    p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld);
+    let [best, least] = [0, Infinity];
+    for (let k = 0; k < divisions; k++) {
+      const { center } = sample(k),
+        away = (center.x - p.x) ** 2 + (center.z - p.z) ** 2 + 9 * (center.y - p.y) ** 2;
+      if (away < least) [best, least] = [k, away];
+    }
+    c.set(dyes((best * routeLength()) / divisions)[which]).toArray(rgb, i * 3);
+  }
+  o.geometry.setAttribute("color", new T.BufferAttribute(rgb, 3));
+  o.material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false });
+}
+
 export async function installRoad(
   scene: T.Scene,
   road: T.Group,
@@ -182,6 +204,7 @@ export async function installRoad(
     ...kit.dyes,
   };
   const runs: Run[] = JSON.parse(road.getObjectByName("Kit")?.userData.runs ?? "[]");
+  const streets: T.Mesh[] = [];
   // Branches that leave together share a floor, so keep each print once.
   const prints = new Map<string, T.Material>();
   road.traverse((o) => {
@@ -232,6 +255,9 @@ export async function installRoad(
         forceSinglePass: true,
         opacity: glass ? 0.85 : 1,
       });
+    } else if (kit.town && (id === "Asphalt" || id === "Deck")) {
+      o.receiveShadow = true;
+      streets.push(o);
     } else if (surfaces.has(id)) {
       let mat = prints.get(id);
       if (!mat) {
@@ -245,10 +271,16 @@ export async function installRoad(
       if (id === "Verge" || id.startsWith("Service")) o.userData.fade = HAZE;
     } else {
       o.material = new T.MeshBasicMaterial({ color: palette[id], side: T.DoubleSide, toneMapped: false });
+      if (kit.town && (id === "KerbA" || id === "KerbB")) kerbs(o, kit.town.kerb, id === "KerbA" ? 0 : 1);
       if (built.has(id)) shadeStructure(o, id === "Tunnel");
       o.castShadow = id === "Girders";
     }
   });
+  if (kit.town && streets.length) {
+    const paint = inkPaint(0xffffff);
+    paint.side = T.DoubleSide;
+    (await import("./street/floors")).layFloors(streets, paint, kit.town.at);
+  }
   scene.add(road);
   const furniture = new T.Group(),
     mold = new Mold();
@@ -256,7 +288,19 @@ export async function installRoad(
   // Tokyo has built its own gate, see tokyoGate.ts.
   if (trackId !== "tokyo") gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
   gantry(mold, furniture, flight.ramp - 3, 10.1, sail(art.launch), kit.accent[1]);
-  for (const g of gaps) gantry(mold, furniture, g.start - 45, 8.4, plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const))), kit.accent[1]);
+  for (const g of gaps) {
+    const map = plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const)));
+    if (!kit.openView?.jumps) gantry(mold, furniture, g.start - 45, 8.4, map, kit.accent[1]);
+    else
+      for (const side of [-1, 1]) {
+        const pin: Pin = (map, at, w, h) => {
+          const board = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map, toneMapped: false, side: T.DoubleSide }));
+          board.applyMatrix4(at);
+          furniture.add(board);
+        };
+        roadside(mold, pin, map, g.start - 24, side, 4.8, 0.8, "", (j) => (j % 2 ? kit.accent[1] : 0xfff6dc));
+      }
+  }
   // Two rows of checks on the line, as deep as a kart is long.
   const [l, r] = [paint(0, -1), paint(0, 1)],
     [odd, even] = kit.line ?? [kit.dyes.KerbA, kit.dyes.KerbB],
@@ -309,7 +353,7 @@ export async function installRoad(
   road.add(roadWear(kit, runs));
   // The streets on trial, see world.ts, have houses and a road and nothing else.
   const query = new URLSearchParams(window.location.search);
-  const gate = trackId === "tokyo" && !query.has("grey") && !query.has("street") ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
+  const gate = trackId === "tokyo" && !query.has("grey") ? (await import("./tokyoGate")).nightNoodleGate(scene, runs) : undefined;
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
   let shown = 0;

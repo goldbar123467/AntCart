@@ -352,7 +352,8 @@ export function check(def) {
   // Coins teach the way, so a line of them must never lead into trouble.
   for (const [d, lane, up = 0, laps] of coins) {
     const { left, right } = road.edges(d);
-    if (lane < 1.6 - left || lane > right - 1.6)
+    // Coins may also lie on rough ground, for whoever ended up there.
+    if (lane < 1.6 - left - road.verge(-1, d) || lane > right + road.verge(1, d) - 1.6)
       fail(`the coin at ${m0(d)}, lane ${lane}, is within 1.6 m of the edge`);
     if (d > flight.ramp && d < flight.merge) fail(`the coin at ${m0(d)} is in the glide`);
     if (up > 3.5) fail(`the coin at ${m0(d)} hangs ${up} m up, out of reach of a jump`);

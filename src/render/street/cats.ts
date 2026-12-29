@@ -162,7 +162,7 @@ mat2 turn(float a) { float s = sin(a), c = cos(a); return mat2(c, s, -s, c); }
   };
   paint.customProgramCacheKey = () => "lucky cats";
   const poses = seats.map(({ x, y, z, yaw, size }) => new T.Matrix4().makeRotationY(yaw).scale(new T.Vector3(size, size, size)).setPosition(x, y, z));
-  if (poses.length) installDistrict(scene, paint, [{ name: "Lucky cats", geometry: shape(true), far: shape(false), poses, reach: 105 }]);
+  if (poses.length) installDistrict(scene, paint, [{ name: "Lucky cats", geometry: shape(true), far: shape(false), poses, reach: 105, swap: 42 }]);
   return (now: number) => {
     time.value = now;
   };

@@ -191,6 +191,8 @@ interface District {
   active?: number;
   /** Not drawn beyond this many times its own radius. */
   reach?: number;
+  /** The simple shape takes over beyond this many times its own radius. */
+  swap?: number;
 }
 /** Cull individual objects within each instance buffer. Static transforms and
  * bounds are cached at load. Upload a matrix only if a visible slot changes. */
@@ -283,7 +285,7 @@ export function installDistrict(scene: T.Scene, material: T.Material, district: 
           !frustum.intersectsBox(box)
         )
           continue;
-        const batch = low && d > swap ? low : near;
+        const batch = low && d > (source.swap ? (source.swap * sphere.radius) ** 2 : swap) ? low : near;
         const slot = batch.count++;
         if (d < batch.nearest) batch.nearest = d;
         if (!source.moving && batch.ids[slot] === j) continue;

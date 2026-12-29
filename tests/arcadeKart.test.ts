@@ -9,7 +9,6 @@ import {
   wallBerth,
   wallCrawl,
   wallSlide,
-  packPace,
   stepArcadeKart,
 } from "../src/game/arcadeKart";
 
@@ -104,10 +103,6 @@ describe("arcade kart controller", () => {
   });
 
   it("eases runaway rivals and lets nobody change speed at once", () => {
-    expect(packPace(30, 0.15)).toBe(1);
-    expect(packPace(400, 0.15)).toBeCloseTo(0.85);
-    expect(packPace(-40, 0.15)).toBe(1);
-    expect(packPace(-400, 0.15)).toBeCloseTo(1.05);
     expect(approach(25, 42, 0.6, 0.3)).toBeCloseTo(25.6);
     expect(approach(42, 25, 0.6, 0.3)).toBeCloseTo(41.7);
     expect(approach(25.1, 25, 0.6, 0.3)).toBe(25);
@@ -128,13 +123,24 @@ describe("braking", () => {
 
 describe("walls", () => {
   it("cost more the harder they are met, and never stop a kart", () => {
-    expect(wallForce(2)).toBe(0);
-    expect(wallForce(6)).toBeGreaterThan(wallForce(3));
-    expect(wallForce(40)).toBe(1);
     const degrees = Math.PI / 180, dt = 1 / 60;
+    expect(wallForce(12 * degrees, 34)).toBe(0);
+    expect(wallForce(35 * degrees, 28)).toBeGreaterThan(wallForce(22 * degrees, 28));
+    expect(wallForce(60 * degrees, 28)).toBe(1);
+    expect(wallForce(60 * degrees, 5)).toBeLessThan(0.6);
+    // Under 20 degrees it scrapes, whatever the speed.
+    for (const v of [20, 28, 34, 42]) {
+      expect(v - wallSlide(v, 12 * degrees, true, dt)).toBeLessThan(1);
+      expect(v - wallSlide(v, 20 * degrees, true, dt)).toBeLessThan(3.2);
+    }
     // A brush costs next to nothing, a crash a lot, and nothing stops a kart.
     expect(wallSlide(28, 5 * degrees, true, dt)).toBeGreaterThan(27);
-    expect(wallSlide(28, 30 * degrees, true, dt)).toBeLessThan(19);
+    expect(wallSlide(28, 30 * degrees, true, dt)).toBeLessThan(22);
+    expect(wallSlide(28, 50 * degrees, true, dt)).toBeLessThan(14);
+    // Leaning on a wall is never a way to be fast.
+    let leaning = 28;
+    for (let i = 0; i < 180; i++) leaning = Math.min(28, wallSlide(leaning + 13.5 * dt, 14 * degrees, false, dt));
+    expect(leaning).toBeLessThan(20);
     let speed = wallSlide(28, 90 * degrees, true, dt);
     for (let i = 0; i < 120; i++) speed = wallSlide(speed, 90 * degrees, false, dt);
     expect(speed).toBe(wallCrawl);

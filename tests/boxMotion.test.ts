@@ -10,6 +10,7 @@ import {
   hop,
   hopPeriod,
   passing,
+  wreckage,
   prize,
   prizeFlips,
   prizeSeconds,
@@ -91,6 +92,13 @@ describe("distance", () => {
     expect(shaft(18)).toBe(0);
     expect(passing(2.5)).toBe(0);
     expect(passing(8)).toBe(1);
+  });
+  it("keeps the pieces of a broken box out of the lens", () => {
+    // The player's kart is about five and a half metres ahead of the camera.
+    expect(wreckage(5.5)).toBeGreaterThan(0.3);
+    expect(wreckage(5.5)).toBeLessThan(0.6);
+    expect(wreckage(2)).toBe(0);
+    expect(wreckage(12)).toBe(1);
   });
   it("braces only the box in the player's way", () => {
     expect(brace(3, 0)).toBeGreaterThan(0.9);

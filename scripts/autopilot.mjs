@@ -22,7 +22,11 @@ export function installAutopilot() {
       reach = clamp(v * 0.36, 5, 11);
     const here = window.antcartsAhead(reach, 0),
       d = s.distance - s.lap * s.lapLengthMeters;
-    let goal = s.shortcut ? 0 : (here.guide?.lane ?? 0);
+    let goal = s.shortcut ? 0 : (here.guide?.lane ?? 0),
+      into;
+    // One miss at a gate is enough for a lap.
+    if (s.lost) window.__shy = s.lap;
+    if (window.__shy === s.lap && s.simTime > 2) cut = false;
     here.forks.forEach((f, i) => {
       const ahead = f.start - d,
         wanted = f.open && (cut === true || (cut && (cut.includes(i) || cut.includes(f.name))));
@@ -31,17 +35,17 @@ export function installAutopilot() {
         if (!s.shortcut && ahead > -4 && ahead < 70) goal = wanted ? f.side * 7.6 : f.side < 0 ? Math.max(goal, -3) : Math.min(goal, 3);
         return;
       }
-      if (wanted && !s.shortcut && ahead > -14 && ahead < 26) goal = f.side * f.mouth;
-      // In the mouth itself, turn in: aim past the wall of the street.
-      if (wanted && !s.shortcut && ahead <= 0 && ahead > -14) goal = f.side * (f.mouth + 1.5 - ahead * 0.6);
+      if (wanted && !s.shortcut && ahead > -45 && ahead < 30) goal = f.side * f.mouth;
+      // In the mouth itself, turn in: aim at a spot a little way into the alley.
+      if (wanted && !s.shortcut && ahead <= 1 && ahead > -45) into = window.antcartsInto(i, 9 - ahead);
     });
     for (const o of here.islands) {
       if (d < o.start - 30 || d > o.end) continue;
       const room = o.half + 1.5;
       if (Math.abs(goal - o.lane) < room) goal = o.lane + ((o.lane - here.min > here.max - o.lane) ? -1 : 1) * room;
     }
-    const { turn } = window.antcartsAhead(reach, goal);
-    const pace = s.shortcut ? 17 : Math.min(...[2, 6, 11, 16].map((a) => window.antcartsAhead(a * skill, 0).guide?.pace ?? 40));
+    const turn = into ?? window.antcartsAhead(reach, goal).turn;
+    const pace = s.shortcut ? (s.alleyPace ?? 17) : Math.min(...[2, 6, 11, 16].map((a) => window.antcartsAhead(a * skill, 0).guide?.pace ?? 40));
     key("KeyW", v < pace + 1.5);
     key("KeyS", v > pace + 4);
     key("ShiftLeft", drift && Math.abs(turn) > 0.28 && v > 13);

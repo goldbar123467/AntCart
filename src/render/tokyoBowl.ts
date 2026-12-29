@@ -1,5 +1,6 @@
 import * as T from "three";
 import { bowlLands, bowlThrown } from "../game/startClock";
+import { cookAt } from "./tokyoCook";
 import { Piece, spot, stagePaint } from "./stage";
 
 // The order: one ramen for the big cat. The cook throws it over the field during
@@ -20,9 +21,12 @@ const cherry = 0xd9304a,
 const behind = 1.3,
   shelf = 1.16,
   size = 0.55;
-/** Where the cook lets go of it, and how big a giant's bowl is there. */
-const hand = new T.Vector3(56, 13, 7),
-  giant = 10 / size;
+/** Where the cook lets go of it, seen from him, and how big his bowl is there. */
+const hand = new T.Vector3(7, 13, 14)
+    .multiplyScalar(cookAt.size)
+    .applyAxisAngle(new T.Vector3(0, 1, 0), cookAt.yaw)
+    .add(new T.Vector3(cookAt.x, cookAt.y, cookAt.z)),
+  giant = (10 * cookAt.size) / size;
 /** The spoonful that flies off when it slops. */
 export const soupInk = soup;
 
@@ -252,11 +256,11 @@ export function createBowl(carrier: T.Object3D) {
         sway.updateWorldMatrix(true, false);
         target.set(0, 0.04, 0).applyMatrix4(sway.matrixWorld);
         way.lerpVectors(hand, target, f);
-        way.y += 4 * 7 * f * (1 - f);
-        way.z += 4 * 2.6 * f * (1 - f);
+        way.y += 4 * 5 * f * (1 - f);
+        way.z += 4 * 1.2 * f * (1 - f);
         flown = way;
         flying.position.copy(sway.worldToLocal(target.copy(way)));
-        flying.scale.setScalar(giant + (1 - giant) * f ** 2.6);
+        flying.scale.setScalar(giant + (1 - giant) * f ** 1.7);
         flying.rotation.set(-Math.PI * 2 * smoothstep(f, 0.08, 0.86), 0, 0.5 * Math.sin(f * 9) * (1 - f));
       } else {
         // Whole again after a landing that squashes it for a moment.

@@ -11,6 +11,12 @@ export function flightHoops(road: T.Group) {
       f = curve.getTangentAt(t);
     return new T.Vector3(p.x - r.lane * f.z, r.height, p.z + r.lane * f.x);
   });
+  const ways = rings.map((r) => curve.getTangentAt(r.distance / routeLength()));
+  // Between houses girders and columns stand close to a ring. Only triangles
+  // that lie in its plane with all three corners belong to it.
+  const partOf = (j: number, p: T.Vector3) =>
+    p.distanceToSquared(points[j]) < 81 &&
+    Math.abs((p.x - points[j].x) * ways[j].x + (p.z - points[j].z) * ways[j].z) < 2.5;
   const groups = points.map(() => ({ pos: [] as number[], rgb: [] as number[] }));
   const p = new T.Vector3(),
     color = new T.Vector3();
@@ -23,14 +29,7 @@ export function flightHoops(road: T.Group) {
     const colors = g.getAttribute("color");
     let kept = 0;
     for (let i = 0; i < idx.count; i += 3) {
-      p.fromBufferAttribute(position, idx.getX(i));
-      let slot = -1;
-      for (let j = 0; j < points.length; j++) {
-        if (p.distanceToSquared(points[j]) < 100) {
-          slot = j;
-          break;
-        }
-      }
+      const slot = points.findIndex((_, j) => [0, 1, 2].every((k) => partOf(j, p.fromBufferAttribute(position, idx.getX(i + k)))));
       if (slot < 0) {
         for (let k = 0; k < 3; k++) idx.setX(kept++, idx.getX(i + k));
         continue;

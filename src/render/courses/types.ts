@@ -1,3 +1,7 @@
+import type { Gate } from "../../game/simulation/gate";
+import type { Chase } from "../../game/simulation/soup";
+import type { Light } from "../../game/startClock";
+
 /** Everything that makes one circuit. All distances are metres along the lap
  * from the start line, lanes are metres right of the centre line (left is
  * negative), heights are world Y. Lists keyed by distance are closed: the last
@@ -21,7 +25,7 @@ export interface CourseDef {
   verges: Verge[];
   /** Solid medians standing in the road. They split it into two lines. */
   islands: Island[];
-  /** Separate roads that peel off and come back later. Up to three a lap. Their
+  /** Separate roads that peel off and come back later. Up to four a lap. Their
    * entry-exit intervals never overlap, whatever side they are on. */
   forks: Fork[];
   /** Launch ramp, take-off, landing, end of the raised landing deck, and the
@@ -33,6 +37,13 @@ export interface CourseDef {
    * it the road runs, 10 m if left out. A flooded passage of 60 m wants about 5.
    * The way out is 1.9 times as long as the water is deep. */
   water: { start: number; end: number; level: number; depth?: number };
+  /** The street before the start is asleep, and each bell wakes a part of it.
+   * World X that the light has reached before the first bell, after each of the
+   * three and after GO. Begin with what stands furthest ahead of the grid. */
+  start?: { light: Light };
+  /** Something that runs down the road behind the player on one lap, such as
+   * soup that boiled over. See `SoupWave`. */
+  chase?: Chase;
   /** Missing road. The kart sails across on an arc this many metres high. */
   gaps?: { start: number; end: number; arc: number }[];
   /** How far the road curls up into a half-pipe, 0 to 1. */
@@ -139,6 +150,16 @@ export interface Fork {
   /** Metres it runs beside the street at both ends before it may turn, 10 if
    * left out. */
   run?: number;
+  /** Alleys only. Something opens and shuts in it. Whoever comes when it is shut
+   * bounces off and falls to the ground beside the main road, so there has to be
+   * a verge under it, and a `gap` of 8 m or more in the alley that ends at the
+   * gate if the alley runs above that ground. */
+  gate?: Gate;
+  /** Metres of it that the road builder leaves to the scenery. It makes the floor
+   * and the walls to drive against there, and nothing to look at. */
+  bare?: [from: number, to: number];
+  /** It takes longer than the road. Rivals know, except for one who forgets. */
+  trick?: boolean;
 }
 export interface Verge {
   side: -1 | 1;

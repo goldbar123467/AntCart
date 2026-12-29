@@ -38,6 +38,14 @@ describe("the count", () => {
     setCount(3.5, false);
     expect(startClock.wake).toBe(-Infinity);
   });
+  it("wakes a course of its own from where the course says", () => {
+    const light = [300, 60, -14, -70, -420] as const;
+    light.slice(0, 4).forEach((x, n) => {
+      // Just before the next bell the light has arrived.
+      setCount(countSeconds + 0.001 - n, true, startClock, light);
+      expect(startClock.wake).toBeCloseTo(x, 0);
+    });
+  });
   it("lets the bowl land between the bells, with time left to look at the throttle", () => {
     expect(bowlThrown).toBeGreaterThan(bowlLands);
     expect(bowlLands).toBeGreaterThan(1.2);

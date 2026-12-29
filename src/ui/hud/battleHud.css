@@ -246,6 +246,9 @@ body[data-phase="race"] .manga-page {
     0 69%
   );
   opacity: 0.64;
+  /* Printed round the edge only. The road stays in sight, and most of all in the
+     moment after a hit, when the next corner of a narrow street is already there. */
+  mask-image: radial-gradient(ellipse 58% 62% at 50% 56%, transparent 58%, #000 96%);
 }
 .manga-page.streak:after {
   content: "";

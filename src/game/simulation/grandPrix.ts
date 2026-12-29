@@ -1,10 +1,13 @@
 export const laps = 3;
-/** No race on any circuit lasts longer. A saved time beyond it is broken. */
-export const longestRace = 330;
-/** Seconds on the clock for a lap of this many metres. Most circuits get 215.
- * A longer one gets the same room per metre, so a beginner still finishes. */
-export const raceLimitFor = (lap: number) =>
-  lap <= 1550 ? 215 : Math.min(longestRace, Math.ceil((laps * lap) / 19.8 / 5) * 5);
+/** Nobody is ever sent home before the line on Rookie. After a quarter of an hour
+ * the race ends anyway, in case the game was left running. A saved time beyond
+ * that is broken. */
+export const longestRace = 900;
+/** Seconds on the clock for three laps of this many metres. Most circuits give
+ * 215 on Pro and Elite. In the narrow streets of a long one somebody on his first
+ * try needs up to 134 s a lap, so there it is room for 14.5 m/s. */
+export const raceLimitFor = (lap: number, course = "pro") =>
+  course === "rookie" ? longestRace : lap <= 1550 ? 215 : Math.min(longestRace, Math.ceil((laps * lap) / 14.5 / 5) * 5);
 export const courses = [
   { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0, ease: 0.15 },
   { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5, ease: 0.09 },

@@ -16,7 +16,7 @@ const cpu = Number(process.env.CPU ?? 4);
 const repeat = Number(process.env.REPEAT ?? 1);
 const servers = [];
 const scenery = {
-  tokyo: "tokyoWorld", roof: "transitWorld", metro: "transitWorld", yuzu: "yuzuHarbor",
+  tokyo: "tokyoNight", roof: "transitWorld", metro: "transitWorld", yuzu: "yuzuHarbor",
   onsen: "onsenValley", press: "misprintWorld", ice: "iceColony", loom: "loomFestival", tilt: "tiltClub",
 };
 async function host(dir) {

@@ -52,6 +52,8 @@ export const recovery = 27;
 export const shotSpeed = 59;
 /** Nobody picks on the player for this long after GO. */
 export const kindStart = 10;
+/** And once the player was hit, nobody aims at them again for this long. */
+export const mercy = 9;
 /** A rival with a Volt in hand shows itself this long before firing. */
 export const lockOn = 0.8;
 /** A hop must be this high to clear a shot or a slick. It also needs some
@@ -109,6 +111,7 @@ export class Battle {
   riders: Fighter[];
   /** Seconds in which rivals keep what would hurt the player to themselves. */
   private calm = kindStart;
+  private spared = 0;
   constructor(
     masses: number[],
     readonly length: number,
@@ -120,6 +123,7 @@ export class Battle {
   reset() {
     this.shots.length = 0;
     this.calm = kindStart;
+    this.spared = 0;
     for (const r of this.riders) Object.assign(r, fighter(r.mass));
   }
   /** The branch under a racer or a shot, and the lap metre it is at. */
@@ -224,6 +228,7 @@ export class Battle {
     r.grace = 2.2;
     r.nitro = 0;
     r.push = (sign * (kind === 3 || kind === 4 || kind === 6 ? 15 : 5) * 100) / r.mass;
+    if (i === 0) this.spared = mercy;
     this.event({ type: "hit", who: i, by, kind, at: r });
     return true;
   }
@@ -304,12 +309,14 @@ export class Battle {
   }
   tick(dt: number) {
     this.calm = Math.max(0, this.calm - dt);
+    this.spared = Math.max(0, this.spared - dt);
     this.riders.forEach((r, i) => {
       for (const k of ["spin", "nitro", "grace", "shield", "phase"] as const) r[k] = Math.max(0, r[k] - dt);
       r.push *= Math.exp(-4 * dt);
       if (r.finished) return;
       if (i > 0 && r.held >= 0) {
-        if (this.calm > 0 && this.unkind(r)) r.delay = Math.max(r.delay, lockOn + 0.1);
+        const rude = this.calm > 0 ? this.unkind(r) : this.spared > 0 && (r.held === 1 || r.held === 3) && this.unkind(r);
+        if (rude) r.delay = Math.max(r.delay, lockOn + 0.1);
         if ((r.delay -= dt) <= 0 && this.fire(i, r.held)) r.held = -1;
       }
       for (let j = 0; j < i; j++) {

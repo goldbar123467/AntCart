@@ -63,14 +63,14 @@ export default {
       verges: [], islands: [],
       forks: fitted("tokyo-b2", [
         // She lifts a paw, and there is a way.
-        { name: "Between the Paws", side: 1, laps: [2, 3], entry: p.feetA.in - 6, exit: p.quay.in - 8, poly: [["in", 22, 11], ["out", 26, 12]], rise: (l) => [[0, 0], [l * 0.5, 0], [l, -0.9]] },
+        { name: "Between the Paws", side: 1, mouth: 3, half: 3, run: 4, laps: [2, 3], entry: p.feetA.in - 6, exit: p.quay.in - 8, poly: [["in", 22, 11], ["out", 26, 12]], rise: (l) => [[0, 0], [l * 0.5, 0], [l, -0.9]] },
         // Straight over the start street, along the cat's belly.
-        { name: "Window Cleaner's Plank", side: 1, entry: p.bellyA.in - 8, exit: p.bellyC.in - 26, poly: [["in", 22, 14], [-10, -20, 30], ["out", 24, 20]], gap: (l) => ({ start: l * 0.46, end: l * 0.46 + 18, arc: 1.4 }), rise: (l) => [[0, 7.8], [l * 0.3, 8], [l * 0.46, 9.6], [l * 0.46 + 18, 8.6], [l * 0.8, 8], [l, 8]] },
+        { name: "Window Cleaner's Plank", side: 1, mouth: 3, half: 3, run: 4, entry: p.bellyA.in - 8, exit: p.bellyC.in - 26, poly: [["in", 22, 14], [-10, -20, 30], ["out", 24, 20]], gap: (l) => ({ start: l * 0.46, end: l * 0.46 + 18, arc: 1.4 }), rise: (l) => [[0, 7.8], [l * 0.3, 8], [l * 0.46, 9.6], [l * 0.46 + 18, 8.6], [l * 0.8, 8], [l, 8]] },
         // The fishmonger's steps, straight down to the finish.
-        { name: "Fishmonger's Steps", side: -1, laps: [3], entry: p.homeC.out + 8, exit: p.L - 30, poly: [["in", 24, 11], ["out", 22, 11]], rise: (l) => [[0, 1.5], [l * 0.4, 2.4], [l * 0.6, 0.4], [l, 0]] },
+        { name: "Fishmonger's Steps", side: -1, mouth: 3, half: 3, run: 4, laps: [3], entry: p.homeC.out + 8, exit: p.L - 30, poly: [["in", 24, 11], ["out", 22, 11]], rise: (l) => [[0, 1.5], [l * 0.4, 2.4], [l * 0.6, 0.4], [l, 0]] },
       ]),
-      flight: { ramp, start, end, merge, from: 18, to: 7 },
-      water: { start: p.canalA.in - 2, end: p.canalD.in - 2, level: -5 },
+      flight: { ramp, start, end, merge, from: 18, to: 7, deck: false },
+      water: { start: p.canalA.in - 2, end: p.canalD.in - 2, level: -5, depth: 6 },
       movers: [
         { kind: "cross", at: 50, lane: 2.4, reach: 4.4, period: 5, radius: 1.1, laps: [2] }, // the waiter
         { kind: "stomp", at: p.bellyC.in - 54, lane: 2.6, period: 3.2, radius: 1.8, laps: [2, 3] }, // her paw

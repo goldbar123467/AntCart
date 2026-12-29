@@ -10,8 +10,9 @@
 body:not([data-phase="race"]) :is(.story-line, .wrong-way) {
   visibility: hidden;
 }
+/* At the very top, in the sky. What the story talks about stands below it. */
 .story-line {
-  top: clamp(74px, 17vh, 168px);
+  top: clamp(8px, 2.2vh, 24px);
   display: flex;
   align-items: stretch;
   max-width: min(72vw, 860px);
@@ -39,8 +40,22 @@ body:not([data-phase="race"]) :is(.story-line, .wrong-way) {
 }
 .story-line span {
   padding: 0.24em 0.8em 0.32em 0.6em;
-  font-size: clamp(16px, 3.1vh, 34px);
+  font-size: clamp(14px, 2.8vh, 30px);
   line-height: 1;
+}
+/* Upright there is a rank on the left and a button on the right. */
+@media (orientation: portrait) {
+  .story-line {
+    top: clamp(74px, 11vh, 120px);
+    width: max-content;
+    max-width: 94vw;
+  }
+  .story-line i {
+    display: none;
+  }
+  .story-line span {
+    font-size: clamp(13px, 4.3vw, 26px);
+  }
 }
 @keyframes story-in {
   from {

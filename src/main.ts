@@ -49,7 +49,6 @@ import {
   wallCrawl,
   wallForce,
   wallSlide,
-  packPace,
   stepArcadeKart,
   type ArcadeKartState,
 } from "./game/arcadeKart";
@@ -136,10 +135,14 @@ import {
   gaps,
   forks,
   forkNear,
+  edges,
+  mouthAt,
   kickers,
   currents,
   movers,
   story as beats,
+  start as dawn,
+  chase,
   curve as trackCurve,
   centerline,
   width as roadWidth,
@@ -162,6 +165,8 @@ import {
   medianAt,
   pavedLimits,
   branchLimits,
+  rampFlank,
+  rampStep,
   throughMouth,
   roadLimits,
   rough,
@@ -172,6 +177,8 @@ import { awake, moverAt, Movers } from "./game/simulation/movers";
 import { Storyline } from "./game/simulation/storyline";
 import { narrator } from "./ui/hud/narrator";
 import { gridLane } from "./game/simulation/grandPrix";
+import { gateLets } from "./game/simulation/gate";
+import { nose as gateNose } from "./game/simulation/express";
 import { createFx } from "./render/fx";
 import { createSkids } from "./render/skids";
 import { driveAudio } from "./game/sound";
@@ -199,8 +206,12 @@ import "./ui/touch.css";
 import { graphics, renderRatio } from "./render/quality";
 import { createMysteryBoxes, type BoxSpot } from "./render/mysteryBoxes";
 import { instancePickups, groundShadows } from "./render/trackBatches";
-import { flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
+import { ember, flash, letSleep, nightfall, wake } from "./render/alleyGeometry";
 import { createFire, createSmoke, fireInks } from "./render/fire";
+import { Crew } from "./game/simulation/crew";
+import { SoupWave, soakPace } from "./game/simulation/soup";
+import { soupWave } from "./render/tokyoSoup";
+import { standingCoins } from "./render/coins";
 import { createBowl, soupInk } from "./render/tokyoBowl";
 import { Smoothing, tick as fixedPhysicsStep } from "./render/smoothing";
 
@@ -260,6 +271,8 @@ let surge = 0,
 // Count when the throttle went down, or -1 while it is up.
 let revvedAt = -1,
   throttle = 0;
+/** How often a rival misjudges a gate that opens and shuts. */
+const blunders: Record<string, number> = { rookie: 0.25, pro: 0.14, elite: 0.06 };
 let choked = false;
 /** Seconds since the kart last touched a wall, and how hard that was. */
 let offWall = 1;
@@ -306,6 +319,8 @@ interface GameSfx {
 }
 
 interface AiRacer extends Competitor {
+  /** Share of its pace, see `Crew`. */
+  pull?: number;
   service: boolean;
   heading: number;
   surface: Traversal;
@@ -421,7 +436,12 @@ interface CoinMesh {
   base: THREE.Vector3;
   pull: number;
 }
-const coinStates: CoinState[] = singleKart || story ? [] : createCoinStates(createCoinPlacements());
+/** Lines of standing coins, where a course has them. Elsewhere there are 15
+ * single ones painted on the road. */
+const coinLines = singleKart || story ? null : standingCoins(scene);
+/** Coins that reach the wallet in one race. The rest are for joy and points. */
+const paidCoins = 75;
+const coinStates: CoinState[] = singleKart || story || coinLines ? [] : createCoinStates(createCoinPlacements());
 const coinMeshes: CoinMesh[] = [];
 let coinsCollectedThisRace = 0;
 
@@ -441,7 +461,9 @@ scene.add(sunLight, sunLight.target);
 const trackTemplateId = trackId;
 const seed = course.seed;
 const lapLengthMeters = routeLength();
-const raceLimit = raceLimitFor(lapLengthMeters);
+let raceLimit = raceLimitFor(lapLengthMeters, course.id);
+/** The clock on the screen. On Rookie nobody is cut off, so it only counts up. */
+const shownTime = () => (course.id === "rookie" ? Math.floor(simTime) : raceTimeSeconds);
 const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
 const input: InputState = {
   forward: false,
@@ -451,6 +473,8 @@ const input: InputState = {
 };
 const aiConfigs = entries.map(tune);
 const raceState = createRaceState();
+/** Keeps the rivals with the player, honestly. */
+const crew = new Crew(aiConfigs.length, course.id, course.ease, aiConfigs.map((_, i) => rivalSpeed(i)), itemSeed);
 
 let circuitKey = [course.id, trackTemplateId, seed].join("-");
 
@@ -477,7 +501,7 @@ const startPose = lanePose(gridDistance, 0, { position: vec(), heading: 0 });
 const danger = cones.map((c) => ({ at: lanePose(c.distance, c.lane).position.clone(), laps: c.laps }));
 const fx = createFx(scene);
 const skids = createSkids(scene);
-const fire = createFire(scene, 3),
+const fire = createFire(scene, 8),
   smoke = createSmoke(scene);
 const beforeWorld = new Set(scene.children);
 const [tickWorld, road, plan, roadArt] = await Promise.all([
@@ -523,7 +547,7 @@ const checkpoints = makeCheckpoints(checkpointPoints);
 const aiRacers = singleKart ? [] : makeAiRacers();
 if (!workshopOnly) makeTrackPickups();
 const boxView = singleKart ? null : createMysteryBoxes(scene, mysteryBoxes, lanePose, respawnSeconds, reduced);
-const coinBatch = singleKart || story ? null : instancePickups(scene, coinMeshes);
+const coinBatch = singleKart || story || coinLines ? null : instancePickups(scene, coinMeshes);
 const kart = createRacer(kit, undefined, build.driver, build.kart);
 const sailTails = sailRun ? roadArt?.attachSpoils?.(kart, sailRun) : undefined;
 const storyPaint = paintFor(storyKit?.paint ?? null);
@@ -547,6 +571,9 @@ let playerHeading = startPose.heading;
 kart.rotation.order = "YXZ";
 kart.rotation.y = playerHeading;
 scene.add(kart);
+/** The soup that boils over and chases the player on the last lap. */
+const soup = chase ? new SoupWave(chase, lapLengthMeters, aiConfigs.length + 1) : undefined;
+const soupPicture = chase && !workshopOnly ? soupWave(scene, reduced) : undefined;
 // Tokyo's order rides on the back of the player's kart.
 const bowl = sleepy ? createBowl(luggage(kart)!) : undefined;
 
@@ -810,6 +837,7 @@ const garage = createGarage(
       return;
     }
     course = courses.find((c) => c.id === choice.mode)!;
+    raceLimit = raceLimitFor(lapLengthMeters, course.id);
     circuitKey = [course.id, trackTemplateId, seed].join("-");
     history.replaceState(null, "", url);
     resetRaceForNextRace();
@@ -1083,6 +1111,9 @@ renderer.setAnimationLoop((time) => {
     if (!paused) updateCamera(dt);
     view.snap();
   }
+  if (live) bob(viewTime);
+  showSoup(viewTime);
+  drive.rumble(racing ? startClock.soup.dread : 0);
   tellTime(racing || (paused && phaseBeforePause === "race"), viewTime);
   aimSun();
   drawn.kart.copy(kart.position);
@@ -1094,6 +1125,7 @@ renderer.setAnimationLoop((time) => {
     tickRoad?.(viewTime, raceState.lap + 1, traversal.d);
     tickExpress?.(viewTime);
     battleFrame(battle, viewTime, lag);
+    coinLines?.frame(viewTime - countdown, raceState.lap);
     boxView?.frame(viewTime - countdown, viewTime, kart.position, camera);
     const display = screenManager.current === "menu" || screenManager.current === "store";
     fire.begin();
@@ -1137,13 +1169,19 @@ renderer.setAnimationLoop((time) => {
           dt,
           racing && countdown <= 0 ? ai.speed : 0,
           tactics.commands[index].steer,
-          ai.nitro,
+          Math.max(ai.nitro, crew.turbo[index]),
           ai.stun,
           false,
           false,
           atTheLine(index, dt, viewTime),
         );
     }
+    // Rivals on a boost have real flames, so nobody wonders how they got there.
+    aiRacers.forEach((ai, i) => {
+      const left = Math.max(crew.turbo[i], Math.min(1, ai.nitro));
+      if (left > 0 && ai.group.visible && countdown <= 0 && viewTime > 1.2)
+        fire.burn(ai.group, 0.45 + 0.5 * Math.min(1, left * 2), ai.nitro > 0 ? fireInks.orange : left > 0.5 ? fireInks.magenta : fireInks.lime, viewTime + i);
+    });
     fire.end();
     smoke.frame(dt);
     fx.frame(
@@ -1206,12 +1244,13 @@ renderer.setAnimationLoop((time) => {
 
 /** Lets everybody at the start know what time it is. */
 function tellTime(started: boolean, time: number) {
-  setCount(!started ? countSeconds + breath : countdown > 0 ? countdown : -time, sleepy && started);
+  setCount(!started ? countSeconds + breath : countdown > 0 ? countdown : -time, sleepy && started, startClock, dawn?.light);
   wake.value = Math.max(-1e5, startClock.wake);
   // On GO a wave of light runs ahead of the field, out of the start and away.
   flash.value = sleepy && startClock.strikes === 4 && startClock.since < 2.2 && !reduced ? -118 + 120 * startClock.since : -1e5;
   startClock.lap = Math.min(totalRaceLaps, raceState.lap + 1);
   startClock.lapSince = raceState.lap ? Math.max(0, time - lastLapAt) : Math.max(0, time);
+  startClock.over = player.finish === null ? -1 : Math.max(0, time - player.finish);
   startClock.kart.copy(kart.position);
   startClock.speed = raceState.speed;
   startClock.karts.forEach((k, i) => {
@@ -1228,7 +1267,9 @@ const pipe = vec(),
 /** Smoke from both exhausts of a kart, rolling away to the sides. */
 function cough(car: THREE.Object3D, metres: number, tint: number, haste: number, wheels = false) {
   for (const side of [-1, 1]) {
-    car.localToWorld(pipe.set(side * (wheels ? 0.86 : 0.4), wheels ? 0.14 : 0.42, wheels ? 0.95 : 1.12));
+    // Out of the exhaust it wears. Karts that do not say where that is get a guess.
+    const mouth = wheels ? undefined : (car.userData.pipes as THREE.Vector3[] | undefined)?.[side < 0 ? 0 : 1];
+    car.localToWorld(mouth ? pipe.copy(mouth) : pipe.set(side * (wheels ? 0.86 : 0.4), wheels ? 0.14 : 0.42, wheels ? 0.95 : 1.12));
     roll
       .set(side * (0.8 + haste * (1 + Math.random())), 0.35 + haste * 0.45 * Math.random(), 0.5 + haste * 0.7)
       .applyQuaternion(car.quaternion);
@@ -1305,6 +1346,53 @@ function carryBowl(dt: number, time: number) {
 }
 const inkFor = (timing: number) => (timing > 0.7 ? fireInks.magenta : timing > 0.35 ? fireInks.lime : fireInks.orange);
 
+/** Lets the soup run, and swim whoever it caught. It never touches the wheel. */
+function chaseOn(dt: number) {
+  if (!soup || raceFinished) return;
+  soup.tick(dt, battle.riders, (i) => {
+    const p = cars[i].position;
+    if (p.distanceToSquared(kart.position) > 70 ** 2) return;
+    fx.burst(p, 0xffa733, 26);
+    sfxAudio.play("submerge", THREE.MathUtils.clamp((p.x - kart.position.x) / 20, -1, 1));
+    if (i) return;
+    panels.punch("SLURP!!", p, 0xffa733);
+    raceUI.pulse(30);
+    drift.charge = 0;
+    jolt = 0.6;
+  });
+  if (soup.soaked[0] > 0) {
+    boostTimer = surge = 0;
+    raceState.speed = Math.max(soakPace, raceState.speed - 46 * dt);
+  }
+  jolt = Math.max(jolt, 0.16 * soup.dread ** 3);
+}
+/** Whoever swims bobs up and down. Only the picture does. */
+function bob(time: number) {
+  if (!soup) return;
+  soup.soaked.forEach((left, i) => {
+    if (left <= 0) return;
+    const deep = Math.min(1, left * 2.4, (2.2 - left) * 6);
+    cars[i].position.y += deep * (0.62 + 0.2 * Math.sin(time * 7 + i));
+    if (reduced) return;
+    cars[i].rotateZ(deep * 0.16 * Math.sin(time * 5.3 + i * 2));
+    cars[i].rotateX(deep * 0.1 * Math.sin(time * 6.1 + i));
+  });
+}
+const crest = { position: vec(), heading: 0 };
+function showSoup(time: number) {
+  if (!soup) return;
+  const s = startClock.soup;
+  s.on = soup.state === "running";
+  s.front = soup.front % lapLengthMeters;
+  s.speed = soup.speed;
+  s.gap = soup.gap;
+  s.dread = soup.dread;
+  s.held = soup.soaked[0];
+  if (s.on) lanePose(soup.front, 0, crest);
+  ember.value.set(crest.position.x, crest.position.z, 46, s.on ? 1.15 + (reduced ? 0 : 0.2 * Math.sin(time * 9)) : 0);
+  soupPicture?.(s, time);
+}
+
 function countOff(dt: number) {
   const pad = raceUI.held;
   const gas = either("KeyW", "ArrowUp") || pad.gas || pad.drift;
@@ -1356,6 +1444,11 @@ function stepRace(dt: number) {
   chargeCue = Math.max(0, chargeCue - dt);
   updatePowerups(dt);
   if (!timeAttack) {
+    const branch = shortcut ? splits[forks.indexOf(forkNear(player.distance / lapLengthMeters))] : undefined;
+    tactics.gates = {
+      clock: simTime, blunder: blunders[course.id] ?? 0.2, seed: itemSeed,
+      lead: branch ? { start: Math.floor(player.distance / lapLengthMeters) * lapLengthMeters + branch.start, distance: player.distance } : null,
+    };
     const rush = tactics.tick(
       dt,
       battle.riders,
@@ -1373,6 +1466,7 @@ function stepRace(dt: number) {
       raceUI.pulse(11);
     }
   }
+  chaseOn(dt);
   updateKart(dt);
   updateAiRacers(dt);
   physicsWorld.step(dt);
@@ -1610,6 +1704,9 @@ function updatePowerups(dt: number) {
   lastLanding: traversal.landed,
   clean: traversal.clean,
   camClearance,
+  /** Roll of the picture and turn of the kart, in radians. */
+  roll: Math.asin(new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion).y),
+  kartRoll: [kart.rotation.x, kart.rotation.y, kart.rotation.z],
   deckClearance: traversal.clearance,
   camera: camera.position.toArray(),
   // What the last picture showed, between two simulation steps.
@@ -1655,6 +1752,14 @@ function updatePowerups(dt: number) {
   yaw: playerHeading,
   impact,
   offWall,
+  gate: splits.find((s) => s.gate)?.gate,
+  mouth: { ...mouthAt(simTime) },
+  gatePassed,
+  lost,
+  crew: aiRacers.map((r, i) => ({ slot: crew.slot(i), gap: r.distance - player.distance, turbo: crew.turbo[i], pull: r.pull })),
+  soup: soup && { state: soup.state, front: soup.front % lapLengthMeters, speed: soup.speed, gap: soup.gap, soaked: [...soup.soaked] },
+  /** What the next metres of an alley allow, for scripted drivers. */
+  alleyPace: shortcut ? alleyPace() : undefined,
   rank: place(player, aiRacers),
   countdown,
   distance: player.distance,
@@ -1725,6 +1830,18 @@ function updatePowerups(dt: number) {
   };
 };
 
+function alleyPace() {
+  const s = splits[forks.indexOf(forkNear(player.distance / lapLengthMeters))];
+  if (!s.pace) return 17;
+  const u = (((player.distance % lapLengthMeters) + 5 - s.start) / (s.end - s.start)) * (s.pace.length - 1);
+  return s.pace[THREE.MathUtils.clamp(Math.round(u), 0, s.pace.length - 1)];
+}
+/** Heading change that points at a spot this many metres into a branch. */
+(window as Window & { antcartsInto?: unknown }).antcartsInto = (i: number, metres: number) => {
+  const to = forks[i].point(metres / forks[i].length).sub(kart.position);
+  return angleTo(playerHeading, Math.atan2(-to.x, -to.z));
+};
+
 /** Lists scenery that stands in the way of a kart on a given lap (1 to 3). */
 (window as Window & { antcartsCorridor?: unknown }).antcartsCorridor = async (lap = 1, from = 0, to = Infinity) => {
   const { probeCorridor } = await import("./render/corridorProbe");
@@ -1751,7 +1868,7 @@ let sightOf: ReturnType<typeof import("./render/corridorProbe").sight> | undefin
   camera.updateMatrixWorld();
   const eye = camera.position,
     hidden: string[] = [];
-  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.1, 1.6], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
+  const parts = { head: [0, 1.75, 0.1], body: [0, 0.75, 0], bowl: [0, 1.3, 1.3], left: [-0.95, 0.4, 0.9], right: [0.95, 0.4, 0.9], nose: [0, 0.4, -1.2] };
   const by: Record<string, number> = {};
   for (const [name, at] of Object.entries(parts)) {
     const hit = sightOf.block(eye, kart.localToWorld(vec().fromArray(at)));
@@ -1881,6 +1998,19 @@ function grantMysteryBoxPowerup(kind: number) {
   powerupHud.reveal();
 }
 function handleCoins(): void {
+  if (coinLines) {
+    // They hang at the height of the driver, on the road or on the way of a jump.
+    const { count, note, at } = coinLines.take(kart.position, pilot.phase > 0 ? 8 : 1.85, raceState.lap, simTime);
+    if (!count) return;
+    addCoins(2 * Math.max(0, Math.min(count, paidCoins - coinsCollectedThisRace)));
+    coinsCollectedThisRace += count;
+    score += 40 * count;
+    fx.burst(at, 0xffec2e, 7);
+    updateCoinHud();
+    // One line, one tune: a semitone higher with every coin.
+    sfxAudio.play("coin", 0, 2 ** (Math.min(note, 14) / 12));
+    return;
+  }
   for (let i = 0; i < coinStates.length; i += 1) {
     const state = coinStates[i];
     const coinMesh = coinMeshes[i];
@@ -2147,6 +2277,8 @@ function updateKart(deltaSeconds: number): void {
       : kartDriveState.speed;
   playerHeading = kartDriveState.heading;
   if (boostTimer <= 0 || raceState.speed >= surge) surge = 0;
+  // Nothing to push against in the air on the way down from a gate.
+  if (lost && traversal.motion.lift > 0.3) raceState.speed = Math.min(raceState.speed, 6);
 
   dragOffRoad(deltaSeconds);
   driftVisual = THREE.MathUtils.damp(
@@ -2157,8 +2289,9 @@ function updateKart(deltaSeconds: number): void {
   );
   applyArcadeBodyVelocity(playerBody, playerHeading - driftVisual * 0.48, raceState.speed, deltaSeconds);
   const kick = getNearestTrackSample(kart.position).normal;
-  playerBody.velocity.x += kick.x * pilot.push;
-  playerBody.velocity.z += kick.z * pilot.push;
+  thrown.multiplyScalar(Math.exp(-2.6 * deltaSeconds));
+  playerBody.velocity.x += kick.x * pilot.push + thrown.x;
+  playerBody.velocity.z += kick.z * pilot.push + thrown.z;
   const flow = shortcut || flying ? null : currentAt(player.distance, traversal.lane, raceState.lap);
   if (flow && traversal.motion.lift < 0.5) {
     const { tangent } = getNearestTrackSample(kart.position);
@@ -2184,14 +2317,28 @@ function syncKartFromPhysics(deltaSeconds: number): void {
   }
   let d = n.progress * lapLengthMeters;
   offWall += deltaSeconds;
+  if (meetGate(n, p)) {
+    n = locate(p, splits.find((s) => s.gate)!.gate!.distance, false, kartProjection, 28);
+    d = n.progress * lapLengthMeters;
+    player.distance = unwrap(player.distance, n.progress, lapLengthMeters);
+    playerBody.position.x = p.x;
+    playerBody.position.z = p.z;
+    playerBody.velocity.set(thrown.x, 0, thrown.z);
+  }
   if (shortcut) branchLimits(d, rails);
   else roadLimits(d, raceState.lap, rails);
   // The nose needs more room than the flank, so it does not poke into a house.
   const into = intoWall(n.tangent, Math.sign(n.lateral) || 1);
   let nose = wallBerth(into) - wallBerth(0);
   // Past the rail lies a wall, or the other road of an alley's mouth.
+  // Where rough ground lies beside the road, an alley crosses it on its own
+  // paving, and that begins at the paint.
   const past = Math.max(rails.min - n.lateral, n.lateral - rails.max);
-  const other = past > -nose ? throughMouth(p, d, kart.position.y, shortcut, raceState.lap) : null;
+  const paint = edges(n.progress),
+    ground = kart.position.y - traversal.motion.lift;
+  let other = !shortcut || past > -nose ? throughMouth(p, d, ground, shortcut, raceState.lap) : null;
+  // Inside the street both roads are one. Only a ramp takes a kart up with it.
+  if (other && !shortcut && past <= -nose && n.lateral >= -paint.left && n.lateral <= paint.right && other.height - n.height < rampStep) other = null;
   if (other && (!shortcut || past > 0)) {
     if (shortcut) lastBranchExit = unwrap(player.distance, other.progress, lapLengthMeters);
     shortcut = !shortcut;
@@ -2210,6 +2357,12 @@ function syncKartFromPhysics(deltaSeconds: number): void {
     const sign = n.lateral < bounds.min ? -1 : 1;
     againstWall(n, sign, (sign < 0 ? bounds.min : bounds.max) - n.lateral, air, deltaSeconds);
     n = locate(p, d, shortcut, kartProjection);
+  }
+  const flank = shortcut || air ? null : rampFlank(p, d, ground, raceState.lap);
+  if (flank) {
+    const side = Math.sign(flank.p.lateral) || 1;
+    againstWall(flank.p, -side, side * Math.min(flank.depth, 24 * deltaSeconds), false, deltaSeconds);
+    n = locate(p, d, false, kartProjection);
   }
   const median = shortcut || air || traversal.motion.lift > 1.1 ? null : medianAt(d, n.lateral, raceState.lap);
   if (median) {
@@ -2464,6 +2617,7 @@ function handleBoostPads(): void {
 function dragOffRoad(dt: number) {
   if (shortcut || traversal.mode !== "road" || traversal.upper || traversal.motion.lift > 0.3) return;
   const depth = rough(player.distance, getNearestTrackSample(getPlayerBodyPosition()).lateral);
+  if (depth < 0.3) lost = false;
   if (depth < 0.4 || raceState.speed < 5) return;
   // It rattles and throws grit, so the lost speed has a visible cause.
   jolt = Math.max(jolt, 0.42 * depth);
@@ -2472,8 +2626,9 @@ function dragOffRoad(dt: number) {
     fx.burst(kart.position, 0xb9a6dd, 3);
     raceUI.pulse(6);
   }
-  if (boostTimer <= 0 && pilot.phase <= 0 && raceState.speed > 13)
-    raceState.speed = Math.max(13, raceState.speed - 27 * depth * dt);
+  const crawl = lost ? 9 : 13;
+  if (boostTimer <= 0 && pilot.phase <= 0 && raceState.speed > crawl)
+    raceState.speed = Math.max(crawl, raceState.speed - 27 * depth * dt);
 }
 /** The moving stretch of road under a kart, if any. */
 function currentAt(distance: number, lane: number, lap: number) {
@@ -2483,6 +2638,55 @@ function currentAt(distance: number, lane: number, lap: number) {
   );
 }
 const rails = { min: 0, max: 0 };
+const thrown = vec();
+/** Lets a kart fall from `drop` metres above the ground it now belongs to, after
+ * a small hop. */
+function tumble(s: typeof traversal, drop: number) {
+  const m = s.motion;
+  m.lift = Math.max(0, drop) + 0.05;
+  m.jumping = true;
+  m.velocityY = s.rise = 4.2;
+  s.floor = NaN;
+  s.climb = s.loose = 0;
+  s.hang = 0.01;
+}
+function boing(at: THREE.Vector3) {
+  const pan = THREE.MathUtils.clamp((at.x - kart.position.x) / 20, -1, 1);
+  sfxAudio.play("thud", pan, 0.7);
+  sfxAudio.play("rubber", pan, 1.5);
+  fx.burst(at, 0xff9ec4, 14);
+}
+/** Whether the kart is past the gate of the alley it is in. */
+let gatePassed = false;
+/** From being thrown back by a gate until the wheels are on the road again. */
+let lost = false;
+/** A gate that is shut works like a big soft wall. It throws the kart back and
+ * down to the ground in front of it, and from there on the player drives. */
+function meetGate(n: ReturnType<typeof projection>, p: THREE.Vector3) {
+  if (!shortcut) {
+    gatePassed = false;
+    return false;
+  }
+  const fork = forkNear(n.progress),
+    gate = splits[forks.indexOf(fork)].gate;
+  if (!gate || gatePassed || raceState.speed <= 0) return false;
+  const along = n.raw * fork.length;
+  if (along < gate.at - gateNose || along > gate.at + 2) return false;
+  if (gateLets(gate, simTime)) {
+    gatePassed = true;
+    return false;
+  }
+  thrown.copy(n.tangent).multiplyScalar(-7.5);
+  p.addScaledVector(n.tangent, gate.at - gateNose - 0.2 - along);
+  shortcut = false;
+  lost = true;
+  tumble(traversal, kart.position.y - locate(p, gate.distance, false, kartProjection, 28).height);
+  boing(kart.position);
+  bump(0.18, 0, 0.8, true);
+  raceState.speed = Math.max(4, Math.min(6, raceState.speed));
+  panels.punch("BOING!!", kart.position, 0xff9ec4);
+  return true;
+}
 /** Angle at which the kart drives into the wall on that side, 0 to a quarter
  * turn. Negative sides are left. */
 function intoWall(tangent: THREE.Vector3, side: number) {
@@ -2514,8 +2718,14 @@ function againstWall(n: ReturnType<typeof projection>, side: number, shift: numb
   const hit = speed * Math.sin(into);
   if (fresh) {
     pilot.push -= side * wallBounce(hit);
-    const force = wallForce(hit);
-    if (force > 0) bump(1, side * 0.8, force, true);
+    const force = wallForce(into, speed);
+    if (force > 0.12) bump(1, side * 0.8, force, true);
+    else if (hit > 1.5) {
+      // A brush: sparks and a scrape, and on it goes.
+      fx.burst(rubPoint.set(p.x, kart.position.y + 0.3, p.z).addScaledVector(n.normal, side * 0.9), 0xffc46b, 7);
+      sfxAudio.play("tap", side * 0.8, 0.9);
+      raceUI.pulse(6);
+    }
   }
   raceState.speed = sign * wallSlide(speed, into, fresh, dt);
   // Head on, the throttle still pushes it along, whichever way it leans.
@@ -2637,6 +2847,13 @@ function makeAiRacers(): AiRacer[] {
   });
 }
 
+/** A rival's boost looks and sounds like one of the player's, only further away. */
+function boast(i: number, slide: boolean) {
+  const { position } = aiRacers[i].group;
+  if (position.distanceToSquared(kart.position) > 34 ** 2) return;
+  fx.burst(position, slide ? 0x33faff : 0x21f6ef, 14);
+  sfxAudio.play("turbo", THREE.MathUtils.clamp((position.x - kart.position.x) / 20, -1, 1), slide ? 1.12 : 0.94);
+}
 function updateAiRacers(dt: number) {
   aiRacers.forEach((r, i) => {
     if (r.finish !== null) {
@@ -2652,8 +2869,15 @@ function updateAiRacers(dt: number) {
     const s = r.surface;
     // Boosts, tows and hits set a target. Reaching it takes a moment, as it
     // does for the player, so a rival no longer teleports between speeds.
-    const pace = cup || story ? 1 : packPace(r.distance - player.distance, course.ease);
-    const bend = r.service || s.mode === "air" ? Infinity : cmd.corner;
+    const gap = r.distance - player.distance,
+      left = lapLengthMeters * totalRaceLaps - player.distance;
+    r.pull = raceFinished ? 1 : crew.pull(i, gap, left);
+    if (crew.tick(dt, i, gap, left, simTime, cmd.exit, s.mode === "road" && r.stun <= 0 && !r.service && !raceFinished)) boast(i, true);
+    if (s.mode !== "air" && r.stun <= 0)
+      for (const pad of boostPads)
+        if (pad.service === r.service && r.group.position.distanceToSquared(pad.position) < 2.6 ** 2 && crew.pad(i, gap)) boast(i, false);
+    const swims = !!soup && soup.soaked[i + 1] > 0;
+    const bend = swims ? soakPace : r.service || s.mode === "air" ? Infinity : Math.min(cmd.corner, cmd.hold);
     const goal =
       s.mode === "air"
         ? Math.max(
@@ -2664,18 +2888,26 @@ function updateAiRacers(dt: number) {
           ? 4
           : r.nitro > 0 || s.boost > 0
             ? Math.min(spec.boostSpeed, bend)
-            : cmd.sling > 0
+            : cmd.sling > 0 || crew.turbo[i] > 0
               ? Math.min(spec.boostSpeed, bend, Math.max(35, r.speed + dt * spec.acceleration))
               : Math.min(
+                  bend,
                   cmd.limit,
-                  (cmd.cruise * pace + (state.phase > 0 ? 2 : 0)) *
+                  (cmd.cruise + (state.phase > 0 ? 2 : 0)) *
                     Math.min(1, ((quick.includes(i) ? 1.6 : 1) * simTime * spec.acceleration) / 23),
                 );
-    const braking = r.stun > 0 ? 120 : goal >= cmd.limit ? 60 : 18;
+    const braking = r.stun > 0 ? 120 : swims || goal >= cmd.limit || goal >= cmd.hold ? 60 : 18;
     const speed = (r.speed = approach(r.speed, goal, (state.grace > 0 ? recovery : 40) * dt, braking * dt));
     const flow = r.service || s.mode === "air" ? undefined : currentAt(r.distance, r.laneOffset, s.lap);
     r.distance = tactics.advance(i, r.distance, dt * (speed + (flow?.along ?? 0)), r.offset);
     r.service = cmd.service;
+    if (cmd.thrown) {
+      cmd.thrown = false;
+      r.speed = 5;
+      r.offset = 0;
+      tumble(s, splits.find((f) => f.gate)!.gate!.drop);
+      if (r.group.position.distanceToSquared(kart.position) < 60 ** 2) boing(r.group.position);
+    }
     r.body.collisionFilterMask = shortcut === r.service ? -1 : 0;
     if (r.distance >= lapLengthMeters * totalRaceLaps) {
       r.finish = simTime;
@@ -2747,6 +2979,7 @@ function positionRival(r: AiRacer, dt: number) {
 }
 
 function resetRivals() {
+  crew.reset();
   tactics.reset();
   aiRacers.forEach((r, i) => {
     Object.assign(r, {
@@ -2857,7 +3090,9 @@ function updateCamera(dt: number) {
     const rise = grade(15) - grade(0) + offset;
     const look =
       cam.look +
-      0.54 * rise -
+      // In the air look ahead to the landing, not down at the street below. A
+      // wide lens that points down makes every house fall outwards.
+      (traversal.hang > 0 && !traversal.motion.wing ? 0.2 : 0.54) * rise -
       gliding * ((trackId === "metro" ? 4.2 : 2.58) + 0.19 * traversal.motion.lift) -
       diving * 0.35;
     camLook = snap ? look : THREE.MathUtils.damp(camLook, look, 8, dt);
@@ -2932,8 +3167,8 @@ function updateHud() {
   const rank = place(player, aiRacers);
   // The last grid slot is not the player's standing. Show banked points
   // until green, then project the result from the live running order.
-  if (brief && countdown > 0) meters.updateHud(rank, raceState.lap, raceTimeSeconds, brief.bank);
-  else meters.updateHud(rank, raceState.lap, raceTimeSeconds, score, projected?.(player, aiRacers, rank));
+  if (brief && countdown > 0) meters.updateHud(rank, raceState.lap, shownTime(), brief.bank);
+  else meters.updateHud(rank, raceState.lap, shownTime(), score, projected?.(player, aiRacers, rank));
 }
 
 function updateMiniMap(): void {
@@ -3028,7 +3263,7 @@ function createCoinHud(): HTMLDivElement {
   const element = document.createElement("div");
   element.className = "coin-hud";
   element.innerHTML =
-    '<span class="coin-hud__icon">◆</span>' + `<span class="coin-hud__count">0/${MAX_COINS_PER_RACE}</span>`;
+    '<span class="coin-hud__icon">◆</span>' + `<span class="coin-hud__count">${coinLines ? 0 : "0/" + MAX_COINS_PER_RACE}</span>`;
   document.body.appendChild(element);
   return element;
 }
@@ -3036,7 +3271,7 @@ function createCoinHud(): HTMLDivElement {
 function updateCoinHud(): void {
   const countEl = coinHud.querySelector(".coin-hud__count");
   if (countEl) {
-    countEl.textContent = `${coinsCollectedThisRace}/${MAX_COINS_PER_RACE}`;
+    countEl.textContent = coinLines ? String(coinsCollectedThisRace) : `${coinsCollectedThisRace}/${MAX_COINS_PER_RACE}`;
   }
 }
 
@@ -3241,6 +3476,10 @@ function resetRaceForNextRace(): void {
   revvedAt = -1;
   throttle = 0;
   launched = -1;
+  thrown.setScalar(0);
+  gatePassed = lost = false;
+  soup?.reset();
+  offWall = 1;
   smoke.clear();
   simTime = impact = skidSound = freeze = driftVisual = lapCue = lastLapAt = chargeCue = 0;
   accumulator = 0;
@@ -3289,6 +3528,7 @@ function resetRaceForNextRace(): void {
   for (const box of mysteryBoxes) box.cooldown = 0;
   boxView?.reset();
   resetCoinStates(coinStates);
+  coinLines?.reset();
   coinsCollectedThisRace = 0;
   updateCoinHud();
   for (const coinMesh of coinMeshes) {

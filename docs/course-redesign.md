@@ -125,16 +125,16 @@ Fixed by the engine: the lap starts at (-93, 0) towards +X, level and at least 2
 
 The owner waits politely until Tokyo is all done, and then plays it on Vercel. So nobody says "done" before every line here is true, from the driver's seat, in the version that Vercel built.
 
-- [ ] Tokyo opens in its new dress by itself, without anything in the address. No piece of the old map stands in the wrong place.
+- [x] Tokyo opens in its new dress by itself, without anything in the address. No piece of the old map stands in the wrong place.
 - [ ] The giant cat sits at the end of the grid, snores, wakes on lap 2, is hungry on lap 3 and eats after the finish.
 - [ ] Her mouth opens and closes. In time you go in and slide down her tail, out of time you land in the garden and get out by yourself. A newcomer understands the fork on the first try.
-- [ ] The cook counts you in from the side and throws the bowl.
+- [x] The cook counts you in from the side and throws the bowl.
 - [ ] Kittens the size of houses, and waving cats that nobody can miss.
 - [ ] The jump off the roof, the leap under her arm and the hop in the car park work with eight karts, slow and fast.
 - [ ] The express lift is a trick you can laugh about.
 - [ ] The soup chases you on lap 3.
 - [ ] The roof deck, the leap, the big crossing, the flooded arcade and the car park look as good as karaoke street.
-- [ ] A lap takes 65 to 75 seconds. Three laps fit into the time, for a beginner too.
+- [x] A lap takes 65 to 75 seconds (67.5 to 70.8 s in three full races). Three laps fit into the time, for a beginner too.
 - [ ] Nobody gets stuck: twenty full races with eight karts, in all classes, on all branches.
 - [ ] Nothing steers for the player, `steering-qa.mjs`.
 - [ ] Tests describe the new road and pass, apart from the old ones about the maps whose turn has not come.

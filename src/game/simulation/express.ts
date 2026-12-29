@@ -1,12 +1,21 @@
 import type { Fighter } from "./battle";
-import { edgeOf, mouthOf, open, splitAt, type Split } from "./junction";
+import { edgeOf, lets, mouthOf, open, splitAt, type Split } from "./junction";
 
 const mod = (d: number, length: number) => d - Math.floor(d / length) * length;
 const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
 
 export function branchState() {
-  return { service: false, approach: false, cuts: 0, lastCut: -2, clear: true, compensation: 0 };
+  return {
+    service: false, approach: false, cuts: 0, lastCut: -2, clear: true, compensation: 0,
+    /** Through the gate of this branch, came too late for it, and on the rough
+     * ground in front of it, on the way back to the road. */
+    passed: false, thrown: false, garden: false,
+    /** Going for a gate that will be shut, or for the long way round. */
+    fool: false, fooled: 0,
+  };
 }
+/** How early a kart meets a gate with its nose. */
+export const nose = 1.42;
 
 type Command = ReturnType<typeof branchState> & {
   lane: number; target: number; lateralSpeed: number; steer: number; decision: number;
@@ -18,11 +27,26 @@ type Command = ReturnType<typeof branchState> & {
  * alternate distance scale. */
 export class Express {
   private readonly reserved: Uint8Array;
+  /** Race seconds, for gates that open and shut. */
+  clock = 0;
+  /** Share of the tries at a gate that end in front of it, about. */
+  blunder = 0.25;
+  seed = 0;
+  /** The player, while in a branch. Whoever is close behind wants the same. */
+  lead: { start: number; distance: number } | null = null;
+  /** Drivers who sometimes believe that every alley is a short cut. */
+  dreamers: readonly number[] = [];
   constructor(private readonly forks: readonly Split[], private readonly lapLength: number) {
     this.reserved = new Uint8Array(3 * forks.length);
   }
 
   reset() { this.reserved.fill(0); }
+
+  /** The same dice for the same race, whatever else happens in it. */
+  private chance(turn: number, id: number) {
+    const v = Math.sin((turn + 1) * 127.1 + id * 311.7 + (this.seed % 997) * 7.13) * 43758.5453;
+    return v - Math.floor(v);
+  }
 
   /** The branch beside or ahead of a lap metre, and its running number over
    * the whole race. Nobody takes two in a row. */
@@ -65,8 +89,10 @@ export class Express {
     // Commit from the near side only. Rotate opportunities through the pack
     // rather than letting one fast starter take every cut.
     const reachable = Math.abs(mouth - self.lane) < (ahead / Math.max(18, speed) - 0.45) * agility;
-    if (!c.approach && this.reserved[turn] < 2 && turn - c.lastCut > 1 && ahead > (alley ? 20 : 38) &&
-        !self.spin && !self.airborne && across(self.lane) > (alley ? -3 : -0.5) && reachable) {
+    const willing = c.approach || this.tempted(c, fork, turn, id, ahead, speed);
+    const room = this.follows(fork, self.distance, lap) ? 4 : 2;
+    if (!c.approach && willing && this.reserved[turn] < room && (turn - c.lastCut > 1 || room > 2) && ahead > (alley ? 16 : 38) &&
+        !self.spin && !self.airborne && across(self.lane) > (alley ? -4 : -0.5) && reachable) {
       // Two cars heading into the same narrowing side by side can shut
       // both out. The driver closest to it gets first choice in each cluster.
       for (let j = 1; j < pack.length; ++j) {
@@ -79,7 +105,7 @@ export class Express {
       this.reserved[turn]++;
     }
     if (!c.approach) return past();
-    c.clear = !self.spin;
+    c.clear = !self.spin && (c.fool || !fork.gate || this.inTime(fork, ahead, speed));
     c.tactic = "fork";
     // Give the driver already in the mouth right of way. On a blocked entry
     // continue along the main route, without sliding through another vehicle.
@@ -97,6 +123,26 @@ export class Express {
     return mouth;
   }
 
+  /** Would a kart at this speed find the gate open? With a little to spare. */
+  private inTime(fork: Split, ahead: number, speed: number) {
+    const arrival = this.clock + (ahead + fork.gate!.at - nose) / Math.max(12, speed);
+    return lets(fork, arrival - 0.15) && lets(fork, arrival + 0.12);
+  }
+  private follows(fork: Split, distance: number, lap: number) {
+    const { lead } = this;
+    return !!lead && Math.abs(lead.start - (lap * this.lapLength + fork.start)) < 1 && lead.distance - distance < 75;
+  }
+  /** Good drivers read a gate and know which way is long. Some forget. */
+  private tempted(c: Command, fork: Split, turn: number, id: number, ahead: number, speed: number) {
+    const dice = this.chance(turn, id);
+    if (fork.trick) return c.fool = this.dreamers.includes(id) && !c.fooled && dice < 0.28;
+    if (!fork.gate) return true;
+    // Far more drivers come at a bad moment than at a good one, and most of
+    // those see it.
+    c.fool = !this.inTime(fork, ahead, speed) && dice < this.blunder * 0.36;
+    return c.fool || this.inTime(fork, ahead, speed);
+  }
+
   advance(c: Command, distance: number, travel: number, offset: number): number {
     const d = mod(distance, this.lapLength), lap = Math.floor(distance / this.lapLength);
     if (!c.service) {
@@ -110,6 +156,8 @@ export class Express {
       c.approach = false;
       if (!committed || !c.clear || Math.abs(c.lane + offset - mouth) > 0.26) return distance + travel;
       c.service = true;
+      c.passed = false;
+      c.fooled += Number(c.fool);
       c.lastCut = turn;
       c.cuts++;
       c.lane -= mouth;
@@ -119,6 +167,18 @@ export class Express {
       return distance + toGate + (travel - toGate) * ((end - start) / fork.length);
     }
     const { fork, scale } = this.under(d), { end } = fork;
+    if (fork.gate && !c.passed && (d - fork.start) / scale + travel >= fork.gate.at - nose) {
+      if (!lets(fork, this.clock)) {
+        // Too late. Down to whatever ground lies in front of it.
+        c.service = false;
+        c.thrown = c.garden = true;
+        c.compensation = c.lateralSpeed = 0;
+        c.lane = c.target = fork.gate.lane;
+        c.tactic = "garden";
+        return lap * this.lapLength + fork.gate.distance;
+      }
+      c.passed = true;
+    }
     const toExit = (end - d) / scale;
     if (travel < toExit) {
       this.blendPush(c, offset, toExit - travel);

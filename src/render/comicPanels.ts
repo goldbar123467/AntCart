@@ -45,6 +45,8 @@ const common: Print[] = [
   ["FUSE!!", 0xffa217],
   ["BONK!!", 0xff3056],
   ["CRUSH!!", 0xff3056],
+  ["BOING!!", 0xff9ec4],
+  ["SLURP!!", 0xffa733],
   ["DODGE!!", 0x34eaff],
 ];
 /** Every circuit has moments of its own. Each print takes about 1.3 MB. */

@@ -1,3 +1,4 @@
+import type { DistrictName } from "../street/district";
 import type { Prop } from "./props";
 
 type Brush = CanvasRenderingContext2D;
@@ -8,16 +9,19 @@ export type Floor = (c: Brush, random: () => number) => void;
  * object of that world. Only the shapes and the colours change per circuit, the
  * places come from the course. */
 export interface KitStyle {
+  /** A circuit with parts of town. Its floors, kerbs and barriers ask which
+   * one they are in, by lap metre, and its corners bring their own arrows. */
+  town?: { at(d: number): DistrictName; kerb(d: number): readonly [number, number]; row(d: number): readonly Prop[] };
   /** Two strong colours, for signs and arrows. */
   accent: [bright: number, second: number];
   /** The long low object along open stretches. `paint` gives the dye of facet
-   * j at step i on side s, `size` swells or thins it. A step is 1.85 m. */
+   * j at step i on side s and lap metre d, `size` swells or thins it. A step is 1.85 m. */
   rail: {
     radius: number;
     height: number;
     sides: number;
     glow?: boolean;
-    paint: (i: number, j: number, side: number) => number;
+    paint: (i: number, j: number, side: number, d: number) => number;
     size?: (i: number) => number;
   };
   curb: { top: number; face: number };
@@ -27,8 +31,9 @@ export interface KitStyle {
   /** The two rows of checks on the line. The kerb's colours if left out. */
   line?: [number, number];
   cord: number;
-  /** Shoulder to shoulder round the outside of tight corners. */
-  row: { props: Prop[]; spacing: number };
+  /** Shoulder to shoulder round the outside of tight corners. `low` keeps them
+   * half as tall everywhere, where there is something to see behind them. */
+  row: { props: Prop[]; spacing: number; low?: boolean };
   /** Holds the cords of an open guard, and ends every run of barrier. */
   post: Prop;
   /** Behind the low rail, in step on both sides: one every beat of the song
@@ -54,6 +59,10 @@ export interface KitStyle {
   pool?: number;
   /** What a trick ramp is made of. The accent colours if left out. */
   kicker?: { face: number; rim: number; side: number; arrow: number };
+  /** Where something behind the signs has to be seen. These branches have no
+   * gate, and with `jumps` there is no board over the road before a gap. Small
+   * boards beside the road say it instead. */
+  openView?: { forks: string[]; jumps: boolean };
   /** Spills on the road, and the trail the ants have worn along the fast line. */
   spill: number[];
   trail: number;

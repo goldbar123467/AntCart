@@ -69,14 +69,14 @@ export default {
       islands: [[hall + 2, -2], [(hall + out) / 2 + 2, 2]].map(([s, lane]) => ({ start: s, end: s + 13, lane, half: 1.4 })),
       forks: fitted("tokyo-b1", [
         // Behind the cook's back, over his counter.
-        { name: "Serving Hatch", side: -1, entry: 110.3, exit: p.bins.out + 26.3, poly: [["in", 20, 11], [52.6, -26, 20.7], ["out", 24, 11]], rise: (l) => [[0, 0], [l * 0.34, 0], [l * 0.42, 1.5], [l * 0.48, 0.2], [l, 0]] },
+        { name: "Serving Hatch", side: -1, mouth: 3, half: 3, run: 4, entry: 110.3, exit: p.bins.out + 26.3, poly: [["in", 20, 11], [52.6, -26, 20.7], ["out", 24, 11]], rise: (l) => [[0, 0], [l * 0.34, 0], [l * 0.42, 1.5], [l * 0.48, 0.2], [l, 0]] },
         // A neon sign has come down between two roofs.
-        { name: "Fallen Sign", side: -1, laps: [2, 3], entry: p.roofA.in - 9, exit: p.roofB.out + 14, poly: [["in", 24, 13], ["out", 30, 13]], gap: (l) => ({ start: l * 0.42, end: l * 0.42 + 14, arc: 1.4 }), rise: (l) => [[0, 9.6], [l * 0.26, 9.8], [l * 0.42, 11.4], [l * 0.42 + 14, 10.4], [l * 0.75, 9.6], [l, 9.6]] },
+        { name: "Fallen Sign", side: -1, mouth: 3, half: 3, run: 4, laps: [2, 3], entry: p.roofA.in - 9, exit: p.roofB.out + 14, poly: [["in", 24, 13], ["out", 30, 13]], gap: (l) => ({ start: l * 0.42, end: l * 0.42 + 14, arc: 1.4 }), rise: (l) => [[0, 9.6], [l * 0.26, 9.8], [l * 0.42, 11.4], [l * 0.42 + 14, 10.4], [l * 0.75, 9.6], [l, 9.6]] },
         // Straight on through the shop, out in the middle of the last bend.
-        { name: "Night Pharmacy", side: -1, laps: [3], entry: p.shutterA.in - 2, exit: p.last.at(0.46) - 5.9, poly: [["in", 35.2, 17.1], ["out", 21.3, 11.9]], rise: (l) => [[0, 2], [l * 0.45, 2.8], [l * 0.62, 0.8], [l, 0.6]] },
+        { name: "Night Pharmacy", side: -1, mouth: 3, half: 3, run: 4, laps: [3], entry: p.shutterA.in - 2, exit: p.last.at(0.46) - 5.9, poly: [["in", 35.2, 17.1], ["out", 21.3, 11.9]], rise: (l) => [[0, 2], [l * 0.45, 2.8], [l * 0.62, 0.8], [l, 0.6]] },
       ]),
-      flight: { ramp, start, end, merge, from: 13.2, to: 7 },
-      water: { start: p.poolA.in - 8, end: p.poolC.in - 1, level: cellar },
+      flight: { ramp, start, end, merge, from: 13.2, to: 7, deck: false },
+      water: { start: p.poolA.in - 8, end: p.poolC.in - 1, level: cellar, depth: 6 },
       movers: [
         { kind: "cross", at: 50, lane: 2.4, reach: 4.4, period: 5, radius: 1.1, laps: [2] }, // the waiter
         { kind: "roll", at: out, lane: -5.8, along: -36, period: 3.4, radius: 1.3, laps: [3] }, // the jackpot
@@ -84,7 +84,11 @@ export default {
         { kind: "stomp", at: p.last.at(0.62), lane: 4.2, period: 3.2, radius: 1.7, laps: [2, 3] }, // the cat's paw
       ],
       pads: [[p.bunkB.out + 4, 0], [p.last.out + 16, 0]],
-      hazards: [],
+      // Every karaoke room has something to grab and something to dodge: coins
+      // swing from the inside of one corner to the outside of the next, and a
+      // loudspeaker stands where a lazy kart drifts wide.
+      coins: ["songA", "songB", "songC"].flatMap((room) => [0, 1, 2, 3].map((i) => [p[room].out + 3 + i * 4, 2.4 - i * 1.5])),
+      hazards: [["songB", -3.4], ["songC", 3.2], ["songD", -3.4]].map(([room, lane]) => [p[room].in + (lane > 0 ? -9 : 14), lane]),
       items: [80, p.echo.out + 2, p.cross.out + 30, p.shutterA.out + 8],
       story: [
         { lap: 1, at: 20, say: "The last bowl, and every street is full." },

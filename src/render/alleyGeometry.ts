@@ -106,6 +106,9 @@ export const SCENERY_LIGHT = /* glsl */ `
 export const wake = { value: -1e5 };
 /** A wave of light that runs along the street: its world X, or far away. */
 export const flash = { value: -1e5 };
+/** A warm light on the move, as x, z, reach in metres and strength. The soup that
+ * chases the player throws it on the houses before anybody sees the soup. */
+export const ember = { value: new T.Vector4(0, 0, 40, 0) };
 /** How dark the sky and the far haze are while the street sleeps, 1 when awake. */
 export const nightfall = (edge: number) => (edge < -1e4 ? 1 : 0.3 + 0.7 * T.MathUtils.smoothstep(-edge, -300, 100));
 
@@ -130,6 +133,7 @@ export function letSleep(root: T.Object3D) {
         prog.uniforms.wake = wake;
         prog.uniforms.grid = grid;
         prog.uniforms.flash = flash;
+        prog.uniforms.ember = ember;
         prog.vertexShader =
           "varying highp vec3 vStreet;\n" +
           prog.vertexShader.replace(
@@ -142,12 +146,16 @@ export function letSleep(root: T.Object3D) {
     vStreet = (modelMatrix * inStreet).xyz;`,
           );
         prog.fragmentShader =
-          "varying highp vec3 vStreet;\nuniform highp float wake;\nuniform highp vec3 grid;\nuniform highp float flash;\n" +
+          "varying highp vec3 vStreet;\nuniform highp float wake;\nuniform highp vec3 grid;\nuniform highp float flash;\nuniform highp vec4 ember;\n" +
           prog.fragmentShader.replace(
             "#include <opaque_fragment>",
             `float glare = smoothstep(.16, .6, max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b)));
     highp float wave = (vStreet.x - flash) * .1;
     if (abs(wave) < 2.5) outgoingLight = min(vec3(1.), outgoingLight * (1. + (.35 + 1.3 * glare) * exp(-wave * wave)) + .25 * glare * exp(-wave * wave));
+    if (ember.w > .01) {
+      float warm = max(0., 1. - distance(vStreet.xz, ember.xy) / ember.z) * ember.w;
+      outgoingLight = min(vec3(1.), outgoingLight * (1. + warm * vec3(1.5, .55, -.25)) + warm * warm * vec3(.2, .075, .0));
+    }
     if (vStreet.x < wake) {
       float lamps = .8 * (1. - smoothstep(.2, 1., distance(vStreet.xz, grid.xy) / grid.z)) * (1. - smoothstep(.6, 3., vStreet.y));
       outgoingLight *= mix(mix(.3, .05, glare), 1., max(lamps, smoothstep(wake - 9., wake, vStreet.x)));

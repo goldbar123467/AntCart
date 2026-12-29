@@ -12,7 +12,7 @@ async function plan(id: string, layout?: CourseDef, landmarks: Landmark[] = []) 
   const course = await import("../../src/render/course");
   const { planStreet } = await import("../../src/render/street/plan");
   const start = performance.now(),
-    street = planStreet(landmarks),
+    street = planStreet({ landmarks }),
     ms = performance.now() - start;
   const { lots, towers, bends } = street;
   const built = lots.filter((l) => l.deck === 0).reduce((s, l) => s + l.wide, 0) / 2 / course.routeLength();

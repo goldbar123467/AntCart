@@ -2,13 +2,15 @@ import * as T from "three";
 import { bowlThrown, startClock, type StartClock } from "../game/startClock";
 import { type Arm, forePose, handPose, horn, Puppet, reach, upperPose } from "./puppet";
 import { Piece, spot } from "./stage";
+import type { Landmark } from "./street/plan";
 
-// The Night Noodle cook: a giant ant inside the first corner. He strikes the
+// The Night Noodle cook: a giant ant in his stall beside the grid. He strikes the
 // order bell that counts everybody in, cheers, leans over the road as you pass
 // his hands and never takes his eyes off you. On the second lap his chopsticks
 // get away from him, on the third the pot boils over and he loves it.
 //
-// All of him is one draw call, see puppet.ts. Metres, seen from himself: +Z is where he looks, +X his left hand, which is right on the screen.
+// All of him is one draw call, see puppet.ts. Metres, seen from himself: +Z is
+// where he looks, +X his left hand, which is right on the screen.
 
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 const { lerp, clamp, smoothstep } = T.MathUtils;
@@ -27,8 +29,12 @@ const skin = 0xf0672c,
   plank = 0x8c4a2c,
   soup = 0xffa733;
 
-/** Where he stands. The counter reaches down to the street below. */
-export const cookAt = v(70, 0, 0);
+/** Where he stands, which way he looks, and how big he is: 1 is 44 m from the
+ * street to his feelers. Beside the grid, so that he is in the picture together
+ * with the cat, on a wide screen and on an upright phone. */
+export const cookAt = { x: -18, y: -0.6, z: -25.5, yaw: -1.3, size: 0.5 };
+/** Where the city has to leave room for him, in lap metres. */
+export const cookLandmark: Landmark = { x: cookAt.x, z: cookAt.z, clear: 8, half: 7.5, views: [{ from: 1870, to: 45, low: 5 }] };
 
 /** Our three tones, but warmer and lighter in the shade, because his pot lights
  * him from below. */
@@ -250,7 +256,7 @@ export function nightCook(scene: T.Scene) {
   }, inHand);
 
   const mesh = rig.mesh("Night Noodle cook");
-  const place = spot(cookAt.x, cookAt.y, cookAt.z, -Math.PI / 2);
+  const place = spot(cookAt.x, cookAt.y, cookAt.z, cookAt.yaw).scale(v(cookAt.size, cookAt.size, cookAt.size));
   mesh.applyMatrix4(place);
   mesh.updateMatrixWorld(true);
   scene.add(mesh);

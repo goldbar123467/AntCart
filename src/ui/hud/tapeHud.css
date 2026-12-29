@@ -48,7 +48,8 @@ body .arcade-hud.trial-timing {
 .draft-cue {
   position: fixed;
   z-index: 5;
-  bottom: calc(var(--tb, 22px) + 39px);
+  /* In the gap between the drift bar and the wheels. */
+  bottom: calc(var(--tb, 22px) + 25px);
   left: 50%;
   transform: translateX(-50%) skewX(-12deg);
   padding: 3px 10px 4px;
