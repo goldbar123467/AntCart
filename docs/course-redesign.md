@@ -68,6 +68,14 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **One shortcut is a trick.** The owner: "You should also add one shortcut that's slower than the actual one, that throws off drivers that would assume every shortcut is shorter." It looks like the best of them all, and it costs two to three seconds. Whoever knows the map knows better, and now and then a rival falls for it. It is fair: once you have been in, you can tell why it was slow and laugh about it, and there is something small to find inside.
 
+**One shortcut goes through the cat.** The owner: "One of the shortcuts [...] if you time it right, you can go in a cat's mouth that's opening and closing, and then spiral down around the cat's body, and it's a shortcut. And if you miss that, then it's a penalty where you hit a slower patch of out of bounds, grassy or dirt area, and then have to slowly make it back to the path and work your way back onto the thing. So it's got a little bit of skill."
+- She snores, that is why the mouth opens and closes. The rhythm is steady, you hear it and you see it from the grid, so it can be learned and never feels like luck. It changes with the lap: a slow snore on lap 1, a yawn on lap 2, hungry and quicker on lap 3.
+- In time: through her teeth, down the spiral, out lower on the hill with a clear gain, about three to four seconds.
+- Too early or too late: her lips are shut, you bounce off (*boing*) and land in her garden, soft grass and dirt that hold you back. You steer out of it yourself, back on to the road. Together about three seconds lost. Nobody is stuck and nobody is put back by magic.
+- Rivals try it too, and miss it too.
+
+**More than one cat.** "Can we have more than one cat?" Yes, a family. The giant mother in the middle. Five to eight kittens the size of houses, each with a colour, a character and something to do on the road: one sleeps across a street so you drive under her belly, one bats at karts from a corner, one sits on a water tank and turns her head after you. And small waving ones by the dozen, in windows, on counters and roofs.
+
 **At least two big jumps.** The balcony leap, longer than in the sketch, and at least one more somewhere else in the lap, with a feeling of its own ("we also need at least one more jump").
 
 **The story, lap by lap.**
