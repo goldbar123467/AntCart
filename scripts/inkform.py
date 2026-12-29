@@ -586,7 +586,7 @@ def draw_lines(objects, width=0.022):
     """
     for obj in objects:
         mesh = obj.data
-        if obj.type != "MESH":
+        if obj.type != "MESH" or "Weight" not in mesh.color_attributes:
             continue
         weight = mesh.color_attributes["Weight"].data
         normals = [n.vector.copy() for n in mesh.corner_normals]

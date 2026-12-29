@@ -48,12 +48,18 @@ def sharp():
     t, n = deep * 0.56, long * 0.85
     notch = [(n, -deep), (n, -t), (long, -t), (long, t), (n, t), (n, deep)]
     outline = notch + [(-x, -y) for x, y in notch]
-    outline = rounded(outline, [0.02, 0.02, 0.05, 0.05, 0.02, 0.02] * 2, 2) if f.detail else [(long, -deep), (long, deep), (-long, deep), (-long, -deep)]
+    outline = rounded(outline, [0.02, 0.02, 0.05, 0.05, 0.02, 0.02] * 2, 2) if f.detail else outline
     folds = [-0.18, -0.09, 0.0, 0.09, 0.18] if f.detail else [0.0]
     k = 0.030
     half = [(0.11, -k), (0.35, -k), (0.40, -0.09), (0.54, -0.09), (0.62, 0), (0.54, 0.09), (0.40, 0.09), (0.35, k), (0.11, k), (0.05, 0.105), (-0.05, 0.105)]
     hole = half + [(-x, -y) for x, y in half]
     cut("Chrome.Blade", outline, bend=bend, d0=-0.010, d1=0.010, holes=[hole] if f.detail else (), folds=folds, crease=30, far=False)
+    if not f.detail:
+        # The famous hole is what tells a razor blade from a shelf.
+        slit = [(0.62, 0), (0.50, 0.105), (0.40, 0.040), (0.12, 0.040), (0, 0.115)]
+        slit += [(-x, y) for x, y in reversed(slit[:-1])]
+        slit += [(-x, -y) for x, y in slit[1:-1]]
+        cut("Bore", slit, bend=bend, d0=-0.030, d1=0.014, folds=[0.0], crease=30, ink=0)
     for s in SIDES:
         a, b = sorted((s * 0.171, s * 0.186))
         cut("Frame", [(-0.775, a), (0.775, a), (0.775, b), (-0.775, b)], bend=bend, d0=-0.0125, d1=0.0125, ink=0, near=True)

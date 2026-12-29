@@ -2,6 +2,7 @@ import {
   parts, abilities, paints, paintFor, price, applyTune, loadout, odds,
   type Paint, type Part, type Ability, type Loadout, type Workshop, type ParcelReceipt,
 } from "../../game/campaign/workshop";
+import { loadLoadout } from "../../game/kartParts";
 import type { StoryState } from "../../game/campaign/state";
 import { tune, circuits, chassis } from "../../game/simulation/roster";
 import { go, key, preview, signal, type Frame } from "./deck";
@@ -18,7 +19,7 @@ const level = (w: Workshop, id: Equipment) => isPart(id) ? w.parts[id] : w.abili
 const mounted = (w: Workshop, id: Equipment) => isPart(id) ? w.fitted[id] > 0 : w.active === id;
 
 function metrics(s: StoryState, kit: Loadout, id: Equipment) {
-  const t = applyTune(tune(s.run), kit);
+  const t = applyTune(tune({ ...s.run, gear: loadLoadout(s.run.kart) }), kit);
   const seconds = (n: number) => "+" + n.toFixed(2) + " s";
   return {
     motor: ["Acceleration", t.acceleration.toFixed(2) + " m/s²"],
@@ -60,7 +61,7 @@ export function bench(s: StoryState, id: Equipment): Frame {
       "", `aria-pressed="${id === item.id}"`);
   }).join("");
   const note = locked ? "Clear Midnight Pirate for a free ability."
-    : isPart(id) ? (cap ? "" : "Fits all five chassis. Changes apply in Story.")
+    : isPart(id) ? (cap ? "" : "Fits every chassis. Changes apply in Story.")
       : w.active && id !== w.active ? "Replaces " + abilities.find((a) => a.id === w.active)!.name + "."
         : cost === 0 ? "One ability. First free." : "One active ability.";
   const info = locked ? "After Metro" : rank === 2 ? "Max rank" : "Rank " + next;

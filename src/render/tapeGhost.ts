@@ -1,7 +1,7 @@
 import * as T from "three";
 import { createFlightState } from "../game/simulation/flight";
 import { PERIOD, STRIDE, type LapTape, type Tape } from "../game/lapTape";
-import { loadLoadout } from "../game/kartParts";
+import { sameLoadout, stockLoadout, type Loadout } from "../game/kartParts";
 import { createRacer, animateRacer, disposeRacer } from "./karts";
 import { animateFlightRig } from "./flightRig";
 
@@ -119,6 +119,9 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
     motion = createFlightState();
   let racer: T.Group | undefined,
     current: Tape | null = null;
+  let worn: Loadout = stockLoadout();
+  const alike = (tape: Tape) =>
+    current?.driver === tape.driver && current.kart === tape.kart && sameLoadout(worn, tape.gear ?? stockLoadout());
   let tune: ReturnType<typeof broadcast>;
   const position = new T.Vector3(),
     local = new T.Vector3();
@@ -138,10 +141,12 @@ export function createTapeGhost(scene: T.Scene, kit: T.Group, lap: LapTape, redu
       if (racer) racer.visible = false;
       return;
     }
-    if (!racer || current?.driver !== tape.driver || current?.kart !== tape.kart) {
+    // Only another tape can bring another kart or other clothes.
+    if (!racer || (current !== tape && !alike(tape))) {
       dispose();
+      worn = tape.gear ?? stockLoadout();
       // A recording throws no light on the road.
-      racer = createRacer(kit, undefined, tape.driver, tape.kart, undefined, { ...loadLoadout(tape.kart), glow: null });
+      racer = createRacer(kit, undefined, tape.driver, tape.kart, undefined, { ...worn, glow: null });
       racer.name = "FM 88.8 / Tape return";
       tune = broadcast(racer, reduced);
       scene.add(racer);

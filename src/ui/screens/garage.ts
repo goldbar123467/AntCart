@@ -9,7 +9,9 @@ import { loadInventory } from "../../game/economy/inventory";
 import {
   animateRacer, bounceRacer, createRacer, disposeRacer, equipRacer, hasPart, loadoutOf, refitRacer, setCupGear, slotSpot,
 } from "../../render/karts";
-import { loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
+import { wearDesign } from "../../render/sprayPaint";
+import { kartsOut, loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
+import { tapeNote } from "../../game/lapTape";
 import { mountPartsRack, type Bench, type Fitting } from "./partsRack";
 import { hushRack, playFit, playShuffle, playSpray } from "./ratchet";
 import { patch, tickets, ticketMap, trace, tapeIcon } from "./stamps";
@@ -153,13 +155,15 @@ export function createGarage(
   el.setAttribute("aria-label", "Race garage");
   const traits = {
     driver: ["Balanced", "Weight", "Speed", "Drift"],
-    kart: ["Balanced", "Drift", "Speed", "Launch", "Weight"],
+    kart: chassis.map((c) => c.tag),
   };
+  // A kart that is still being built only shows if somebody came here in it.
+  const shown = (key: keyof typeof traits, i: number) => key === "driver" || i < kartsOut() || i === initial.kart;
   const options = (key: keyof typeof traits, list: readonly { name: string; role?: string }[]) =>
     list
       .map(
         (d, i) =>
-          '<button class="g-row" data-' +
+          !shown(key, i) ? "" : '<button class="g-row" data-' +
           key +
           '="' +
           i +
@@ -177,7 +181,7 @@ export function createGarage(
    <header><button data-exit aria-label="Back to title">‹</button><h1>Tab 13</h1><span class="g-mark">CHOP<br>SHOP</span></header>
    <nav class="garage-tabs"><button data-pagepick="driver" aria-pressed="true"><span class="tab-narrow"><i>01 / </i>Driver</span><span class="tab-wide">Driver &amp; Kart</span><small></small></button><button data-pagepick="kart" aria-pressed="false"><i>02 / </i>Chassis<small></small></button><button data-pagepick="parts" aria-pressed="false"><span class="tab-narrow"><i>03 / </i>Parts</span><span class="tab-wide">Parts &amp; Paint</span><small>Build it</small></button></nav>
    <h2>01 &nbsp; / &nbsp; Driver</h2>${options("driver", drivers)}
-   <h2>02 &nbsp; / &nbsp; Chassis</h2><div class="g-bay">${options("kart", chassis)}</div>
+   <h2>02 &nbsp; / &nbsp; Chassis<span class="g-below" aria-hidden="true"></span></h2><div class="g-bay">${options("kart", chassis)}</div>
    <div class="g-reward g-ink" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
    <div class="g-reward g-thread" hidden><i aria-hidden="true"></i><span><small></small><strong></strong></span></div>
  </div>
@@ -341,6 +345,27 @@ All ${circuits.length}</button>
   const pageBtns = el.querySelectorAll<HTMLElement>("[data-pagepick]");
   let inventory = loadInventory(),
     locker = loadTrails();
+  // The heading says how many karts lie below the edge of the bay.
+  const bay = el.querySelector<HTMLElement>(".g-bay")!,
+    below = el.querySelector<HTMLElement>(".g-below")!;
+  function peekBay() {
+    const end = bay.scrollTop + bay.clientHeight;
+    const n = [...bay.children].filter((c) => (c as HTMLElement).offsetTop - bay.offsetTop + 12 > end).length;
+    below.textContent = n && bay.clientHeight ? `${n} more ▾` : "";
+  }
+  /** Bring the chosen kart into view, without moving anything but the bay. */
+  function showKart() {
+    const row = bay.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (row && bay.clientHeight) {
+      const top = row.offsetTop - bay.offsetTop;
+      if (top < bay.scrollTop) bay.scrollTop = top;
+      else if (top + row.offsetHeight > bay.scrollTop + bay.clientHeight)
+        bay.scrollTop = top + row.offsetHeight - bay.clientHeight + 4;
+    }
+    peekBay();
+  }
+  bay.addEventListener("scroll", peekBay, { passive: true });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(showKart).observe(bay);
   function update() {
     inventory = loadInventory();
     locker = loadTrails();
@@ -355,11 +380,13 @@ All ${circuits.length}</button>
     trying = undefined;
     printStats(dress(setup));
     const id = setup.driver * chassis.length + setup.kart;
+    if (id !== currentId) showKart();
     if (id !== currentId || !model) {
       if (model) disposeRacer(model);
       currentId = id;
       model = createRacer(kit, undefined, setup.driver, setup.kart, undefined, rack.wear);
       stand.add(model);
+      wearDesign(model, setup.kart, rack.wear, !!kit.userData.mobile);
       if (!focus) angle = -0.79;
       hold = 1;
     } else if (!sameLoadout(loadoutOf(model), rack.wear)) refitRacer(model, rack.wear);
@@ -415,7 +442,8 @@ All ${circuits.length}</button>
     trial.setAttribute("aria-pressed", String(!!setup.ghost));
     trial.classList.toggle("has-tape", hasTape);
     trial.querySelector("b")!.textContent = setup.ghost ? "On" : "Off";
-    status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
+    const note = hasTape ? tapeNote(setup.track, setup.mode) : null;
+    status.textContent = note === "parts" ? "Ghost with parts" : hasTape ? "PB ghost ready" : "Record a ghost";
     const order = String(indexOfTrack() + 1).padStart(2, "0");
     const total = String(cards.length).padStart(2, "0");
     launchButton.classList.toggle("solo", !!setup.ghost);
@@ -427,7 +455,9 @@ All ${circuits.length}</button>
     );
     route.textContent = setup.ghost
       ? hasTape
-        ? "Three solo laps against your ghost. No items."
+        ? note === "parts"
+          ? "Three solo laps against your ghost and its parts. No items."
+          : "Three solo laps against your ghost, a kart as built. No items."
         : "Three solo laps. Your fastest lap becomes the ghost."
       : tickets[picked.id].tip;
   }
@@ -475,6 +505,7 @@ All ${circuits.length}</button>
       statsBox.classList.toggle("comparing", !!wear);
     },
     fitted,
+    sprayRoom,
     made: (part) => hasPart(kit, part.slot, part.id),
     say: (line) => (line ? say(line) : speechFor === Infinity && say("")),
     look(bench) {
@@ -483,6 +514,38 @@ All ${circuits.length}</button>
     },
   });
   rack.decals = [...(Object.values(prints)[0]?.decals ?? [])];
+  /** Our own scene stops while somebody sprays: the room borrows the renderer. */
+  let room: { readonly open: boolean; close(): void } | undefined,
+    painter: THREE.WebGLRenderer | undefined,
+    opening = false,
+    leaving = false;
+  async function sprayRoom() {
+    if (!painter || opening || room?.open) return;
+    opening = true;
+    try {
+      const { openSprayRoom } = await import("./sprayRoom");
+      if (!el.classList.contains("is-active")) return;
+      hushRack();
+      say("");
+      trying = undefined;
+      room = openSprayRoom({
+        kit, renderer: painter, driver: setup.driver, kart: setup.kart,
+        onClose() {
+          if (leaving) return;
+          room = undefined;
+          viewportHeight = 0;
+          el.classList.add("is-active");
+          update();
+          left.querySelector<HTMLElement>("[data-spray-room]")?.focus({ preventScroll: true });
+          say("Very bold. I shall tell the neighbours to look away.", 4);
+        },
+      });
+      // Out of sight, and out of reach for the keys of the garage.
+      el.classList.remove("is-active");
+    } finally {
+      opening = false;
+    }
+  }
   /** Hang the wanted parts on the kart, once the pointer has rested a moment. */
   function dressModel() {
     const want = trying ?? rack.wear;
@@ -516,8 +579,14 @@ All ${circuits.length}</button>
     if ("exit" in d) return back();
     if ("launch" in d) return start({ ...setup });
     if ("trial" in d) setup.ghost = !setup.ghost;
-    if (d.driver) setup.driver = +d.driver;
-    if (d.kart) setup.kart = +d.kart;
+    if (d.driver) {
+      setup.driver = +d.driver;
+      say(drivers[setup.driver].line, 4);
+    }
+    if (d.kart) {
+      setup.kart = +d.kart;
+      say(chassis[setup.kart].line, 4);
+    }
     if (d.track) {
       setup.track = d.track;
       button.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -538,12 +607,15 @@ All ${circuits.length}</button>
       }),
     );
     statsBox.classList.add("comparing");
+    if (kart !== undefined) say(chassis[+kart].line);
+    else if (driver !== undefined) say(drivers[+driver].line);
   }
   function resetStats(e: Event) {
     // The rack looks after its own cards.
     if ((e.target as Element).closest(".rack")) return;
     statsBox.classList.remove("comparing");
     printStats(dress(setup));
+    if (speechFor === Infinity) say("");
   }
   left.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && !statsBox.classList.contains("comparing")) compare(e);
@@ -603,6 +675,8 @@ All ${circuits.length}</button>
   let tick: THREE.Object3D | undefined;
   const screen = smoothStage();
   function render(renderer: THREE.WebGLRenderer, dt: number) {
+    painter = renderer;
+    if (room?.open) return;
     if (!hub) {
       setupStand();
       stage.background = new THREE.Color(0x170c27);
@@ -687,6 +761,11 @@ All ${circuits.length}</button>
     screen.render(renderer, stage, lens);
   }
   function release() {
+    const busy = room;
+    room = undefined;
+    leaving = true;
+    busy?.close();
+    leaving = false;
     if (indexBook.open) indexBook.close();
     if (championship.open) championship.close();
     if (model) disposeRacer(model);

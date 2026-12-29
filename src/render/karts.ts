@@ -7,12 +7,14 @@ import type { Tier } from "./quality";
 import { districtPaint } from "../game/economy/districtPaint";
 import { batchRacer, mergeItem } from "./racerBatch";
 import { makeCupGear } from "./cupGear";
+import { dropDesign, redressDesign, wearDesign } from "./sprayPaint";
 import { cups } from "../game/simulation/cups";
 import { Springs, type Mover } from "./kartMotion";
 import sockets from "./kartSockets.json";
 import {
-  chassisIds, finishes, loadLoadout, rivalLoadout, sameLoadout, slots, slotsOf, stockLoadout, type Loadout, type Slot,
+  chassisIds, finishes, fittedIn, loadLoadout, rivalLoadout, sameLoadout, slots, slotsOf, stockLoadout, type Loadout, type Slot,
 } from "../game/kartParts";
+import { speakUp } from "./partVoices";
 import { neonUnder, tailPuffs, type Puffs } from "./kartBreath";
 export { slotsOf };
 
@@ -57,6 +59,11 @@ interface RacerRig {
   wait?: Waiting;
   /** Metres from the camera where the simple model takes over. */
   farFrom: number;
+  /** The distance set just now, and how many rivals may be drawn in full. */
+  cut: number;
+  fullModels: number;
+  /** Metres from the camera, for the ranking. */
+  away: number;
   gear?: ReturnType<typeof makeCupGear>;
   gearOpen: number;
   wheels: THREE.Object3D[];
@@ -76,6 +83,7 @@ interface RacerRig {
   rearRadius: number;
   lean: number;
   boost: number;
+  boosting: boolean;
   steer: number;
   speed: number;
   hit: number;
@@ -167,7 +175,7 @@ const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 export async function loadKit(_renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [bundle, ...more] = await Promise.all(
-    ["foundry", "wings", "razor", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
+    ["foundry", "wings", "razor", "tape", "rugpull", "flint", "jaw", "clip", "toaster", "clamp", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
   );
   for (const { scene } of more) bundle.scene.add(scene);
   // Racers are painted by shape alone. Previews and teardown still pass a
@@ -214,6 +222,68 @@ function articulate(tree: THREE.Object3D, joints: Map<string, THREE.Object3D>, m
 
 const modelOf = (slot: Slot, id: string) => slot[0].toUpperCase() + slot.slice(1) + "_" + id;
 
+/** Where an exhaust lets go of its fire: the rearmost edge of the model, once
+ * left and once right of its middle. Measured, so a new part needs no numbers. */
+const mouths = new WeakMap<THREE.Object3D, [THREE.Vector3, THREE.Vector3]>();
+function mouthOf(source: THREE.Object3D) {
+  const known = mouths.get(source);
+  if (known) return known;
+  const model = source.clone();
+  model.position.setScalar(0);
+  model.updateMatrixWorld(true);
+  const p = new THREE.Vector3(),
+    edge: THREE.Vector3[] = [];
+  let rear = -Infinity;
+  // Foam and confetti are modelled as far as they fly. The fire starts before that.
+  const thrown: THREE.Object3D[] = [];
+  model.traverse((o) => void (o.userData.motion === "puff" && thrown.push(o)));
+  if (thrown.length && model.children.length + 1 > thrown.length) for (const o of thrown) o.removeFromParent();
+  for (const reach of [0, 0.06])
+    model.traverse((o) => {
+      if (!(o instanceof THREE.Mesh) || (o.material as THREE.Material).name.startsWith("Contour")) return;
+      const at = o.geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        p.fromBufferAttribute(at, i).applyMatrix4(o.matrixWorld);
+        if (!reach) rear = Math.max(rear, p.z);
+        else if (p.z > rear - reach) edge.push(p.clone());
+      }
+    });
+  const mean = (list: THREE.Vector3[]) => list.reduce((sum, v) => sum.add(v), new THREE.Vector3()).divideScalar(Math.max(1, list.length));
+  const middle = mean(edge);
+  const pair = [-1, 1].map((side) => {
+    const half = mean(edge.filter((v) => (v.x - middle.x) * side > 0));
+    // A single thin pipe still gets a flame to each side.
+    half.x = middle.x + side * Math.max(0.05, Math.abs(half.x - middle.x));
+    return half;
+  }) as [THREE.Vector3, THREE.Vector3];
+  mouths.set(source, pair);
+  return pair;
+}
+
+/** Below this weight, halved as in the models, a line inside a shape is a hair at
+ * the distance at which rivals are seen. */
+const HAIR = 0.43;
+const lighter = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** Rivals leave out the hairlines, which are a fifth of their triangles. */
+function lightInk(mesh: THREE.Mesh) {
+  if ((mesh.material as THREE.Material).name !== "Contour") return;
+  const full = mesh.geometry as THREE.BufferGeometry,
+    { index } = full,
+    weight = full.attributes.color;
+  if (!index || !weight) return;
+  let less = lighter.get(full);
+  if (!less) {
+    const kept: number[] = [];
+    for (let i = 0; i < index.count; i += 3)
+      if (weight.getX(index.getX(i)) >= HAIR) kept.push(index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    less = new THREE.BufferGeometry();
+    for (const [name, attribute] of Object.entries(full.attributes)) less.setAttribute(name, attribute);
+    less.setIndex(kept);
+    lighter.set(full, less);
+  }
+  mesh.geometry = less;
+}
+
 function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Loadout) {
   const { kit, color, driver, kart, atlas } = build;
   const chassis = chassisList[kart] ?? chassisList[0];
@@ -227,6 +297,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   /** Clone a model and its simple twin into the same place. */
   function put(name: string, parent: THREE.Object3D, own = joints, list = movers) {
     const model = node(kit, name).clone();
+    if (color !== undefined) model.traverse((o) => o instanceof THREE.Mesh && lightInk(o));
     parent.add(model);
     articulate(model, own, list);
     const twin = kit.getObjectByName(name + "Lite")?.clone();
@@ -257,14 +328,20 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
       hub?.removeFromParent();
       hub = new THREE.Group();
       hub.position.set(at[0], at[2], -at[1]);
-      const tyre = new THREE.Group();
-      tyre.scale.set((at[0] < 0 ? -1 : 1) * (w / 0.36), r / 0.4, r / 0.4);
-      hub.add(tyre);
-      put(modelOf("wheels", fitted), tyre, new Map(), onWheels);
+      // A wheel in the middle is two halves back to back, both showing their outside.
+      const alone = at[0] === 0;
+      for (const side of alone ? [1, -1] : [at[0] < 0 ? -1 : 1]) {
+        const tyre = new THREE.Group();
+        tyre.position.x = alone ? (side * w) / 4 : 0;
+        tyre.scale.set((side * (alone ? w / 2 : w)) / 0.36, r / 0.4, r / 0.4);
+        hub.add(tyre);
+        put(modelOf("wheels", fitted), tyre, new Map(), onWheels);
+      }
     }
     car.add(hub!);
     return hub!;
   });
+  let pipes = [-1, 1].map((side) => new THREE.Vector3(side * 0.36, 0.42, 1.12));
   for (const slot of slots) {
     const place = chassis.slots[slot];
     const id = fit(slot);
@@ -274,7 +351,11 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
     mount.scale.setScalar(place.scale);
     hull.add(mount);
     put(modelOf(slot, id), mount);
+    if (slot === "exhaust")
+      pipes = mouthOf(node(kit, modelOf(slot, id))).map((v) => v.clone().multiplyScalar(place.scale).add(mount.position));
   }
+  // For fire, sparks and smoke, left and right, in the kart's own coordinates.
+  group.userData.pipes = pipes;
   // Any part goes with any other, so together they may ask for more joints than
   // a racer has. Whatever is left over stands still, first of all on the wheels.
   movers.push(...onWheels);
@@ -282,8 +363,7 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
   // The player's engine breathes. Two balls of smoke travel in the racer's own
   // draw call, if the parts it wears left joints for them.
   const room = MAX_JOINTS - fixed - movers.length;
-  const pipe = chassis.slots.exhaust?.at ?? [0, -1.05, 0.4];
-  const puffs = color === undefined && room >= 2 ? tailPuffs(new THREE.Vector3(pipe[0], pipe[2] + 0.04, -pipe[1] + 0.2)) : undefined;
+  const puffs = color === undefined && room >= 2 ? tailPuffs(pipes[1]) : undefined;
   if (puffs) car.add(...puffs.joints);
   const named = (name: string) => {
     const joint = joints.get(name);
@@ -329,17 +409,20 @@ export function createRacer(
 ): THREE.Group {
   const group = new THREE.Group();
   group.name = color === undefined ? "Player" : "Rival";
-  const wear = loadout ?? (color === undefined ? loadLoadout(kartIndex) : rivalLoadout(color + kartIndex * 31));
+  const wear = loadout ?? (color === undefined ? loadLoadout(kartIndex) : rivalLoadout(color, kartIndex));
   const build = { kit, color, driver: driverIndex, kart: kartIndex, atlas };
   const body = assembleRacer(group, build, wear);
   const rig: RacerRig = {
     ...body, build, loadout: wear, saved: !loadout && color === undefined, springs: new Springs(), rack: new THREE.Group(),
     steer: 0, speed: 0, hit: 0, wasHit: 0, win: false, mobile: !!kit.userData.mobile,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
-    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
-    farFrom: body.batch.lod?.levels[1].distance ?? 0,
+    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, boosting: false, gearOpen: 0,
+    farFrom: body.batch.lod?.levels[1].distance ?? 0, cut: 0, fullModels: 2, away: Infinity,
   };
-  if (rig.batch.lod) parts(rig);
+  if (rig.batch.lod) {
+    parts(rig);
+    chooseModel(rig, rig.batch.lod);
+  }
   rigs.set(group, rig);
   if (color !== undefined) {
     paintBody(rig, color);
@@ -348,6 +431,7 @@ export function createRacer(
   rig.batch.coat(finishes.indexOf(wear.finish));
   shine(group, rig);
   poseDriver(rig, 0);
+  if (rig.saved) wearDesign(group, kartIndex, wear, rig.mobile);
   return group;
 }
 /** The light under the kart. One draw call, and only while it is switched on. */
@@ -361,6 +445,35 @@ function shine(group: THREE.Group, rig: RacerRig) {
     rig.neon = undefined;
   }
   if (glow && !rig.neon) group.add((rig.neon = neonUnder(glow)));
+}
+/** Rivals that are being drawn. The nearest few get the full model, however close
+ * the others are: in a pile-up nobody counts the screws of the fourth. */
+const crowd = new Set<RacerRig>();
+const looking = new THREE.Vector3(),
+  between = new THREE.Vector3();
+function chooseModel(rig: RacerRig, lod: THREE.LOD) {
+  lod.update = function (camera: THREE.Camera) {
+    const near = lod.levels[1];
+    // Somebody else set the distance by hand, such as the photo studio.
+    if (near.distance === rig.cut) {
+      between.setFromMatrixPosition(lod.matrixWorld);
+      looking.setFromMatrixPosition(camera.matrixWorld);
+      between.sub(looking);
+      const away = between.length();
+      looking.setFromMatrixColumn(camera.matrixWorld, 2);
+      // A kart behind the camera takes nobody's place.
+      rig.away = between.dot(looking) > 1.5 ? Infinity : away;
+      // The second has to come closer than the first to be worth it. And two that
+      // drive side by side must not swap models all the time.
+      const edge = lod.getCurrentLevel() === 0 ? away - 1.2 : away;
+      let closer = 0;
+      for (const other of crowd) if (other !== rig && other.away < edge) closer++;
+      rig.cut = near.distance = closer < rig.fullModels ? rig.farFrom - closer : 0.01;
+    }
+    return THREE.LOD.prototype.update.call(this, camera);
+  };
+  rig.cut = rig.farFrom;
+  crowd.add(rig);
 }
 function parts(rig: RacerRig) {
   rig.parts.distant = () => rig.batch.lod!.getCurrentLevel() === 1;
@@ -383,6 +496,7 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
   if (rig.batch.lod) {
     parts(rig);
     rig.batch.lod.levels[1].distance = rig.farFrom;
+    chooseModel(rig, rig.batch.lod);
   }
   if (rig.rack.parent) rig.stance.add(rig.rack);
   if (rig.build.color !== undefined) paintBody(rig, rig.build.color);
@@ -394,6 +508,7 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
     setCupGear(group, id, foil);
   }
   poseDriver(rig, 0);
+  redressDesign(group, loadout);
 }
 /** Let the kart drop onto its springs, in m/s. Two is a good clunk. */
 export function bounceRacer(group: THREE.Group, force: number): void {
@@ -411,6 +526,10 @@ export function createPart(kit: THREE.Group, slot: Slot, id: string, kart: numbe
     body = new THREE.Group();
   model.position.setScalar(0);
   body.add(model);
+  // At rest, or the foam and the party blowers would be photographed in full boost.
+  const movers: Mover[] = [];
+  articulate(model, new Map(), movers);
+  new Springs().pose(new THREE.Group(), movers, { time: 0, dt: 0, speed: 0, steer: 0, boost: 0, rev: 0 });
   const paint = (chassisList[kart] ?? chassisList[0]).paint;
   const tints = Object.fromEntries(Object.entries(paint).map(([family, hex]) => [family + ".Kit", "#" + hex]));
   const batch = batchRacer(kit, group, body, false, [], { fan: new THREE.Group(), wings: [], wing: false, prop: false }, "Part-" + id, tints);
@@ -427,7 +546,8 @@ export function setRacerTier(group: THREE.Group, tier: Tier) {
   const full = rig.mobile ? 11 : 14;
   const low = rig.mobile ? 8 : 9;
   rig.farFrom = tier === "high" ? full : tier === "medium" ? (full + low) / 2 : low;
-  rig.batch.lod.levels[1].distance = rig.farFrom;
+  rig.fullModels = tier === "high" ? 2 : 1;
+  rig.cut = rig.batch.lod.levels[1].distance = rig.farFrom;
 }
 
 /** Release all owned draw data. The kit atlas and flight materials outlive the preview. */
@@ -435,6 +555,8 @@ export function disposeRacer(group: THREE.Group): void {
   const rig = rigs.get(group);
   if (!rig) return;
   group.removeFromParent();
+  dropDesign(group);
+  crowd.delete(rig);
   rig.gear?.dispose();
   rig.batch.dispose();
   rig.neon?.geometry.dispose();
@@ -492,6 +614,13 @@ export function equipRacer(group: THREE.Group, cosmetic: string | null, inks?: r
   }
 }
 
+/** Ids are only unique within a slot. The tails called blade and comb say nothing. */
+const voiceIn = (rig: RacerRig, slot: Slot) => fittedIn(rig.build.kart, slot, rig.loadout);
+
+/** How far up and back a kart holds its luggage, so that it clears the tail. The
+ * Flint Trike has its tail far out on the mudguard. */
+const racks = [[0, 0.24], [0, 0.24], [0.02, 0.54], [0, 0.24], [0, 0.24], [0, 0.24]];
+
 /** Something carried on the kart belongs here. It leans and trembles with it. */
 export function luggage(group: THREE.Group): THREE.Object3D | undefined {
   const rig = rigs.get(group);
@@ -545,6 +674,10 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   poseStance(rig);
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
   rig.rearSpin = (rig.rearSpin - (speed + 17 * (wait?.rev ?? 0)) * dt / rig.rearRadius) % (2 * Math.PI);
+  // A tape ghost and a rival never get here with a boost and a save.
+  if (boost > 0 && !rig.boosting && rig.saved)
+    speakUp(...(["exhaust", "engine", "tail"] as const).map((slot) => voiceIn(rig, slot)));
+  rig.boosting = boost > 0;
   rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
   if (rig.gear) {
     const open = trick || boost > 0;
@@ -595,7 +728,10 @@ function poseDriver(rig: RacerRig, dt: number) {
     afloat: rig.parts.wing || rig.parts.prop, tags: rig.hubs,
   });
   rig.puffs?.pose(dt, rig.parts.wing || rig.parts.prop ? 9 : speed, rev);
+  const [up, back] = racks[rig.build.kart] ?? racks[0];
   rig.rack.position.copy(rig.hull.position);
+  rig.rack.position.y += up;
+  rig.rack.position.z += back;
   rig.rack.quaternion.copy(rig.hull.quaternion);
   poseWheels(rig, steer);
   rig.steering.quaternion.setFromAxisAngle(steeringAxis, steer * 0.35);

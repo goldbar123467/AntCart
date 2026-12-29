@@ -1,4 +1,5 @@
 import { longestRace } from "./simulation/grandPrix";
+import { cleanLoadout, traitsOf } from "./kartParts";
 import { drivers, chassis, type Build } from "./simulation/roster";
 
 // 60 Hz physics, 15 Hz poses. The last sample can be less than four ticks
@@ -13,6 +14,10 @@ export interface Tape extends Build {
   ticks: number;
   frames: Int16Array;
 }
+/** Whether parts changed how this kart drives. A tape from before there were
+ * parts has no gear and was driven as built. */
+export const withParts = ({ kart, gear }: Pick<Tape, "kart" | "gear">): boolean =>
+  !!gear && Object.values(traitsOf(kart, gear)).some((change) => change !== 0);
 interface XYZ {
   x: number;
   y: number;
@@ -29,14 +34,23 @@ export function hasTape(track: string, mode: string) {
     return false;
   }
 }
+/** For the garage: null without a tape, otherwise how its time was made. */
+export function tapeNote(track: string, mode: string): "parts" | "built" | null {
+  try {
+    const { kart, gear } = JSON.parse(localStorage.getItem(tapeKey(track, mode))!);
+    return withParts({ kart, gear: gear && cleanLoadout(gear) }) ? "parts" : "built";
+  } catch {
+    return null;
+  }
+}
 export function saveTape(key: string, tape: Tape, storage?: Store) {
   try {
-    const { frames, driver, kart, ticks } = tape;
+    const { frames, driver, kart, ticks, gear } = tape;
     const bytes = new Uint8Array(frames.buffer, frames.byteOffset, frames.byteLength);
     let payload = "";
     for (let offset = 0; offset < bytes.length; offset += 8192)
       payload += String.fromCharCode(...bytes.subarray(offset, offset + 8192));
-    (storage ?? localStorage).setItem(key, JSON.stringify({ driver, kart, ticks, data: btoa(payload) }));
+    (storage ?? localStorage).setItem(key, JSON.stringify({ driver, kart, ticks, data: btoa(payload), gear }));
     return true;
   } catch {
     return false;
@@ -45,8 +59,8 @@ export function saveTape(key: string, tape: Tape, storage?: Store) {
 export function readTape(key: string, length: number, storage?: Store): Tape | null {
   try {
     const raw = (storage ?? localStorage).getItem(key);
-    if (!raw || raw.length > 3 * maxWords + 128) return null;
-    const { driver, kart, ticks, data } = JSON.parse(raw);
+    if (!raw || raw.length > 3 * maxWords + 1024) return null;
+    const { driver, kart, ticks, data, gear } = JSON.parse(raw);
     if (
       !Number.isInteger(driver) ||
       !drivers[driver] ||
@@ -78,7 +92,9 @@ export function readTape(key: string, length: number, storage?: Store): Tape | n
       )
         return null;
     }
-    return { driver, kart, ticks, frames };
+    const tape: Tape = { driver, kart, ticks, frames };
+    if (gear) tape.gear = cleanLoadout(gear);
+    return tape;
   } catch {
     return null;
   }
@@ -123,6 +139,10 @@ export class LapTape {
     this.cursor = 0;
     this.improved = false;
     this.times.length = 0;
+  }
+  /** Whether the kart on the road has parts that change how it drives. */
+  get tuned() {
+    return withParts(this.build);
   }
   get elapsed() {
     return Math.max(0, this.ticks) / HZ;
@@ -170,6 +190,7 @@ export class LapTape {
         ticks: this.ticks,
         frames: a.slice(0, this.cursor),
       };
+      if (this.build.gear) this.best.gear = cleanLoadout(this.build.gear);
       this.persisted = saveTape(this.key, this.best, this.store);
       this.improved = true;
     }

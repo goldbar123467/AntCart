@@ -1,6 +1,7 @@
 import type { StoryState, StoryRequest } from "../../game/campaign/state";
 import { parts, abilities, paintFor, paints, type ParcelReceipt } from "../../game/campaign/workshop";
 import { cups, type CupId } from "../../game/simulation/cups";
+import { kartsOut } from "../../game/kartParts";
 import { chassis, drivers, type Build } from "../../game/simulation/roster";
 import { courses } from "../../game/simulation/grandPrix";
 import { tapeIcon } from "../screens/stamps";
@@ -202,7 +203,7 @@ export function createCampaign({ kit, onRace, onReturn, onAction }: DeckOptions)
     if (action.startsWith("driver-") || action.startsWith("kart-")) {
       const driver = action.startsWith("driver-");
       const idx = driver ? "driver" : "kart";
-      const n = driver ? drivers.length : chassis.length;
+      const n = driver ? drivers.length : kartsOut();
       ride[idx] = (ride[idx] + n + (action.endsWith("next") ? 1 : -1)) % n;
       return show("build", action);
     }

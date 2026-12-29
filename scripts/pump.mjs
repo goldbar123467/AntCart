@@ -67,6 +67,8 @@ export async function openRace({
   skipDraws = false, observe = false,
   // Items and rivals roll dice. The same seed gives two builds the same race.
   seed = 0,
+  // Saves to start with, for example { "antcarts:rides": '{"razor":{...}}' }.
+  storage = {},
 } = {}) {
   const browser = await chromium.launch({ executablePath: process.env.ANTCARTS_CHROMIUM || undefined, args: ["--enable-unsafe-swiftshader", "--js-flags=--expose-gc", "--autoplay-policy=no-user-gesture-required"] });
   const page = await browser.newPage({ viewport, deviceScaleFactor: dpr });
@@ -82,6 +84,7 @@ export async function openRace({
     window.__THREE_DEVTOOLS__.addEventListener("observe", (e) => window.__three.push(e.detail));
   });
   await page.addInitScript((p) => { try { localStorage.setItem("antcarts:graphics", p); } catch { /* storage blocked */ } }, preset);
+  await page.addInitScript((all) => { try { for (const k in all) localStorage.setItem(k, all[k]); } catch { /* storage blocked */ } }, storage);
   if (seed) await page.addInitScript((seed) => {
     let s = 0;
     window.__seed = () => { s = (seed * 7919) >>> 0; };

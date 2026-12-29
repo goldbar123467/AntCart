@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LapTape, HZ, STRIDE, splitTime, readTape, saveTape, tapeKey } from "../src/game/lapTape";
+import { LapTape, HZ, STRIDE, splitTime, readTape, saveTape, tapeKey, withParts } from "../src/game/lapTape";
+import { stockLoadout } from "../src/game/kartParts";
 const key = tapeKey("roof", "rookie");
 const build = { driver: 2, kart: 1 };
 function storage() {
@@ -63,6 +64,25 @@ describe("FM 88.8 lap tapes", () => {
     expect(tape.frames[6 * STRIDE + 1]).toBe(200);
     expect(splitTime(tape, 10)).toBeCloseTo(20 / HZ);
     expect(splitTime(tape, 10.2)).toBeGreaterThan(36 / HZ);
+  });
+  it("remembers the parts a time was made with, and knows an old tape was driven as built", () => {
+    const disk = storage();
+    const plain = new LapTape(key, 100, build, disk);
+    travel(plain, 240);
+    expect(readTape(key, 100, disk)).not.toHaveProperty("gear");
+    expect(withParts(plain.best!)).toBe(false);
+    expect(plain.tuned).toBe(false);
+    const gear = { ...stockLoadout(), wheels: "coin", number: 13, finish: "pearl" as const };
+    const dressed = new LapTape(key, 100, { ...build, gear }, disk);
+    expect(dressed.tuned).toBe(true);
+    travel(dressed, 200);
+    const back = readTape(key, 100, disk)!;
+    expect(back.gear).toEqual(gear);
+    expect(withParts(back)).toBe(true);
+    // Paint and numbers win no time.
+    expect(withParts({ kart: 1, gear: { ...stockLoadout(), number: 99, finish: "chrome" } })).toBe(false);
+    disk.setItem(key, disk.getItem(key)!.replace('"coin"', '"jetpack"'));
+    expect(readTape(key, 100, disk)!.gear!.wheels).toBeNull();
   });
   it("tolerates blocked storage and malformed saved data", () => {
     const blocked = () => {

@@ -207,7 +207,8 @@ function merge(sources: Source[], paints?: Painted[]): T.BufferGeometry {
       // preserves byte order without assuming little-endian storage.
       tags.setXYZW(start, joint, paintIndex, mode, tile);
       words.fill(words[start], start + 1, start + n);
-      if (tile && attrs.uv) {
+      // A print on card or metal has no place on the sheet, and must not show any.
+      if (tile && attrs.uv && (!print || print.on.startsWith("Body"))) {
         const tex = attrs.uv;
         if (
           tex instanceof T.BufferAttribute &&
@@ -260,7 +261,7 @@ export interface FoldableParts {
   prop: boolean;
 }
 
-/** One index buffer: [simple body, for the sun only] [fan] [body] [wings]. */
+/** One index buffer: [fan] [body] [wings] [simple body, for the sun only]. */
 interface DrawSet {
   geometry: T.BufferGeometry;
   simple: number;
@@ -292,7 +293,7 @@ function assemble(
     wing = size(wings);
   function level(sources: Source[], simple: Source[]): DrawSet {
     // One contiguous draw range covers any of body, body+wing, fan+body or all three.
-    const geometry = merge([...simple, ...fan, ...sources, ...wings], paints);
+    const geometry = merge([...fan, ...sources, ...wings, ...simple], paints);
     geometry.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0.4), 3.4);
     return { geometry, simple: size(simple), hydro, wing };
   }
@@ -317,7 +318,40 @@ function assemble(
 }
 
 // Sprayed sheets by racer, so that a kart keeps its picture when it gets new parts.
-const sheets = new WeakMap<T.Group, { texture: T.Texture | null; lay: (texture: T.Texture | null) => void }>();
+const sheets = new WeakMap<
+  T.Group,
+  {
+    texture: T.Texture | null;
+    hidden: Mark[];
+    lay: (texture: T.Texture | null) => void;
+    skin: () => Skin;
+    print: () => void;
+  }
+>();
+export type Mark = "number" | "decal";
+/** Take the start number or the decals off the body, for a picture below them. What
+ * the kart is meant to wear stays as it is. */
+export function hideMarks(racer: T.Group, marks: readonly Mark[]) {
+  const on = sheets.get(racer);
+  if (!on) return;
+  on.hidden = [...marks];
+  on.print();
+}
+/** What one can touch on a racer in its present pose, as loose triangles in kart
+ * space. Ink lines and blank prints are left out. */
+export interface Skin {
+  count: number;
+  /** Nine numbers a triangle. */
+  position: Float32Array;
+  normal: Float32Array;
+  /** Six numbers a triangle, the place on the sheet for spraying. */
+  uv: Float32Array;
+  /** 1 where the sheet shows. */
+  sprayable: Uint8Array;
+  /** Corners of the patch that carries the start number, and of the decals. */
+  marks: { number: Float32Array; decal: Float32Array };
+}
+export const skinOf = (racer: T.Group): Skin | undefined => sheets.get(racer)?.skin();
 /** Lay a sheet of sprayed paint over a racer's body, or take it off with null. */
 export function sprayRacer(racer: T.Group, texture: T.Texture | null) {
   const on = sheets.get(racer);
@@ -387,9 +421,9 @@ export function batchRacer(
         count = 0;
       mesh.onBeforeShadow = () => {
         ({ start, count } = drawRange);
-        // Open wings and the propeller cast their own shadow. Then the sun gets
-        // the whole of it.
-        if (!parts.wing && !parts.prop) input.geometry.setDrawRange(0, input.simple);
+        // Open wings lie right before the simple body, so they come along.
+        const wings = parts.wing ? input.wing : 0;
+        input.geometry.setDrawRange(input.geometry.index!.count - input.simple - wings, input.simple + wings);
       };
       mesh.onAfterShadow = () => input.geometry.setDrawRange(start, count);
     }
@@ -438,8 +472,8 @@ export function batchRacer(
       // The folded chassis has no extended wingtips. Avoid drawing a near
       // opponent whose enlarged flight bound grazes the rear of the camera.
       set.geometry.boundingSphere!.radius = parts.wing ? 3.4 : 2.15;
-      const start = set.simple + (parts.prop ? 0 : set.hydro);
-      const end = set.geometry.index!.count - (parts.wing ? 0 : set.wing);
+      const start = parts.prop ? 0 : set.hydro;
+      const end = set.geometry.index!.count - set.simple - (parts.wing ? 0 : set.wing);
       set.geometry.setDrawRange(start, end - start);
     }
   }
@@ -454,7 +488,13 @@ export function batchRacer(
   }
   /** Start number, 0 to 99, and the id of a decal in kartPrint.ts. null is blank. */
   function print(number: number | null, decal: string | null) {
-    prints?.set(number, decal);
+    Object.assign(wanted, { number, decal });
+    printed();
+  }
+  const wanted: { number: number | null; decal: string | null } = { number: null, decal: null };
+  function printed() {
+    const hidden = sheets.get(racer)?.hidden ?? [];
+    prints?.set(hidden.includes("number") ? null : wanted.number, hidden.includes("decal") ? null : wanted.decal);
     prints?.match();
   }
   /** A sheet of sprayed paint is up to 2048 square, sRGB with straight alpha, and
@@ -464,12 +504,51 @@ export function batchRacer(
    * of a canvas is uv * size, and that is what a raycast on the racer returns. Use
    * sprayRacer from outside. */
   function spray(texture: T.Texture | null) {
-    if (palette.spray === (texture ?? undefined)) return;
-    palette.spray = texture ?? undefined;
-    material.needsUpdate = true;
+    // Three keeps the uniforms of a program it knows, so another sheet goes into the
+    // same slot. Only the first and the last one change the shader.
+    if (texture && palette.spray) palette.spray.value = texture;
+    else if (texture || palette.spray) {
+      palette.spray = texture ? { value: texture } : undefined;
+      material.needsUpdate = true;
+    }
+  }
+  function touchable(): Skin {
+    const { geometry, simple, hydro, wing } = drawSets[0];
+    const { position, normal, uv, jointPaint } = geometry.attributes;
+    const index = geometry.index!;
+    const corners: number[] = [],
+      patches = { number: [] as number[], decal: [] as number[] };
+    for (let i = hydro, end = index.count - wing - simple; i < end; i += 3) {
+      const a = index.getX(i),
+        look = jointPaint.getZ(a),
+        tile = jointPaint.getW(a);
+      if (tile >= sheet.number && tile < sheet.spray)
+        patches[tile === sheet.number ? "number" : "decal"].push(a, index.getX(i + 1), index.getX(i + 2));
+      if ((look >= style.outline && look <= style.innerLine) || (tile >= sheet.number && tile < sheet.spray)) continue;
+      corners.push(a, index.getX(i + 1), index.getX(i + 2));
+    }
+    const count = corners.length / 3;
+    const out: Skin = {
+      count, position: new Float32Array(count * 9), normal: new Float32Array(count * 9),
+      uv: new Float32Array(count * 6), sprayable: new Uint8Array(count),
+      marks: { number: new Float32Array(patches.number.length * 3), decal: new Float32Array(patches.decal.length * 3) },
+    };
+    const v = new T.Vector3();
+    for (const mark of ["number", "decal"] as const)
+      patches[mark].forEach((a, i) => v.fromBufferAttribute(position, a).applyMatrix4(matrices[jointPaint.getX(a)]).toArray(out.marks[mark], i * 3));
+    const square = matrices.map((m) => new T.Matrix3().getNormalMatrix(m));
+    corners.forEach((a, i) => {
+      const joint = jointPaint.getX(a);
+      v.fromBufferAttribute(position, a).applyMatrix4(matrices[joint]).toArray(out.position, i * 3);
+      v.fromBufferAttribute(normal, a).applyNormalMatrix(square[joint]).toArray(out.normal, i * 3);
+      out.uv[i * 2] = uv.getX(a);
+      out.uv[i * 2 + 1] = uv.getY(a);
+      if (i % 3 === 0) out.sprayable[i / 3] = Number(jointPaint.getW(a) === sheet.spray);
+    });
+    return out;
   }
   const worn = sheets.get(racer)?.texture ?? null;
-  sheets.set(racer, { texture: worn, lay: spray });
+  sheets.set(racer, { texture: worn, hidden: sheets.get(racer)?.hidden ?? [], lay: spray, skin: touchable, print: printed });
   spray(worn);
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();

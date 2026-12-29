@@ -209,8 +209,7 @@ def setup_preview(path, blend, drivers, cars, fan):
 
     for i, car in enumerate(cars):
         clone(drivers[[0, 3, 2, 1, 1][i]], car)
-        if i:
-            clone(bpy.data.objects["Steering"], car)
+        clone(bpy.data.objects["Steering"], car)
         car.location.x = (i - 2) * 5.03
         rotor = fan if i == 0 else clone(fan, car)
         rotor.parent = car
@@ -323,7 +322,9 @@ if __name__ == "__main__":
     if "--export" in args:
         f.paints(PAINTS)
     else:
-        drivers, cars, _, distant = lineup.modules()
+        drivers, _, distant = lineup.modules()
+        # The karts live elsewhere, so a stand holds each driver and glider.
+        cars = [f.finish(f.begin(f"Stand{i}")) for i in range(5)]
         for ob in distant:
             bpy.data.objects.remove(ob, do_unlink=True)
     f.paints({"Aqua.Fin": "2fe0ea"})

@@ -208,7 +208,7 @@ def pods():
         f.form(T, *f.grid(cap), crease=60, ink=0.79, line=f.grid([row[::2] for row in cap]))
         body = [egg(0.066, 0.474, 0.164, 0.159), egg(-0.08, 0.461, 0.153, 0.169), egg(-0.24, 0.426, 0.098, 0.184, 0.82), egg(-0.37, 0.390, 0.030, 0.197, 0.7), egg(-0.455, 0.380, 0.014, 0.198, 0.6)]
         f.form(B, *f.grid(body), crease=55, bevel=0.005, line=f.grid([row[::2] for row in body]))
-        f.decal("Side", [(s * (0.60 + 0.35 * yy), yy, zz) for yy, zz in ((-s * 0.145 - 0.115, 0.275), (s * 0.145 - 0.115, 0.275), (s * 0.145 - 0.115, 0.415), (-s * 0.145 - 0.115, 0.415))], on=B, steps=(5, 4))
+        f.decal("Side", [(s * (0.60 + 0.35 * yy), yy, zz) for yy, zz in ((-s * 0.205 - 0.155, 0.233), (s * 0.205 - 0.155, 0.233), (s * 0.205 - 0.155, 0.457), (-s * 0.205 - 0.155, 0.457))], on=B, steps=(5, 4), fit=False)
         # The rolled end, pinched by two steel clips.
         lathe(B, (s * 0.366, -0.475, zc - 0.198), [(0, 0.030), (0.396, 0.030)], "Z", n=8, ink=0.79)
         for dz in (-0.12, 0.12):

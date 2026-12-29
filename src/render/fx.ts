@@ -81,7 +81,10 @@ export function createFx(scene: THREE.Scene) {
       if (grounded && !display && rate <= 0 && (boost > 0 || charge > 0.05)) {
         rate = reduced ? 0.085 : 0.021;
         if (boost > 0)
-          for (const s of sides) burst(kart.localToWorld(origin.set(s * 0.36, 0.37, 1)), 0x2ef5ff, 4);
+          for (const s of sides) {
+            const pipe = (kart.userData.pipes as THREE.Vector3[] | undefined)?.[s < 0 ? 0 : 1];
+            burst(kart.localToWorld(pipe ? origin.copy(pipe) : origin.set(s * 0.36, 0.37, 1)), 0x2ef5ff, 4);
+          }
         // The next charge can build during a boost, so keep showing it.
         if (charge > 0.05) wheels(2, charge >= 1 ? 1.9 : charge >= 0.46 ? 1.45 : 1);
       }

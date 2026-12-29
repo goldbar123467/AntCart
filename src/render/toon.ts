@@ -4,7 +4,7 @@ import { PRINT } from "./kartPrint";
 // WebGL2's minimum vertex uniform budget is 256 vec4s. 32 rigid joints take 128
 // and 48 paints the same number again as vectors, which leaves Three its share.
 export const MAX_JOINTS = 32;
-export const MAX_PAINTS = 48;
+export const MAX_PAINTS = 56;
 /** Ink line half width in metres at one metre from the camera. */
 const LINE = "0.0085";
 /** Metres that the outer line stands behind the racer. */
@@ -20,7 +20,7 @@ export interface RigidPalette {
    * when no part carries a print. */
   print?: PrintInks;
   /** A sheet somebody sprayed on, laid out by the `unwrap` in inkform.py. */
-  spray?: THREE.Texture;
+  spray?: { value: THREE.Texture };
 }
 export interface PrintInks {
   sheet: { value: THREE.Texture };
@@ -229,6 +229,10 @@ const RACER = /* glsl */ `
         vec3 figure_ = base;
         float cover = 0.;
         printed(sheetKind, figure_, cover);
+        #ifdef SPRAYED
+          // The panel below knows its own paint better than a blank patch does.
+          if (cover < .004) discard;
+        #endif
         layer = mix(layer, figure_, over > 0. ? cover : 1.);
         over = 1. - (1. - over) * (1. - cover);
         // A number has to stay readable under the shine.
@@ -245,13 +249,15 @@ const RACER = /* glsl */ `
     if (finish == 1.) paint = mix(base, vec3(dot(base, vec3(.3, .55, .15))), .24) * .74 + .015;
     if (finish == 2.) paint *= .66;
     if (finish == 3.) {
-      // Pearl turns through two neighbouring colours as the panel tips away.
-      highp float tip = 1.05 - facing + .55 * level;
+      // Pearl runs through the same four colours on every panel, whichever way it
+      // looks, so that nose and pods belong together. They slide as the kart turns.
       // Halfway mixes of lime and pink are grey, so each step is nearly pure.
       vec3 cool = mix(base, vec3(.14, .76, 1.), .7), lilac = mix(base, vec3(.4, .3, 1.), .88), warm = mix(base, vec3(1., .26, .62), .9);
-      paint = mix(paint, cool, smoothstep(.34, .42, tip));
-      paint = mix(paint, lilac, smoothstep(.6, .66, tip));
-      paint = mix(paint, warm, smoothstep(.8, .88, tip));
+      highp float turn = fract(.8 * level + .45 * (1. - facing) + .22 * mirror.x + .12);
+      paint = mix(base, cool, smoothstep(.36, .44, turn));
+      paint = mix(paint, lilac, smoothstep(.56, .62, turn));
+      paint = mix(paint, warm, smoothstep(.74, .8, turn));
+      paint = mix(paint, base, smoothstep(.94, 1., turn));
       paint += .05;
     }
     if (over > 0. && finish > 1.5 && finish != 3.) paint = base;
@@ -474,7 +480,7 @@ export function inkPaint(color: THREE.ColorRepresentation, accents = false, rig?
       shader.uniforms.printPick = rig.print.pick;
       shader.uniforms.printInks = rig.print.inks;
     }
-    if (rig.spray) shader.uniforms.sprayed = { value: rig.spray };
+    if (rig.spray) shader.uniforms.sprayed = rig.spray;
     shader.vertexShader = (rig.spray ? "#define SPRAYED\n" : "") + RIG_DECL + PAINT_DECL + shader.vertexShader
       .replace("#include <beginnormal_vertex>", RIG_NORMAL)
       .replace("#include <begin_vertex>", RIG_POSITION)

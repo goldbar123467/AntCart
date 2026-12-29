@@ -6,7 +6,7 @@ Run in order, inspecting the preview sheets before exporting:
     blender --factory-startup -b -P scripts/foundry.py -- build/karts --export
     npx gltf-transform meshopt build/karts/foundry.glb public/assets/karts/foundry.glb --level high
 
-racers.py draws the karts and drivers. +Y forward, Z up. Vehicle roots sit at the
+racers.py draws the drivers, works_*.py the karts. +Y forward, Z up. Vehicle roots sit at the
 contact plane. Keep the seat and steering pivots common across all chassis. Each
 driver's neck, antenna and scarf hinges are independent of the car. No rig
 constraints are required.
@@ -34,15 +34,15 @@ def modules():
     paints()
     make_mechanic()
     items = armory()
-    drivers, cars, distant = roster()
+    drivers, distant = roster()
     for ob in k.kit + distant:
         if ob.parent:
             ob["socket"] = [ob.location.x, ob.location.z, -ob.location.y]
     bpy.context.view_layer.update()
-    return drivers, cars, items, distant
+    return drivers, items, distant
 
 
-def preview(path, drivers, cars, items, blend):
+def preview(path, drivers, items, blend):
     scene.render.engine = "BLENDER_EEVEE"
     scene.render.resolution_percentage = 100
     scene.render.image_settings.file_format = "PNG"
@@ -86,29 +86,9 @@ def preview(path, drivers, cars, items, blend):
     shop = bpy.data.objects["Mechanic"]
     shop.location.x = 12.5
     render("welder", (13.449, 4.043, 1.636), (12.5, 0.196, 0.992), 2.627, 1050, 960)
-    layout = [0, 3, 2, 1, 1]
-    extra = drivers[1].copy()
-    scene.collection.objects.link(extra)
-
-    def duplicate(parent, new):
-        for c in parent.children:
-            d = c.copy()
-            scene.collection.objects.link(d)
-            d.parent = new
-            duplicate(c, d)
-
-    duplicate(drivers[1], extra)
-    # Linked preview duplicate for the fifth chassis. Export uses four rigs.
-    extra.name = "BruiserPreview"
-    for j, car in enumerate(cars):
-        actor = drivers[layout[j]] if j != 4 else extra
-        actor.parent = car
-        car.location.x = (j - 2) * 2.86
-        car.rotation_euler.z = -0.517
-        if j:
-            helm = bpy.data.objects["Steering"].copy()
-            scene.collection.objects.link(helm)
-            helm.parent = car
+    for j, actor in enumerate(drivers):
+        actor.location.x = (j - 1.5) * 2.86
+        actor.rotation_euler.z = -0.517
     for j, item in enumerate(items):
         item.location = (2.86 * (j - 3), 5.2, 1)
         item.rotation_euler.z = -0.39
@@ -126,7 +106,7 @@ def preview(path, drivers, cars, items, blend):
         k.materials["Glass"].diffuse_color = (0.06, 0.72, 1, 0.19)
         # Each complete sample assembly has one collection and a named root.
         # Background runners leave no non-asset instances in the exported GLB.
-        for assembly in cars + items + [shop]:
+        for assembly in drivers + items + [shop]:
             collection = bpy.data.collections.new(assembly.name)
             scene.collection.children.link(collection)
             for obj in [assembly, *assembly.children_recursive]:
@@ -135,7 +115,7 @@ def preview(path, drivers, cars, items, blend):
         # Render the saved camera as an overview with the gear on a second row.
         render("lineup", (0.79, 16.2, 11.4), (0.79, 2.43, 0.986), 20.59, 2580, 823)
         scene["units"] = "1 unit = 1 metre. Roster faces +Y. Runtime faces -Z."
-        scene["rack"] = "Collections contain interchangeable components. BruiserPreview is linked."
+        scene["rack"] = "Collections contain interchangeable components."
         for name in (
             "kit.py",
             "foundry.py",
@@ -187,7 +167,7 @@ if __name__ == "__main__":
         raise RuntimeError("Requires a factory-default background session")
     for obj in list(scene.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
-    drivers, cars, items, distant = modules()
+    drivers, items, distant = modules()
     if "--export" in args:
         export(path, distant)
     else:
@@ -197,7 +177,6 @@ if __name__ == "__main__":
         preview(
             path,
             drivers,
-            cars,
             items,
             Path(args[args.index("--blend") + 1]).resolve() if "--blend" in args else None,
         )

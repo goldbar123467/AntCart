@@ -100,7 +100,7 @@ def cut(mat, outline, center=(0, 0, 0), u=X, v=Y, d0=0.0, d1=0.02, holes=(), fol
     faces += [tuple(n + i for i in reversed(t)) for t in faces]
     faces += [(place[a], place[b], n + place[b], n + place[a]) for a, b in edges]
     if kw.get("far"):
-        kw["line"] = (verts, faces)
+        kw.setdefault("line", (verts, faces))
     form(mat, verts, faces, bevel, **kw)
 
 

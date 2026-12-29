@@ -1,6 +1,6 @@
 import type * as THREE from "three";
 import {
-  finishes, fittedIn, isUnlocked, kartParts, loadLoadout, partOf, sameLoadout, saveLoadout, slots, slotsOf,
+  chassisIds, finishes, fittedIn, partRarities, isUnlocked, kartParts, loadLoadout, partOf, sameLoadout, saveLoadout, slots, slotsOf,
   stockLoadout, stockOf, traitNames, type Finish, type KartPart, type Loadout, type Slot, type Traits,
 } from "../../game/kartParts";
 import { districtPaint } from "../../game/economy/districtPaint";
@@ -29,6 +29,7 @@ interface Hooks {
   made(part: KartPart): boolean;
   /** The camera walks round to that side of the kart. */
   look(bench: Bench | "flank"): void;
+  sprayRoom(): void;
 }
 type Decal = { id: string; name: string };
 
@@ -81,10 +82,14 @@ const chipText = (traits?: Traits) =>
 
 const first: Record<string, string> = {
   guard: "Close", peg: "Pegleg", fish: "Soy", blade: "Sharp", button: "Loose", cap: "Last", coin: "Lucky",
+  plane: "Resigned", clock: "Overdue", book: "Striking", striker: "Flammable",
+  fangs: "Honest", stamp: "Denied", dial: "Mixed", reel: "Rewound", bull: "Bullish", case: "Hot-Air",
   teeth: "Toothy", dice: "Risky", doughnut: "Sticky",
 };
 const last: Record<string, string> = {
   motor: "Shave", lighter: "Flame", musicbox: "Lullaby", foam: "Lather", pens: "Signature", horn: "Birthday", comb: "Hairdo", fan: "Matsuri",
+  ball: "Stress", extinguisher: "Overtime", exit: "Exit", cracker: "Temper", sparkler: "Party", flame: "Alibi",
+  shredder: "Evidence", punch: "Meeting", binder: "Regards", walkman: "Silence", speaker: "Complaint", deck: "Breakup", heater: "Heating", plug: "Blackout", crash: "Crash",
   espresso: "Caffeine", megaphone: "Opinion", whoopee: "Apology", receipt: "Refund",
 };
 /** Every combination has a name, so two friends can tell their karts apart. */
@@ -118,7 +123,8 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       .map((b) => `<button data-bench="${b}" aria-label="${benches[b].name}" title="${benches[b].name}">${benches[b].icon}</button>`)
       .join("")}</div>
     <div class="rack-title"><strong></strong><small></small></div>
-    <div class="rack-shelf"></div>`;
+    <div class="rack-shelf"></div>
+    <div class="rack-more" aria-hidden="true" hidden><span></span><svg viewBox="0 0 24 16"><path d="m2 2 10 7L22 2v5l-10 7L2 7Z"/></svg></div>`;
   host.append(el);
   const plate = document.createElement("div");
   plate.className = "g-plate";
@@ -130,6 +136,18 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
   const title = el.querySelector(".rack-title strong")!,
     note = el.querySelector(".rack-title small")!;
   const tabs = [...el.querySelectorAll<HTMLButtonElement>("[data-bench]")];
+
+  /** Says how much lies below the edge. A card cut in half is easily overlooked. */
+  const more = el.querySelector<HTMLElement>(".rack-more")!;
+  function peek() {
+    const end = shelf.getBoundingClientRect().bottom;
+    const hidden = [...shelf.children].filter((c) => c.getBoundingClientRect().bottom > end + 24);
+    const cards = hidden.filter((c) => c.matches(".part")).length;
+    more.hidden = !hidden.length;
+    more.firstElementChild!.textContent = cards ? `${cards} more` : "More";
+  }
+  shelf.addEventListener("scroll", peek, { passive: true });
+  if (typeof ResizeObserver !== "undefined") new ResizeObserver(peek).observe(shelf);
 
   // Pictures are taken when a card first comes into view, one for each frame.
   const queue: { key: string; slot: Slot; id: string; canvas: HTMLCanvasElement }[] = [];
@@ -172,7 +190,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     button.dataset.rarity = part?.rarity ?? "base";
     button.setAttribute(
       "aria-label",
-      `${about.name}. ${about.was}. ${part?.rarity ?? "Base"}. ${chipText(part?.traits)}.`,
+      `${about.name}. ${about.was}. ${id === stockOf(kart, slot) ? "As built" : part!.rarity}. ${chipText(part?.traits)}.`,
     );
     const chips = traitChips(part?.traits)
       .map((c) => `<span class="${c.key === "mass" ? "even" : c.up ? "up" : "down"}"><i>${(c.up ? "▲" : "▼").repeat(c.arrows)}</i>${c.name}</span>`)
@@ -180,7 +198,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     button.innerHTML = `<span class="part-photo"><canvas data-slot="${slot}" data-part="${id ?? ""}"></canvas></span>
       <span class="part-text"><b>${about.name}</b><small>${about.was}</small>
       <span class="part-chips">${chips || '<span class="even">No change</span>'}</span></span>
-      <em>${part?.rarity ?? "base"}</em>`;
+      <em>${id === stockOf(kart, slot) ? "as built" : part!.rarity}</em>`;
     if (id) {
       const canvas = button.querySelector("canvas")!;
       const picture = developed(photoKey(slot, id, kart));
@@ -198,7 +216,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
   }
   const stripes = (inks: readonly string[]) =>
     `linear-gradient(105deg, ${inks.map((c, i) => `${c} ${(i * 100) / inks.length}% ${((i + 1) * 100) / inks.length}%`).join(", ")})`;
-  function paintShop() {
+  function paintShop(): HTMLElement[] {
     const { ownedCosmetics } = loadInventory();
     stock = ownedCosmetics.join();
     const all = [
@@ -216,7 +234,12 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     const more = document.createElement("p");
     more.textContent = `${mine.length} of ${all.length} paints are yours. Finish races or visit Tick’s Parts for the others.`;
     inks.append(more);
+    const room = document.createElement("button");
+    room.className = "to-spray-room";
+    room.dataset.sprayRoom = "";
+    room.innerHTML = `${benches.paint.icon}<span><b>Spray room</b><small>Paint it yourself. Stickers and your own pictures, too.</small></span><i aria-hidden="true">››</i>`;
     const list = [
+      room,
       inks,
       group("Finish", finishes.map((f) => `<button data-finish="${f}"><i></i>${finishNames[f]}</button>`).join("")),
       group(
@@ -274,15 +297,28 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       note.textContent = "Not yet";
       const p = document.createElement("p");
       p.className = "rack-later";
-      p.innerHTML = `<b>Comes with this kart’s rebuild</b>This one is still welded together. Its wheels and its topper come off today. The Razor GT takes every part there is.`;
+      p.innerHTML = `<b>Comes with this kart’s rebuild</b>This one is still welded together. Its wheels and its topper come off today. Other karts take every part there is.`;
       shelf.append(p);
     } else {
       note.textContent = "Everything is unlocked for now. Help yourself.";
       const slot = next;
-      if (stockOf(kart, slot) === null) shelf.append(partCard(slot, null));
-      for (const part of offered(slot)) shelf.append(partCard(slot, part.id));
+      // First the part this kart came with, or the bare slot.
+      const stock = stockOf(kart, slot);
+      shelf.append(partCard(slot, stock));
+      const others = offered(slot).filter((part) => part.id !== stock);
+      const borrowed = others.filter((part) => chassisIds.some((_, i) => i !== kart && stockOf(i, slot) === part.id));
+      // Then the shop window, the rarest in front, and the spare parts at the back.
+      const rank = (part: KartPart) => partRarities.indexOf(part.rarity);
+      for (const part of others.filter((p) => !borrowed.includes(p)).sort((a, b) => rank(b) - rank(a))) shelf.append(partCard(slot, part.id));
+      if (borrowed.length) {
+        const heading = document.createElement("h3");
+        heading.className = "rack-heading";
+        heading.textContent = "Off other karts";
+        shelf.append(heading, ...borrowed.map((part) => partCard(slot, part.id)));
+      }
     }
     mark();
+    peek();
   }
 
   /** The loadout with the part behind this button on it, or nothing to try. */
@@ -341,6 +377,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
       hooks.look(bench);
       return;
     }
+    if ("sprayRoom" in d) return hooks.sprayRoom();
     if ("shuffle" in d) {
       const next = { ...wear };
       for (const slot of slotsOf(kart)) {
