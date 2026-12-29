@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { Battle, items, respawnSeconds, type Event } from "../src/game/simulation/battle";
+import { mulberry32 } from "../src/game/random";
+import { cupGrid, cupURL, currentCup, enterCup, type CupRun } from "../src/game/simulation/cups";
 import { tune, loadBuild, grid, drivers, chassis } from "../src/game/simulation/roster";
 
 function match() {
@@ -14,20 +16,43 @@ function match() {
   return { b, events, me, a, c, advance };
 }
 describe("salvage pit", () => {
-  it("has 20 distinct tunes and guarantees every shell and chassis on each starting grid", () => {
+  it("has a tune of its own for every pair and as many karts on a grid as it has room for", () => {
     const profiles = new Set<string>();
     for (let driver = 0; driver < drivers.length; driver++)
       for (let kart = 0; kart < chassis.length; kart++) {
         const player = { driver, kart };
         profiles.add(JSON.stringify(tune(player)));
-        for (const roll of [0, 0.4, 0.7, 0.999]) {
-          const racers = [player, ...grid(player, () => roll)];
-          expect(new Set(racers.map((r) => r.driver)).size).toBe(4);
-          expect(new Set(racers.map((r) => r.kart)).size).toBe(5);
-          expect(new Set(racers.map((r) => JSON.stringify(r))).size).toBe(8);
-        }
+        for (const karts of [5, 6, 7, 8, 9, 12, 20])
+          for (const roll of [0, 0.4, 0.7, 0.999]) {
+            if (kart >= karts) continue;
+            const racers = [player, ...grid(player, () => roll, karts)];
+            expect(new Set(racers.map((r) => r.driver)).size).toBe(4);
+            expect(new Set(racers.map((r) => r.kart)).size).toBe(Math.min(8, karts));
+            expect(new Set(racers.map((r) => JSON.stringify(r))).size).toBe(8);
+            for (const r of racers) expect(r.kart < karts && r.kart >= 0).toBe(true);
+          }
       }
-    expect(profiles.size).toBe(20);
+    expect(profiles.size).toBe(drivers.length * chassis.length);
+  });
+  it("draws the field of an old seed as it was drawn with five karts", () => {
+    // The code of December 2026, word for word.
+    const then = (player: { driver: number; kart: number }, rng: () => number) => {
+      const stepD = rng() < 0.5 ? 1 : 3, stepK = 1 + Math.floor(rng() * 4);
+      const list = Array.from({ length: 7 }, (_, i) => ({ driver: (player.driver + (i + 1) * stepD) % 4, kart: (player.kart + (i + 1) * stepK) % 5 }));
+      for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+      return list;
+    };
+    for (let seed = 1; seed < 300; seed += 7) {
+      const player = { driver: seed % 4, kart: seed % 5 };
+      const old = { ...player, id: "pirate", mode: "pro", seed, finishes: ["01234567"] } as CupRun;
+      expect(cupGrid(old)).toEqual(then(player, mulberry32(seed)));
+      expect(cupGrid({ ...old, karts: 5 })).toEqual(cupGrid(old));
+      expect(cupGrid({ ...old, karts: 999 })).toEqual(cupGrid(old));
+    }
+    const today = enterCup("pirate", { driver: 1, kart: 2 }, "pro");
+    const link = cupURL("http://a/", today);
+    const reloaded = currentCup(link, { driver: 1, kart: 2 }, "tokyo", "pro")!;
+    expect(cupGrid(reloaded.run)).toEqual(cupGrid(today));
   });
   it("uses a valid setup when shared links have invalid slots", () => {
     expect(loadBuild(new URLSearchParams("driver=-1&kart=2.3"))).toEqual({ driver: 0, kart: 0 });

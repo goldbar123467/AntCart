@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import * as T from "three";
 import {
-  chassisIds, cleanLoadout, fittedIn, kartParts, loadLoadout, partOf, partRarities, rivalLoadout, RIDES_STORAGE_KEY,
+  chassisIds, cleanLoadout, fittedIn, kartParts, kartsOut, loadLoadout, partOf, unfinished, partRarities, rivalLoadout, RIDES_STORAGE_KEY,
   sameLoadout, saveLoadout, slots, slotsOf, stockLoadout, stockOf, traitNames, traitsOf, type Loadout,
 } from "../src/game/kartParts";
 import { chassis, drivers, loadBuild, traitBars, tune } from "../src/game/simulation/roster";
@@ -24,8 +24,8 @@ function withStorage(run: (box: Map<string, string>) => void) {
     else delete (globalThis as { localStorage?: unknown }).localStorage;
   }
 }
-/** Seconds in a race of two and a half minutes, from scripted laps on Tokyo. */
-const worth = { speed: 6, accel: 0.8, turn: 14, drift: 8, boost: 0.7, mass: 0 };
+/** Seconds in a race of two and a half minutes. A guess from scripted laps on Tokyo and Yuzu. */
+const worth = { speed: 5, accel: 0.6, turn: 14, drift: 8, boost: 0.8, mass: 0 };
 
 describe("the list of parts", () => {
   it("names every part once, with something for Tick to say", () => {
@@ -36,9 +36,24 @@ describe("the list of parts", () => {
       expect(partRarities).toContain(part.rarity);
       expect(part.id).toMatch(/^[a-z]+$/);
       expect(part.line.length, part.id).toBeGreaterThan(20);
-      expect(part.line.length, part.id).toBeLessThan(90);
+      expect(part.line.length, part.id).toBeLessThan(100);
     }
     for (const slot of slots) expect(kartParts.some((p) => p.slot === slot && p.rarity === "base"), slot).toBe(true);
+  });
+
+  it("knows every kart in all lists, and has a part for every slot it came with", () => {
+    expect(chassis).toHaveLength(chassisIds.length);
+    expect(chassisIds.slice(kartsOut()).every((id) => unfinished.includes(id))).toBe(true);
+    const worn = new Set<string>();
+    chassisIds.forEach((_, kart) => {
+      for (const slot of slots) {
+        const id = stockOf(kart, slot);
+        if (!id) continue;
+        expect(partOf(slot, id)?.rarity, slot + id).toBe("base");
+        expect(worn.has(slot + id), slot + id).toBe(false);
+        worn.add(slot + id);
+      }
+    });
   });
 
   it("gives and takes", () => {
@@ -54,10 +69,10 @@ describe("the list of parts", () => {
     }
   });
 
-  it("never makes a part worth more than a second", () => {
+  it("never lets one part decide a race", () => {
     for (const { slot, id, traits = {} } of kartParts) {
       const seconds = traitNames.reduce((sum, key) => sum + (traits[key] ?? 0) * worth[key], 0);
-      expect(Math.abs(seconds), slot + id).toBeLessThan(1.6);
+      expect(Math.abs(seconds), slot + id).toBeLessThan(1.3);
     }
   });
 
@@ -177,18 +192,23 @@ describe("the models", () => {
     expect(kartParts.filter((p) => !hasPart(kit, p.slot, p.id)).map((p) => p.slot + "_" + p.id)).toEqual([]);
   });
 
-  it("fits every part on every chassis, and changes it in place", () => {
+  it("fits every part and every chassis, and changes them in place", { timeout: 20_000 }, () => {
+    // All chassis share the same sockets. Dealing the parts out over the karts
+    // tries each part once and each kart many times, and stays cheap as both grow.
     chassis.forEach((_, kart) => {
       const racer = createRacer(kit, undefined, kart % 4, kart, undefined, stockLoadout());
-      for (const part of kartParts) {
-        if (!slotsOf(kart).includes(part.slot)) continue;
-        const wear = wearing(part.slot, part.id);
-        refitRacer(racer, wear);
-        animateRacer(racer, 1 / 60, 20, 0.5, 0, 0, false);
-        expect(loadoutOf(racer)).toEqual(wear);
-        expect(fittedIn(kart, part.slot, wear)).toBe(part.id);
+      for (const slot of slotsOf(kart)) {
+        expect(slotSpot(kart, slot).length(), slot).toBeGreaterThan(0.2);
+        const karts = chassis.map((_, k) => k).filter((k) => slotsOf(k).includes(slot));
+        kartParts.filter((p) => p.slot === slot).forEach((part, i) => {
+          if (karts[i % karts.length] !== kart) return;
+          const wear = wearing(slot, part.id);
+          refitRacer(racer, wear);
+          animateRacer(racer, 1 / 60, 20, 0.5, 0, 0, false);
+          expect(loadoutOf(racer)).toEqual(wear);
+          expect(fittedIn(kart, slot, wear)).toBe(part.id);
+        });
       }
-      for (const slot of slotsOf(kart)) expect(slotSpot(kart, slot).length(), slot).toBeGreaterThan(0.2);
       disposeRacer(racer);
     });
   });

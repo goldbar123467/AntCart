@@ -32,6 +32,8 @@ function hinge(mesh: THREE.Object3D) {
 }
 
 function halfWing(kit: THREE.Group, index: number, side: number) {
+  // A kart without wings of its own borrows those of the Razor.
+  if (!kit.getObjectByName("Foil" + index + "L")) index = 0;
   const key = "Foil" + index + (side < 0 ? "L" : "R");
   const inner = component(kit, key);
   const panel = inner.getObjectByName(key + "Tip")!;

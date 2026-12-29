@@ -1,5 +1,6 @@
 import { trails } from "../../game/economy/trails";
 import { loadout, applyTune } from "../../game/campaign/workshop";
+import { loadLoadout } from "../../game/kartParts";
 import type { StoryState } from "../../game/campaign/state";
 import { cups, cupStandings, type CupId } from "../../game/simulation/cups";
 import { courses } from "../../game/simulation/grandPrix";
@@ -118,7 +119,7 @@ export function standings(s: StoryState): Frame {
 
 export function buildPicker(s: StoryState, choice: Build): Frame {
   const { driver, kart } = choice;
-  const spec = applyTune(tune(choice), loadout(s.workshop));
+  const spec = applyTune(tune({ ...choice, gear: loadLoadout(choice.kart) }), loadout(s.workshop));
   return {
     picture: channel(s.run.id, episode(s.run).number) + preview + signal("Tick", "Your gear travels with you. Swap rides between cups."),
     preview: { item: "kart", paint: s.workshop.paint ?? undefined },

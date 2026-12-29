@@ -9,7 +9,8 @@ import { loadInventory } from "../../game/economy/inventory";
 import {
   animateRacer, bounceRacer, createRacer, disposeRacer, equipRacer, hasPart, loadoutOf, refitRacer, setCupGear, slotSpot,
 } from "../../render/karts";
-import { loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
+import { kartsOut, loadLoadout, sameLoadout, type Loadout } from "../../game/kartParts";
+import { tapeNote } from "../../game/lapTape";
 import { mountPartsRack, type Bench, type Fitting } from "./partsRack";
 import { hushRack, playFit, playShuffle, playSpray } from "./ratchet";
 import { patch, tickets, ticketMap, trace, tapeIcon } from "./stamps";
@@ -153,13 +154,15 @@ export function createGarage(
   el.setAttribute("aria-label", "Race garage");
   const traits = {
     driver: ["Balanced", "Weight", "Speed", "Drift"],
-    kart: ["Balanced", "Drift", "Speed", "Launch", "Weight"],
+    kart: chassis.map((c) => c.tag),
   };
+  // A kart that is still being built only shows if somebody came here in it.
+  const shown = (key: keyof typeof traits, i: number) => key === "driver" || i < kartsOut() || i === initial.kart;
   const options = (key: keyof typeof traits, list: readonly { name: string; role?: string }[]) =>
     list
       .map(
         (d, i) =>
-          '<button class="g-row" data-' +
+          !shown(key, i) ? "" : '<button class="g-row" data-' +
           key +
           '="' +
           i +
@@ -415,7 +418,8 @@ All ${circuits.length}</button>
     trial.setAttribute("aria-pressed", String(!!setup.ghost));
     trial.classList.toggle("has-tape", hasTape);
     trial.querySelector("b")!.textContent = setup.ghost ? "On" : "Off";
-    status.textContent = hasTape ? "PB ghost ready" : "Record a ghost";
+    const note = hasTape ? tapeNote(setup.track, setup.mode) : null;
+    status.textContent = note === "parts" ? "Ghost with parts" : hasTape ? "PB ghost ready" : "Record a ghost";
     const order = String(indexOfTrack() + 1).padStart(2, "0");
     const total = String(cards.length).padStart(2, "0");
     launchButton.classList.toggle("solo", !!setup.ghost);
@@ -427,7 +431,9 @@ All ${circuits.length}</button>
     );
     route.textContent = setup.ghost
       ? hasTape
-        ? "Three solo laps against your ghost. No items."
+        ? note === "parts"
+          ? "Three solo laps against your ghost and its parts. No items."
+          : "Three solo laps against your ghost, a kart as built. No items."
         : "Three solo laps. Your fastest lap becomes the ghost."
       : tickets[picked.id].tip;
   }
@@ -517,7 +523,10 @@ All ${circuits.length}</button>
     if ("launch" in d) return start({ ...setup });
     if ("trial" in d) setup.ghost = !setup.ghost;
     if (d.driver) setup.driver = +d.driver;
-    if (d.kart) setup.kart = +d.kart;
+    if (d.kart) {
+      setup.kart = +d.kart;
+      say(chassis[setup.kart].line, 4);
+    }
     if (d.track) {
       setup.track = d.track;
       button.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -538,12 +547,14 @@ All ${circuits.length}</button>
       }),
     );
     statsBox.classList.add("comparing");
+    if (kart !== undefined) say(chassis[+kart].line);
   }
   function resetStats(e: Event) {
     // The rack looks after its own cards.
     if ((e.target as Element).closest(".rack")) return;
     statsBox.classList.remove("comparing");
     printStats(dress(setup));
+    if (speechFor === Infinity) say("");
   }
   left.addEventListener("pointermove", (e) => {
     if (e.pointerType === "mouse" && !statsBox.classList.contains("comparing")) compare(e);

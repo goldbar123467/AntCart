@@ -7,7 +7,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 export async function shippedKit() {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [kit, ...more] = await Promise.all(
-    ["foundry", "wings", "razor", "parts"].map(async (file) => {
+    ["foundry", "wings", "razor", "tape", "rugpull", "flint", "jaw", "clip", "parts"].map(async (file) => {
       const bytes = await readFile("public/assets/karts/" + file + ".glb");
       return (await loader.parseAsync(Uint8Array.from(bytes).buffer, "")).scene;
     }),

@@ -15,7 +15,15 @@ export const slots = ["nose", "wheels", "engine", "exhaust", "tail", "topper"] a
 export type Slot = (typeof slots)[number];
 export const finishes = ["gloss", "matte", "metal", "pearl", "chrome", "glow"] as const;
 export type Finish = (typeof finishes)[number];
-export const chassisIds = ["razor", "tape", "flint", "clip", "jaw"] as const;
+/** The order is in saves, links, tapes and cups. New karts go to the end. */
+export const chassisIds = ["razor", "tape", "flint", "clip", "jaw", "rugpull"] as const;
+/** Still on the bench: these karts and their own parts are not in the garage, on
+ * the grid or on rivals. Only the last ones of the list above can wait here. Take
+ * the id out when the kart is finished, and it is for sale everywhere. A link
+ * with its number drives it before that. */
+export const unfinished: readonly string[] = [];
+/** How many karts the garage and the grid have today. */
+export const kartsOut = (): number => chassisIds.filter((id) => !unfinished.includes(id)).length;
 
 /** What docs/kart-parts.md says about each. Base parts come with the kart. */
 export const partRarities = ["base", "common", "rare", "epic", "legendary", "exclusive"] as const;
@@ -58,6 +66,22 @@ export const kartParts: readonly KartPart[] = [
     line: "Do mind your fingers. And, if convenient, everybody else's.",
   },
   {
+    slot: "nose", id: "dial", rarity: "base", name: "Mixed Signals", was: "The tuning dial of a radio",
+    line: "It is between two stations. We have all been there, and I do hope you are feeling better.",
+  },
+  {
+    slot: "nose", id: "bull", rarity: "base", name: "Bull Run", was: "The bull from a broker's desk",
+    line: "He only ever went up, we were told. Please don't mention it to him.",
+  },
+  {
+    slot: "nose", id: "fangs", rarity: "base", name: "Exit Interview", was: "A staple remover",
+    line: "It gets everything out of you. We do thank you for your honesty.",
+  },
+  {
+    slot: "nose", id: "book", rarity: "base", name: "Strike Team", was: "An open book of matches",
+    line: "One is missing and one has been to a wedding. The others are, I am afraid, very keen.",
+  },
+  {
     slot: "nose", id: "peg", rarity: "common", name: "Peg Leg", was: "Two wooden clothes pegs",
     line: "Borrowed from a washing line. The trousers are still at large.",
     traits: { turn: 0.02, accel: -0.12 },
@@ -77,6 +101,22 @@ export const kartParts: readonly KartPart[] = [
     line: "Terribly sharp, I'm afraid. The road has been very brave about it.",
   },
   {
+    slot: "wheels", id: "reel", rarity: "base", name: "Side B", was: "Four reels of recording tape",
+    line: "Two hours of apologies, wound tightly. Kindly drive over them as often as you need.",
+  },
+  {
+    slot: "wheels", id: "case", rarity: "base", name: "Hot Air", was: "Case fans, held on with cable ties",
+    line: "They moved a great deal of air. So did the gentleman who sold them.",
+  },
+  {
+    slot: "wheels", id: "stamp", rarity: "base", name: "Denied", was: "Rubber stamps",
+    line: "Your request was read with great interest. Please see the road.",
+  },
+  {
+    slot: "wheels", id: "striker", rarity: "base", name: "Striking Distance", was: "The striking strip of a matchbox",
+    line: "Please do not brake near curtains. Or do. It is your evening.",
+  },
+  {
     slot: "wheels", id: "button", rarity: "common", name: "Loose Button", was: "Coat buttons, sewn on with red thread",
     line: "Somebody's best coat is open this winter. Do wave if you see them.",
     traits: { drift: 0.03, speed: -0.06 },
@@ -84,31 +124,47 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "wheels", id: "cap", rarity: "rare", name: "Last Orders", was: "Bottle caps from a beer hall",
     line: "The bar politely asked everybody to leave. These left first.",
-    traits: { turn: 0.035, accel: 0.12, speed: -0.12 },
+    traits: { turn: 0.035, accel: 0.12, speed: -0.08 },
   },
   {
     slot: "wheels", id: "dice", rarity: "rare", name: "Dice With Death", was: "Two pairs of rounded dice",
     line: "Perfectly fair dice, I assure you. The house simply always wins.",
-    traits: { boost: 0.84, drift: 0.016, turn: -0.015 },
+    traits: { boost: 0.56, drift: 0.016, turn: -0.015 },
   },
   {
     slot: "wheels", id: "doughnut", rarity: "epic", name: "Doughnut Touch Me", was: "Doughnuts, one of them bitten",
     line: "Somebody had a bite. HR would like a quiet word with them.",
-    traits: { drift: 0.05, accel: 0.24, speed: -0.12 },
+    traits: { drift: 0.05, accel: 0.24, speed: -0.09 },
   },
   {
     slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole",
     line: "Worth more than my flat. So is the pothole outside it.",
-    traits: { speed: 0.24, boost: 0.6, mass: 5, turn: -0.02 },
+    traits: { speed: 0.16, boost: 0.42, mass: 5, turn: -0.02 },
   },
   {
     slot: "engine", id: "motor", rarity: "base", name: "Buzz Cut", was: "The copper motor of a hair clipper",
     line: "It still hums at necks. Please keep yours inside the vehicle.",
   },
   {
+    slot: "engine", id: "walkman", rarity: "base", name: "Personal Space", was: "A pocket player with headphones",
+    line: "It is wearing its own headphones. It heard you perfectly well, thank you.",
+  },
+  {
+    slot: "engine", id: "heater", rarity: "base", name: "Space Heater", was: "An electric heater",
+    line: "The same warmth as the card, at a tenth of the price. We do apologise.",
+  },
+  {
+    slot: "engine", id: "shredder", rarity: "base", name: "Paper Trail", was: "An office shredder",
+    line: "It runs on evidence. We have never once been short of fuel.",
+  },
+  {
+    slot: "engine", id: "cracker", rarity: "base", name: "Short Fuse", was: "Firecrackers left from New Year",
+    line: "It has asked for a moment to calm down. I would give it the moment.",
+  },
+  {
     slot: "engine", id: "lighter", rarity: "rare", name: "Hot Wheel", was: "A see-through lighter, half full",
     line: "Perfectly safe, the label said. We have since lost the label.",
-    traits: { speed: 0.24, boost: 0.4, accel: -0.36 },
+    traits: { speed: 0.16, boost: 0.24, accel: -0.3 },
   },
   {
     slot: "engine", id: "espresso", rarity: "rare", name: "Third Coffee", was: "A stovetop espresso pot",
@@ -118,11 +174,27 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box",
     line: "It plays while you overtake. Crying is permitted, thank you.",
-    traits: { accel: 0.72, drift: 0.02, speed: -0.12 },
+    traits: { accel: 0.72, drift: 0.02, speed: -0.09 },
   },
   {
     slot: "exhaust", id: "foam", rarity: "base", name: "Foam Party", was: "Nozzles of two shaving foam cans",
     line: "The driver behind you would like to say thank you for the shave.",
+  },
+  {
+    slot: "exhaust", id: "speaker", rarity: "base", name: "Neighbourhood Watch", was: "Two loudspeakers",
+    line: "The neighbours have written again. Such beautiful handwriting, for a threat.",
+  },
+  {
+    slot: "exhaust", id: "plug", rarity: "base", name: "Unplugged", was: "Power plugs, lightly melted",
+    line: "Fully certified. The fire brigade was very complimentary.",
+  },
+  {
+    slot: "exhaust", id: "punch", rarity: "base", name: "Team Building", was: "A hole punch",
+    line: "Attendance is voluntary. We did notice who was missing.",
+  },
+  {
+    slot: "exhaust", id: "sparkler", rarity: "base", name: "Party Trick", was: "Two sparklers",
+    line: "They light up when you do. The fire brigade sends its regards, and an invoice.",
   },
   {
     slot: "exhaust", id: "pens", rarity: "common", name: "Four Colours", was: "The barrels of a four colour pen",
@@ -130,28 +202,44 @@ export const kartParts: readonly KartPart[] = [
     traits: { accel: 0.3, speed: -0.06 },
   },
   {
-    slot: "exhaust", id: "megaphone", rarity: "rare", name: "Hot Take", was: "A pair of megaphones",
+    slot: "exhaust", id: "megaphone", rarity: "rare", name: "Hot Take", was: "A megaphone, stuck on loud",
     line: "Everybody is entitled to your opinion. I have turned it up for you.",
-    traits: { boost: 0.84, accel: -0.18 },
+    traits: { boost: 0.56, accel: -0.18 },
   },
   {
     slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers",
     line: "There was going to be a party. The landlord sends his regrets.",
-    traits: { boost: 1.1, accel: 0.36, turn: -0.02 },
+    traits: { boost: 0.72, accel: 0.3, turn: -0.02 },
   },
   {
     slot: "exhaust", id: "whoopee", rarity: "legendary", name: "Whoopee", was: "A whoopee cushion, still full",
     line: "I do beg your pardon. That was the exhaust. It was not the exhaust.",
-    traits: { boost: 1, accel: 0.48, speed: -0.12 },
+    traits: { boost: 0.72, accel: 0.42, speed: -0.08 },
   },
   {
     slot: "tail", id: "blade", rarity: "base", name: "Sharp End", was: "A razor blade, both edges taped",
     line: "Both edges taped, for safety. The tape is also rather sharp.",
   },
   {
+    slot: "tail", id: "deck", rarity: "base", name: "Unfinished Business", was: "A cassette compartment",
+    line: "The door opens when you boost. Please do not read the photograph. It is still very recent.",
+  },
+  {
+    slot: "tail", id: "crash", rarity: "base", name: "Line Go Down", was: "The chart from the last slide",
+    line: "Kindly regard it as a discount. Everybody else had to.",
+  },
+  {
+    slot: "tail", id: "binder", rarity: "base", name: "Attachment Issues", was: "A very large binder clip",
+    line: "As discussed. Several times. With warm regards.",
+  },
+  {
+    slot: "tail", id: "flame", rarity: "base", name: "Fake It", was: "A flame cut from paper",
+    line: "It is only paper. Do be kind and look frightened.",
+  },
+  {
     slot: "tail", id: "comb", rarity: "common", name: "Bad Hair Day", was: "A pocket comb with one tooth missing",
     line: "One tooth is missing. We respectfully did not ask.",
-    traits: { speed: 0.12, turn: -0.01 },
+    traits: { speed: 0.08, turn: -0.01 },
   },
   {
     slot: "tail", id: "fan", rarity: "rare", name: "Matsuri", was: "A paper fan from a summer festival",
@@ -161,7 +249,7 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "tail", id: "receipt", rarity: "epic", name: "Receipt", was: "A very long till receipt",
     line: "One chewing gum, two metres of receipt. Kindly keep it for your records.",
-    traits: { speed: 0.2, drift: 0.03, turn: -0.02 },
+    traits: { speed: 0.12, drift: 0.03, turn: -0.02 },
   },
   {
     slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu",
@@ -190,13 +278,16 @@ export const kartParts: readonly KartPart[] = [
   {
     slot: "topper", id: "protest", rarity: "epic", name: "Tiny Protest", was: "A placard on an ice lolly stick",
     line: "Management has heard your demands. Management sends one crumb.",
-    traits: { accel: 0.18, boost: 0.3, speed: -0.05 },
+    traits: { accel: 0.18, boost: 0.18, speed: -0.04 },
   },
 ];
 export const partOf = (slot: Slot, id: string | null) => kartParts.find((p) => p.slot === slot && p.id === id);
 
-/** The parts bench and the boxes come later. Until then everybody has everything. */
-export const isUnlocked = (_part: KartPart): boolean => true;
+/** False for the parts of a kart that is still on the bench. */
+export const isOut = ({ slot, id }: KartPart): boolean =>
+  !chassisIds.some((kart, i) => unfinished.includes(kart) && stockOf(i, slot) === id);
+/** The boxes come later. Until then everybody has everything there is. */
+export const isUnlocked = (part: KartPart): boolean => isOut(part);
 
 interface Bolts {
   slots: Partial<Record<Slot, unknown>>;
@@ -295,7 +386,7 @@ export function rivalLoadout(seed: number): Loadout {
   };
   const out = stockLoadout();
   for (const slot of slots) {
-    const pool = kartParts.filter((p) => p.slot === slot);
+    const pool = kartParts.filter((p) => p.slot === slot && isOut(p));
     if (pool.length && roll(5)) out[slot] = pool[roll(pool.length)].id;
   }
   out.number = 1 + roll(98);

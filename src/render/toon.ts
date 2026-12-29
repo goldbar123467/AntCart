@@ -4,7 +4,7 @@ import { PRINT } from "./kartPrint";
 // WebGL2's minimum vertex uniform budget is 256 vec4s. 32 rigid joints take 128
 // and 48 paints the same number again as vectors, which leaves Three its share.
 export const MAX_JOINTS = 32;
-export const MAX_PAINTS = 48;
+export const MAX_PAINTS = 56;
 /** Ink line half width in metres at one metre from the camera. */
 const LINE = "0.0085";
 /** Metres that the outer line stands behind the racer. */
@@ -20,7 +20,7 @@ export interface RigidPalette {
    * when no part carries a print. */
   print?: PrintInks;
   /** A sheet somebody sprayed on, laid out by the `unwrap` in inkform.py. */
-  spray?: THREE.Texture;
+  spray?: { value: THREE.Texture };
 }
 export interface PrintInks {
   sheet: { value: THREE.Texture };
@@ -474,7 +474,7 @@ export function inkPaint(color: THREE.ColorRepresentation, accents = false, rig?
       shader.uniforms.printPick = rig.print.pick;
       shader.uniforms.printInks = rig.print.inks;
     }
-    if (rig.spray) shader.uniforms.sprayed = { value: rig.spray };
+    if (rig.spray) shader.uniforms.sprayed = rig.spray;
     shader.vertexShader = (rig.spray ? "#define SPRAYED\n" : "") + RIG_DECL + PAINT_DECL + shader.vertexShader
       .replace("#include <beginnormal_vertex>", RIG_NORMAL)
       .replace("#include <begin_vertex>", RIG_POSITION)

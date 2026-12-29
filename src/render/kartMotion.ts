@@ -11,6 +11,7 @@ import * as T from "three";
 // sway    gain                          a mast that lags behind like a reed
 // flap    axis, angle, beat             flutters, further the faster you drive
 // puff    axis, rest                    unrolls along its axis under boost
+// open    axis, angle                   a door that flies open under boost and rattles
 
 export interface Mover {
   joint: T.Object3D;
@@ -161,6 +162,14 @@ export class Springs {
               (0.72 * Math.sin(time * number(spec.beat, 14)) + 0.28 * Math.sin(time * number(spec.beat, 14) * 1.73 + 0.8)),
           );
           break;
+        case "open": {
+          const out = Math.min(1, boost + rev * 0.25);
+          joint.quaternion.setFromAxisAngle(
+            axisOf(spec, 1, 0, 0),
+            number(spec.angle, 0.6) * (out + 0.06 * out * Math.sin(time * 39) + 0.012 * pace * Math.sin(time * 31)),
+          );
+          break;
+        }
         case "puff": {
           const rest = number(spec.rest, 0.35),
             // It shoots out, quivers while there is breath, and rolls back up.

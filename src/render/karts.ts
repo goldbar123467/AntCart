@@ -7,12 +7,14 @@ import type { Tier } from "./quality";
 import { districtPaint } from "../game/economy/districtPaint";
 import { batchRacer, mergeItem } from "./racerBatch";
 import { makeCupGear } from "./cupGear";
+import { dropDesign, redressDesign, wearDesign } from "./sprayPaint";
 import { cups } from "../game/simulation/cups";
 import { Springs, type Mover } from "./kartMotion";
 import sockets from "./kartSockets.json";
 import {
-  chassisIds, finishes, loadLoadout, rivalLoadout, sameLoadout, slots, slotsOf, stockLoadout, type Loadout, type Slot,
+  chassisIds, finishes, fittedIn, loadLoadout, rivalLoadout, sameLoadout, slots, slotsOf, stockLoadout, type Loadout, type Slot,
 } from "../game/kartParts";
+import { speakUp } from "./partVoices";
 import { neonUnder, tailPuffs, type Puffs } from "./kartBreath";
 export { slotsOf };
 
@@ -76,6 +78,7 @@ interface RacerRig {
   rearRadius: number;
   lean: number;
   boost: number;
+  boosting: boolean;
   steer: number;
   speed: number;
   hit: number;
@@ -167,7 +170,7 @@ const pilots = ["Torso", "Bruiser", "Phantom", "Rebel"] as const;
 export async function loadKit(_renderer: THREE.WebGLRenderer, mobile: boolean): Promise<THREE.Group> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const [bundle, ...more] = await Promise.all(
-    ["foundry", "wings", "razor", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
+    ["foundry", "wings", "razor", "tape", "rugpull", "flint", "jaw", "clip", "parts"].map((name) => loader.loadAsync(`/assets/karts/${name}.glb`)),
   );
   for (const { scene } of more) bundle.scene.add(scene);
   // Racers are painted by shape alone. Previews and teardown still pass a
@@ -257,10 +260,15 @@ function assembleRacer(group: THREE.Group, build: RacerRig["build"], loadout: Lo
       hub?.removeFromParent();
       hub = new THREE.Group();
       hub.position.set(at[0], at[2], -at[1]);
-      const tyre = new THREE.Group();
-      tyre.scale.set((at[0] < 0 ? -1 : 1) * (w / 0.36), r / 0.4, r / 0.4);
-      hub.add(tyre);
-      put(modelOf("wheels", fitted), tyre, new Map(), onWheels);
+      // A wheel in the middle is two halves back to back, both showing their outside.
+      const alone = at[0] === 0;
+      for (const side of alone ? [1, -1] : [at[0] < 0 ? -1 : 1]) {
+        const tyre = new THREE.Group();
+        tyre.position.x = alone ? (side * w) / 4 : 0;
+        tyre.scale.set((side * (alone ? w / 2 : w)) / 0.36, r / 0.4, r / 0.4);
+        hub.add(tyre);
+        put(modelOf("wheels", fitted), tyre, new Map(), onWheels);
+      }
     }
     car.add(hub!);
     return hub!;
@@ -336,7 +344,7 @@ export function createRacer(
     ...body, build, loadout: wear, saved: !loadout && color === undefined, springs: new Springs(), rack: new THREE.Group(),
     steer: 0, speed: 0, hit: 0, wasHit: 0, win: false, mobile: !!kit.userData.mobile,
     lean: [0.27, 0.19, 0.32, 0.36][driverIndex] ?? 0.27,
-    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, gearOpen: 0,
+    glow: buildGlow(), time: 0, spin: 0, rearSpin: 0, boost: 0, boosting: false, gearOpen: 0,
     farFrom: body.batch.lod?.levels[1].distance ?? 0,
   };
   if (rig.batch.lod) parts(rig);
@@ -348,6 +356,7 @@ export function createRacer(
   rig.batch.coat(finishes.indexOf(wear.finish));
   shine(group, rig);
   poseDriver(rig, 0);
+  if (rig.saved) wearDesign(group, kartIndex, wear, rig.mobile);
   return group;
 }
 /** The light under the kart. One draw call, and only while it is switched on. */
@@ -394,6 +403,7 @@ export function refitRacer(group: THREE.Group, loadout: Loadout): void {
     setCupGear(group, id, foil);
   }
   poseDriver(rig, 0);
+  redressDesign(group, loadout);
 }
 /** Let the kart drop onto its springs, in m/s. Two is a good clunk. */
 export function bounceRacer(group: THREE.Group, force: number): void {
@@ -411,6 +421,10 @@ export function createPart(kit: THREE.Group, slot: Slot, id: string, kart: numbe
     body = new THREE.Group();
   model.position.setScalar(0);
   body.add(model);
+  // At rest, or the foam and the party blowers would be photographed in full boost.
+  const movers: Mover[] = [];
+  articulate(model, new Map(), movers);
+  new Springs().pose(new THREE.Group(), movers, { time: 0, dt: 0, speed: 0, steer: 0, boost: 0, rev: 0 });
   const paint = (chassisList[kart] ?? chassisList[0]).paint;
   const tints = Object.fromEntries(Object.entries(paint).map(([family, hex]) => [family + ".Kit", "#" + hex]));
   const batch = batchRacer(kit, group, body, false, [], { fan: new THREE.Group(), wings: [], wing: false, prop: false }, "Part-" + id, tints);
@@ -435,6 +449,7 @@ export function disposeRacer(group: THREE.Group): void {
   const rig = rigs.get(group);
   if (!rig) return;
   group.removeFromParent();
+  dropDesign(group);
   rig.gear?.dispose();
   rig.batch.dispose();
   rig.neon?.geometry.dispose();
@@ -545,6 +560,10 @@ export function animateRacer(group: THREE.Group, dt: number, speed: number, stee
   poseStance(rig);
   rig.spin = (rig.spin - speed * dt / rig.frontRadius) % (2 * Math.PI);
   rig.rearSpin = (rig.rearSpin - (speed + 17 * (wait?.rev ?? 0)) * dt / rig.rearRadius) % (2 * Math.PI);
+  // A tape ghost and a rival never get here with a boost and a save.
+  if (boost > 0 && !rig.boosting && rig.saved)
+    speakUp(fittedIn(rig.build.kart, "exhaust", rig.loadout), fittedIn(rig.build.kart, "engine", rig.loadout));
+  rig.boosting = boost > 0;
   rig.boost = THREE.MathUtils.damp(rig.boost, boost > 0 ? 1 : 0, 12, dt);
   if (rig.gear) {
     const open = trick || boost > 0;

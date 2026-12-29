@@ -159,16 +159,19 @@ const masks = [
 
 const parts = [
   "M2 29 11 22 25 20 37 11 46 14 51 9H44V6H62V10H56L51 19 59 23V29H55L45 25 37 30H22L13 26 8 30Z",
-  "M2 30 6 22 25 20 36 13 48 14 54 21 59 7H62L59 28H53L45 25 36 30H20L13 25 7 31ZM27 8V3H58V8H47V13H43V8Z",
+  // Tape Deck 90: a slab with two reels on the lid and a door that stands open.
+  "M1 19 4 16H31L35 9H39L37 16H43L46 3 58 6 55 16H62V28H1ZM11 3a6 6 0 1 0 .01 0ZM11 7.2a1.8 1.8 0 1 1-.01 0ZM25 3a6 6 0 1 0 .01 0ZM25 7.2a1.8 1.8 0 1 1-.01 0Z",
   "M3 28 14 13 30 6 25 13 34 19 50 14 58 22 42 26 25 32 13 24ZM24 9 33 10 29 13Z",
   "M5 22 27 17 34 4H48L54 22H49L45 8H37L32 22 22 32H11V28H21L25 21 9 26ZM21 29H47V33H21Z",
   "M1 30V21H5L9 14 26 13 35 8H47L49 13H59V25L44 22 35 26H23L11 22 9 32ZM18 27H35V33H18Z",
+  // Rug Pull: the card over the front axle, the rug, and the line that goes down.
+  "M4 11 25 6 26 12 5 17ZM1 27Q-1 19 3 18 4 24 8 26ZM21 15 27 13 31 22H40V29H20ZM25 29H35V36L33 33 31 36 29 33 27 36 25 33ZM32 10 38 2 45 8 50 3 58 11 61 8 62 18 52 17 55 14 50 9 45 14 38 8 35 12Z",
 ];
 export function patch(key: "driver" | "kart", i: number) {
   const mask = key === "driver";
   const glyph = mask
     ? masks[i]
-    : `<path d="${parts[i]}" fill="currentColor"/>
+    : `<path fill-rule="evenodd" d="${parts[i] ?? parts[0]}" fill="currentColor"/>
     <g fill="#110922" stroke="currentColor" stroke-width="3"><circle cx="13" cy="28" r="7"/><circle cx="47" cy="27" r="${i === 2 ? 11 : 8}"/></g>
     <circle fill="currentColor" cx="47" cy="27" r="${i === 1 ? 5 : 3}"/>`;
   return `<svg class="g-patch" viewBox="${mask ? "0 0 60 48" : "0 0 64 40"}" aria-hidden="true">${glyph}</svg>`;

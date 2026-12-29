@@ -1,4 +1,4 @@
-import { HZ, splitTime, type LapTape } from "../../game/lapTape";
+import { HZ, splitTime, withParts, type LapTape } from "../../game/lapTape";
 import "./tapeHud.css";
 
 export function lapClock(seconds: number) {
@@ -34,7 +34,7 @@ export function tapeHud(hud: HTMLElement, lap: LapTape) {
     timer.textContent = lapClock(lap.elapsed);
     const best = lap.best?.ticks ?? 0;
     if (priorBest !== best) {
-      pb.textContent = best ? "PB " + lapClock(best / HZ) : "REC  ●";
+      pb.textContent = best ? "PB " + lapClock(best / HZ) + (withParts(lap.best!) ? " · PARTS" : "") : "REC  ●";
       priorBest = best;
     }
     let cue = "RECORDING",
@@ -62,10 +62,10 @@ export function tapeHud(hud: HTMLElement, lap: LapTape) {
         ? "NEW BEST"
         : "ON TAPE";
     el.querySelector(".ac-results__eyebrow")!.textContent =
-      "TIME TRIAL  /  " + (lap.persisted ? "FM 88.8" : "SESSION ONLY");
+      "TIME TRIAL  /  " + (lap.persisted ? "FM 88.8" : "SESSION ONLY") + "  /  " + (lap.tuned ? "WITH PARTS" : "AS BUILT");
     const stats = el.querySelectorAll<HTMLElement>(".ac-results__stat");
     const times = lap.times;
-    const labels = ["LAP 1", "LAP 2", "LAP 3", "SESSION", "RECORD"];
+    const labels = ["LAP 1", "LAP 2", "LAP 3", "SESSION", !lap.best ? "RECORD" : withParts(lap.best) ? "RECORD, WITH PARTS" : "RECORD, AS BUILT"];
     const values = [
       times[0],
       times[1],

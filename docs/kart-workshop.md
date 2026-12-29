@@ -34,7 +34,7 @@ Somebody left a travel shaving kit in a capsule hotel in Kabukicho. The ants had
 | Photo studio | `scripts/kart-shots.mjs`, `kart-lab.html` |
 | What the racers cost on the grid | `scripts/kart-cost.mjs` |
 
-A part is a Blender object `<Slot>_<id>`, drawn around its own socket. Every object is built twice by the same calls, in full and with `detail = 0`, which adds `Lite` to the names. Lite models are used by rivals further away and for every shadow. Moving pieces are child objects with `works.motion(...)`. A racer has 32 joints and 48 paints at most.
+A part is a Blender object `<Slot>_<id>`, drawn around its own socket. Every object is built twice by the same calls, in full and with `detail = 0`, which adds `Lite` to the names. Lite models are used by rivals further away and for every shadow. Moving pieces are child objects with `works.motion(...)`. A racer has 32 joints and 56 paints at most.
 
 Wheels are drawn once, as the wheel on +X, with radius 0.4 and width 0.36. The game stretches and mirrors them.
 

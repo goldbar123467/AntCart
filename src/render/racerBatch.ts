@@ -317,7 +317,23 @@ function assemble(
 }
 
 // Sprayed sheets by racer, so that a kart keeps its picture when it gets new parts.
-const sheets = new WeakMap<T.Group, { texture: T.Texture | null; lay: (texture: T.Texture | null) => void }>();
+const sheets = new WeakMap<
+  T.Group,
+  { texture: T.Texture | null; lay: (texture: T.Texture | null) => void; skin: () => Skin }
+>();
+/** What one can touch on a racer in its present pose, as loose triangles in kart
+ * space. Ink lines and blank prints are left out. */
+export interface Skin {
+  count: number;
+  /** Nine numbers a triangle. */
+  position: Float32Array;
+  normal: Float32Array;
+  /** Six numbers a triangle, the place on the sheet for spraying. */
+  uv: Float32Array;
+  /** 1 where the sheet shows. */
+  sprayable: Uint8Array;
+}
+export const skinOf = (racer: T.Group): Skin | undefined => sheets.get(racer)?.skin();
 /** Lay a sheet of sprayed paint over a racer's body, or take it off with null. */
 export function sprayRacer(racer: T.Group, texture: T.Texture | null) {
   const on = sheets.get(racer);
@@ -464,12 +480,45 @@ export function batchRacer(
    * of a canvas is uv * size, and that is what a raycast on the racer returns. Use
    * sprayRacer from outside. */
   function spray(texture: T.Texture | null) {
-    if (palette.spray === (texture ?? undefined)) return;
-    palette.spray = texture ?? undefined;
-    material.needsUpdate = true;
+    // Three keeps the uniforms of a program it knows, so another sheet goes into the
+    // same slot. Only the first and the last one change the shader.
+    if (texture && palette.spray) palette.spray.value = texture;
+    else if (texture || palette.spray) {
+      palette.spray = texture ? { value: texture } : undefined;
+      material.needsUpdate = true;
+    }
+  }
+  function touchable(): Skin {
+    const { geometry, simple, hydro, wing } = drawSets[0];
+    const { position, normal, uv, jointPaint } = geometry.attributes;
+    const index = geometry.index!;
+    const corners: number[] = [];
+    for (let i = simple + hydro, end = index.count - wing; i < end; i += 3) {
+      const a = index.getX(i),
+        look = jointPaint.getZ(a),
+        tile = jointPaint.getW(a);
+      if ((look >= style.outline && look <= style.innerLine) || (tile >= sheet.number && tile < sheet.spray)) continue;
+      corners.push(a, index.getX(i + 1), index.getX(i + 2));
+    }
+    const count = corners.length / 3;
+    const out: Skin = {
+      count, position: new Float32Array(count * 9), normal: new Float32Array(count * 9),
+      uv: new Float32Array(count * 6), sprayable: new Uint8Array(count),
+    };
+    const v = new T.Vector3(),
+      square = matrices.map((m) => new T.Matrix3().getNormalMatrix(m));
+    corners.forEach((a, i) => {
+      const joint = jointPaint.getX(a);
+      v.fromBufferAttribute(position, a).applyMatrix4(matrices[joint]).toArray(out.position, i * 3);
+      v.fromBufferAttribute(normal, a).applyNormalMatrix(square[joint]).toArray(out.normal, i * 3);
+      out.uv[i * 2] = uv.getX(a);
+      out.uv[i * 2 + 1] = uv.getY(a);
+      if (i % 3 === 0) out.sprayable[i / 3] = Number(jointPaint.getW(a) === sheet.spray);
+    });
+    return out;
   }
   const worn = sheets.get(racer)?.texture ?? null;
-  sheets.set(racer, { texture: worn, lay: spray });
+  sheets.set(racer, { texture: worn, lay: spray, skin: touchable });
   spray(worn);
   function dispose() {
     for (const set of drawSets) set.geometry.dispose();

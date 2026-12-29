@@ -2,6 +2,7 @@ import {
   cups, cupStandings, cupTrack, validOrder, type CupId, type CupRun, type CupResult,
 } from "../simulation/cups";
 import { courses, longestRace } from "../simulation/grandPrix";
+import { kartsOut } from "../kartParts";
 import { chassis, drivers, type Build } from "../simulation/roster";
 import {
   grant, ownsLoadout, isWorkshop, loadout, newWorkshop, transact,
@@ -57,7 +58,7 @@ const validMode = (mode: string) => courses.some(c => c.id === mode);
 const seedField = () => Math.floor(Math.random() * 2 ** 32);
 
 function newRun({ driver, kart }: Build, id: CupId, mode: string, seed: number): CupRun {
-  return { id, driver, kart, seed, mode, finishes: [] };
+  return { id, driver, kart, seed, mode, finishes: [], karts: kartsOut() };
 }
 
 export function newStory(build: Build, seed = seedField()): StoryState {

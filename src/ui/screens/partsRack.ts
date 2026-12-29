@@ -81,10 +81,14 @@ const chipText = (traits?: Traits) =>
 
 const first: Record<string, string> = {
   guard: "Close", peg: "Pegleg", fish: "Soy", blade: "Sharp", button: "Loose", cap: "Last", coin: "Lucky",
+  book: "Striking", striker: "Flammable",
+  fangs: "Honest", stamp: "Denied", dial: "Mixed", reel: "Rewound", bull: "Bullish", case: "Hot-Air",
   teeth: "Toothy", dice: "Risky", doughnut: "Sticky",
 };
 const last: Record<string, string> = {
   motor: "Shave", lighter: "Flame", musicbox: "Lullaby", foam: "Lather", pens: "Signature", horn: "Birthday", comb: "Hairdo", fan: "Matsuri",
+  cracker: "Temper", sparkler: "Party", flame: "Alibi",
+  shredder: "Evidence", punch: "Meeting", binder: "Regards", walkman: "Silence", speaker: "Complaint", deck: "Breakup", heater: "Heating", plug: "Blackout", crash: "Crash",
   espresso: "Caffeine", megaphone: "Opinion", whoopee: "Apology", receipt: "Refund",
 };
 /** Every combination has a name, so two friends can tell their karts apart. */
@@ -172,7 +176,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     button.dataset.rarity = part?.rarity ?? "base";
     button.setAttribute(
       "aria-label",
-      `${about.name}. ${about.was}. ${part?.rarity ?? "Base"}. ${chipText(part?.traits)}.`,
+      `${about.name}. ${about.was}. ${id === stockOf(kart, slot) ? "As built" : part!.rarity}. ${chipText(part?.traits)}.`,
     );
     const chips = traitChips(part?.traits)
       .map((c) => `<span class="${c.key === "mass" ? "even" : c.up ? "up" : "down"}"><i>${(c.up ? "▲" : "▼").repeat(c.arrows)}</i>${c.name}</span>`)
@@ -180,7 +184,7 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     button.innerHTML = `<span class="part-photo"><canvas data-slot="${slot}" data-part="${id ?? ""}"></canvas></span>
       <span class="part-text"><b>${about.name}</b><small>${about.was}</small>
       <span class="part-chips">${chips || '<span class="even">No change</span>'}</span></span>
-      <em>${part?.rarity ?? "base"}</em>`;
+      <em>${id === stockOf(kart, slot) ? "as built" : part!.rarity}</em>`;
     if (id) {
       const canvas = button.querySelector("canvas")!;
       const picture = developed(photoKey(slot, id, kart));
@@ -279,8 +283,10 @@ export function mountPartsRack(host: HTMLElement, stage: HTMLElement, hooks: Hoo
     } else {
       note.textContent = "Everything is unlocked for now. Help yourself.";
       const slot = next;
-      if (stockOf(kart, slot) === null) shelf.append(partCard(slot, null));
-      for (const part of offered(slot)) shelf.append(partCard(slot, part.id));
+      // First the part this kart came with, or the bare slot.
+      const stock = stockOf(kart, slot);
+      shelf.append(partCard(slot, stock));
+      for (const part of offered(slot)) if (part.id !== stock) shelf.append(partCard(slot, part.id));
     }
     mark();
   }

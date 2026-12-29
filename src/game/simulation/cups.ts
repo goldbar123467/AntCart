@@ -1,6 +1,7 @@
 import { mulberry32 } from "../random";
 import { courses, order, rivals, type Competitor } from "./grandPrix";
-import { chassis, drivers, grid, tune, type Build } from "./roster";
+import { kartsOut } from "../kartParts";
+import { chassis, drivers, grid, rosterOf, tune, type Build } from "./roster";
 
 export const cups = [
   { id: "pirate", name: "Midnight Pirate", tracks: ["tokyo", "roof", "metro"], trophy: "Reel Reaper" },
@@ -25,6 +26,8 @@ export interface CupRun extends Build {
   mode: string;
   seed: number;
   finishes: string[];
+  // Karts in the game when it began. The seed draws the rivals from these.
+  karts?: number;
   // The exact occupied slot the player chose to replace on the garage poster.
   replaces?: string;
 }
@@ -124,6 +127,7 @@ export function enterCup(id: CupId, build: Build, mode: string, resume = false):
     kart: build.kart,
     seed: Math.floor(Math.random() * 2 ** 32),
     finishes: [],
+    karts: kartsOut(),
     replaces: active && slot(active),
   };
 }
@@ -132,7 +136,7 @@ function slot(run: CupRun) {
   return [run.seed, run.driver, run.kart, run.mode, ...run.finishes].join(".");
 }
 
-export const cupGrid = (run: CupRun) => grid(run, mulberry32(run.seed));
+export const cupGrid = (run: CupRun) => grid(run, mulberry32(run.seed), rosterOf(run.karts));
 
 // The old fixed grid handicap made the front-left starter fastest in every
 // leg. Keep the pack near its previous mean but vary the advantage by district.
@@ -196,6 +200,7 @@ export function cupURL(href: string, run: CupRun, saved = true) {
     kart: String(run.kart),
     start: "1",
   }).toString();
+  if (run.karts) url.searchParams.set("karts", String(run.karts));
   if (run.replaces) url.searchParams.set("replaces", run.replaces);
   return url;
 }
@@ -209,6 +214,7 @@ export function currentCup(url: URL, build: Build, track: string, mode: string) 
   if (!index(seed, 2 ** 32) || !index(round - 1, cup.tracks.length) || track !== cup.tracks[round - 1])
     return;
   const run: CupRun = { ...build, id: cup.id, mode, seed, finishes: [] };
+  if (q.has("karts")) run.karts = rosterOf(Number(q.get("karts")));
   if (round === 1) {
     run.replaces = q.get("replaces") ?? undefined;
     return { run, saved: true };
