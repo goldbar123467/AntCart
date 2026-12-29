@@ -105,9 +105,19 @@ export const kartParts: readonly KartPart[] = [
     traits: { turn: 0.03, boost: 0.24, accel: -0.24 },
   },
   {
+    slot: "nose", id: "mousetrap", rarity: "rare", name: "Free Cheese", was: "A mousetrap, already set",
+    line: "The cheese is free. The second mouse was very polite about the first.",
+    traits: { boost: 0.48, turn: -0.02 },
+  },
+  {
     slot: "nose", id: "fish", rarity: "epic", name: "Soy Racer", was: "A soy sauce fish from a bento",
     line: "He gave everything for a bento. Kindly do not squeeze him.",
     traits: { turn: 0.04, drift: 0.025, accel: -0.36 },
+  },
+  {
+    slot: "nose", id: "zipper", rarity: "epic", name: "Zipper Lip", was: "The zip of a winter jacket",
+    line: "It promised not to say a word. In a boost it tells everybody.",
+    traits: { speed: 0.08, turn: 0.02, accel: -0.42 },
   },
   {
     slot: "wheels", id: "blade", rarity: "base", name: "Double Edge", was: "Razor blades and hair ties",
@@ -157,9 +167,19 @@ export const kartParts: readonly KartPart[] = [
     traits: { boost: 0.56, drift: 0.016, turn: -0.015 },
   },
   {
+    slot: "wheels", id: "debt", rarity: "rare", name: "Rolling Debt", was: "Casino chips, borrowed",
+    line: "You may pay it back at any time. The interest has already overtaken you.",
+    traits: { boost: 0.42, mass: 6, accel: -0.36 },
+  },
+  {
     slot: "wheels", id: "doughnut", rarity: "epic", name: "Doughnut Touch Me", was: "Doughnuts, one of them bitten",
     line: "Somebody had a bite. HR would like a quiet word with them.",
     traits: { drift: 0.05, accel: 0.24, speed: -0.09 },
+  },
+  {
+    slot: "wheels", id: "vinyl", rarity: "epic", name: "Vinyl Crime", was: "Scratched records",
+    line: "They skip a beat in every bend. The previous owner sends love, and a solicitor.",
+    traits: { drift: 0.045, boost: 0.3, turn: -0.02 },
   },
   {
     slot: "wheels", id: "coin", rarity: "legendary", name: "Lucky Five", was: "Five yen coins with a hole",
@@ -209,9 +229,19 @@ export const kartParts: readonly KartPart[] = [
     traits: { accel: 0.6, turn: -0.015 },
   },
   {
+    slot: "engine", id: "panic", rarity: "rare", name: "Panic Button", was: "The big red button from the wall",
+    line: "It presses itself. We find that this saves everybody a great deal of time.",
+    traits: { accel: 0.48, drift: -0.02 },
+  },
+  {
     slot: "engine", id: "musicbox", rarity: "epic", name: "Lullaby", was: "The works of a music box",
     line: "It plays while you overtake. Crying is permitted, thank you.",
     traits: { accel: 0.72, drift: 0.02, speed: -0.09 },
+  },
+  {
+    slot: "engine", id: "noodle", rarity: "legendary", name: "Noodle Reactor", was: "Instant noodles, three minutes",
+    line: "Ready in three minutes. The evacuation takes four. Do help yourself to a fork.",
+    traits: { accel: 0.54, boost: 0.7, speed: -0.04 },
   },
   {
     slot: "exhaust", id: "foam", rarity: "base", name: "Foam Party", was: "Nozzles of two shaving foam cans",
@@ -251,6 +281,11 @@ export const kartParts: readonly KartPart[] = [
     traits: { accel: 0.3, speed: -0.06 },
   },
   {
+    slot: "exhaust", id: "dryer", rarity: "common", name: "Split Ends", was: "A hair dryer from a hotel",
+    line: "It was screwed to the wall. We took that as a suggestion.",
+    traits: { speed: 0.06, accel: -0.36 },
+  },
+  {
     slot: "exhaust", id: "megaphone", rarity: "rare", name: "Hot Take", was: "A megaphone, stuck on loud",
     line: "Everybody is entitled to your opinion. I have turned it up for you.",
     traits: { boost: 0.56, accel: -0.18 },
@@ -259,6 +294,11 @@ export const kartParts: readonly KartPart[] = [
     slot: "exhaust", id: "horn", rarity: "epic", name: "Birthday Boy", was: "Paper party blowers",
     line: "There was going to be a party. The landlord sends his regrets.",
     traits: { boost: 0.72, accel: 0.3, turn: -0.02 },
+  },
+  {
+    slot: "exhaust", id: "trombone", rarity: "epic", name: "Sad Trombone", was: "A trombone, slightly out of tune",
+    line: "It plays for whoever you just overtook. They did so nearly manage it.",
+    traits: { boost: 0.9, turn: -0.03 },
   },
   {
     slot: "exhaust", id: "whoopee", rarity: "legendary", name: "Whoopee", was: "A whoopee cushion, still full",
@@ -308,9 +348,19 @@ export const kartParts: readonly KartPart[] = [
     traits: { drift: 0.045, turn: 0.015, mass: -4, speed: -0.09 },
   },
   {
+    slot: "tail", id: "unpaid", rarity: "rare", name: "Unpaid", was: "A stack of bills on a spike",
+    line: "Final, very final and truly final. The next reminder comes with flowers.",
+    traits: { drift: 0.04, mass: 3, speed: -0.04 },
+  },
+  {
     slot: "tail", id: "receipt", rarity: "epic", name: "Receipt", was: "A very long till receipt",
     line: "One chewing gum, two metres of receipt. Kindly keep it for your records.",
     traits: { speed: 0.12, drift: 0.03, turn: -0.02 },
+  },
+  {
+    slot: "tail", id: "umbrella", rarity: "legendary", name: "Umbrella Policy", was: "An umbrella with a broken rib",
+    line: "It covers everything except rain, wind and umbrellas. Kindly sign here.",
+    traits: { turn: 0.05, drift: 0.04, boost: -0.4 },
   },
   {
     slot: "topper", id: "flag", rarity: "base", name: "Lunch Flag", was: "The flag from a children's menu",
@@ -327,6 +377,11 @@ export const kartParts: readonly KartPart[] = [
     traits: { mass: 4, speed: -0.04 },
   },
   {
+    slot: "topper", id: "wetfloor", rarity: "common", name: "Wet Floor", was: "A warning sign from a stairwell",
+    line: "It was put up right after the fall. We do like to be thorough.",
+    traits: { turn: 0.008, speed: -0.02 },
+  },
+  {
     slot: "topper", id: "bell", rarity: "rare", name: "Cat Alarm", was: "The bell from a cat's collar",
     line: "Now the cat knows where you are. Fairness is everything.",
     traits: { accel: 0.12, drift: 0.01, speed: -0.04 },
@@ -340,6 +395,11 @@ export const kartParts: readonly KartPart[] = [
     slot: "topper", id: "protest", rarity: "epic", name: "Tiny Protest", was: "A placard on an ice lolly stick",
     line: "Management has heard your demands. Management sends one crumb.",
     traits: { accel: 0.18, boost: 0.18, speed: -0.04 },
+  },
+  {
+    slot: "topper", id: "disco", rarity: "epic", name: "Disco Ball", was: "A mirror ball from a closed club",
+    line: "The club is luxury flats now. The ball would not sign the lease.",
+    traits: { drift: 0.02, boost: 0.3, accel: -0.12 },
   },
 ];
 export const partOf = (slot: Slot, id: string | null) => kartParts.find((p) => p.slot === slot && p.id === id);
@@ -447,19 +507,19 @@ interface Passion extends Record<Slot, readonly string[]> {
 }
 const passions: readonly Passion[] = [
   // Green has lost everything on the market, twice.
-  { color: 0x32d774, finish: "metal", decal: "stripes", nose: ["bull"], wheels: ["case", "coin"], engine: ["heater"], exhaust: ["plug", "megaphone"], tail: ["crash", "receipt"], topper: ["protest", "flag"] },
+  { color: 0x32d774, finish: "metal", decal: "stripes", nose: ["bull"], wheels: ["case", "coin", "debt"], engine: ["heater"], exhaust: ["plug", "megaphone"], tail: ["crash", "receipt", "unpaid"], topper: ["protest", "flag"] },
   // Yellow never stops eating.
-  { color: 0xffc522, finish: "gloss", decal: "noodles", nose: ["fish"], wheels: ["doughnut", "cap"], engine: ["espresso"], exhaust: ["foam", "whoopee"], tail: ["fan", "receipt"], topper: ["onigiri", "flag"] },
+  { color: 0xffc522, finish: "gloss", decal: "noodles", nose: ["fish", "mousetrap"], wheels: ["doughnut", "cap"], engine: ["espresso", "noodle"], exhaust: ["foam", "whoopee"], tail: ["fan", "receipt"], topper: ["onigiri", "flag"] },
   // Blue lives at the office.
-  { color: 0x297cff, finish: "matte", decal: "tape", nose: ["fangs", "plane"], wheels: ["stamp", "clock"], engine: ["shredder", "ball"], exhaust: ["punch", "extinguisher", "pens"], tail: ["binder", "exit"], topper: ["cone", "protest"] },
+  { color: 0x297cff, finish: "matte", decal: "tape", nose: ["fangs", "plane"], wheels: ["stamp", "clock"], engine: ["shredder", "ball", "panic"], exhaust: ["punch", "extinguisher", "pens"], tail: ["binder", "exit"], topper: ["cone", "protest", "wetfloor"] },
   // Violet still makes mixtapes.
-  { color: 0xad4aff, finish: "gloss", decal: "bolt", nose: ["dial"], wheels: ["reel", "button"], engine: ["walkman", "musicbox"], exhaust: ["speaker", "megaphone"], tail: ["deck"], topper: ["bell"] },
+  { color: 0xad4aff, finish: "gloss", decal: "bolt", nose: ["dial", "zipper"], wheels: ["reel", "button", "vinyl"], engine: ["walkman", "musicbox"], exhaust: ["speaker", "megaphone", "trombone"], tail: ["deck"], topper: ["bell", "disco"] },
   // Cyan took everything out of the hotel bathroom.
-  { color: 0x00e5ff, finish: "pearl", decal: "moon", nose: ["guard", "peg"], wheels: ["blade", "button"], engine: ["motor"], exhaust: ["foam"], tail: ["comb", "blade"], topper: ["duck"] },
+  { color: 0x00e5ff, finish: "pearl", decal: "moon", nose: ["guard", "peg"], wheels: ["blade", "button"], engine: ["motor"], exhaust: ["foam", "dryer"], tail: ["comb", "blade", "umbrella"], topper: ["duck"] },
   // Orange has been told about matches.
-  { color: 0xff7821, finish: "gloss", decal: "flames", nose: ["book"], wheels: ["striker"], engine: ["cracker", "lighter"], exhaust: ["sparkler"], tail: ["flame"], topper: ["cone", "flag"] },
+  { color: 0xff7821, finish: "gloss", decal: "flames", nose: ["book"], wheels: ["striker"], engine: ["cracker", "lighter", "panic"], exhaust: ["sparkler"], tail: ["flame"], topper: ["cone", "flag"] },
   // Pink was on the way to a party.
-  { color: 0xff54a1, finish: "pearl", decal: "checker", nose: ["teeth", "fish"], wheels: ["dice", "doughnut"], engine: ["musicbox", "ball"], exhaust: ["horn", "whoopee"], tail: ["fan"], topper: ["bell", "duck"] },
+  { color: 0xff54a1, finish: "pearl", decal: "checker", nose: ["teeth", "fish", "zipper"], wheels: ["dice", "doughnut"], engine: ["musicbox", "ball"], exhaust: ["horn", "whoopee"], tail: ["fan"], topper: ["bell", "duck", "disco"] },
 ];
 const apart = (a: number, b: number) =>
   [16, 8, 0].reduce((sum, at) => sum + (((a >> at) & 255) - ((b >> at) & 255)) ** 2, 0);

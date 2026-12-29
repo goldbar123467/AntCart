@@ -613,11 +613,14 @@ def binder():
         # The back is the face that everybody sees: a warning, politely.
         cut("Trim.Kit", rounded([(-0.50, 0.026), (0.50, 0.026), (0.50, 0.140), (-0.50, 0.140)], 0.03, 2), (0, -0.262, 0), X, Z, 0, 0.007, ink=0.35)
         write("Bore", "AS DISCUSSED", (0, -0.262, 0.083), X, Z, 0.072, 0.2, 0.0085)
+    else:
+        for mat, half, z0, z1, d in (("Trim.Kit", 0.50, 0.026, 0.140, 0.010), ("Bore", 0.38, 0.062, 0.104, 0.018)):
+            cut(mat, [(-half, z0), (half, z0), (half, z1), (-half, z1)], (0, -0.255, 0), X, Z, 0, d, ink=0)
     # Two wire handles, folded up like ears.
     for s in SIDES:
         x = s * 0.33
         loop = [(-0.115, -0.225, 0.170), (-0.150, -0.230, 0.250), (-0.165, -0.215, 0.360), (-0.090, -0.195, 0.465), (0.0, -0.190, 0.490), (0.090, -0.195, 0.465), (0.165, -0.215, 0.360), (0.150, -0.230, 0.250), (0.115, -0.225, 0.170)]
-        tube("Steel", [(x + a, y, z) for a, y, z in (loop if F else loop[::2])], 0.026, n=8, low=4, curve=2, ink=0.9, far=False)
+        tube("Steel", [(x + a, y, z) for a, y, z in (loop if F else [loop[i] for i in (0, 2, 3, 5, 6, 8)])], 0.026, n=8, low=4, curve=2, ink=0.9, far=False)
         for a in (-0.115, 0.115):
             turn("Body.Kit", (x + a, -0.232, 0.176), [(-0.032, 0.040), (0.032, 0.040)], "X", 12, ink=0.6, near=True)
     finish(root)

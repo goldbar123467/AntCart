@@ -100,7 +100,7 @@ def cage():
     """The rest of the wire: over the shoulders and down beside the wheel."""
     for s in SIDES:
         line = [(s * 0.290, 0.430, 0.250), (s * 0.350, 0.455, 0.520), (s * 0.420, 0.400, 0.800), (s * 0.455, 0.140, 1.040), (s * 0.445, -0.220, 1.230), (s * 0.375, -0.590, 1.345), (s * 0.340, -0.690, 1.350)]
-        tube(B, line if f.detail else line[::2], 0.036, n=7, low=3, curve=2, ink=0.9, far=False)
+        tube(B, line, 0.036, n=7, low=3, curve=2, ink=0.9, far=False)
 
 
 def bonnet_place(x, s):
@@ -381,10 +381,14 @@ def clock():
     if not f.detail:
         for i, mat in enumerate(("Rubber.Band", "Candy.Yellow", "Candy.Blue")):
             x = -0.115 + i * 0.115
-            turn(mat, c, [(x - 0.0575, 0.40), (x + 0.0575, 0.40)], low=10, ink=0.8 if i != 1 else 0)
-        turn("Rim.Kit", c, [(0.165, 0.34), (0.178, 0.34)], low=10, ink=0)
-        turn("Shell.White", c, [(0.170, 0.27), (0.184, 0.27)], low=9, ink=0)
-        cut("Bore", [(-0.02, -0.02), (0.02, -0.02), (0.02, 0.21), (-0.02, 0.21)], c, Y, Z, 0.18, 0.188, ink=0)
+            turn(mat, c, [(x - 0.0575, 0.40), (x + 0.0575, 0.40)], low=12, ink=0.8 if i != 1 else 0, ends=i != 1)
+        for mat, x, r, n in (("Rim.Kit", 0.1755, 0.34, 12), ("Shell.White", 0.181, 0.285, 11)):
+            form(mat, [Vector((x, r * cos(t), r * sin(t))) for t in around(n)], [tuple(range(n))], ink=0, normals=[[X] * n])
+        # Five to five, and four of the hours.
+        marks = [(0.24, 0.0), (-0.24, 0.0), (0.0, 0.24), (0.0, -0.24)]
+        quads = [[X * 0.187 + Y * (y + a) + Z * (z + b) for a, b in ((-0.022, -0.022), (0.022, -0.022), (0.022, 0.022), (-0.022, 0.022))] for y, z in marks]
+        quads += [[X * 0.188 + (Y * q * -sin(t) + Z * q * cos(t)) + (Y * r * cos(t) + Z * r * sin(t)) for q, r in ((-0.018, -0.02), (0.018, -0.02), (0.018, long), (-0.018, long))] for t, long in ((pi / 2 + 0.5, 0.20), (-0.98, 0.14))]
+        form("Bore", [p for q in quads for p in q], [tuple(range(4 * i, 4 * i + 4)) for i in range(6)], ink=0, normals=[[X] * 4] * 6)
         return finish(root)
     # Five fat bands over a dark core, which also carries the line.
     tyre("Frame", [(-0.168, 0.330), (-0.160, 0.378), (0.160, 0.378), (0.168, 0.330)], [(-0.172, 0.355), (-0.150, 0.394), (0.150, 0.394), (0.172, 0.355)], n=38)

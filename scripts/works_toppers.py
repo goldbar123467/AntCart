@@ -42,12 +42,15 @@ def flag():
     rows = [[cloth(i / n, b, d) for b, d in ((0, -0.006), (1, -0.006), (1, 0.006), (0, 0.006))] for i in range(n + 1)]
     form("Paper", *grid(rows), crease=60, ink=0.9, far=False)
 
-    def printed(mat, shape, lift=0.0085):
+    def printed(mat, shape, lift=0.0085, near=True):
         """Ink on both sides, following the wave."""
         verts = [cloth(a, b, s * lift) for s in (-1, 1) for a, b in shape]
         m = len(shape)
-        form(mat, verts, [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], ink=0, near=True)
+        form(mat, verts, [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))] + [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)], ink=0, near=near)
 
+    if not f.detail:
+        # The sun, as far as one can make it out from there.
+        printed("Candy.Red", [(0.36, 0.30), (0.50, 0.14), (0.64, 0.30), (0.64, 0.66), (0.50, 0.82), (0.36, 0.66)], 0.016, False)
     k = high / long
     for a0 in (0.0, 0.90):
         printed("Rim.Kit", [(a0 + 0.012, 0.01), (a0 + 0.095, 0.01), (a0 + 0.095, 0.99), (a0 + 0.012, 0.99)])
@@ -191,6 +194,9 @@ def protest():
     card = [(-0.275, -0.150), (-0.02, -0.162), (0.270, -0.148), (0.282, 0.02), (0.268, 0.158), (0.05, 0.150), (-0.262, 0.165), (-0.280, 0.03)]
     cut("Horn.Wood", card, c, u, v, -0.011, 0.011, ink=0.9, far=False)
     cut("Paper", [(x * 0.925, y * 0.88) for x, y in card], c, u, v, 0.0, 0.0135, ink=0)
+    if not f.detail:
+        for mat, half, z in (("Candy.Red", 0.17, 0.066), ("Bore", 0.22, -0.068)):
+            cut(mat, [(-half, z - 0.036), (half, z - 0.036), (half, z + 0.036), (-half, z + 0.036)], c, u, v, -0.018, 0.018, ink=0)
     write("Candy.Red", "MORE", c + v * 0.066, u, v, 0.088, 0.024, 0.0, 0.0165)
     write("Bore", "CRUMBS", c - v * 0.068, u, v, 0.088, 0.022, 0.0, 0.0165)
     # The same demand for those in front, with the pole down the middle.
