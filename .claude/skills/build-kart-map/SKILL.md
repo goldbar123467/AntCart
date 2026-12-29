@@ -33,6 +33,7 @@ Please hold on to these, they decide every close call.
 | One circuit's look | `src/render/kit/worlds/<id>.ts` and `src/render/roads/<id>.ts` |
 | Puts the two halves together, start and launch banners | `src/render/underpass.ts` |
 | Giant story objects | `src/render/stage.ts`, example `src/render/tokyoStory.ts` |
+| The start: gate, curtain, living lanterns | `src/render/tokyoGate.ts`, moved by `src/game/startClock.ts` |
 | City or landscape further out | loaded by `src/render/world.ts` |
 
 The circuits are `tokyo roof metro yuzu onsen press ice loom tilt maki`. `roof`, `metro` and `tokyo` share `roads/night.ts`.
@@ -96,13 +97,14 @@ S=.claude/skills/build-kart-map/scripts
 node $S/look.mjs tokyo 4 40@3 88:-6 fork0:0.3@2   # any place, any lap, prints draws and triangles
 SIZE=390x844 node $S/look.mjs tokyo 4 60          # the same through a phone
 node $S/ride.mjs tokyo 20 60 100                  # really driven, with rivals, HUD and captions
+node $S/film.mjs tokyo -3 1.5 0.5                 # by the clock, GO is 0: the count, a curtain, a jump
 node $S/glb-size.mjs public/assets/maps/tokyo.glb 10
 node scripts/corridor-qa.mjs tokyo                # lists anything standing where a kart has to pass
 npx vitest run tests/courses/tokyo.test.ts tests/flightHoops.test.ts tests/worldBatches.test.ts tests/roadArt.test.ts
 npx tsc --noEmit
 ```
 
-Pictures land in `test-results/`, which git ignores. **Open them and look.** The tests cannot see that a thing is ugly. Look at all three laps, at a phone size, and at one moving moment from `ride.mjs`. `AGENTS.md` lists what else is expected before work counts as finished.
+If several people serve builds on one machine, compare the `index-*.js` name in your `dist/index.html` with the one your port serves, or you may be judging somebody else's work. Pictures land in `test-results/`, which git ignores. **Open them and look.** The tests cannot see that a thing is ugly. Look at all three laps, at a phone size, and at one moving moment from `ride.mjs`. `AGENTS.md` lists what else is expected before work counts as finished.
 
 ## Budgets
 
@@ -110,10 +112,10 @@ Pictures land in `test-results/`, which git ignores. **Open them and look.** The
 | --- | --- | --- |
 | Road GLB, compressed | 350 KB | 280 KB |
 | Road triangles in the GLB | 110,000 | 29,000, and 13,000 for collision |
-| Draw calls in one view | no agreed limit | 54 to 99 |
-| Triangles in one view, High | no agreed limit | 150,000 to 445,000 |
+| Draw calls in one view | no agreed limit | on the start straight 76 to 82, and up to 95 with all eight karts in view |
+| Triangles in one view, High | no agreed limit | up to 600,000 on the grid |
 
-`look.mjs` measures the last two on the High preset. An older release peaked at 63 draws in Tokyo (`QA.md`), so the grid with its 85 to 99 is the place to watch. We have not measured frame time on a real phone since. A flat-coloured thing that goes through the kit costs no extra draw. A `Piece` costs one. A new texture, a see-through thing or a thing on other laps costs one or two.
+`look.mjs` measures the last two on the High preset, six seconds after GO, when the rivals have driven off. An older release peaked at 63 draws in Tokyo (`QA.md`), so the grid is the place to watch. We have not measured frame time on a real phone since. A flat-coloured thing that goes through the kit costs no extra draw. A `Piece` costs one. A new texture, a see-through thing or a thing on other laps costs one or two.
 
 ## Mistakes we made, so that you need not
 
@@ -125,7 +127,9 @@ Pictures land in `test-results/`, which git ignores. **Open them and look.** The
 - **Banked road at a branch mouth.** Where both decks still lie side by side, the flat branch ends up standing above the banked road. Keep the bank at 0 for about 45 m there.
 - **Stale meshes.** `flightHoops` failed on seven maps because the JSON was older than the engine. Rebuild before you look for a bug.
 - **Turning the fog off for a picture.** Some shaders read it and stop compiling. Push it far away instead, as `look.mjs` does.
-- **Trusting a still for something that moves.** Step the clock and compare two moments.
+- **Trusting a still for something that moves.** Step the clock and compare two moments, with `film.mjs`.
+- **A name on the beam of the gate.** From the grid a wide screen cuts it off. What has to be read there hangs below 10 m. An upright phone shows the beam but not the posts.
+- **Props without asking for room.** Lanterns stood in the mouths of two branches because one loop had forgotten `roomy()`. `corridor-qa.mjs` found them.
 
 ## Before you hand over
 

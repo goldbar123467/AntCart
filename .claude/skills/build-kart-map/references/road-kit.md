@@ -37,7 +37,9 @@ Where it draws the line: road wider than 75 m radius has no kerb, tighter than 6
 2. Give each a job in `src/render/kit/worlds/<id>.ts`. The long one is the `rail`, the fat ones the `row`, a thin one the `post`, the funny one the `hazard`.
 3. Pick two `accent` colours that stand out from the road *and* from each other.
 4. `floors.forks` has one floor per branch, in lap order. Make them clearly different, that is how players remember them.
-5. Colours of water, girders, neon and the title are in `src/render/roads/<id>.ts`.
+5. If the start line deserves ground of its own, name the circuit in `FORECOURT` in `road.py` and paint `floors.forecourt`. Tokyo has shop boards there, with inlays that lead the eye to the cook.
+6. Keep the road between 38 and 45 in lightness at night. `.claude/skills/kart-game-soul/scripts/measure.py` tells you. `pool` lets the lamps behind the rail light the ground, `kicker` says what a ramp is made of, `line` colours the checks.
+7. Colours of water, girders, neon and the title are in `src/render/roads/<id>.ts`.
 
 ## Add a prop
 

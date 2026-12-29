@@ -3,7 +3,7 @@ import { startClock, type StartClock } from "../game/startClock";
 import { present } from "./course";
 import { beatStep, onRoad } from "./kit/ground";
 import { INK } from "./kit/props";
-import { inStep, type Run } from "./kit/rails";
+import { inStep, roomy, type Run } from "./kit/rails";
 import { Piece, spot } from "./stage";
 
 // The Night Noodle shop stands across the start line, and the race goes out
@@ -353,8 +353,8 @@ function railLanterns(runs: Run[]) {
     if (run[0] !== "rail") continue;
     for (const [i, m] of inStep(run, 1.3)) {
       const at = v(0, 0, 0).setFromMatrixPosition(m);
-      // The gate has lanterns of its own.
-      if (Math.abs(at.x - LINE) < 5 && Math.abs(at.z) < 17) continue;
+      // Not in the mouth of a branch, and the gate has lanterns of its own.
+      if (!roomy(m, 0.85) || (Math.abs(at.x - LINE) < 5 && Math.abs(at.z) < 17)) continue;
       const s = onRoad(i * beatStep);
       lamps.push({
         d: s.d,

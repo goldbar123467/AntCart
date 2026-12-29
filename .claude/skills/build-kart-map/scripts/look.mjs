@@ -51,8 +51,9 @@ function place(view) {
 
 const { browser, page, errors } = await openRace({ track, viewport: { width, height }, preset: process.env.PRESET ?? "high", skipDraws: true, observe: true });
 await page.evaluate(() => {
-  // Let the countdown run out, so that the camera is the racing one.
-  for (let i = 0; i < 400 && window.antcartsDebug().countdown > 0; i++) window.__pump(1000 / 60);
+  // Let the count run out and the street wake up. Nobody touches the throttle,
+  // so the player waits on the grid while the rivals drive off.
+  for (let i = 0; i < 700 && (window.antcartsDebug().countdown > 0 || window.antcartsDebug().simTime < 6); i++) window.__pump(1000 / 60);
   const scene = window.__three.filter((o) => o.isScene).sort((a, b) => b.children.length - a.children.length)[0],
     renderer = window.__three.filter((o) => o.isWebGLRenderer || o.renderBufferDirect).at(-1);
   let camera;

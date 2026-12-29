@@ -7,7 +7,7 @@ At racing speed a kart covers 28 m in a second, up to 42 with a boost. Think in 
 | Thing | Where |
 | --- | --- |
 | Rail | along open road, its foot on the last lane a kart can reach |
-| Small thing behind the rail | every 9 m, about three a second |
+| Small thing behind the rail | every 9.45 m, in step on both sides: one beat of the song at 28 m/s |
 | Tall thin mast | every 36 m, about 5 m high, leaning away from the road |
 | Guard posts | every 3.7 m |
 | Row of big objects | outside corners tighter than 62 m radius, about 1.9 m apart, 2 m high |
