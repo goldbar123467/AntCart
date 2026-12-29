@@ -12,7 +12,7 @@ A part is done when:
 
 | Part | Metres | Idea | State |
 | --- | --- | --- | --- |
-| 1 | 0-105 | The grid under the Night Noodle gate: order up, ten seconds of promise | planned, building starts when the skills are pushed |
+| 1 | 0-105 | The grid under the Night Noodle gate: order up, ten seconds of promise | being built |
 | 2 | 105-203 | The queue: weave past the hungry customers | rough version |
 | 3 | 203-265 | Lantern Corner, the first real drift | rough version |
 | 4 | 265-374 | Along the noodle counter and off the end of it | rough version |
@@ -84,14 +84,14 @@ Numbers to hold: road lightness 0.40 to 0.45 (now 0.18), sides about 0.28. The g
 8. The look around at the beginning, last, when there is something worth showing.
 
 ### Who does what
-Everybody has files of their own, so nobody gets in anybody's way. `src/main.ts` belongs to the lead, who connects the pieces. Hand over a function to call instead of editing it.
+Everybody has files of their own, so nobody gets in anybody's way. Whoever needs something in a file that is not theirs asks its owner. All of us read the moment from `src/game/startClock.ts`: seconds to GO, the bells, which stretch of street is lit, the lap and where the player is.
 
 | Who | Piece | Files |
 | --- | --- | --- |
-| Lead | Count, launch, first-box kindness, lights waking up, numbers, coins in the engine, lap ceremony, sound | `main.ts`, `arcadeKart.ts`, `sound.ts`, `ui/controls.ts`, `overdrive.css`, the shared paints in `alleyGeometry.ts` and `stage.ts` |
-| Map builder | Floor, gate on the line with its curtain, rail lanterns in step | new `tokyoGate.ts`, `underpass.ts`, `roads/night.ts`, `kit/` |
-| Track designer | Coins, tray, pad, laps two and three, a clear view to the cook, camera flight for the opening | `docs/layouts/tokyo.json`, the shop placement in `tokyoWorld.ts` |
-| Course researcher | The giant cook and his bell, guests at the grid, balconies that notice you | new `tokyoCook.ts`, `tokyoRadio.ts`, `alleyNoodles.ts` |
-| Deep-study agent | The bowl on the kart, waiting karts and drivers, and the honest judge at the end | new `tokyoBowl.ts`, `karts.ts` |
+| Deep-study agent | The count as one moment: bells, music from bar one, big numbers, launch, first-box kindness, lights waking up, waiting karts and drivers, the bowl on the kart, coins in the engine, a quiet picture before GO, the lap ceremony | `main.ts`, `startClock.ts`, `arcadeKart.ts`, `sound.ts`, `ui/controls.ts`, `overdrive.css`, `karts.ts`, `courses/types.ts`, the shared paints in `alleyGeometry.ts` and `stage.ts`, new `tokyoBowl.ts` |
+| Map builder | Floor, gate on the line with its curtain, rail lanterns in step | new `tokyoGate.ts`, `underpass.ts`, `roads/night.ts`, `kit/`, `road.py` |
+| Track designer | Coin lines, tray, pad, laps two and three, a clear view to the cook, camera flight for the opening | `docs/layouts/tokyo.json`, `courses/tokyo.ts`, the shop placement in `tokyoWorld.ts` |
+| Course researcher | The giant cook and his bell, guests at the grid, balconies that notice you | new `tokyoCook.ts` and `tokyoGuests.ts`, `tokyoRadio.ts`, `alleyNoodles.ts` |
+| Lead | Puts it together, drives it, judges it, commits it | everything else |
 
 The part is ready to show when somebody can play the start ten times in a row and still press the throttle a little too early out of excitement.
