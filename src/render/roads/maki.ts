@@ -1,4 +1,5 @@
 import type { RoadArt } from "../roadArt";
+import { kit } from "../kit/worlds/maki";
 
 type Pen = CanvasRenderingContext2D;
 const navy = "#121337",
@@ -107,6 +108,7 @@ function rinse(c: Pen) {
   }
 }
 export const art: RoadArt = {
+  kit,
   launch: "SALMON TAIL",
   pave: belt,
   tiles: rinse,
@@ -124,12 +126,4 @@ export const art: RoadArt = {
     Apron: 0x142d73,
     Girders: 0x11132e,
   },
-  bends: [0.191, 0.248, 0.5, 0.558, 0.676, 0.787, 0.922],
-  turns: [
-    [0.171, -1, 13],
-    [0.478, -1, 11],
-    [0.646, -1, 10],
-    [0.773, -1, 13],
-    [0.894, 1, 12],
-  ],
 };

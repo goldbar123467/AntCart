@@ -2,30 +2,28 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { drivers, chassis, circuits } from "../src/game/simulation/roster";
-import { tickets, patch, ticketMap } from "../src/ui/screens/stamps";
+import { tickets, patch, ticketMap, trace } from "../src/ui/screens/stamps";
 
 describe("Tab 13 route tickets", () => {
-  it.each(circuits)("keeps $id lap distance and start marker aligned to the exported circuit", ({ id }) => {
-    const { main, length } = JSON.parse(
+  it.each(circuits)("traces the exported $id circuit and its branches", ({ id }) => {
+    const { length, forks } = JSON.parse(
       readFileSync(resolve(import.meta.dirname, "../public/assets/maps", id + ".json"), "utf8"),
-    ) as {
-      length: number;
-      main: { x: number; z: number }[];
-    };
-    const xs = main.map((p) => p.x),
-      zs = main.map((p) => p.z);
-    const l = Math.min(...xs),
-      t = Math.min(...zs);
-    const w = Math.max(...xs) - l,
-      h = Math.max(...zs) - t;
-    const scale = Math.min(100 / w, 66 / h);
-    const x = Math.round(56 + (main[0].x - l - w / 2) * scale),
-      z = Math.round(39 + (main[0].z - t - h / 2) * scale);
-    const stamp = tickets[id];
-    expect(stamp.length).toBe(Math.round(length));
-    expect(stamp.start).toBe("M" + x + " " + z);
-    expect(ticketMap(id)).toContain(stamp.start + stamp.road);
-    expect(ticketMap(id)).toContain(stamp.lane);
+    ) as { length: number; forks: unknown[] };
+    const stamp = trace(id);
+    expect(Math.abs(stamp.length - length)).toBeLessThan(3);
+    expect(stamp.cuts).toHaveLength(forks.length);
+    const drawn = ticketMap(id);
+    expect(drawn).toContain(stamp.start + stamp.road);
+    for (const cut of stamp.cuts) expect(drawn).toContain(cut);
+    // Everything has to land inside the 112 by 78 stamp.
+    const pairs = [stamp.start, stamp.road, ...stamp.cuts].join(" ").match(/-?[\d.]+ -?[\d.]+/g)!;
+    for (const [x, y] of pairs.map((p) => p.split(" ").map(Number))) {
+      expect(x).toBeGreaterThan(3);
+      expect(x).toBeLessThan(109);
+      expect(y).toBeGreaterThan(3);
+      expect(y).toBeLessThan(75);
+    }
+    expect(tickets[id].tip.length).toBeGreaterThan(10);
   });
   it("prints a distinct mask or side profile for every available part", () => {
     const glyphs = [...drivers.map((_, i) => patch("driver", i)), ...chassis.map((_, i) => patch("kart", i))];

@@ -1,15 +1,30 @@
-import { Express, branchState, type Fork } from "./express";
+import { Express, branchState } from "./express";
+import type { Split } from "./junction";
 import type { Fighter } from "./battle";
 import { gridLane } from "./grandPrix";
 import { tune, type Build } from "./roster";
 
 type Point = { x: number; z: number };
-type Hazard = { distance: number; lane: number };
+type Hazard = { distance: number; lane: number; laps?: readonly number[] };
 type Opponent = {
   speed: number;
   baseSpeed: number;
   surface: { mode: string; boost: number };
 };
+
+/** What the road allows at a lap metre. Laps count from 0. */
+export interface Terrain {
+  /** Paved lanes a kart can hold, already clear of rails. */
+  paved(distance: number, lap: number): { min: number; max: number };
+  islands: readonly { start: number; end: number; lane: number; half: number; laps?: readonly number[] }[];
+  forks: readonly Split[];
+  /** Lane a mover will be in when a kart gets to it, for those close ahead. */
+  trouble?(distance: number, speed: number, lap: number): readonly { lane: number; room: number }[];
+}
+export function plainRoad(width: number, forks: readonly Split[] = []): Terrain {
+  const limits = { min: 1.45 - width * 0.5, max: width * 0.5 - 1.45 };
+  return { paved: () => limits, islands: [], forks };
+}
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 const positive = (v: number, n: number) => v - n * Math.floor(v / n);
@@ -110,18 +125,17 @@ export class Racecraft {
   passes = 0;
   private elapsed = 0;
   private readonly turns: Float32Array;
+  private readonly corners: Float32Array;
   private readonly speeds: Float32Array;
   private readonly wakes: Wake[];
   private readonly profiles;
-  private readonly edge: number;
   private readonly express?: Express;
 
   constructor(
-    entries: readonly Build[], private readonly length: number, width: number,
-    line: readonly Point[], private readonly hazards: readonly Hazard[], fork?: Fork,
+    entries: readonly Build[], private readonly length: number, private readonly road: Terrain,
+    line: readonly Point[], private readonly hazards: readonly Hazard[],
   ) {
-    if (fork) this.express = new Express(fork, length);
-    this.edge = width * 0.5 - 1.45;
+    if (road.forks.length) this.express = new Express(road.forks, length);
     this.commands = entries.map((_, i) => command(i));
     this.profiles = entries.map(e => ({ ...styles[e.driver], top: tune(e).maxSpeed }));
     this.speeds = new Float32Array(entries.length + 1);
@@ -136,6 +150,20 @@ export class Racecraft {
       const ax = b.x - a.x, az = b.z - a.z, bx = c.x - b.x, bz = c.z - b.z;
       this.turns[i] = clamp(Math.atan2(ax * bz - az * bx, ax * bx + az * bz) * 3.4, -1, 1);
     }
+    // Rivals ride on rails and could take a hairpin flat out. Hold them to
+    // what a tidy human line would carry, looking a little way ahead.
+    this.corners = new Float32Array(n).fill(Infinity);
+    const reach = Math.max(1, Math.round(6 * n / length));
+    const pace = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const a = line[positive(i - reach, n)], b = line[i], c = line[(i + reach) % n];
+      const ax = b.x - a.x, az = b.z - a.z, bx = c.x - b.x, bz = c.z - b.z;
+      const angle = Math.abs(Math.atan2(ax * bz - az * bx, ax * bx + az * bz));
+      const radius = (Math.hypot(ax, az) + Math.hypot(bx, bz)) / 2 / Math.max(angle, 1e-4);
+      pace[i] = 1.35 * (radius + 3);
+    }
+    for (let i = 0; i < n; i++)
+      for (let k = 0; k <= reach; k++) this.corners[i] = Math.min(this.corners[i], pace[(i + k) % n]);
   }
 
   advance(i: number, distance: number, travel: number, offset = 0) {
@@ -173,7 +201,9 @@ export class Racecraft {
       c.lane += c.compensation;
       c.compensation = 0;
       const lap = clamp(Math.floor(me.distance / this.length), 0, 2);
-      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035));
+      const d = positive(me.distance, this.length);
+      c.cruise = Math.min(p.top, r.baseSpeed * (1 + lap * 0.035),
+        this.corners[Math.floor(d * this.corners.length / this.length)]);
       const wake = this.wakes[i + 1];
       const launch = wake.tick(dt, i + 1, pack, this.speeds, c.steer,
         r.surface.mode !== "road" || r.surface.boost > 0 || c.sling > 0);
@@ -185,13 +215,23 @@ export class Racecraft {
       const turn = this.bend(me.distance + 7);
       c.decision -= dt;
       if (c.decision <= 0) {
-        this.choose(i, pack, turn);
+        this.choose(i, pack, turn, lap);
         c.decision += 0.1;
       }
       const rate = me.airborne ? 3.2 : p.agility;
       // Reserve lateral clearance while running side by side. Unlike a line
       // choice (10 Hz), separation must respond on the very next physics tick.
-      let left = -this.edge, right = this.edge;
+      // Where the road narrows ahead, be inside it before the rail arrives.
+      const here = this.road.paved(me.distance, lap), soon = this.road.paved(me.distance + 11, lap);
+      const min = Math.max(here.min, soon.min), max = Math.min(here.max, soon.max);
+      let left = min, right = max;
+      for (const island of this.road.islands) {
+        if (island.laps && !island.laps.includes(lap + 1)) continue;
+        const past = gap(d - island.start, this.length);
+        if (past < -9 || past > island.end - island.start) continue;
+        if (c.lane < island.lane) right = Math.min(right, island.lane - island.half - 1.4);
+        else left = Math.max(left, island.lane + island.half + 1.4);
+      }
       for (let j = 0; j < pack.length; j++) {
         const other = pack[j];
         if (j === i + 1 || other.finished || other.service || Math.abs(other.lift - me.lift) > 1.3) continue;
@@ -210,22 +250,25 @@ export class Racecraft {
       if (this.elapsed > 2 && Math.abs(playerSpeed) < 6 && !parked.service && !parked.finished) {
         const d = gap(parked.distance - me.distance, this.length);
         if (d >= -9 && d <= 40) {
-          const side = parked.lane + 3.55 > this.edge ? -1 : parked.lane - 3.55 < -this.edge ? 1
+          const side = parked.lane + 3.55 > max ? -1 : parked.lane - 3.55 < min ? 1
             : Math.sign(c.lane - parked.lane) || Math.sign(gridLane(i)) || 1;
           target = parked.lane + side * Math.max(3.55, (target - parked.lane) * side);
         }
       }
       const velocity = me.spin ? 0 : clamp((target - c.lane) * 3.1, -rate, rate);
       c.lateralSpeed += (velocity - c.lateralSpeed) * (1 - Math.exp(-11 * dt));
-      c.lane = clamp(c.lane + c.lateralSpeed * dt, -this.edge, this.edge);
+      c.lane = clamp(c.lane + c.lateralSpeed * dt, here.min, here.max);
       c.steer = clamp(-turn * 0.6 - c.lateralSpeed / 7.5, -1, 1);
     }
     return bonus;
   }
 
-  private choose(i: number, pack: readonly Fighter[], turn: number) {
+  private choose(i: number, pack: readonly Fighter[], turn: number, lap: number) {
     const id = i + 1, me = pack[id], p = this.profiles[i], c = this.commands[i];
     const here = me.distance, lane = me.lane, wake = this.wakes[id];
+    const { min, max } = this.road.paved(here + 14, lap);
+    const islands = this.road.islands.filter(o => (!o.laps || o.laps.includes(lap + 1)) &&
+      gap(o.start - here, this.length) < 58 && gap(o.end - here, this.length) > 0);
     const setup = this.bend(here + 31);
     const spread = clamp((here - 8) / 42, 0, 1);
     const line = gridLane(i) * p.home + p.apex * turn - p.entry * setup;
@@ -258,14 +301,17 @@ export class Racecraft {
       }
     }
 
+    const trouble = me.airborne ? [] : this.road.trouble?.(here, this.speeds[id], lap) ?? [];
     // Score both flanks of the kart ahead as well as the normal line. A cost
     // for changing targets avoids swapping pass sides at every decision.
     const rivalLane = leader >= 0 ? pack[leader].lane : lane;
     let best = Infinity, choice = c.target;
-    for (let k = 0; k < 8; k++) {
-      const candidate = k === 0 ? goal : k === 1 ? c.target
+    for (let k = 0; k < 8 + 2 * islands.length; k++) {
+      const median = k < 8 ? undefined : islands[(k - 8) >> 1];
+      const candidate = median ? median.lane + (k % 2 ? -1 : 1) * (median.half + 2.4)
+        : k === 0 ? goal : k === 1 ? c.target
         : (k < 4 ? rivalLane : lane) + (k % 2 ? -1 : 1) * (k < 6 ? 3.18 : 5.9);
-      const x = clamp(candidate, -this.edge, this.edge);
+      const x = clamp(candidate, min, max);
       let cost = Math.abs(x - goal) * 0.65 + Math.abs(x - c.target) * 0.23 + Math.abs(x - lane) * 0.17;
       if (c.tactic === "pass") {
         cost += Math.max(0, 2.95 - Math.abs(x - rivalLane)) * 10;
@@ -281,7 +327,14 @@ export class Racecraft {
         cost += Math.max(0, 2.68 - separation) * 9;
         if (Math.abs(d) < 4.8 && (lane - other.lane) * (x - other.lane) < 0) cost += 19;
       }
+      // Pick a side of a median early and stay on it.
+      for (const o of islands) {
+        cost += Math.max(0, o.half + 2.1 - Math.abs(x - o.lane)) * 14;
+        if ((lane - o.lane) * (x - o.lane) < 0) cost += gap(o.start - here, this.length) < 16 ? 40 : 1.5;
+      }
+      for (const t of trouble) cost += Math.max(0, t.room - Math.abs(x - t.lane)) * 9;
       if (!me.airborne) for (const h of this.hazards) {
+        if (h.laps && !h.laps.includes(lap + 1)) continue;
         const d = gap(h.distance - here, this.length);
         if (d > -2.4 && d < 22) cost += Math.max(0, 2.1 - Math.abs(h.lane - x)) * 5;
       }

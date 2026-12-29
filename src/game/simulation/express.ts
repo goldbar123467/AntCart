@@ -1,8 +1,6 @@
 import type { Fighter } from "./battle";
-import { forkCenter as mouth } from "./junction";
+import { mouthLane, open, splitAt, type Split } from "./junction";
 
-/** Distances along the lap and physical centreline length, in metres. */
-export type Fork = { start: number; end: number; length: number };
 const mod = (d: number, length: number) => d - Math.floor(d / length) * length;
 const clamp = (v: number, limit: number) => Math.min(limit, Math.max(-limit, v));
 
@@ -15,60 +13,79 @@ type Command = ReturnType<typeof branchState> & {
   tactic: string; limit: number; cruise: number;
 };
 
-/** Keep race progress unwrapped and main-route equivalent. Only the portion
- * of a physics step inside the split uses the alternate distance scale. */
+/** Sends rivals down the branches. Keep race progress unwrapped and main-route
+ * equivalent. Only the portion of a physics step inside a branch uses its
+ * alternate distance scale. */
 export class Express {
-  private readonly scale: number;
-  private readonly reserved = new Uint8Array(3);
-  constructor(private readonly fork: Fork, private readonly lapLength: number) {
-    this.scale = (fork.end - fork.start) / fork.length;
+  private readonly reserved: Uint8Array;
+  constructor(private readonly forks: readonly Split[], private readonly lapLength: number) {
+    this.reserved = new Uint8Array(3 * forks.length);
   }
 
   reset() { this.reserved.fill(0); }
+
+  /** The branch beside or ahead of a lap metre, and its running number over
+   * the whole race. Nobody takes two in a row. */
+  private next(d: number, lap: number) {
+    let i = this.forks.findIndex(f => f.end + 18 > d);
+    if (i < 0) i = this.forks.length - 1;
+    return { fork: this.forks[i], turn: lap * this.forks.length + i };
+  }
+  private under(d: number) {
+    const fork = splitAt(this.forks, d)!;
+    return { fork, scale: (fork.end - fork.start) / fork.length };
+  }
 
   approach(
     c: Command, pack: readonly Fighter[], id: number, lap: number,
     speed: number, agility: number, plans: readonly Command[],
   ): number {
     const self = pack[id], d = mod(self.distance, this.lapLength);
-    const ahead = this.fork.start - d;
+    const { fork, turn } = this.next(d, lap);
+    const { side } = fork, mouth = side * mouthLane;
+    // Everything below thinks in metres towards the branch's own side.
+    const across = (lane: number) => lane * side;
+    const keepOff = (limit: number) => side * Math.min(limit, across(c.target));
+    const ahead = fork.start - d;
     // Keep the main-line side of the merge open for a driver about to rejoin.
-    const merge = this.fork.end - d;
-    if (merge > -6 && merge < 30 && c.target < -4.6) {
+    const merge = fork.end - d;
+    if (merge > -6 && merge < 30 && across(c.target) > 4.6) {
+      const scale = (fork.end - fork.start) / fork.length;
       for (const other of pack) {
         if (!other.service || other.finished) continue;
-        const left = (this.fork.end - mod(other.distance, this.lapLength)) / this.scale;
-        if (Math.abs(left - merge) < 12) return -4.6;
+        const left = (fork.end - mod(other.distance, this.lapLength)) / scale;
+        if (Math.abs(left - merge) < 12) return side * 4.6;
       }
     }
-    if (ahead <= 0 || ahead > 84) return c.target;
-    // Commit from the left side only. Rotate opportunities through the pack
-    // rather than letting one fast starter take the cut on every lap.
+    if (ahead <= 0 || ahead > 84 || !open(fork, lap)) return c.target;
+    // Commit from the near side only. Rotate opportunities through the pack
+    // rather than letting one fast starter take every cut.
     const reachable = Math.abs(mouth - self.lane) < (ahead / Math.max(18, speed) - 0.45) * agility;
-    if (!c.approach && this.reserved[lap] < 2 && lap - c.lastCut > 1 && ahead > 38 &&
-        !self.spin && !self.airborne && self.lane < 0.5 && reachable) {
+    if (!c.approach && this.reserved[turn] < 2 && turn - c.lastCut > 1 && ahead > 38 &&
+        !self.spin && !self.airborne && across(self.lane) > -0.5 && reachable) {
       // Two cars heading into the same narrowing side by side can shut
-      // both out. The leftmost driver gets first choice in each cluster.
+      // both out. The driver closest to it gets first choice in each cluster.
       for (let j = 1; j < pack.length; ++j) {
         const other = pack[j], plan = plans[j - 1];
         if (j === id || other.finished || other.service || Math.abs(other.distance - self.distance) > 13) continue;
-        if (plan.approach || (!other.spin && lap - plan.lastCut > 1 && other.lane < self.lane - 0.5))
-          return ahead < 35 ? Math.max(-3.35, c.target) : c.target;
+        if (plan.approach || (!other.spin && turn - plan.lastCut > 1 && across(other.lane) > across(self.lane) + 0.5))
+          return ahead < 35 ? keepOff(3.35) : c.target;
       }
       c.approach = true;
-      this.reserved[lap]++;
+      this.reserved[turn]++;
     }
-    if (!c.approach) return ahead < 35 ? Math.max(-3.35, c.target) : c.target;
+    if (!c.approach) return ahead < 35 ? keepOff(3.35) : c.target;
     c.clear = !self.spin;
     c.tactic = "fork";
     // Give the driver already in the mouth right of way. On a blocked entry
     // continue along the main route, without sliding through another vehicle.
     if (ahead < 14) {
+      const scale = (fork.end - fork.start) / fork.length;
       for (let j = 0; j < pack.length; j++) {
         const other = pack[j];
         if (j === id || other.finished) continue;
-        const gap = mod(other.distance, this.lapLength) - this.fork.start;
-        if (Math.abs(gap) > (other.service ? 5 * this.scale : 5)) continue;
+        const gap = mod(other.distance, this.lapLength) - fork.start;
+        if (Math.abs(gap) > (other.service ? 5 * scale : 5)) continue;
         const offset = other.service ? other.lane : other.lane - mouth;
         if (Math.abs(offset) < 2.5 && (gap > -ahead || (gap === -ahead && j < id))) c.clear = false;
       }
@@ -77,33 +94,34 @@ export class Express {
   }
 
   advance(c: Command, distance: number, travel: number, offset: number): number {
-    const d = mod(distance, this.lapLength), { start, end } = this.fork;
+    const d = mod(distance, this.lapLength), lap = Math.floor(distance / this.lapLength);
     if (!c.service) {
+      const { fork, turn } = this.next(d, lap);
+      const { start, end, side } = fork, mouth = side * mouthLane;
       if (d >= start || d + travel < start) {
-        if (Math.floor(distance / this.lapLength) === c.lastCut && d >= end && d < end + 18) {
-          this.blendPush(c, offset, d - end + travel);
-        }
+        if (turn === c.lastCut && d >= end && d < end + 18) this.blendPush(c, offset, d - end + travel);
         return distance + travel;
       }
       const committed = c.approach;
       c.approach = false;
       if (!committed || !c.clear || Math.abs(c.lane + offset - mouth) > 0.26) return distance + travel;
       c.service = true;
-      c.lastCut = Math.floor(distance / this.lapLength);
+      c.lastCut = turn;
       c.cuts++;
       c.lane -= mouth;
       c.target = c.lateralSpeed = 0;
       c.tactic = "express";
       const toGate = start - d;
-      return distance + toGate + (travel - toGate) * this.scale;
+      return distance + toGate + (travel - toGate) * ((end - start) / fork.length);
     }
-    const toExit = (end - d) / this.scale;
+    const { fork: { end, side }, scale } = this.under(d);
+    const toExit = (end - d) / scale;
     if (travel < toExit) {
       this.blendPush(c, offset, toExit - travel);
-      return distance + travel * this.scale;
+      return distance + travel * scale;
     }
     c.service = false;
-    c.lane += mouth;
+    c.lane += side * mouthLane;
     c.target = c.lane;
     c.decision = c.lateralSpeed = 0;
     c.tactic = "merge";
@@ -123,7 +141,9 @@ export class Express {
     c: Command, pack: readonly Fighter[], speeds: ArrayLike<number>, id: number, dt: number,
   ) {
     const me = pack[id], d = mod(me.distance, this.lapLength);
-    const remaining = (this.fork.end - d) / this.scale;
+    const { fork: { end, side }, scale } = this.under(d);
+    const mouth = side * mouthLane;
+    const remaining = (end - d) / scale;
     c.limit = me.phase > 0 ? Infinity : 24;
     c.tactic = remaining < 28 ? "merge" : "express";
     let target = 0;
@@ -132,12 +152,12 @@ export class Express {
       if (j === id || other.finished) continue;
       const theirs = mod(other.distance, this.lapLength);
       if (other.service) {
-        const gap = (theirs - d) / this.scale;
+        const gap = (theirs - d) / scale;
         if (gap < -3.5 || gap > 18) continue;
-        const side = Math.abs(other.lane) > 0.55 ? -Math.sign(other.lane)
+        const away = Math.abs(other.lane) > 0.55 ? -Math.sign(other.lane)
           : Math.sign(me.lane - other.lane) || (id > j ? 1 : -1);
         if (remaining > 30 && Math.abs(me.lane - other.lane) < 2.6) {
-          target = clamp(other.lane + side * 2.8, 2.55);
+          target = clamp(other.lane + away * 2.8, 2.55);
         }
         if (gap > 0 && gap < 7 && (remaining < 30 || Math.abs(me.lane - other.lane) < 2.1)) {
           c.limit = Math.min(c.limit, Math.max(6, speeds[j] + (gap - 4.2) * 2));
@@ -146,9 +166,9 @@ export class Express {
         // Project the main-line driver to our expected arrival time. Ease off
         // before the merge if they would occupy the same patch of asphalt.
         const time = remaining / Math.max(1, speeds[id]);
-        const arrival = theirs + speeds[j] * time - this.fork.end;
+        const arrival = theirs + speeds[j] * time - end;
         if (Math.abs(arrival) < 4.6 && speeds[j] > 4) {
-          const clearIn = (this.fork.end + 5 - theirs) / speeds[j];
+          const clearIn = (end + 5 - theirs) / speeds[j];
           c.limit = Math.min(c.limit, Math.max(8, remaining / Math.max(0.05, clearIn)));
         }
       }

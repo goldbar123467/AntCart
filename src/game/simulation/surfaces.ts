@@ -5,6 +5,23 @@ export interface SurfacePlan {
   water: { start: number; end: number; surface: number; exitRamp: number };
   rings: { distance: number; lane: number; height: number; radius: number }[];
   highLanding: { lane: number; halfWidth: number; end: number };
+  /** Stretches of missing road, on the main deck or on a branch. The floor
+   * already follows the arc across. */
+  voids?: { start: number; end: number; service: boolean }[];
+  /** Ramps in the road. See `Kicker` in the course types. */
+  kickers?: readonly { at: number; lane: number; half: number; up: number; laps?: readonly number[] }[];
+}
+/** Length of a kicker, and its height at the lip for a given throw. */
+export const kickerLength = 5;
+export const kickerHeight = (up: number) => 0.16 * up;
+/** How far a kicker lifts the road here. */
+export function kickerRise(plan: SurfacePlan, d: number, lane: number, lap: number) {
+  for (const k of plan.kickers ?? []) {
+    const u = (d - k.at) / kickerLength + 1;
+    if (u > 0 && u <= 1 && Math.abs(lane - k.lane) < k.half + 0.4 && (!k.laps || k.laps.includes(lap + 1)))
+      return kickerHeight(k.up) * u * u;
+  }
+  return 0;
 }
 export interface RouteData {
   trackId: string;
@@ -62,6 +79,10 @@ export function newTraversal() {
     upper: false,
     decision: false,
     lane: 0,
+    lap: 0,
+    /** Upward throw of a ramp whose lip was just crossed. */
+    kick: 0,
+    service: false,
     tookRing: false,
     rings: 0,
     exit: false,
@@ -84,6 +105,14 @@ export function newTraversal() {
     hopQueued: false,
     floor: NaN,
     climb: 0,
+    /** Seconds off the ground since the road fell away, and on touchdown the
+     * whole flight for one step. */
+    hang: 0,
+    touch: 0,
+    /** Speed at which the road is getting away from the wheels. */
+    loose: 0,
+    /** Vertical speed in the world while off the ground, NaN on it. */
+    rise: NaN,
   };
 }
 export type Traversal = ReturnType<typeof newTraversal>;
@@ -116,12 +145,18 @@ export function chooseSurface(
     was = s.motion.mode;
   s.d = d;
   s.lane = lane;
+  s.service = service;
   s.mode =
     !service && d >= flight.start && d < flight.end
       ? "air"
       : !service && d >= water.start && d < water.end
         ? "water"
         : "road";
+  s.kick = 0;
+  if (!service && forward && s.motion.lift < 0.4)
+    for (const k of plan.kickers ?? [])
+      if (prev < k.at && d >= k.at && d - prev < 8 && Math.abs(lane - k.lane) < k.half + 0.4 && (!k.laps || k.laps.includes(s.lap + 1)))
+        s.kick = k.up;
   const interval = s.mode === "air" ? flight : water;
   s.progress = s.mode === "road" ? 0 : (d - interval.start) / (interval.end - interval.start);
   s.approach = !service && d >= flight.ramp && d < flight.start;
@@ -176,10 +211,8 @@ export function mergeRivalLane(previous: number, desired: number, dt: number) {
   return previous + Math.max(-step, Math.min(step, desired - previous));
 }
 
-export function landingBounds(s: Traversal, { flight, highLanding }: SurfacePlan, edge: number) {
+export function landingBounds(s: Traversal, { flight, highLanding }: SurfacePlan, min: number, max: number) {
   const d = s.d;
-  let min = -edge,
-    max = edge;
   if (d >= flight.start && d < highLanding.end) {
     const w =
       ease(flight.start + 0.69 * (flight.end - flight.start), flight.end - 2, d) *
@@ -193,6 +226,8 @@ export function landingBounds(s: Traversal, { flight, highLanding }: SurfacePlan
   return { min, max };
 }
 
+/** Downward pull on a kart in the air, as `updateFlight` applies it to a hop. */
+const crestPull = 12.65;
 export function moveOnSurface(
   s: Traversal,
   plan: SurfacePlan,
@@ -204,7 +239,7 @@ export function moveOnSurface(
   drift: boolean,
 ) {
   const { flight, water } = plan;
-  const h = upperHeight(s, plan, s.d);
+  const h = upperHeight(s, plan, s.d) + (s.service ? 0 : kickerRise(plan, s.d, s.lane, s.lap));
   const section = s.mode === "air" ? flight : water;
   const m = s.motion;
   s.boost = Math.max(0, s.boost - dt);
@@ -214,8 +249,38 @@ export function moveOnSurface(
     m.jumping = true;
     m.velocityY = Math.max(m.velocityY, Math.min(4.6, s.climb * 0.24));
   }
-  s.climb = s.floor === s.floor ? (base + h - s.floor) / dt : 0;
+  // Over a crest the road drops away faster than the kart can fall. From then
+  // on it flies freely, so every change of the floor's own vertical speed
+  // counts against or for the gap between them.
+  const climb = s.floor === s.floor ? (base + h - s.floor) / dt : 0;
+  const fallen = s.climb - climb;
+  s.climb = climb;
   s.floor = base + h;
+  s.touch = 0;
+  const sailing = plan.voids?.some((v) => v.service === s.service && s.d > v.start - 1 && s.d < v.end + 1.5);
+  if (sailing) s.hang += dt;
+  else if (s.mode === "road" && !s.emerge && m.mode === "road") {
+    if (!m.jumping) {
+      s.rise = NaN;
+      // Seams and changes of lane on a bank jolt the floor for a step or two.
+      // Wait for a real difference in speed before letting go of the road.
+      s.loose = Math.max(0, s.loose + fallen - crestPull * dt);
+      const thrown = s.kick > 0 && speed > 7;
+      if (thrown || (s.loose > 0.9 && fallen < 8 && speed > 9)) {
+        m.jumping = true;
+        s.rise = thrown ? s.kick : Math.min(8.5, climb + s.loose);
+        s.hang = dt;
+        s.loose = 0;
+      }
+    } else if (s.rise !== s.rise) s.rise = m.velocityY + climb + fallen;
+    if (m.jumping) {
+      // Fly in world space. The hop below works in heights above the floor.
+      m.velocityY = s.rise - climb;
+      s.rise -= crestPull * dt;
+    }
+  } else s.loose = 0;
+  // The splash already threw the kart up. Don't count the lip twice.
+  if (s.emerge) s.climb = 0;
   updateFlight(m, dt, {
     mode: s.mode,
     progress: s.progress,
@@ -229,6 +294,11 @@ export function moveOnSurface(
     drift,
   });
   s.hopQueued = false;
+  if (!sailing && m.jumping && s.hang > 0) s.hang += dt;
+  else if (!sailing && s.hang > 0) {
+    s.touch = s.hang;
+    s.hang = 0;
+  }
   if (m.landed) {
     s.landed = m.landing;
     s.landedAt = s.d;

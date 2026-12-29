@@ -8,7 +8,8 @@ import { installLandmark } from "./alleySalvage";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { installRouteScenery } from "./alleyFlights";
-import { bank, shortcutPoint, flight, water, routeLength } from "./course";
+import { bank, clearance, flight, water, routeLength } from "./course";
+import { lastRamen } from "./tokyoStory";
 import { Batch, pose, model, ink, tenement, highRise, streetLod } from "./alleyGeometry";
 import { Signs, neon } from "./alleySigns";
 import { mulberry32 } from "../game/random";
@@ -18,6 +19,11 @@ const railX = -58;
 const v = (x: number, y: number, z: number) => new T.Vector3(x, y, z);
 
 function powerLines(b: Batch, a: T.Vector3, p: T.Vector3, n: number) {
+  // Nothing hangs across a deck that is up at the height of the wires.
+  for (let k = 0; k <= 8; k++) {
+    const q = a.clone().lerp(p, k / 8);
+    if (clearance(q.x, q.z, q.y - 14, q.y + 4) < 1) return;
+  }
   for (let j = 0; j < n; j++) {
     const shift = v(((j % 3) - 1) * 0.5, -Math.floor(j / 3) * 1.44, 0.41 * j);
     let from = a.clone().add(shift);
@@ -31,9 +37,10 @@ function powerLines(b: Batch, a: T.Vector3, p: T.Vector3, n: number) {
   }
 }
 
-// A tapered radio mast and its switchyard frame the elevated express descent.
+// A tapered radio mast in the yard between the start straight and the underpass.
+const mast = { x: -96, z: -57 };
 function relayStation(b: Batch, signs: Signs) {
-  const origin = pose(-157, -7, -68);
+  const origin = pose(mast.x, -7, mast.z);
   const at = (x: number, y: number, z: number) => v(x, y, z).applyMatrix4(origin);
   const box = (
     color: number,
@@ -44,7 +51,7 @@ function relayStation(b: Batch, signs: Signs) {
     h: number,
     d: number,
     lit = false,
-  ) => b.box(color, x - 157, y - 7, z - 68, w, h, d, lit);
+  ) => b.box(color, x + mast.x, y - 7, z + mast.z, w, h, d, lit);
   const red = 0xff3052,
     iron = 0x942d48,
     steel = 0x4e4b70;
@@ -86,9 +93,6 @@ function relayStation(b: Batch, signs: Signs) {
   signs.add(signs.halo, origin, 1, 56, 0, 14, 14, halfPi, red);
   for (const [x, z, h] of [
     [23, 0, 13],
-    [39, 5, 8],
-    [55, 3, 10],
-    [70, 2, 7],
   ]) {
     box(0x1c1f36, x, h / 2, z, 15.7, h, 18);
     for (const s of [-1, 1]) {
@@ -142,13 +146,18 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
   const kitchen = noodleMarket(ground, signs, vents);
   await yieldAtBoot();
   const alleys: T.Vector3[] = [];
-  const service = Array.from({ length: 115 }, (_, i) => shortcutPoint(i / 114));
-  // Signed separation from the two swept ribbons, including the hidden service lane.
-  function empty(p: T.Vector3, reach: number) {
-    const clear = (line: T.Vector3[], r: number) =>
-      !line.some((q) => (p.x - q.x) ** 2 + (p.z - q.z) ** 2 < (r + reach + 0.65) ** 2);
-    return clear(points, width * 0.5) && clear(service, 9.65);
-  }
+  // Room around every deck, and around the big things the story is told with.
+  const reserved = [
+    [52, 124, 62],
+    [48, -143, 30],
+    [-199, -28, 26],
+    [mast.x, mast.z, 24],
+    [139, -31, 16],
+    [122, 58, 18],
+    [66, 34, 12],
+  ];
+  const empty = (p: T.Vector3, reach: number) =>
+    clearance(p.x, p.z) > reach + 0.65 && !reserved.some(([x, z, r]) => Math.hypot(p.x - x, p.z - z) < r + reach);
   function place(name: string, transform: T.Matrix4) {
     kit.get(name)!.poses.push(transform);
   }
@@ -336,7 +345,10 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
   ground.box(0x131028, railX, 40, 0, 0.09, 0.08, 815);
   await yieldAtBoot();
   const radio = pirateRadio(scene, ground, signs, material);
-  scene.add(new T.Mesh(ground.finish(), material));
+  const story = lastRamen(scene);
+  const street = new T.Mesh(ground.finish(), material);
+  street.name = "Street";
+  scene.add(street);
   const cars = movingFleet(scene, material, model(asset.getObjectByName("Express")!), "Viaduct train", 5);
   for (const car of cars.poses) car.makeRotationY(-halfPi);
   signs.install(scene);
@@ -355,6 +367,7 @@ export async function tokyoWorld(scene: T.Scene, points: T.Vector3[], width: num
     for (let i = 0; i < 5; i++) cars.poses[i].setPosition(railX, 33.23, nose - i * 24.8);
     plume(elapsed);
     radio(elapsed);
+    story(_raceTime ?? elapsed, lap);
     for (let i = 0; i < signs.flicker.length; i++)
       signs.flicker[i].color.setScalar(Math.sin(elapsed * 8.38) > 0.86 ? 0.33 : 1);
   };

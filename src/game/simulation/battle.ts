@@ -1,4 +1,4 @@
-import { forkCenter, entryLine, serviceEdge } from "./junction";
+import { entryLane, mouthLane, serviceEdge, splitAt, type Split } from "./junction";
 
 // IDs keep old inventory saves usable while the race uses compact GLB part indices.
 export const items = [
@@ -109,7 +109,7 @@ export class Battle {
     masses: number[],
     readonly length: number,
     readonly event: (e: Event) => void,
-    readonly split: { start: number; end: number; length: number } = { start: 0, end: 0, length: 1 },
+    readonly splits: readonly Split[] = [],
   ) {
     this.riders = masses.map(fighter);
   }
@@ -117,14 +117,15 @@ export class Battle {
     this.shots.length = 0;
     for (const r of this.riders) Object.assign(r, fighter(r.mass));
   }
+  /** The branch under a racer or a shot, and the lap metre it is at. */
+  private on(p: Location) {
+    const lap = Math.floor(p.distance / this.length) * this.length;
+    return { lap, split: splitAt(this.splits, p.distance - lap) };
+  }
   gap(a: Location, b: Location) {
     const d = a.distance - b.distance;
-    return (
-      (d - Math.round(d / this.length) * this.length) *
-      (a.service && this.split.end > this.split.start
-        ? this.split.length / (this.split.end - this.split.start)
-        : 1)
-    );
+    const split = a.service ? this.on(a).split : undefined;
+    return (d - Math.round(d / this.length) * this.length) * (split ? split.length / (split.end - split.start) : 1);
   }
   near(a: Location, b: Location, r: number) {
     return (
@@ -136,9 +137,9 @@ export class Battle {
   // the upcoming junction. Never steer across empty space between decks.
   private pursuit(target: Location, from: Location): number {
     if (target.service === from.service) return this.gap(target, from);
-    const { start, end, length } = this.split;
-    if (end <= start) return Infinity;
-    const lap = Math.floor(from.distance / this.length) * this.length;
+    const { lap, split } = target.service ? this.on(target) : this.on(from);
+    if (!split) return Infinity;
+    const { start, end, length } = split;
     const scale = length / (end - start);
     if (
       target.service &&
@@ -157,24 +158,27 @@ export class Battle {
   // Distance in the standings is main-road equivalent. Movement and weapon
   // offsets are in metres. Split a crossing step at the exact joint.
   private moveShot(shot: Missile, metres: number, takeCut: boolean) {
-    const { start, end, length } = this.split;
-    const base = Math.floor(shot.distance / this.length) * this.length;
+    const { lap: base, split } = this.on(shot);
+    if (!split) {
+      shot.distance += metres;
+      return;
+    }
+    const { start, end, length, side } = split;
     const toStart = base + start - shot.distance;
     if (
       !shot.service &&
       takeCut &&
-      end > start &&
       toStart >= 0 &&
       metres >= toStart &&
-      Math.abs(shot.lane - forkCenter) <= serviceEdge &&
-      shot.lane < entryLine
+      Math.abs(shot.lane - side * mouthLane) <= serviceEdge &&
+      shot.lane * side > entryLane
     ) {
       shot.distance = base + start;
-      shot.lane -= forkCenter;
+      shot.lane -= side * mouthLane;
       shot.service = true;
       metres -= toStart;
     }
-    if (!shot.service || end <= start) {
+    if (!shot.service) {
       shot.distance += metres;
       return;
     }
@@ -183,7 +187,7 @@ export class Battle {
     const remaining = (boundary - shot.distance) / ratio;
     if (metres < 0 ? metres < remaining : metres >= remaining) {
       shot.distance = boundary + (metres - remaining);
-      shot.lane += forkCenter;
+      shot.lane += side * mouthLane;
       shot.service = false;
     } else shot.distance += metres * ratio;
   }
@@ -331,7 +335,7 @@ export class Battle {
           const gap = this.pursuit(target, s);
           if (gap >= 0 && gap < 110) {
             const same = target.service === s.service;
-            const aim = same ? target.lane : s.service ? 0 : forkCenter;
+            const aim = same ? target.lane : s.service ? 0 : (this.on(target).split?.side ?? 0) * mouthLane;
             const lift = same ? target.lift : 0;
             s.lift = (s.lift ?? 0) + (lift - (s.lift ?? 0)) * Math.min(1, dt * 10);
             s.lane += (aim - s.lane) * Math.min(1, dt * (gap < 10 ? 17 : 6));

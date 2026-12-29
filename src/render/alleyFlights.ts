@@ -2,7 +2,7 @@ import { movingFleet } from "./alleyBatches";
 import * as T from "three";
 import { buildExpress } from "./alleyExpress";
 import { Batch, pose, ink } from "./alleyGeometry";
-import { trackId, flight, water, laneHeight, routeLength, curve, width, shortcutPoint } from "./course";
+import { clearance, trackId, flight, water, laneHeight, routeLength, curve, width, shortcutPoint } from "./course";
 import { Signs } from "./alleySigns";
 import { mulberry32 } from "../game/random";
 
@@ -86,113 +86,8 @@ export function installRouteScenery(
       lit,
     );
   const rand = mulberry32(2243),
-    vending: T.Matrix4[] = [],
-    crates: T.Matrix4[] = [];
+    vending: T.Matrix4[] = [];
   let animate = (time: number) => {};
-  if (trackId === "tokyo") {
-    // Rusted fire escape up to the original paper canopies of the night market.
-    for (let d = 223; d < flight.ramp; d += 11)
-      for (const side of [-1, 1]) {
-        const x = side * (width * 0.5 + 3.77),
-          y = laneHeight(d / length, side * width * 0.5);
-        const f = frame(d, x, y);
-        place(f, 0x6a3942, 0, -0.49, 0, 7, 0.54, 5.21);
-        for (const off of [-2.4, 2.4]) {
-          place(f, 0x8d4249, 0.51 * side, -4, off, 0.28, 11, 0.36);
-          place(f, 0xff7142, 0.51 * side, 1.76, off, 0.34, 0.41, 0.36, true);
-        }
-        for (let k = 0; k < Math.floor((y + 2) / 3.49); k++)
-          crates.push(f.clone().multiply(pose(0, -3.49 * (k + 1), 0)));
-        if (side < 0) {
-          for (let j = 0; j < 9; j++) place(f, 0x8c5965, -1.5, 0.19 * j, 0.56 * j, 2.56, 0.19, 0.58);
-          place(f, 0x342335, -3.04, 4.75, 0, 0.47, 11, 0.42);
-          for (let j = 0; j < 6; j++) place(f, 0xbb4631, -2.76, j * 1.02, 0, 2.39, 0.11, 0.23);
-        }
-      }
-    const head = new T.IcosahedronGeometry(1, 0);
-    const lantern = new T.CylinderGeometry(0.53, 0.48, 1.42, 8);
-    // The flight passes directly over lines of vendors, awnings and paper lanterns.
-    for (let d = flight.start + 7; d < flight.end - 9; d += 12)
-      for (const side of [-1, 1]) {
-        const f = frame(d, side * 6.61, 0);
-        place(f, 0x28203a, 0, -10, 0, 11.51, 20, 11.94);
-        place(f, 0x563445, 0, 2.11, 0, 8.7, 4.33, 8.32);
-        place(f, 0x63373c, 0, 1.31, 5.35, 8.73, 2.77, 2.21);
-        place(f, 0xffbb5c, 0, 3.65, 4.2, 8.32, 0.91, 0.17, true);
-        const store = Math.floor((d - flight.start) / 12 + side + 1) % 6;
-        signs.add(signs.signs[store], f, 0, 7.35, 2.97, 6.31, 1.57);
-        place(f, 0x2f1834, 0, 7.36, 2.75, 6.54, 1.83, 0.34);
-        for (const x of [-2.73, 2.73]) place(f, 0x763e42, x, 6.15, 2.76, 0.18, 2.42, 0.18);
-        for (let j = -2; j <= 2; j++) {
-          const spectator = f.clone().multiply(pose(j * 1.67 + rand() * 0.3, 3.1, 5.59, rand() - 0.5));
-          const star = [0xff2973, 0x59e6f2, 0xf3992c, 0xe4ff68][Math.floor(rand() * 4)];
-          batch.append(
-            head,
-            spectator
-              .clone()
-              .multiply(pose(0, 0.28, 0))
-              .scale(v(0.57, 0.65, 0.52)),
-            new T.Color(star),
-          );
-          batch.append(
-            head,
-            spectator
-              .clone()
-              .multiply(pose(0, 1.03, 0))
-              .scale(v(0.62, 0.57, 0.61)),
-            new T.Color(0x261831),
-          );
-          for (const a of [-1, 1]) {
-            batch.cable(
-              v(0.21 * a, 1.35, 0).applyMatrix4(spectator),
-              v(0.46 * a, 1.91, 0.12).applyMatrix4(spectator),
-              0.09,
-              0x161328,
-            );
-            place(spectator, star, 0.46 * a, 1.91, 0.12, 0.18, 0.16, 0.16, true);
-            place(spectator, 0xffefc9, 0.23 * a, 1.15, 0.48, 0.2, 0.32, 0.07, true);
-          }
-          if (rand() < 0.55) place(spectator, star, 0.66, 1.08, 0.17, 0.17, 1.63, 0.21, true);
-        }
-        // Festoon lights cross the aisle underneath the gliding lane.
-        if (side > 0) {
-          const f2 = frame(d, 0, 0);
-          for (const s of [-1, 1]) {
-            place(f2, 0x5a3649, 5.9 * s, 4.7, 0, 0.17, 11.91, 0.15);
-            batch.cable(v(0, 9.32, 0).applyMatrix4(f2), v(5.9 * s, 10.63, 0).applyMatrix4(f2), 0.09);
-          }
-          for (let j = -3; j <= 3; j++) {
-            const x = j * 1.62,
-              y = 8.77 + Math.abs(x) * 0.22,
-              col = j % 2 === 0 ? 0xff412c : 0xffb833;
-            batch.append(lantern, f2.clone().multiply(pose(x, y, 0)), new T.Color(col), true);
-            for (const a of [-1, 1]) place(f2, 0x462131, x, y + a * 0.69, 0, 0.84, 0.16, 0.84);
-            signs.add(signs.halo, f2, x, y, 0.62, 5.9, 5.9, 0, col);
-          }
-        }
-        for (let i = -3; i <= 3; i++) {
-          const roofPanel = f
-            .clone()
-            .multiply(pose(1.43 * i, 5.8, 0))
-            .multiply(new T.Matrix4().makeRotationX(-0.25));
-          const color = [0xef3951, 0xaa2756, 0x383b7a, 0x127889][
-            Math.floor((d - flight.start) / 12 + (side > 0 ? 2 : 0)) % 4
-          ];
-          place(roofPanel, i % 2 === 0 ? color : 0xffdd9a, 0, 0, 0, 1.47, 0.27, 9, true);
-          if (i % 2 === 0) {
-            batch.append(
-              lantern,
-              f.clone().multiply(pose(i * 1.33, 5.51, 4.91)),
-              new T.Color(0xff6827),
-              true,
-            );
-            place(f, 0x482234, i * 1.33, 6.31, 4.91, 0.95, 0.23, 0.95);
-            signs.add(signs.halo, f, i * 1.33, 5.51, 5.37, 5.1, 5.43, 0, 0xff9531);
-          }
-        }
-      }
-    for (const f of crates) placeTokyo("MilkCrate", f);
-  }
   if (roof) {
     // Close mechanical penthouses sit within the shorter underwater fog range.
     // Place them beyond the glass but clear of the return road and service lane.
@@ -377,6 +272,9 @@ export function installRouteScenery(
       const lane = side * (width * 0.5 + 2.56),
         y = laneHeight(d / length),
         f = frame(d, lane, y, -side * 1.6);
+      // The masts beside the pool would pierce a bridge above it.
+      const foot = v(0, 0, 0).applyMatrix4(f);
+      if (clearance(foot.x, foot.z, 5, 40) < 7) continue;
       place(f, 0x2c3952, 0, -2.6, 0.1, 10, 5.2, 5.6);
       place(f, 0x06c4d2, 0, 0.31, 1.99, 9.6, 0.27, 0.27, true);
       if (trackId === "tokyo") {
@@ -402,7 +300,9 @@ export function installRouteScenery(
     }
   for (const f of vending) placeTokyo("Vendor", f);
   buildExpress(batch, signs);
-  scene.add(new T.Mesh(batch.finish(), material));
+  const props = new T.Mesh(batch.finish(), material);
+  props.name = "Route scenery";
+  scene.add(props);
   const bubble = bubbles(scene);
   let elapsed = 0;
   return (dt: number, seconds?: number) => {

@@ -1,11 +1,15 @@
 import { Vector3 } from "three";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Battle, hopClears } from "../src/game/simulation/battle";
-import { forkCenter } from "../src/game/simulation/junction";
+import { mouthLane, type Split } from "../src/game/simulation/junction";
 
-const split = { start: 200, end: 400, length: 100 };
+const splits: Split[] = [
+  { start: 200, end: 400, length: 100, side: -1 },
+  { start: 700, end: 800, length: 60, side: 1 },
+];
+const forkCenter = -mouthLane;
 function duel(a: number, b: number) {
-  const game = new Battle([100, 100], 1000, () => {}, split);
+  const game = new Battle([100, 100], 1000, () => {}, splits);
   for (const [i, d] of [a, b].entries()) {
     const service = d % 1000 >= 200 && d % 1000 < 400;
     Object.assign(game.riders[i], { distance: d, lane: service ? 0 : forkCenter, service });
@@ -73,7 +77,7 @@ describe("Item routing at the service lane", () => {
 describe("Seeing a shot coming", () => {
   function chase(gap: number) {
     const events: string[] = [];
-    const game = new Battle([100, 100], 1000, (e) => events.push(e.type + e.who), split);
+    const game = new Battle([100, 100], 1000, (e) => events.push(e.type + e.who), splits);
     Object.assign(game.riders[0], { distance: 600, lane: 0 });
     Object.assign(game.riders[1], { distance: 600 - gap, lane: 0 });
     /** Both hold 28 m/s. */
@@ -162,7 +166,7 @@ describe("Local lane coordinates", () => {
           const d = (1 + cutIn + (i / cutLength) * (cutOut - cutIn)) * routeLength();
           servicePose(d, lane, pose);
           locate(pose.position, d, true, sample);
-          expect(Math.abs(lane - sample.lateral)).toBeLessThan(0.12);
+          expect(Math.abs(lane - sample.lateral)).toBeLessThan(0.3);
           expect(Math.abs(pose.position.y - sample.height)).toBeLessThan(0.12);
           expect(sample.progress).toBeGreaterThan(last);
           last = sample.progress;

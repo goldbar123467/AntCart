@@ -1,6 +1,5 @@
 import * as T from "three";
 import { Batch, pose } from "./alleyGeometry";
-import { paintBranch } from "./alleyApproach";
 import type { Signs } from "./alleySigns";
 import {
   curve,
@@ -10,10 +9,11 @@ import {
   laneHeight,
   laneTilt,
   routeLength,
-  shortcutPoint,
+  forks,
+  type Branch,
   trackId,
   water,
-  width,
+  edges,
 } from "./course";
 
 /** These are the same local coordinates as the service and main decks.
@@ -33,9 +33,10 @@ const taper = new T.CylinderGeometry(0.51, 1, 1, 12);
 
 const roll = (a: number) => new T.Matrix4().makeRotationZ(a);
 
-export function expressFrame(u: number, grade = false) {
-  const p = shortcutPoint(u);
-  const f = shortcutPoint(u + 0.002).sub(shortcutPoint(u - 0.002));
+/** A pose on a branch deck, the first one unless told otherwise. */
+export function expressFrame(u: number, grade = false, fork: Branch = forks[0]) {
+  const p = fork.point(u);
+  const f = fork.point(u + 0.002).sub(fork.point(u - 0.002));
   const m = pose(p.x, p.y, p.z, Math.atan2(-f.x, -f.z));
   return grade ? m.multiply(new T.Matrix4().makeRotationX(Math.atan2(f.y, Math.hypot(f.x, f.z)))) : m;
 }
@@ -123,7 +124,6 @@ export function buildExpress(batch: Batch, signs: Signs) {
     signs.add(card, m, 0, level, 0.34, 9.94, 2.42);
     bar(m, cyan, 0, level - 1.35, 0.33, 10.24, 0.11, 0.21);
   }
-  paintBranch(batch, signs, card);
   for (let d = 1; d < cutLength - 2; d += 3.6) {
     const m = expressFrame(d / cutLength, true);
     for (const s of sides) solid(m, cyan, s * 3.37, 0.137, 0, 0.176, 1, 2.5, true, roadMark);
@@ -148,12 +148,14 @@ export function buildExpress(batch: Batch, signs: Signs) {
   // One repeated water symbol across all districts, lined up with the edge of
   // the pool. Its silhouette remains visible when the corner is in shadow.
   const portal = mainFrame(water.start - 3);
-  const edge = width * 0.5;
+  // The gate stands on the edges of the road as wide as it is here.
+  const { left, right } = edges((water.start - 3) / length);
+  const edge = Math.max(left, right);
   const warning = { tokyo: 0xff7543, roof: 0xff2881, metro: 0xffaf43, yuzu: 0xff7622, onsen: 0xff5434, press: 0xff1e79, ice: 0xff276e, loom: 0xffbf1f, tilt: 0xff7b20, maki: 0xc2f439 }[trackId];
-  solid(portal, ink, 0, 8.09, 0, width + 2.2, 2.77, 1.88);
-  bar(portal, cyan, 0, 6.79, 1, width + 0.83, 0.167, 0.19);
+  solid(portal, ink, 0, 8.09, 0, 2 * edge + 2.2, 2.77, 1.88);
+  bar(portal, cyan, 0, 6.79, 1, 2 * edge + 0.83, 0.167, 0.19);
   for (const s of sides) {
-    const x = s * (edge + 0.16);
+    const x = s * (edge + 2);
     solid(portal, steel, x, 3.03, 0, 1.37, 11.26, 2.14);
     bar(portal, cyan, x - s * 0.29, 4.27, 1.22, 0.24, 8.36, 0.25);
     for (let j = 0; j < 7; j++) {
@@ -212,156 +214,6 @@ export function buildExpress(batch: Batch, signs: Signs) {
       bar(wave, cyan, 0, 0, 0, 1.78, 0.36, 0.27);
     }
 
-  if (trackId === "tokyo") {
-    // Bamboo takeaway tongs span the market conveyor. Stagger them so
-    // the tower and the elevated train remain visible between the pairs.
-    for (const u of [0.123, 0.267, 0.54, 0.656]) {
-      const m = expressFrame(u);
-      for (const s of sides) {
-        const chop = m
-          .clone()
-          .multiply(pose(s * 6.8, -0.5, 0))
-          .multiply(roll(s * 0.397));
-        solid(chop, 0x742430, 0, 7.24, 0, 0.89, 16, 0.91);
-        solid(chop, 0xd94538, 0, 8.42, 0.48, 0.61, 12, 0.11);
-        for (const h of [10.4, 13.6, 14.2]) bar(chop, 0xffb640, 0, h, 0.06, 0.94, 0.24, 0.99);
-        solid(m, ink, 6.68 * s, -2.14, 0, 2.1, 5.82, 2.1);
-        const light = m.clone().multiply(pose(s * 5.02, 5.02, 0.79));
-        shaft(light, 0xf63828, 0, 0, 0.83, 2.2, true);
-        for (const side of sides) shaft(light, ink, 0, side * 1.16, 0.62, 0.29);
-        for (const h of [-0.77, -0.25, 0.25, 0.77]) shaft(light, 0xff9e51, 0, h, 0.846, 0.075, true);
-        signs.add(signs.halo, light, 0, 0, 0.94, 6.72, 6.12, 0, 0xff642d);
-      }
-      solid(m, 0x5f2435, 0, 9.27, 0, 10.75, 0.46, 0.68);
-      solid(m, 0x3f364e, 0, -1.32, 0, 15, 0.96, 1.1);
-    }
-    bridgeLabel(0.123, 9.62);
-    bridgeLabel(0.54, 9.62);
-    // The charcoal belt and its lit brass guide run through each plate pedestal.
-    for (const s of sides) {
-      let prev = expressFrame(0.094);
-      for (let j = 1; j <= 23; j++) {
-        const m = expressFrame(0.094 + j * 0.0249);
-        const link = (lane: number, y: number, r: number, c: number, lit = false) =>
-          batch.cable(pt(prev, s * lane, y, 0), pt(m, s * lane, y, 0), r, c, lit);
-        link(9.24, -0.91, 1.47, 0x221837);
-        link(8.51, -0.72, 0.17, 0xff6a37, true);
-        link(6.35, -0.94, 0.8, 0x423456);
-        if (j % 2 === 0) {
-          solid(m, ink, 7.25 * s, -1.41, 0, 8.15, 0.81, 0.86);
-          batch.cable(pt(m, 10 * s, -1.48, 0), pt(m, 4.57 * s, -4.03, 0), 0.54, steel);
-        }
-        prev = m;
-      }
-    }
-    function profile(points: number[][]) {
-      const outline = new T.Shape(points.map(([x, y]) => new T.Vector2(x, y)));
-      return new T.ExtrudeGeometry(outline, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5);
-    }
-    // Thick black perimeter and two hard value areas on each curved cut face.
-    const rice = profile([
-      [-3.08, -0.38],
-      [-2.91, -0.78],
-      [-2.56, -1.02],
-      [2.45, -1.02],
-      [2.84, -0.87],
-      [3.08, -0.53],
-      [3.09, 0.37],
-      [2.88, 0.84],
-      [2.51, 1.03],
-      [-2.48, 1.03],
-      [-2.9, 0.86],
-      [-3.08, 0.52],
-    ]);
-    const crown = profile([
-      [-3.74, -0.16],
-      [-3.59, -0.54],
-      [-3.31, -0.8],
-      [-2.72, -0.81],
-      [-2.24, -0.62],
-      [2.29, -0.62],
-      [2.85, -0.81],
-      [3.36, -0.78],
-      [3.7, -0.48],
-      [3.79, -0.04],
-      [3.64, 0.38],
-      [3.17, 0.66],
-      [1.94, 0.82],
-      [-1.99, 0.82],
-      [-3.31, 0.56],
-      [-3.61, 0.25],
-    ]);
-    const grain = new T.CircleGeometry(1, 6);
-    // Alternating turns of salmon and wrapped tamago on lacquer plates.
-    for (const [u, s, egg] of [
-      [0.114, -1, 0],
-      [0.19, 1, 1],
-      [0.246, -1, 1],
-      [0.33, 1, 0],
-      [0.482, -1, 0],
-      [0.59, 1, 0],
-      [0.635, -1, 1],
-    ]) {
-      const m = expressFrame(u);
-      const x = s * 9.24;
-      solid(m, steel, s * 6.54, -1.5, 0, 7.94, 0.8, 2.74);
-      shaft(m, 0x22203e, x, -0.48, 1.93, 1.88);
-      shaft(m, 0xa52643, x, 0.48, 4.32, 0.56);
-      shaft(m, 0xffb239, x, 0.79, 4.34, 0.11, true);
-      shaft(m, 0x22162c, x, 0.97, 4.31, 0.24);
-      const rollPlate = m.clone().multiply(pose(x, 1.11, 0, -0.36 * s));
-      solid(rollPlate, ink, 0, 1.1, 0, 1.044, 1.13, 3.81, false, rice);
-      solid(rollPlate, 0xd99e88, 0, 1.1, 0, 1, 1.02, 3.88, true, rice);
-      solid(rollPlate, 0xffefd1, 0, 1.25, 0, 0.98, 0.88, 3.93, true, rice);
-      for (const side of sides) {
-        for (let j = 0; j < 10; j++) {
-          const spot = rollPlate
-            .clone()
-            .multiply(pose(side * (0.49 + ((j * 1.27) % 2.31)), 0.62 + ((j * 0.47) % 1.01), 2.01))
-            .multiply(roll(j * 0.86));
-          solid(spot, j % 2 === 0 ? 0xdb9f82 : 0xfffffc, 0, 0, 0, 0.188, 0.084, 1, true, grain);
-        }
-      }
-      solid(rollPlate, ink, 0, 2.69, 0, 1.04, 1.14, 4.16, false, crown);
-      solid(rollPlate, egg ? 0xd96a11 : 0xb51936, 0, 2.69, 0, 1, 0.99, 4.2, true, crown);
-      solid(rollPlate, egg ? 0xffb719 : 0xff5343, 0, 2.85, 0, 0.975, 0.78, 4.26, true, crown);
-      for (const side of sides) {
-        const gleam = rollPlate
-          .clone()
-          .multiply(pose(side * 2.07, 3.27, 2.18))
-          .multiply(roll(-side * 0.112));
-        solid(gleam, egg ? 0xffed82 : 0xffc78f, 0, 0, 0, 0.99, 0.099, 1, true, grain);
-        solid(gleam, 0xfff6cf, 1.19 * side, -0.12, 0, 0.15, 0.086, 1, true, grain);
-      }
-      if (egg) {
-        solid(rollPlate, ink, 0, 1.78, 0, 1.55, 3.69, 4.51);
-        for (const edge of [-0.61, 0.61]) bar(rollPlate, 0x45405e, edge, 1.83, 2.27, 0.062, 3.39, 0.06);
-        for (let k = 0; k < 3; k++) {
-          const stripe = rollPlate
-            .clone()
-            .multiply(pose(0, 2.13 + k * 0.25, 2.31))
-            .multiply(roll(0.32));
-          solid(stripe, k === 1 ? 0x5c6075 : 0x393e5c, 0, 0, 0, 0.99, 0.11, 1, true, punch);
-        }
-        for (const side of sides) {
-          const fold = rollPlate
-            .clone()
-            .multiply(pose(2.02 * side, 2.69, 2.18))
-            .multiply(roll(-side * 0.04));
-          solid(fold, 0xe97b24, 0, 0, 0, 0.97, 0.097, 1, true, grain);
-        }
-      } else
-        for (let i = -2; i <= 2; i++) {
-          const stripe = rollPlate
-            .clone()
-            .multiply(pose(i * 1.23, 2.79, 2.19))
-            .multiply(roll(-0.44));
-          solid(stripe, 0xffc8a2, 0, 0, 0, 0.26, 1.23, 1, true, punch);
-          solid(stripe, 0xffb08d, 0.24, 0, 0, 0.066, 1.14, 1, true, punch);
-          bar(rollPlate, 0xffbc84, i * 1.23 + 0.267, 3.61 - 0.12 * Math.abs(i), 0, 0.22, 0.08, 4.1);
-        }
-    }
-  }
   if (trackId === "roof") {
     // Giant stereo jacks as suspension towers. The sagging leads stay clear
     // of the bridge rim and trace the second bend above the shorter deck.

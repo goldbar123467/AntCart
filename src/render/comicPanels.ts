@@ -43,6 +43,7 @@ const common: Print[] = [
   ["FLIP!!", 0x26ffec],
   ["STUCK!!", 0xcaff1b],
   ["FUSE!!", 0xffa217],
+  ["BONK!!", 0xff3056],
   ["CRUSH!!", 0xff3056],
   ["DODGE!!", 0x34eaff],
 ];

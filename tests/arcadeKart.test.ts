@@ -7,7 +7,6 @@ import {
   wallForce,
   wallKeep,
   packPace,
-  shoulder,
   stepArcadeKart,
 } from "../src/game/arcadeKart";
 
@@ -88,13 +87,6 @@ describe("arcade kart controller", () => {
       speedLimit: 28, boostTimer: 0, finished: false, deltaSeconds: 1 / 60,
     });
     expect(state.speed).toBeLessThanOrEqual(40 - 22 / 60);
-  });
-
-  it("drags on the painted edge strip only", () => {
-    expect(shoulder(0, 12)).toBe(0);
-    expect(shoulder(-9.3, 12)).toBe(0);
-    expect(shoulder(10.1, 12)).toBeCloseTo(0.5);
-    expect(shoulder(-10.9, 12)).toBe(1);
   });
 
   it("rewards a late throttle at the lights and ignores an early one", () => {

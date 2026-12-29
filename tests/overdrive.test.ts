@@ -4,7 +4,7 @@ import { tune, loadBuild, grid, drivers, chassis } from "../src/game/simulation/
 
 function match() {
   const events: Event[] = [];
-  const b = new Battle([80, 105, 150], 1000, (e) => events.push(e), { start: 200, end: 400, length: 120 });
+  const b = new Battle([80, 105, 150], 1000, (e) => events.push(e), [{ start: 200, end: 400, length: 120, side: -1 }]);
   const [me, a, c] = b.riders;
   a.distance = 19;
   c.distance = 82;

@@ -141,12 +141,6 @@ export function stepArcadeKart(
   };
 }
 
-/** Share of the painted edge strip under the wheels. Drag used to start 5.5 m
- * from the centre, in the middle of a clean lane with nothing to see there. */
-export function shoulder(lateral: number, halfWidth: number): number {
-  return clamp((Math.abs(lateral) - (halfWidth - 2.6)) / 1.4, 0, 1);
-}
-
 /** How hard the kart met a wall, from 0 for a brush to 1 for driving into it.
  * `out` is the speed straight at the wall in m/s. */
 export function wallForce(out: number): number {

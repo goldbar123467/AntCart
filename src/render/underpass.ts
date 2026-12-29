@@ -6,25 +6,14 @@ import type { BankShot } from "../game/simulation/bankShot";
 import { flightHoops } from "./flightHoops";
 import type { KoiCurrent } from "../game/simulation/koiCurrent";
 import * as T from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import {
-  curve,
-  laneHeight,
-  laneTilt,
-  trackId,
-  width,
-  jumps,
-  flight,
-  highLanding,
-  cutIn,
-  routeLength,
-  padDistances,
-  padLanes,
-  hazards,
-} from "./course";
+import { curve, flight, forks, gaps, laneHeight, laneTilt, pads, routeLength, trackId } from "./course";
 import { mulberry32 } from "../game/random";
 import { specialMaterial, sail } from "./alleySurfaces";
 import { bakeRoad } from "./alleyBatches";
+import { dressRoad, roadWear, type Run } from "./kit";
+import { onBranch, onRoad, rail, spot } from "./kit/ground";
+import { Mold } from "./kit/mold";
+import { INK } from "./kit/props";
 import { inkPaint } from "./toon";
 
 export { loadRoadArt };
@@ -40,17 +29,32 @@ function canvas(width: number, height: number, draw: (c: CanvasRenderingContext2
   return tex;
 }
 
-// One 80 m print, with interrupted paint, reflected tubes and sealed joints.
-function tarmac(art: RoadArt, narrow: boolean, glazed = false) {
-  const rand = mulberry32(507);
-  const res = narrow ? 512 : 1024;
-  const texture = canvas(res, res * 2, (c) => {
+/** The surfaces that catch light and shadow. Each is one repeating print of
+ * about 85 m, and the outer tenth on either side is the edge of the road. */
+function surface(channel: string, art: RoadArt) {
+  const rand = mulberry32(507),
+    { floors, rough } = art.kit;
+  const branch = ["Service", "ServiceB", "ServiceC"].indexOf(channel);
+  if (channel === "Verge") {
+    const map = canvas(512, 512, (c) => rough(c, rand));
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    return map;
+  }
+  const paint =
+    channel === "Deck"
+      ? floors.deck
+      : branch >= 0
+        ? (floors.forks[branch] ?? floors.forks[0])
+        : (c: CanvasRenderingContext2D) => art.pave(c, false, rand, channel === "Glaze");
+  const res = branch >= 0 ? 512 : 1024;
+  const map = canvas(res, res * 2, (c) => {
     c.scale(res / 1536, res / 1536);
-    art.pave(c, narrow, rand, glazed);
+    paint(c, rand);
   });
-  texture.wrapT = T.RepeatWrapping;
-  return texture;
+  map.wrapT = T.RepeatWrapping;
+  return map;
 }
+const surfaces = new Set(["Asphalt", "Deck", "Glaze", "Service", "ServiceB", "ServiceC", "Verge"]);
 
 function base(t: number, lane: number, y: number) {
   const p = curve.getPointAt(t),
@@ -64,6 +68,13 @@ function frame(t: number, lane: number, y: number) {
   return new T.Matrix4()
     .makeRotationFromEuler(new T.Euler(pitch, Math.atan2(-v.x, -v.z), laneTilt(t, lane), "YXZ"))
     .setPosition(p);
+}
+/** Lies on a branch, facing the way it runs. */
+function branchFrame(fork: (typeof forks)[number], u: number, lane: number, y: number) {
+  const d = u * fork.length,
+    { ahead, at } = onBranch(fork, d);
+  const pitch = Math.atan2(fork.height(u + 0.004) - fork.height(u - 0.004), 0.008 * fork.length);
+  return new T.Matrix4().makeRotationFromEuler(new T.Euler(pitch, Math.atan2(-ahead.x, -ahead.z), 0, "YXZ")).setPosition(at(lane, y));
 }
 
 function plate(text: string, accent: string, flag = false) {
@@ -86,7 +97,7 @@ function plate(text: string, accent: string, flag = false) {
   });
 }
 
-const built = new Set(["Girders", "Concrete", "Edge", "Rust", "Tunnel", "Culvert", "Apron"]);
+const built = new Set(["Girders", "Concrete", "Edge", "Rust", "Tunnel", "Culvert", "Apron", "Island", "RodA"]);
 /** Bake three flat tones into beams, barriers and tunnel linings: tops, sides
  * and undersides. Lamps and painted stripes stay as they are. The tone ignores
  * the compass, so a barrier does not change value halfway around a bend. A lining
@@ -112,6 +123,30 @@ function shadeStructure(part: T.Mesh, lining: boolean) {
   part.material = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, toneMapped: false });
 }
 
+/** A header across the whole road. It must clear both edges, so keep the
+ * lettering below a 12 degree tilt and let the post on the lower side make up
+ * for any extra bank. */
+function gantry(mold: Mold, into: T.Group, d: number, h: number, map: T.Texture, dye: number) {
+  const s = onRoad(d),
+    edge = [rail(d, -1) - 1.3, rail(d, 1) + 1.3];
+  const w = edge[1] - edge[0],
+    lane = (edge[0] + edge[1]) / 2;
+  const [left, right] = edge.map((x) => s.at(x).y);
+  const limit = Math.tan(Math.PI / 15);
+  const grade = T.MathUtils.clamp((right - left) / w, -limit, limit);
+  const top = Math.max(left, right) + h - (Math.abs(grade) * w) / 2;
+  const board = new T.Mesh(new T.PlaneGeometry(w, w / 6), new T.MeshBasicMaterial({ map, toneMapped: false }));
+  board.geometry.applyMatrix4(new T.Matrix4().makeShear(grade, 0, 0, 0, 0, 0));
+  board.applyMatrix4(new T.Matrix4().makeRotationY(Math.atan2(-s.ahead.x, -s.ahead.z)).setPosition(s.at(lane).setY(top)));
+  into.add(board);
+  edge.forEach((x, i) => {
+    const foot = s.at(x, -0.6).addScaledVector(s.ahead, 0.4),
+      head = foot.clone().setY(top + (i ? 1 : -1) * grade * w * 0.5 + w / 12 + 0.5);
+    mold.stick(foot, head, 0.5, 0.36, 9, (j) => (j % 3 ? dye : 0xfff6dc));
+    mold.lathe(new T.Matrix4().setPosition(head), [[0.4, -0.1, INK], [0.7, 0.1, dye], [0.62, 0.8, INK], [0, 1.1]], 9);
+  });
+}
+
 export async function installRoad(
   scene: T.Scene,
   road: T.Group,
@@ -126,6 +161,7 @@ export async function installRoad(
     loadedArt ?? loadRoadArt(trackId),
     document.fonts.load('italic 900 48px "Barlow Condensed"'),
   ]);
+  const { kit } = art;
   const palette: Record<string, number> = {
     Gold: 0xffdb27,
     LitWhite: 0xe4ffff,
@@ -142,13 +178,18 @@ export async function installRoad(
     Apron: 0x39374d,
     ...art.palette,
   };
+  const runs: Run[] = JSON.parse(road.getObjectByName("Kit")?.userData.runs ?? "[]");
+  // Branches that leave together share a floor, so keep each print once.
+  const prints = new Map<string, T.Material>();
   road.traverse((o) => {
     if (!(o instanceof T.Mesh)) return;
-    const id = o.userData.channel ?? o.name;
+    const id: string = o.userData.channel ?? o.name;
     if (id === "Collision") {
       o.visible = false;
       return;
     }
+    // Blender leaves the normals out, they are cheaper to work out than to send.
+    if ((surfaces.has(id) || built.has(id)) && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
     const custom = specialMaterial(id, o, art.tiles);
     if (custom) {
       o.material = custom;
@@ -188,10 +229,14 @@ export async function installRoad(
         forceSinglePass: true,
         opacity: glass ? 0.85 : 1,
       });
-    } else if (id === "Asphalt" || id === "Service" || id === "Glaze") {
-      const mat = inkPaint(0xffffff);
-      mat.side = T.DoubleSide;
-      mat.map = tarmac(art, id === "Service", id === "Glaze");
+    } else if (surfaces.has(id)) {
+      let mat = prints.get(id);
+      if (!mat) {
+        const paint = inkPaint(0xffffff);
+        paint.side = T.DoubleSide;
+        paint.map = surface(id, art);
+        prints.set(id, (mat = paint));
+      }
       o.material = mat;
       o.receiveShadow = true;
     } else {
@@ -201,88 +246,20 @@ export async function installRoad(
     }
   });
   scene.add(road);
-  const furniture = new T.Group();
-  function sign(t: number, lane: number, h: number, width: number, map: T.Texture) {
-    const assembly = new T.Group();
-    const board = new T.Mesh(
-      new T.PlaneGeometry(width, width / 6),
-      new T.MeshBasicMaterial({ map, toneMapped: false }),
-    );
-    const tan = curve.getTangentAt(t);
-    // The header must clear both road edges. Keep the lettering below a 12°
-    // tilt and span any extra bank with a taller post on the lower side.
-    const half = width * 0.49;
-    const left = laneHeight(t, lane - half),
-      right = laneHeight(t, lane + half);
-    const limit = Math.tan(Math.PI / 15);
-    const grade = T.MathUtils.clamp((right - left) / (2 * half), -limit, limit);
-    const top = Math.max(left, right) + h - Math.abs(grade) * half;
-    const baseY = laneHeight(t, lane);
-    board.geometry.applyMatrix4(new T.Matrix4().makeShear(grade, 0, 0, 0, 0, 0));
-    board.position.y = top - baseY;
-    assembly.add(board);
-    const bar = new T.MeshBasicMaterial({ color: 0x120f27, toneMapped: false });
-    const tube = new T.MeshBasicMaterial({ color: 0x27ffe5, toneMapped: false });
-    for (const s of [-1, 1]) {
-      const floor = s < 0 ? left : right;
-      const post = top + s * grade * half - floor;
-      const leg = new T.Mesh(new T.CylinderGeometry(0.22, 0.32, post + width / 6, 8), bar);
-      leg.position.set(s * half, floor - baseY + post * 0.5, -0.4);
-      assembly.add(leg);
-      const trim = new T.Mesh(new T.CylinderGeometry(0.11, 0.11, post * 0.54, 6), tube);
-      trim.position.set(s * width * 0.492, floor - baseY + post * 0.49, -0.105);
-      assembly.add(trim);
-    }
-    assembly.position.copy(base(t, lane, 0));
-    assembly.rotation.y = Math.atan2(-tan.x, -tan.z);
-    furniture.add(assembly);
-  }
-  const start = art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true);
-  const fork = art.split
-    ? plate(...art.split)
-    : art.banner
-      ? canvas(1536, 256, (c) => art.banner(c, true))
-      : plate("↖  EXPRESS      /      MAIN  ↗", "#ff357e");
-  sign(0, 0, 9.2, width + 2.6, start);
-  sign(cutIn - 0.019, 0, 8.1, width + 2.8, fork);
-  if (art.jump) for (const j of jumps) sign((j - 17) / 512, 0, 8.4, 28.6, plate(...art.jump));
-
-  sign((flight.ramp - 3) / routeLength(), 0, 10.1, width + 2.8, sail(art.launch));
-  // Batch rubber lines, the grid boxes and brake markers by paint colour.
-  const buffers = new Map<number, number[]>();
-  function stripe(t: number, u: number, x: number, x2: number, w: number, col: number) {
-    if (t * routeLength() > flight.ramp && t * routeLength() < highLanding.end) return;
-    const v = buffers.get(col) ?? [];
-    buffers.set(col, v);
-    const a = base(t, x - w, 0.112),
-      b = base(t, x + w, 0.112),
-      c = base(u, x2 + w, 0.112),
-      d = base(u, x2 - w, 0.112);
-    for (const p of [a, b, c, c, d, a]) v.push(p.x, p.y, p.z);
-  }
-  for (const bend of art.bends) {
-    for (const lane of [-5.4, -3.85, 2.1, 3.75]) {
-      const arc = (i: number) => lane + Math.sin(i * 0.096 + lane * 0.061) * 2.78;
-      for (let i = 0; i < 36; i++) {
-        const t = bend - 0.022 + i * 0.00135;
-        stripe(t, t + 0.00135, arc(i), arc(i + 1), 0.105, 0x1a192c);
-      }
-    }
-  }
+  const furniture = new T.Group(),
+    mold = new Mold();
   const length = routeLength();
-  for (const dist of [5, 11, 17]) {
+  gantry(mold, furniture, 0, 9.2, art.banner ? canvas(1536, 256, art.banner) : plate(art.title, "#ceff11", true), kit.accent[0]);
+  gantry(mold, furniture, flight.ramp - 3, 10.1, sail(art.launch), kit.accent[1]);
+  for (const g of gaps) gantry(mold, furniture, g.start - 45, 8.4, plate(...(art.jump ?? (["↑    JUMP    ↑", "#18eeff"] as const))), kit.accent[1]);
+  // Grid boxes behind the line.
+  for (const dist of [5, 11, 17])
     for (const x of dist === 5 ? [-7.5, -2.5, 2.5, 7.5] : dist === 11 ? [-3.55, 0, 3.55] : [0]) {
-      const t = 1 - (dist - 1.6) / length;
-      stripe(t, t + 0.16 / length, x, x, 1.6, 0xc3c2d4);
-      for (const s of [-1, 1]) stripe(t, t - 0.9 / length, x + s * 1.5, x + s * 1.5, 0.1, 0xc3c2d4);
+      const d = 1.6 - dist;
+      const bar = (a: number, b: number, l: number, r: number) => mold.quad(spot(a, l, 0.112), spot(a, r, 0.112), spot(b, r, 0.112), spot(b, l, 0.112), 0xc3c2d4, "lit");
+      bar(d, d + 0.16, x - 1.6, x + 1.6);
+      for (const s of [-1, 1]) bar(d - 0.9, d, x + s * 1.5 - 0.1, x + s * 1.5 + 0.1);
     }
-  }
-  for (const side of [-1, 1]) {
-    for (let i = 0; i < 6; i++) {
-      const t = cutIn - 0.035 + i * 0.0058;
-      stripe(t, t + 0.0021, -7.3 + side * 1.9, -7.9, 0.31, 0x13f8ff);
-    }
-  }
   const pad = canvas(512, 512, (c) => {
     c.fillStyle = "#07e7ff";
     c.fillRect(0, 0, 512, 512);
@@ -298,82 +275,31 @@ export async function installRoad(
       c.stroke();
     }
   });
-  padDistances(length).forEach((d, i) => {
-    const panel = new T.Mesh(
-      new T.PlaneGeometry(5.7, 5).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ map: pad, toneMapped: false }),
-    );
-    panel.applyMatrix4(frame(d / length, padLanes[i], 0.165));
+  const arrows = new T.PlaneGeometry(5.7, 5).rotateX(-Math.PI / 2),
+    glow = new T.MeshBasicMaterial({ map: pad, toneMapped: false });
+  const lay = (at: T.Matrix4, laps?: number[]) => {
+    const panel = new T.Mesh(arrows, glow);
+    if (laps && laps.length < 3) panel.userData.laps = laps.join(",");
+    panel.applyMatrix4(at);
     furniture.add(panel);
-  });
-  const cone = new T.Group();
-  for (const [bottom, top, y, h, color] of [
-    [0.53, 0.49, 0.09, 0.18, 0x0d0d20],
-    [0.33, 0.28, 0.58, 0.89, 0xff4c18],
-    [0.31, 0.295, 0.7, 0.17, 0xfffcdd],
-    [0.29, 0.28, 0.98, 0.14, 0x171124],
-    [0.25, 0.21, 1.13, 0.18, 0xffde54],
-  ]) {
-    const shell = new T.Mesh(
-      new T.CylinderGeometry(top, bottom, h, 12),
-      new T.MeshBasicMaterial({ color, toneMapped: false }),
-    );
-    shell.position.y = y;
-    cone.add(shell);
-  }
-  for (const h of hazards(length)) {
-    const group = new T.Group();
-    group.add(cone.clone());
-    group.applyMatrix4(frame(h.distance / length, h.lane, 0.095));
-    furniture.add(group);
-  }
-  const arrows = [-1, 1].map((s) =>
-    canvas(256, 128, (c) => {
-      c.fillStyle = "#0b101d";
-      c.fillRect(0, 0, 256, 128);
-      c.strokeStyle = "#c5ff04";
-      c.lineWidth = 22;
-      for (const cx of [42, 117, 192]) {
-        c.beginPath();
-        c.moveTo(cx - s * 20, 11);
-        c.lineTo(cx + s * 23, 64);
-        c.lineTo(cx - s * 20, 117);
-        c.stroke();
-      }
-    }),
-  );
-  const signs: [T.BufferGeometry[], T.BufferGeometry[]] = [[], []];
-  for (const [t, dir, n] of art.turns) {
-    for (let i = 0; i < n; i++) {
-      const angle = t + 0.008 * i;
-      if (angle * length > flight.ramp && angle * length < highLanding.end) continue;
-      const plane = new T.PlaneGeometry(4.4, 1.88);
-      plane.rotateY(dir * 0.97);
-      plane.applyMatrix4(frame(angle, -dir * (width * 0.5 - 0.07), 2.16));
-      signs[dir > 0 ? 1 : 0].push(plane);
-    }
-  }
-  signs.forEach(
-    (shapes, i) =>
-      shapes.length &&
-      furniture.add(
-        new T.Mesh(
-          mergeGeometries(shapes),
-          new T.MeshBasicMaterial({ map: arrows[i], toneMapped: false, side: T.DoubleSide }),
-        ),
-      ),
-  );
-  for (const [color, positions] of buffers) {
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    furniture.add(new T.Mesh(geo, new T.MeshBasicMaterial({ color, side: T.DoubleSide, toneMapped: false })));
-  }
+  };
+  for (const p of pads) lay(frame(p.distance / length, p.lane, 0.165));
+  for (const f of forks) for (const p of f.pads) lay(branchFrame(f, p.u, p.lane, 0.2), f.laps);
+  furniture.add(mold.finish());
+  dressRoad(kit, runs, furniture);
   art.decorate?.(furniture, frame, length);
   furniture.updateMatrixWorld(true);
-  bakeRoad(road, furniture);
+  const changing = bakeRoad(road, furniture);
+  road.add(roadWear(kit));
   const updateHoops = flightHoops(road);
   const feature = art.install?.(scene, { koi, print, shave, sails, balls });
+  let shown = 0;
   return (time: number, lap: number, d: number) => {
+    const now = Math.min(3, Math.max(1, lap));
+    if (now !== shown) {
+      shown = now;
+      for (const { laps, group } of changing) group.visible = laps.includes(now);
+    }
     updateHoops(d);
     feature?.(time, lap, d);
   };

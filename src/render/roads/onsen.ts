@@ -1,8 +1,10 @@
 import type { RoadArt } from "../roadArt";
+import { kit } from "../kit/worlds/onsen";
 import { springRoad, springsBanner, bathTiles } from "../onsenPrint";
 import { installSprings } from "../onsenWorks";
 
 export const art: RoadArt = {
+  kit,
   launch: "KITE RISE",
   pave: springRoad,
   banner: springsBanner,
@@ -21,13 +23,4 @@ export const art: RoadArt = {
     Girders: 0x311938,
     Apron: 0x512f48,
   },
-  bends: [0.247, 0.299, 0.415, 0.445, 0.568, 0.621, 0.912],
-  turns: [
-    [0.105, 1, 3],
-    [0.238, 1, 13],
-    [0.384, -1, 14],
-    [0.525, 1, 15],
-    [0.685, 1, 6],
-    [0.881, 1, 9],
-  ],
 };

@@ -1,3 +1,4 @@
+import { installAutopilot } from "./autopilot.mjs";
 import { joystick } from "./joystick.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -120,6 +121,33 @@ async function holdKeys(page, keys, durationMs) {
   }, keys);
 }
 
+/** Drives properly for a while, then leans on one direction for the picture. */
+async function driveThenTurn(page, ms, code) {
+  await page.evaluate(
+    ({ ms, code }) =>
+      new Promise((done) => {
+        const end = performance.now() + ms;
+        const tick = () => {
+          if (performance.now() < end) {
+            window.__drive();
+            requestAnimationFrame(tick);
+            return;
+          }
+          window.__release();
+          for (const c of ["KeyW", code]) window.dispatchEvent(new KeyboardEvent("keydown", { code: c, bubbles: true }));
+          setTimeout(done, 420);
+        };
+        tick();
+      }),
+    { ms, code },
+  );
+}
+async function letGo(page) {
+  await page.evaluate(() => {
+    for (const code of ["KeyW", "KeyA", "KeyD"]) window.dispatchEvent(new KeyboardEvent("keyup", { code, bubbles: true }));
+  });
+}
+
 async function focusGamePage(page) {
   await page.evaluate(() => {
     document.body.tabIndex = -1;
@@ -155,6 +183,7 @@ async function runScenario(browser, scenario) {
     hasTouch: scenario.hasTouch ?? false,
   });
   const page = await context.newPage();
+  await page.addInitScript(installAutopilot);
   // Vite hot reload would otherwise silently replace a turn with the title screen.
   await page.routeWebSocket(/^wss?:\/\/(?:localhost|127\.0\.0\.1):\d+\/\?token=/, (socket) => {
     socket.onMessage(() => {});
@@ -205,9 +234,10 @@ async function runScenario(browser, scenario) {
   if (stick) {
     await stick.drag(-41);
     await page.waitForTimeout(scenario.driveMs);
-  } else await holdKeys(page, ["KeyW", "KeyA"], scenario.driveMs);
+  } else await driveThenTurn(page, scenario.driveMs, "KeyA");
   await captureScreenshot(page, screenshots, `${scenario.name}-left-turn`);
   const afterLeftTurn = await readPageState(page);
+  if (!stick) await letGo(page);
 
   if (stick) {
     await stick.release();
@@ -223,8 +253,10 @@ async function runScenario(browser, scenario) {
   if (stick) {
     await stick.drag(46);
     await page.waitForTimeout(Math.round(scenario.driveMs * 0.75));
-  } else await holdKeys(page, ["KeyW", "KeyD"], Math.round(scenario.driveMs * 0.75));
+  } else await driveThenTurn(page, Math.round(scenario.driveMs * 0.75), "KeyD");
+  await captureScreenshot(page, screenshots, `${scenario.name}-right-turn`);
   const afterRightTurn = await readPageState(page);
+  if (!stick) await letGo(page);
 
   if (stick) {
     await stick.release();

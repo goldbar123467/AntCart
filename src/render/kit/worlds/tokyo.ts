@@ -1,0 +1,54 @@
+import { checks, planks, slats, strands } from "../floors";
+import { INK, bottle, bowl, can, cup, lantern, mast, stack, stake, type Prop } from "../props";
+import type { KitStyle } from "../style";
+
+const red = 0xff3d3a,
+  cream = 0xfff3dc,
+  gold = 0xffc22e;
+/** Slice of pink-swirled fishcake, bobbing on its edge. */
+const fishcake: Prop = (m, at, i) => {
+  const lean = at.clone();
+  lean.multiply(at.clone().identity().makeRotationX(-0.42 + 0.2 * (i % 2)));
+  m.lathe(lean, [[0.78, 0, INK], [0.86, 0.06, cream], [0.86, 0.42, INK], [0.82, 0.46, cream], [0.56, 0.47, 0xff6f9f], [0.4, 0.48, cream], [0.24, 0.49, 0xff6f9f], [0, 0.5]], 10);
+};
+
+/** Midnight Tokyo: a ramen counter at closing time. */
+export const kit: KitStyle = {
+  accent: [gold, red],
+  // Strip lights off the shopfronts, cyan on the left and rose on the right.
+  rail: {
+    radius: 0.24,
+    height: 0.66,
+    sides: 6,
+    glow: true,
+    paint: (i, _, side) => (i % 8 === 0 ? INK : side < 0 ? 0x21eeff : 0xff2461),
+    size: (i) => (i % 8 < 2 ? 1.35 : 1),
+  },
+  curb: { top: 0x6d5f86, face: 0x3d3658 },
+  cord: gold,
+  row: {
+    props: [cup(cream, [red, 0x2a8f8c, gold], 0xf4e7cb), bottle([0x5a2030], cream, red, 2.2), cup(cream, [0x2a8f8c, red], 0xf4e7cb), can([0x2453a8, 0x8c2f3a], gold)],
+    spacing: 1.9,
+  },
+  post: stake([red, red, red, 0x2a1530, cream], cream, 1.75, 0.15),
+  beat: stack([stake([red, 0x2a1530], red, 1.15, 0.12), 0], [lantern([0xff8a3c, 0xffd069, 0xff5a3c]), 1.1, 0.5]),
+  mast: mast(0x2a1530, 0xffd069, 5.4, "ball"),
+  hazard: fishcake,
+  totems: [stack([bowl(red, cream, gold), 0]), lantern([0xffd069, 0xff8a3c], 2.4)],
+  floors: {
+    // The lacquered counter above the street.
+    deck: slats(["#7a2f36", "#87373a", "#702a35", "#8f3f3d"], "#2a1026", 128, ["#1d0f24", "#ffd069", "#ff5a3c"], { nails: "#e0a052" }),
+    forks: [
+      // Two chopsticks side by side.
+      planks(["#c8312f", "#b92a2f", "#d23a33"], "#2a0c1d", 2, ["#7d1a26", "#ffd069", "#fff3dc"], { split: 96 }),
+      // The cat's tatami.
+      checks(["#8fa35c", "#7c9150"], "#3a4a2c", 384, ["#27344a", "#fff3dc", "#ff6f9f"], { joint: 12 }),
+      // The coin chute of a vending machine.
+      slats(["#6d7ba0", "#7785aa", "#64729a"], "#1f2747", 96, ["#1a2040", "#ffc22e", "#21eeff"]),
+    ],
+  },
+  // Noodles that slopped over the rim, with spring onion.
+  rough: strands("#b9692a", ["#ffd774", "#ffcb5c", "#f7bd49"], "#6e3417", 62, 17, ["#7ed957", "#4fb848"]),
+  spill: [0xb65a1f, 0xd9822b, 0x7a3016],
+  trail: 0xffd9a0,
+};

@@ -173,7 +173,7 @@ describe("racer and effect draw budgets", () => {
   it("uses one pooled draw per active effect and clears inactive draws", () => {
     const scene = new T.Scene();
     const cars = Array.from({ length: 8 }, () => new T.Group());
-    const b = new Battle(cars.map(() => 80), 1000, () => {}, { start: 200, end: 400, length: 120 });
+    const b = new Battle(cars.map(() => 80), 1000, () => {}, [{ start: 200, end: 400, length: 120, side: -1 }]);
     const run = createBattleFx(scene, kit, cars, () => ({ position: new T.Vector3(), heading: 0 }));
     for (const r of b.riders) r.nitro = r.shield = r.phase = 1;
     for (let i = 0; i < 17; i++) {

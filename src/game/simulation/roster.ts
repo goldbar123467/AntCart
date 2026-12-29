@@ -14,16 +14,16 @@ export const chassis = [
   { name: "Staple Jaw", speed: 30, accel: 11.6, turn: 1.5, mass: 143 },
 ] as const;
 export const circuits = [
-  { id: "tokyo", name: "Midnight Tokyo", tag: "Back alley", width: 24 },
-  { id: "roof", name: "Neon Rooftop", tag: "Skybridge", width: 26 },
-  { id: "metro", name: "Metro Driftway", tag: "Flood canal", width: 28 },
-  { id: "yuzu", name: "Yuzu Breakwater", tag: "Soda docks", width: 26 },
-  { id: "onsen", name: "Koi Kiln Springs", tag: "Hot springs", width: 25 },
-  { id: "press", name: "Misprint Mile", tag: "Printworks", width: 24 },
-  { id: "ice", name: "Syrup Avalanche", tag: "Ice mill", width: 26 },
-  { id: "loom", name: "Spindle Riot", tag: "Kite festival", width: 26 },
-  { id: "tilt", name: "Riptide Tilt", tag: "Pinball pool", width: 28 },
-  { id: "maki", name: "Maki Switch", tag: "Sushi rail", width: 26 },
+  { id: "tokyo", name: "Midnight Tokyo", tag: "Back alley" },
+  { id: "roof", name: "Neon Rooftop", tag: "Skybridge" },
+  { id: "metro", name: "Metro Driftway", tag: "Flood canal" },
+  { id: "yuzu", name: "Yuzu Breakwater", tag: "Soda docks" },
+  { id: "onsen", name: "Koi Kiln Springs", tag: "Hot springs" },
+  { id: "press", name: "Misprint Mile", tag: "Printworks" },
+  { id: "ice", name: "Syrup Avalanche", tag: "Ice mill" },
+  { id: "loom", name: "Spindle Riot", tag: "Kite festival" },
+  { id: "tilt", name: "Riptide Tilt", tag: "Pinball pool" },
+  { id: "maki", name: "Maki Switch", tag: "Sushi rail" },
 ] as const;
 export type Build = { driver: number; kart: number };
 export function loadBuild(params: URLSearchParams): Build {

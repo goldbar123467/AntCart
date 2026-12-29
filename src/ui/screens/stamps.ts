@@ -1,108 +1,98 @@
+import { CatmullRomCurve3, Vector3 } from "three";
 import type { circuits } from "../../game/simulation/roster";
+import { layouts } from "../../render/courses";
 
 type Track = (typeof circuits)[number]["id"];
 
-// Pocket-size ink traces of the exported X/Z centerlines, in race minimap
-// orientation. One stroke is the main road, the dashed one the service lane.
 export const tickets = {
   tokyo: {
-    length: 1279,
-    start: "M42 46",
-    road: "H79 Q102 43 102 59 Q102 72 84 72 Q62 73 62 54 V39 C62 32 70 28 68 18 Q66 6 54 6 C38 6 41 22 26 21 Q10 21 10 33 Q10 46 27 46 Z",
-    lane: "M62 36 Q58 26 45 26 L25 22",
     tip: "Catch the fire escape, then dive left for the express cut.",
     color: "#ff6b90",
   },
   roof: {
-    length: 1234,
-    start: "M45 69",
-    road: "H83 Q106 71 106 48 Q106 35 92 36 Q79 37 78 24 C75 2 56 5 47 20 C37 33 30 29 20 28 Q6 27 6 42 C7 51 14 48 18 60 Q21 70 34 69Z",
-    lane: "M98 36 C84 46 54 32 32 30",
     tip: "Bank right after the first steam ring to catch the high deck.",
     color: "#28eefe",
   },
   metro: {
-    length: 1374,
-    start: "M45 23",
-    road: "H76 C84 23 88 15 99 21 Q112 30 100 45 Q95 54 84 48 Q79 45 67 45 H48 C24 45 28 61 15 59 Q3 58 7 46 C9 37 22 41 25 30 Q27 23 38 23Z",
-    lane: "M93 50 Q63 65 30 50",
     tip: "Take the left fork to dodge the midnight express.",
     color: "#ffba54",
   },
   yuzu: {
-    length: 1448,
-    start: "M45 61",
-    road: "H65C76 60 80 72 92 72Q104 72 106 61C108 49 89 41 87 31C86 17 81 7 70 7C59 6 54 22 43 26C34 30 25 12 14 19C3 25 4 39 19 43C36 49 28 62 42 61Z",
-    lane: "M80 14C66 13 55 27 43 27",
     tip: "Slip left after the citrus rings to cut the crown bend.",
     color: "#ff9d24",
   },
   onsen: {
-    length: 1413,
-    start: "M40 6",
-    road: "H78Q100 5 100 23Q100 37 84 35C74 35 68 23 57 23Q46 23 46 34C46 43 62 47 62 58Q62 72 44 72C23 72 13 57 20 36C20 25 2 6 23 6Z",
-    lane: "M70 28C64 32 55 36 53 44",
     tip: "Take the left bamboo chute after the hot spring.",
     color: "#ff6748",
   },
   press: {
-    length: 1502,
-    start: "M38 69",
-    road: "H94Q106 69 106 57C106 44 90 48 86 41C80 33 89 21 84 13Q79 5 68 9C55 14 43 27 24 17Q7 11 6 26C7 33 16 37 14 45L10 56Q7 68 20 69Z",
-    lane: "M97 67Q104 52 90 45",
     tip: "Print all three colors on the straight. Cut left into the folded gutter.",
     color: "#ff287e",
   },
   ice: {
-    length: 1484,
-    start: "M38 66",
-    road: "C52 69 52 62 62 62C70 62 70 71 79 70C90 70 90 56 101 50Q112 40 100 32Q94 28 86 34C77 41 69 34 68 24Q67 5 42 11Q35 13 27 9C9 4 0 22 13 34Q28 40 20 53Q15 68 38 66Z",
-    lane: "M98 49Q105 38 87 35",
     tip: "Slide twice on the opening ice. Stay left to take the chisel cut.",
     color: "#ff1961",
   },
   loom: {
-    length: 1406,
-    start: "M39 21",
-    road: "H48Q57 21 57 32V61Q57 72 67 72Q79 71 78 60C78 52 70 46 79 39Q94 25 73 20C65 19 66 4 53 6Q45 10 36 7C25 5 25 22 35 21Z",
-    lane: "M79 37Q82 29 71 21",
     tip: "Pitch up through the kites. Hook left after the indigo bath.",
     color: "#ffc52e",
   },
   tilt: {
-    length: 1376,
-    start: "M26 65",
-    road: "H97Q108 65 106 52C103 45 94 44 90 38C86 32 90 13 73 13C59 13 62 28 52 33C39 37 29 27 13 33C7 36 9 42 6 57Q5 65 18 65Z",
-    lane: "M83 17Q75 32 58 26",
     tip: "Graze two pinballs, then stay left out of the water for Drain Cut.",
     color: "#ff621f",
   },
   maki: {
-    length: 1455,
-    start: "M35 35",
-    road: "H94Q106 35 106 22Q106 8 86 8H25Q4 8 7 35V53Q7 70 26 70H40Q50 70 50 61Q50 52 38 52H28Q20 52 20 44Q20 35 29 35Z",
-    lane: "M97 33Q103 21 92 10",
     tip: "Switch left, right, left. Hold left for Wasabi Cut.",
     color: "#ff6145",
   },
 } as const satisfies Record<
   Track,
   {
-    length: number;
-    start: string;
-    road: string;
-    lane: string;
     tip: string;
     color: string;
   }
 >;
 
+const traces = new Map<Track, { length: number; start: string; road: string; cuts: string[] }>();
+/** Pocket-size ink trace of the live layout, in race minimap orientation. One
+ * stroke is the main road, the dashed ones are its branches. */
+export function trace(id: Track) {
+  const known = traces.get(id);
+  if (known) return known;
+  const { points, forks } = layouts[id];
+  const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, 0, z)), true, "centripetal");
+  curve.arcLengthDivisions = 1200;
+  const length = curve.getLength();
+  const loop = curve.getSpacedPoints(110).slice(0, -1);
+  const cuts = forks.map((f) => [
+    curve.getPointAt(f.entry / length),
+    ...f.via.map(([x, z]) => new Vector3(x, 0, z)),
+    curve.getPointAt(f.exit / length),
+  ]);
+  const all = [...loop, ...cuts.flat()];
+  const span = (axis: "x" | "z") => [Math.min(...all.map((p) => p[axis])), Math.max(...all.map((p) => p[axis]))];
+  const [x0, x1] = span("x"),
+    [z0, z1] = span("z");
+  const scale = Math.min(98 / (x1 - x0), 64 / (z1 - z0));
+  const pen = (p: Vector3) =>
+    `${(56 + (p.x - (x0 + x1) / 2) * scale).toFixed(1)} ${(39 + (p.z - (z0 + z1) / 2) * scale).toFixed(1)}`;
+  const made = {
+    length: Math.round(length),
+    start: "M" + pen(loop[0]),
+    road: "L" + loop.slice(1).map(pen).join(" ") + "Z",
+    cuts: cuts.map((cut) => "M" + new CatmullRomCurve3(cut, false, "centripetal").getPoints(18).map(pen).join(" ")),
+  };
+  traces.set(id, made);
+  return made;
+}
+
 export function ticketMap(id: Track) {
-  const { start, road, lane, color } = tickets[id];
+  const { start, road, cuts } = trace(id),
+    { color } = tickets[id];
   const loop = start + road;
   return `<svg class="ticket-map" viewBox="0 0 112 78" fill="none" stroke-linejoin="round" aria-hidden="true">
     <path d="${loop}" stroke="#0b071c" stroke-width="10"/>
-    <path d="${lane}" stroke="${color}" stroke-width="4" stroke-dasharray="6 3"/>
+    <path d="${cuts.join("")}" stroke="${color}" stroke-width="4" stroke-dasharray="6 3"/>
     <path d="${loop}" stroke="currentColor" stroke-width="4.6"/>
     <path d="${start}m-6 -7 15 7 -15 7z" fill="${color}" stroke="#0b071c" stroke-width="2"/>
   </svg>`;

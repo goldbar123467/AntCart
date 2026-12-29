@@ -68,7 +68,7 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
       for (let d = h.end - 12; d < h.end + 52; d += 44.2 * dt) {
         s.d = d;
         s.upper = upper && d < h.end;
-        const { min, max } = landingBounds(s, plan, data.width / 2 - 1.08);
+        const { min, max } = landingBounds(s, plan, 1.08 - data.width / 2, data.width / 2 - 1.08);
         const next = Math.max(min, Math.min(max, mergeRivalLane(lane, target, dt)));
         expect(Math.abs(next - lane)).toBeLessThanOrEqual(10 * dt + 1e-8);
         lane = next;
@@ -87,7 +87,7 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
       moveOnSurface(s, plan, 1 / 60, 0, 21, 0, 1, false);
     }
     expect(s.upper).toBe(false);
-    expect(landingBounds(s, plan, 11).max).toBeLessThan(h.lane - h.halfWidth);
+    expect(landingBounds(s, plan, -11, 11).max).toBeLessThan(h.lane - h.halfWidth);
   });
   it.each([true, false])("reserves the right-hand roof, merging back smoothly. Clean landing %s", (clean) => {
     const s = newTraversal();
@@ -98,7 +98,7 @@ describe.each(["tokyo", "roof", "metro", "yuzu", "onsen", "press", "ice", "loom"
     expect(s.upperCount).toBe(1);
     expect(upperHeight(s, plan, f.end)).toBeCloseTo(5.2);
     expect(upperHeight(s, plan, h.end - 0.01)).toBeCloseTo(0);
-    expect(landingBounds(s, plan, 11).min).toBeGreaterThan(h.lane - h.halfWidth);
+    expect(landingBounds(s, plan, -11, 11).min).toBeGreaterThan(h.lane - h.halfWidth);
     chooseSurface(s, plan, f.end, h.lane, false, true);
     moveOnSurface(s, plan, 1 / 60, 0, 34, 0, 0, false);
     expect(s.boost).toBeCloseTo(clean ? 1.65 : 0);

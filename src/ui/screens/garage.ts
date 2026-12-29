@@ -8,7 +8,7 @@ import { trailPrint } from "./trailInk";
 import { loadInventory } from "../../game/economy/inventory";
 import { disposeRacer, createRacer, animateRacer, equipRacer, setCupGear } from "../../render/karts";
 import { getSpeedGaugeState } from "../../game/speedGauge";
-import { patch, tickets, ticketMap, tapeIcon } from "./stamps";
+import { patch, tickets, ticketMap, trace, tapeIcon } from "./stamps";
 import "./garage.css";
 import yuzuArt from "./yuzuTicket.svg?no-inline";
 import onsenArt from "./onsenTicket.svg?no-inline";
@@ -141,7 +141,7 @@ All ${circuits.length}</button>
          c,
          i,
        ) => `<button data-track="${c.id}" data-art="${art[c.id] ? "ink" : "photo"}" style="--photo:url(${art[c.id] ?? `/assets/cards/${c.id}.webp`});--stamp:${tickets[c.id].color}">
-   <small>${String(i + 1).padStart(2, "0")} &nbsp; / &nbsp; ${(tickets[c.id].length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
+   <small>${String(i + 1).padStart(2, "0")} &nbsp; / &nbsp; ${(trace(c.id).length / 1000).toFixed(2)} km</small><strong>${c.name}</strong>${ticketMap(c.id)}</button>`,
      )
      .join("")}
    </div>

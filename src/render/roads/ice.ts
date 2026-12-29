@@ -1,8 +1,10 @@
 import type { RoadArt } from "../roadArt";
+import { kit } from "../kit/worlds/ice";
 import { iceRoad, iceBanner, slushTray } from "../icePrint";
 import { installShavings } from "../iceBurst";
 
 export const art: RoadArt = {
+  kit,
   launch: "SHAVE OFF",
   pave: iceRoad,
   banner: iceBanner,
@@ -19,17 +21,4 @@ export const art: RoadArt = {
     Apron: 0x554798,
     Girders: 0x22194c,
   },
-  bends: [0.309, 0.44, 0.7, 0.868, 0.939],
-  turns: [
-    [0.028, -1, 3],
-    [0.071, 1, 5],
-    [0.134, -1, 5],
-    [0.21, 1, 4],
-    [0.289, -1, 10],
-    [0.405, 1, 8],
-    [0.501, -1, 3],
-    [0.686, -1, 7],
-    [0.85, 1, 6],
-    [0.908, -1, 6],
-  ],
 };

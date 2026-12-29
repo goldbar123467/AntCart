@@ -134,29 +134,37 @@ export function bakeStatic(parent: T.Object3D, meshes: Solid[], name: string, ri
 }
 
 /** Only immutable roots are passed here. Keep glass and water separate, since
- * their depth ordering and framebuffer sampling cannot be batched with solids. */
+ * their depth ordering and framebuffer sampling cannot be batched with solids.
+ * A mesh or group with `userData.laps`, such as "2,3", exists on those laps
+ * only. Each such set is merged by itself and returned with its laps. */
 export function bakeRoad(road: T.Group, furniture: T.Group) {
-  const paint: Solid[] = [],
-    shadow: Solid[] = [],
-    prints: Solid[] = [],
-    strips: Solid[] = [];
-  const visit = (o: T.Object3D) => {
-    if (
-      !(o instanceof T.Mesh) ||
-      !o.visible ||
-      !(o.material instanceof T.MeshBasicMaterial) ||
-      o.material.transparent
-    )
-      return;
-    if (!o.material.map) (o.castShadow ? shadow : paint).push(o as Solid);
-    else (o.material.map.wrapT === T.RepeatWrapping ? strips : prints).push(o as Solid);
+  const sets = new Map<string, { paint: Solid[]; shadow: Solid[]; prints: Solid[]; strips: Solid[]; rest: T.Mesh[] }>();
+  const visit = (o: T.Object3D, laps: string) => {
+    laps = o.userData.laps ?? laps;
+    let set = sets.get(laps);
+    if (!set) sets.set(laps, (set = { paint: [], shadow: [], prints: [], strips: [], rest: [] }));
+    if (o instanceof T.Mesh && o.visible) {
+      if (!(o.material instanceof T.MeshBasicMaterial) || o.material.transparent) set.rest.push(o);
+      else if (!o.material.map) (o.castShadow ? set.shadow : set.paint).push(o as Solid);
+      else (o.material.map.wrapT === T.RepeatWrapping ? set.strips : set.prints).push(o as Solid);
+    }
+    for (const child of o.children) visit(child, laps);
   };
-  road.traverse(visit);
-  furniture.traverse(visit);
-  bakeStatic(road, paint, "Road markings and barriers");
-  bakeStatic(road, shadow, "Girders");
-  bakeStatic(road, strips, "Track panels", true);
-  bakeStatic(road, prints, "Track signs");
+  visit(road, "");
+  visit(furniture, "");
+  return Array.from(sets).flatMap(([laps, { paint, shadow, prints, strips, rest }]) => {
+    const home = laps ? new T.Group() : road,
+      when = laps && " on lap " + laps;
+    bakeStatic(home, paint, "Road markings and barriers" + when);
+    bakeStatic(home, shadow, "Girders" + when);
+    bakeStatic(home, strips, "Track panels" + when, true);
+    bakeStatic(home, prints, "Track signs" + when);
+    if (!laps) return [];
+    if (rest.length) home.add(...rest);
+    home.name = "Laps " + laps;
+    road.add(home);
+    return [{ laps: laps.split(",").map(Number), group: home }];
+  });
 }
 
 interface District {

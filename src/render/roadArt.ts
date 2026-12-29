@@ -5,6 +5,7 @@ import type { PrintRun } from "../game/simulation/printRun";
 import type { SailRun } from "../game/simulation/sailRun";
 import type { ShaveRun } from "../game/simulation/shaveRun";
 import type { trackId } from "./course";
+import type { KitStyle } from "./kit/style";
 
 type Frame = (t: number, lane: number, y: number) => Matrix4;
 type Plate = [title: string, accent: string];
@@ -20,17 +21,16 @@ interface Runs {
 
 export type RoadArt = {
   palette: Record<string, number>;
-  bends: number[];
-  turns: [start: number, direction: -1 | 1, count: number][];
   pave: (c: Brush, narrow: boolean, random: () => number, glazed: boolean) => void;
   tiles?: (c: Brush) => void;
   launch: string;
   jump?: Plate;
-  split?: Plate;
+  /** What the rails, signs, floors and rough ground are made of. */
+  kit: KitStyle;
   decorate?: (furniture: Group, frame: Frame, length: number) => void;
   install?: (scene: Scene, runs: Runs) => Update | undefined;
   attachSpoils?: typeof import("./sailSnatch").attachSpoils;
-} & ({ banner: (c: Brush, fork?: boolean) => void } | { banner?: undefined; title: string });
+} & ({ banner: (c: Brush) => void } | { banner?: undefined; title: string });
 
 // Keep each course's paint, animated props and signs behind one async entry.
 // The original three cities share the same night asphalt and stencil patterns.

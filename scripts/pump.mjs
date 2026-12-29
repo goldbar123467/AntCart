@@ -3,6 +3,7 @@
 // race at an exact refresh rate (60, 144, 240 Hz) regardless of how fast this
 // machine can rasterize. Only relative and counted results are meaningful.
 import { chromium } from "playwright";
+import { installAutopilot } from "./autopilot.mjs";
 
 export function installPump(options = {}) {
   let queue = [];
@@ -73,6 +74,7 @@ export async function openRace({
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => { if (["warning", "error"].includes(m.type())) errors.push(m.text()); });
   await page.addInitScript(installPump, { skipDraws });
+  await page.addInitScript(installAutopilot);
   // Three announces its scenes to this hook, which its developer tools use.
   if (observe) await page.addInitScript(() => {
     window.__three = [];

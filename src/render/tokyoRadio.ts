@@ -247,7 +247,7 @@ function peaks() {
 // A tiny reporter has commandeered an old broadcast mic at the cassette.
 // Its staggered slots and satin-chrome inlays read against the red scarf.
 function fieldReport(q: Parts, bases: Frame[], meters: Frame[], signs: Signs) {
-  const wall = pose(28, 0, -18.92);
+  const wall = pose(-24, 0, -18.92);
   q.box(wall, navy, 0, 2.31, -0.68, 24.83, 8.9, 2.1);
   q.box(wall, teal, 0, 3.5, 0.49, 24.39, 5.79, 0.31);
   q.box(wall, navy, 0, 3.42, 0.69, 23.81, 5.08, 0.16);
@@ -261,7 +261,7 @@ function fieldReport(q: Parts, bases: Frame[], meters: Frame[], signs: Signs) {
     for (let j = -2; j <= 2; j++) meters.push(at(stage, j * 0.83, 1.29, 0.91));
     bases.push(at(stage, 0, 3.97, 0.33));
   }
-  const booth = pose(37.16, 3.88, -18.03, -0.52);
+  const booth = pose(-14.84, 3.88, -18.03, -0.52);
   q.box(booth, navy, 0, -2.85, 0.1, 8.35, 4.17, 2.56);
   q.box(booth, pink, 0, -1.16, 1.39, 8.53, 0.43, 0.31);
   q.plate(booth, plum, 0, -2.21, 1.39, 8.1, 1.51);

@@ -2,7 +2,7 @@ import { circuits } from "../../game/simulation/roster";
 import { districtPaint } from "../../game/economy/districtPaint";
 import { loadInventory } from "../../game/economy/inventory";
 import { loadTrails, trails } from "../../game/economy/trails";
-import { tickets, ticketMap } from "./stamps";
+import { tickets, ticketMap, trace } from "./stamps";
 import "./circuitIndex.css";
 
 // The strip stays fast for adjacent tickets. On smaller screens the index
@@ -28,7 +28,7 @@ export function mountCircuitIndex(
       ${circuits
         .map(
           (c, i) => `<button data-pick="${c.id}">
-         <div class="route-book__scene"><small>${String(i + 1).padStart(2, "0")} / ${(tickets[c.id].length / 1000).toFixed(2)} km</small>
+         <div class="route-book__scene"><small>${String(i + 1).padStart(2, "0")} / ${(trace(c.id).length / 1000).toFixed(2)} km</small>
          <strong>${c.name}</strong>${ticketMap(c.id)}</div>
          <span class="route-book__prize"><i></i><span></span></span>
       </button>`,
@@ -45,7 +45,7 @@ export function mountCircuitIndex(
     const label = pick.querySelector(".route-book__prize span")!;
     const number = pick.querySelector("small")!;
     const stamp = number.textContent!;
-    const distance = (tickets[id].length / 1000).toFixed(2);
+    const distance = (trace(id).length / 1000).toFixed(2);
     const ink = districtPaint.find((p) => p.track === id)!;
     const ribbon = trails.find((t) => t.track === id)!;
     pick.addEventListener("click", (event) => {

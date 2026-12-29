@@ -1,0 +1,111 @@
+import * as T from "three";
+import { cones, islandHalf, islands } from "../course";
+import { bare, corners, lap, mod, onRoad, spot } from "./ground";
+import { Mold } from "./mold";
+import { INK } from "./props";
+import { dressRun, stand, type Run } from "./rails";
+import { CREAM, cornerSigns, css, forkSigns, print, type Molds, type Pin } from "./signs";
+import type { KitStyle } from "./style";
+import { roadWear } from "./wear";
+
+export type { KitStyle, Run };
+const lapText = (laps?: readonly number[]) => (!laps || laps.length === 3 ? "" : laps.join(","));
+
+/** Medians: a board on the nose that says "either side", hatching on the way
+ * in, and the circuit's own things along the top. */
+function dressIslands(style: KitStyle, molds: Molds, pin: Pin) {
+  const either = print(256, 320, (c) => {
+    c.fillStyle = css(INK);
+    c.fill(new Path2D("M128 0L256 90V320H0V90Z"));
+    [style.accent[0], CREAM, style.accent[1]].forEach((dye, i) => {
+      c.fillStyle = css(dye);
+      for (const s of [-1, 1]) {
+        c.save();
+        c.translate(128, 132 + i * 64);
+        c.scale(s, 1);
+        c.fill(new Path2D("M8-30H62L108 0L62 30H8L52 0Z"));
+        c.restore();
+      }
+    });
+  });
+  for (const m of islands) {
+    const laps = lapText(m.laps),
+      mold = molds(laps),
+      length = mod(m.end - m.start);
+    // Hatching that opens like a zip in front of the nose.
+    for (let i = 0; i < 7; i++) {
+      const d = m.start - 1.5 - i * 2.6,
+        w = 0.35 + (m.half * (6 - i)) / 8;
+      if (bare(d)) continue;
+      for (const s of [-1, 1]) {
+        const p = [spot(d, m.lane, 0.115), spot(d - 1.2, m.lane, 0.115), spot(d - 2.4, m.lane + s * w, 0.115), spot(d - 1.2, m.lane + s * w, 0.115)];
+        if (s < 0) p.reverse();
+        mold.quad(p[0], p[1], p[2], p[3], i % 2 ? CREAM : style.accent[0], "lit");
+      }
+    }
+    const nose = m.start + length * 0.1,
+      s = onRoad(nose),
+      wide = Math.max(1.2, 1.84 * islandHalf(m, nose));
+    pin(either, new T.Matrix4().makeRotationY(Math.atan2(-s.ahead.x, -s.ahead.z)).setPosition(s.at(m.lane, 0.5 + wide * 0.72)), wide, wide * 1.25, laps, true);
+    const first = nose + 2.4,
+      last = m.start + length * 0.9,
+      n = Math.max(1, Math.floor((last - first) / 3.2));
+    for (let i = 0; i <= n; i++) {
+      const d = first + ((last - first) * i) / n;
+      const size = Math.min(1.25, islandHalf(m, d) / 1.15);
+      style.totems[i % style.totems.length](mold, stand(onRoad(d), m.lane, 0.55, 1).scale(new T.Vector3(size, size, size)), i);
+    }
+  }
+}
+/** A big bent arrow on the road where a tight corner begins. */
+function turnIn(mold: Mold, dye: number, d: number, way: number) {
+  for (const [grow, y, tint] of [
+    [0.2, 0.112, INK],
+    [0, 0.12, dye],
+  ])
+    for (const outline of [
+      [[-4 - grow, -1.6 - grow], [-4 - grow, -0.5 + grow], [1.6, -0.5 + grow], [2.7 + grow, -1.6 - grow]],
+      [[1.6 - grow, -1], [1.6 - grow, 1.1], [2.7 + grow, 1.1], [2.7 + grow, -1.6 - grow]],
+      [[0.2 - grow * 1.6, 1 - grow], [2.15, 3 + grow * 1.8], [2.15, 3 + grow * 1.8], [4.1 + grow * 1.6, 1 - grow]],
+    ]) {
+      const p = outline.map(([a, r]) => spot(d + a, way * (1.2 + r), y));
+      if (way < 0) p.reverse();
+      mold.quad(p[0], p[1], p[2], p[3], tint, "lit");
+    }
+}
+
+/** Dresses the bare road from Blender with one circuit's own things. The runs
+ * come from the "Kit" node of its GLB. Everything lands in `into`, flat
+ * coloured and ready to be merged. Pieces for some laps sit in a group of their
+ * own with `userData.laps`. */
+export function dressRoad(style: KitStyle, runs: Run[], into: T.Group) {
+  const layers = new Map<string, { group: T.Group; mold: Mold }>();
+  const layer = (laps: string) => {
+    let l = layers.get(laps);
+    if (!l) {
+      const group = new T.Group();
+      if (laps) group.userData.laps = laps;
+      into.add(group);
+      layers.set(laps, (l = { group, mold: new Mold() }));
+    }
+    return l;
+  };
+  const molds: Molds = (laps) => layer(laps).mold;
+  const pin: Pin = (map, at, w, h, laps = "", twoFaced = false) => {
+    const mesh = new T.Mesh(
+      new T.PlaneGeometry(w, h),
+      new T.MeshBasicMaterial({ map, alphaTest: 0.5, toneMapped: false, side: twoFaced ? T.DoubleSide : T.FrontSide }),
+    );
+    mesh.applyMatrix4(at);
+    layer(laps).group.add(mesh);
+  };
+  for (const run of runs) dressRun(molds(run[4]), style, run);
+  forkSigns(style, runs, molds, pin);
+  cornerSigns(style, molds(""), pin);
+  dressIslands(style, molds, pin);
+  cones.forEach((c, i) => style.hazard(molds(lapText(c.laps)), stand(onRoad(c.distance), c.lane, 0.06, 1), i));
+  for (const c of corners) if (c.radius < 34 && !bare(c.start - 14)) turnIn(molds(""), style.accent[1], c.start - 9, c.way);
+  for (const { group, mold } of layers.values()) if (!mold.empty) group.add(mold.finish());
+  into.updateMatrixWorld(true);
+}
+export { roadWear, lap };

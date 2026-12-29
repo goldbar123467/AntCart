@@ -45,12 +45,6 @@ describe("road artwork loading", () => {
       expect(Boolean(art.attachSpoils)).toBe(id === "loom");
       expect(Boolean(art.tiles)).toBe(["press", "onsen", "tilt", "loom", "ice", "maki"].includes(id));
       expect(Boolean(art.jump)).toBe(id === "roof");
-      expect(Boolean(art.split)).toBe(id === "yuzu");
-      for (const [start, , count] of art.turns) {
-        expect(start).toBeGreaterThan(0);
-        expect(count).toBeGreaterThan(0);
-        expect(start + (count - 1) * 0.008).toBeLessThan(1);
-      }
     });
   }
 });

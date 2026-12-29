@@ -1,0 +1,64 @@
+.story-line,
+.wrong-way {
+  position: fixed;
+  left: 50%;
+  z-index: 11;
+  pointer-events: none;
+  font: var(--face);
+  text-transform: uppercase;
+}
+body:not([data-phase="race"]) :is(.story-line, .wrong-way) {
+  visibility: hidden;
+}
+.story-line {
+  top: clamp(74px, 17vh, 168px);
+  display: flex;
+  align-items: stretch;
+  max-width: min(72vw, 860px);
+  background: #fff6df;
+  color: var(--ink);
+  box-shadow: 5px 5px 0 var(--ink);
+  outline: 3px solid var(--ink);
+  opacity: 0;
+  transform: translateX(-50%) rotate(-1.6deg) skewX(-9deg) scale(0.9);
+}
+.story-line.on {
+  opacity: 1;
+  transform: translateX(-50%) rotate(-1.6deg) skewX(-9deg);
+  animation: story-in 170ms ease-out;
+}
+.story-line i {
+  display: grid;
+  place-items: center;
+  padding: 0.2em 0.7em;
+  background: var(--pink);
+  color: white;
+  font-size: clamp(10px, 1.5vh, 16px);
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.story-line span {
+  padding: 0.24em 0.8em 0.32em 0.6em;
+  font-size: clamp(16px, 3.1vh, 34px);
+  line-height: 1;
+}
+@keyframes story-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-16px) rotate(-5deg) skewX(-9deg) scale(1.12);
+  }
+}
+.wrong-way {
+  top: 36%;
+  transform: translateX(-50%) skewX(-9deg);
+  padding: 0.12em 0.6em 0.2em;
+  background: var(--pink);
+  color: white;
+  box-shadow: 6px 6px 0 var(--ink);
+  font-size: clamp(30px, 7.4vh, 84px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-line.on {
+    animation: none;
+  }
+}

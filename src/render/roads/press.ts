@@ -1,8 +1,10 @@
 import * as T from "three";
 import type { RoadArt } from "../roadArt";
+import { kit } from "../kit/worlds/press";
 import { pressRoad, pressBanner, installPress } from "../pressInk";
 
 export const art: RoadArt = {
+  kit,
   launch: "PAGE FLIP",
   pave: pressRoad,
   banner: pressBanner,
@@ -52,13 +54,4 @@ export const art: RoadArt = {
     Apron: 0x43377e,
     Girders: 0x191031,
   },
-  bends: [0.244, 0.345, 0.441, 0.747, 0.816, 0.877],
-  turns: [
-    [0.211, -1, 8],
-    [0.319, 1, 8],
-    [0.42, -1, 8],
-    [0.716, -1, 8],
-    [0.793, 1, 7],
-    [0.853, -1, 8],
-  ],
 };

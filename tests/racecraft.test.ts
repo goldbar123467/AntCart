@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createArcadeKartState, stepArcadeKart } from "../src/game/arcadeKart";
 import { fighter } from "../src/game/simulation/battle";
 import { Drift } from "../src/game/simulation/grandPrix";
-import { Racecraft, Wake } from "../src/game/simulation/racecraft";
+import { plainRoad, Racecraft, Wake } from "../src/game/simulation/racecraft";
 import { tune } from "../src/game/simulation/roster";
 
 const dt = 1 / 60;
@@ -58,7 +58,7 @@ describe("slipstream and lateral exit", () => {
 
 function trial(driver = 0, hazards: { distance: number; lane: number }[] = []) {
   const build = { driver, kart: 0 };
-  const director = new Racecraft([build], 1000, 24, line, hazards);
+  const director = new Racecraft([build], 1000, plainRoad(24), line, hazards);
   const bot = { speed: 25, baseSpeed: 25, surface: { mode: "road", boost: 0 } };
   const pack = pair();
   pack[0].distance = 120;
@@ -95,7 +95,7 @@ describe("rival decisions", () => {
     const corner = line.map(({ x }) => ({ x: Math.min(100, x), z: Math.max(x - 100, 0) }));
     function target(driver: number, distance: number) {
       const { bot, pack, build } = trial(driver);
-      const director = new Racecraft([build], 1000, 24, corner, []);
+      const director = new Racecraft([build], 1000, plainRoad(24), corner, []);
       pack[0].finished = true;
       pack[1].distance = distance;
       director.tick(dt, pack, [bot], 0, 0, false);

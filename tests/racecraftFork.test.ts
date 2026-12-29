@@ -1,10 +1,10 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { fighter } from "../src/game/simulation/battle";
 import { Express, branchState } from "../src/game/simulation/express";
-import { Racecraft } from "../src/game/simulation/racecraft";
+import type { Split } from "../src/game/simulation/junction";
+import { plainRoad, Racecraft } from "../src/game/simulation/racecraft";
 
-const split = { start: 100, end: 200, length: 50 };
+const split: Split = { start: 100, end: 200, length: 50, side: -1 };
 const laps = 300, dt = 1 / 60;
 const line = Array.from({ length: 100 }, (_, x) => ({ x: x * 3, z: 0 }));
 function command() {
@@ -20,7 +20,7 @@ const rider = (distance: number, lane: number, service = false) =>
 
 describe("rival express lane", () => {
   it("preserves fractional travel at both seams and counts unwrapped progress once", () => {
-    const ex = new Express(split, laps);
+    const ex = new Express([split], laps);
     const c = command();
     c.approach = true;
     expect(ex.advance(c, 399.75, 0.5, 0)).toBeCloseTo(400.5);
@@ -36,7 +36,7 @@ describe("rival express lane", () => {
   });
 
   it("rejects a pushed or blocked entrance and cannot enter halfway down the fork", () => {
-    const ex = new Express(split, laps);
+    const ex = new Express([split], laps);
     const c = command();
     c.approach = true;
     expect(ex.advance(c, 99.9, 0.4, 1.7)).toBeCloseTo(100.3);
@@ -51,7 +51,7 @@ describe("rival express lane", () => {
   });
 
   it("slows for traffic at the merge without jumping the branch boundary", () => {
-    const ex = new Express(split, laps), c = command();
+    const ex = new Express([split], laps), c = command();
     c.service = true;
     c.lane = 1;
     const pack = [rider(190, -7.6), rider(180, 1, true)];
@@ -69,7 +69,7 @@ describe("rival express lane", () => {
   });
 
   it("tapers a hit offset while both sides of the merge change lateral axes", () => {
-    const race = new Racecraft([entry], laps, 24, line, [], split);
+    const race = new Racecraft([entry], laps, plainRoad(24, [split]), line, []);
     const pack = [rider(270, 0), rider(199.7, 0, true)];
     const bot = race.commands[0];
     Object.assign(bot, { lane: 0, service: true, lastCut: 0 });
@@ -84,7 +84,7 @@ describe("rival express lane", () => {
   });
 
   it("reserves opposite space for a slow kart on the same branch", () => {
-    const ex = new Express(split, laps), c = command();
+    const ex = new Express([split], laps), c = command();
     c.service = true;
     c.lane = -1.9;
     const pack = [rider(120, -1.7, true), rider(110, -1.9, true)];
@@ -95,7 +95,7 @@ describe("rival express lane", () => {
   });
 
   it("gives the left racer first choice and rotates priority over the three laps", () => {
-    const ex = new Express(split, laps);
+    const ex = new Express([split], laps);
     const pack = [rider(240, 0), rider(28, -2), rider(24, -6.8)];
     const plans = [command(), command()];
     ex.approach(plans[0], pack, 1, 0, 25, 5, plans);
@@ -110,7 +110,7 @@ describe("rival express lane", () => {
   });
 
   it("restores main-track targeting and clears reservations when the race resets", () => {
-    const race = new Racecraft([entry], laps, 24, line, [], split);
+    const race = new Racecraft([entry], laps, plainRoad(24, [split]), line, []);
     const pack = [rider(270, 0), rider(30, -7.5)];
     race.tick(dt, pack, [rival], 25, 0, false);
     const c = race.commands[0];
@@ -125,27 +125,31 @@ describe("rival express lane", () => {
     expect(c.approach).toBe(true);
   });
 
-  for (const map of ["tokyo", "roof", "metro"]) {
-    it("times a clean " + map + " shortcut in physical metres at 24 m/s", () => {
-      const data = JSON.parse(readFileSync("public/assets/maps/" + map + ".json", "utf8"));
-      let length = 0;
-      for (let i = 1; i < data.service.length; i++) {
-        const p = data.service[i], q = data.service[i - 1];
-        length += Math.hypot(p.x - q.x, p.z - q.z);
-      }
-      const start = data.cutIn * data.length, end = data.cutOut * data.length;
-      const ex = new Express({ start, end, length }, data.length), c = command();
-      c.approach = true;
-      let d = start - 0.13, ticks = 0;
-      while (d < end && ticks < 1200) {
-        const next = ex.advance(c, d, 24 * dt, 0);
-        expect(next).toBeGreaterThan(d);
-        ticks++;
-        d = next;
-      }
-      expect(ticks * 24 * dt).toBeCloseTo(0.13 + length + d - end, 6);
-      expect(c.service).toBe(false);
-      expect(c.cuts).toBe(1);
-    });
-  }
+  it("mirrors every rule for a branch on the right", () => {
+    const ex = new Express([{ ...split, side: 1 }], laps), c = command();
+    Object.assign(c, { lane: 6.8, target: 6.8 });
+    expect(ex.approach(c, [rider(240, 0), rider(24, 6.8)], 1, 0, 25, 5, [c])).toBe(7.6);
+    expect(c.approach).toBe(true);
+    c.lane = 7.6;
+    ex.advance(c, 99.9, 0.4, 0);
+    expect(c).toMatchObject({ service: true, lane: 0, cuts: 1 });
+    ex.advance(c, 199.9, 0.4, 0);
+    expect(c).toMatchObject({ service: false, lane: 7.6 });
+  });
+
+  it("stays out of a branch that is shut on this lap and never takes two in a row", () => {
+    const two: Split[] = [{ ...split, laps: [2] }, { ...split, start: 220, end: 280 }];
+    const ex = new Express(two, laps);
+    const near = (distance: number) => [rider(distance + 200, 0), rider(distance, -6.8)];
+    const c = command();
+    ex.approach(c, near(24), 1, 0, 25, 5, [c]);
+    expect(c.approach).toBe(false);
+    ex.approach(c, near(324), 1, 1, 25, 5, [c]);
+    expect(c.approach).toBe(true);
+    ex.advance(c, 399.9, 0.4, 0);
+    ex.advance(c, 499.9, 0.4, 0);
+    expect(c).toMatchObject({ service: false, cuts: 1 });
+    ex.approach(c, near(470 - 14), 1, 1, 25, 5, [c]);
+    expect(c.approach).toBe(false);
+  });
 });

@@ -15,7 +15,7 @@ import {
   trainAt,
   cutIn,
   cutOut,
-  jumps,
+  gaps,
   flight,
   water,
   highLanding,
@@ -239,7 +239,7 @@ export function buildRoute(
         if (
           !empty(p, 9.14) ||
           used.some((q) => q.distanceTo(p) < 17.6) ||
-          jumps.some((j) => i >= j - 5 && i <= j + 14)
+          gaps.some((g) => t * length > g.start - 14 && t * length < g.end + 9)
         )
           continue;
         used.push(p);

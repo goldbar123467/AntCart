@@ -1,3 +1,6 @@
+import { kit as metroKit } from "../kit/worlds/metro";
+import { kit as roofKit } from "../kit/worlds/roof";
+import { kit as tokyoKit } from "../kit/worlds/tokyo";
 import type { RoadArt } from "../roadArt";
 
 // Print only the grit as a repeating screen. Patches, cracks, puddles and
@@ -156,20 +159,16 @@ export function nightArt(trackId: "tokyo" | "roof" | "metro"): RoadArt {
   if (trackId === "roof")
     return {
       pave,
+      kit: roofKit,
       launch: "SKY GLIDE",
       jump: ["↑    SKY JUMP    ↑", "#18eeff"],
       title: "SKYLINE  //  02",
       palette: {},
-      bends: [0.19, 0.255, 0.794],
-      turns: [
-        [0.16, -1, 14],
-        [0.387, 1, 5],
-        [0.713, -1, 14],
-      ],
     };
   if (trackId === "metro")
     return {
       pave,
+      kit: metroKit,
       launch: "VENT LAUNCH",
       title: "METRO  //  03",
       palette: {
@@ -182,24 +181,12 @@ export function nightArt(trackId: "tokyo" | "roof" | "metro"): RoadArt {
         Edge: 0x696075,
         Girders: 0x0e0e1f,
       },
-      bends: [0.23, 0.295, 0.749],
-      turns: [
-        [0.153, 1, 21],
-        [0.665, 1, 12],
-        [0.84, -1, 9],
-      ],
     };
   return {
     pave,
+    kit: tokyoKit,
     launch: "WING OUT",
-    title: "ANTCARTS  //  07",
-    palette: {},
-    bends: [0.226, 0.252, 0.402, 0.625, 0.853],
-    turns: [
-      [0.176, 1, 15],
-      [0.377, 1, 7],
-      [0.566, -1, 11],
-      [0.804, -1, 14],
-    ],
+    title: "MIDNIGHT TOKYO",
+    palette: { KerbA: 0xff6f9f, KerbB: 0xfff3dc, Island: 0xc8312f, RodA: 0xff3d3a },
   };
 }
