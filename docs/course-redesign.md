@@ -66,6 +66,10 @@ Everything above 20 m is flat out without a slide. **A narrow street alone does 
 
 **A lap takes 65 to 75 seconds.** The owner: "Make the underwater and the jump a little bigger so it finishes in around a minute and 5 to a minute and 15 seconds." The sketch takes the model driver 49 s, who never touches a wall. So the model has to need about 62 to 66 s, and a normal player then lands in between. That makes a race of three laps about three and a half minutes long. The leap and the flooded arcade grow first, the rest comes from new streets, never from straights.
 
+**One shortcut is a trick.** The owner: "You should also add one shortcut that's slower than the actual one, that throws off drivers that would assume every shortcut is shorter." It looks like the best of them all, and it costs two to three seconds. Whoever knows the map knows better, and now and then a rival falls for it. It is fair: once you have been in, you can tell why it was slow and laugh about it, and there is something small to find inside.
+
+**At least two big jumps.** The balcony leap, longer than in the sketch, and at least one more somewhere else in the lap, with a feeling of its own ("we also need at least one more jump").
+
 **The story, lap by lap.**
 1. The lift is broken, so the soup goes down by kart, while the hill still sleeps.
 2. Shutters go up, music comes out, and you can race straight through the karaoke bar.
