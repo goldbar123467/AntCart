@@ -18,13 +18,15 @@ import {
   shaft,
   shatter,
   shatterSeconds,
+  winks,
   type Pieces,
 } from "./boxMotion";
+import { antMark } from "./antMark";
 import { layers } from "./drawOrder";
 
 /**
- * Mystery boxes. A box is eight corner pieces around a white core, a "?" that
- * always faces the camera, a pad on the road and a bang printed behind it. All
+ * Mystery boxes. A box is eight corner pieces around a white core, an ant's
+ * face that always looks at the camera, a pad on the road and a bang printed behind it. All
  * of that, for every box on the circuit and in every state, is one instanced
  * draw. The light shafts are a second one, because they blend.
  *
@@ -158,32 +160,18 @@ function boxMould() {
 }
 
 const cells = 256;
-/** "?" and the six die cuts, on one sheet of 4 by 2. */
+/** The ant, the six die cuts and the ant winking, on one sheet of 4 by 2. */
+const winkCell = 7;
 function sheet() {
   const ink = document.createElement("canvas");
   ink.width = cells * 4;
   ink.height = cells * 2;
   const c = ink.getContext("2d")!;
   c.lineJoin = "round";
+  antMark(c, false);
   c.save();
-  // Drawn rather than typed: it must not depend on when a font arrives.
-  c.transform(1, 0, -0.14, 1, 22, 0);
-  const hook = new Path2D("M75 91C70 29 186 22 184 84C183 124 131 122 128 164");
-  const dot = new Path2D("M128 208L128.1 208");
-  const pen = (color: string, width: number, x: number, y: number) => {
-    c.save();
-    c.translate(x, y);
-    c.strokeStyle = color;
-    c.lineCap = "butt";
-    c.lineWidth = width;
-    c.stroke(hook);
-    c.lineCap = "round";
-    c.lineWidth = width * 1.12;
-    c.stroke(dot);
-    c.restore();
-  };
-  for (let i = 10; i >= 0; i -= 2) pen("#120a26", 78, i, i);
-  pen("#ffffff", 45, 0, 0);
+  c.translate(3 * cells, cells);
+  antMark(c, true);
   c.restore();
   dieCuts.forEach((shape, i) => {
     const color = items[i].color;
@@ -639,7 +627,7 @@ export function createMysteryBoxes(
     p[o + 27] = size * 1.16 * glyph;
     p[o + 28] = 1;
     p[o + 29] = roll;
-    p[o + 30] = 0;
+    p[o + 30] = !reduced && winks(time, b.slot, wants) ? winkCell : 0;
     // A finished return also sends up a short shaft: "it is back".
     const signal = age >= 0 && age < respawn ? 0 : reduced ? shaft(distance) : Math.max(shaft(distance), 0.9 * pieces.star);
     p[o + 31] = signal;

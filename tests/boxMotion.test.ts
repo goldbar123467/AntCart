@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { respawnSeconds } from "../src/game/simulation/battle";
+import { items, respawnSeconds } from "../src/game/simulation/battle";
 import {
   brace,
   clack,
@@ -16,6 +16,7 @@ import {
   shaft,
   shatter,
   shatterSeconds,
+  winks,
   type Pieces,
 } from "../src/render/boxMotion";
 
@@ -159,5 +160,24 @@ describe("reduced motion", () => {
       }
     }
     expect(shatter(0.2, true, p).size).toBeCloseTo(0, 9);
+  });
+});
+
+describe("the ant on the box", () => {
+  it("watches with both eyes, winks now and then, and always when somebody is close", () => {
+    let shut = 0;
+    for (let i = 0; i < 6000; i++) if (winks(i / 60, 2, 0)) shut++;
+    expect(shut / 6000).toBeGreaterThan(0.04);
+    expect(shut / 6000).toBeLessThan(0.1);
+    const near = eager(12, 0.5),
+      far = eager(40, 0);
+    for (let i = 0; i < 600; i++) expect(winks(i / 60, 4, near)).toBe(true);
+    expect(far).toBe(0);
+    // Seven boxes in a row never all wink at the same time by themselves.
+    for (let i = 0; i < 6000; i++)
+      expect([0, 1, 2, 3, 4, 5, 6].filter((slot) => winks(i / 60, slot, 0)).length).toBeLessThan(3);
+  });
+  it("keeps a cell of the sheet free for the wink beside the items", () => {
+    expect(items.length).toBeLessThanOrEqual(6);
   });
 });

@@ -70,6 +70,11 @@ export function eager(ahead: number, aside: number) {
   if (ahead < -2) return 0;
   return ramp(34, 7, ahead) * (1 - 0.65 * ramp(2, 7, Math.abs(aside)));
 }
+/** The ant on a box winks at whoever comes close, and now and then at nobody. */
+export function winks(time: number, slot: number, wants: number) {
+  const u = time * 0.31 + slot * 0.37;
+  return wants > 0.55 || u - Math.floor(u) < 0.07;
+}
 /** The duck just before contact, only for a box that is about to be taken. */
 export function brace(ahead: number, aside: number) {
   if (ahead < -2) return 0;

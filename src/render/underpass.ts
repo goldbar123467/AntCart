@@ -307,22 +307,22 @@ export async function installRoad(
     feature?.(time, lap, d);
   };
 }
-export function paintPickup(isItem: boolean) {
-  const size = isItem ? 3.3 : 2.25;
+/** Coins, painted on the road. */
+export function paintPickup() {
+  const size = 2.25;
   const map = canvas(256, 256, (c) => {
-    const color = isItem ? "#37f9ff" : "#ffe83f";
+    const color = "#ffe83f";
     c.lineWidth = 11;
     c.fillStyle = "#0d0c22";
     c.strokeStyle = color;
     c.beginPath();
-    if (isItem) c.roundRect(12, 12, 232, 232, 18);
-    else c.arc(128, 128, 118, 0, Math.PI * 2);
+    c.arc(128, 128, 118, 0, Math.PI * 2);
     c.fill();
     c.stroke();
     c.fillStyle = color;
     c.font = 'italic 900 203px "Barlow Condensed",sans-serif';
     c.textAlign = "center";
-    c.fillText(isItem ? "?" : "C", 119, 198);
+    c.fillText("C", 119, 198);
   });
   const mat = new T.MeshBasicMaterial({ map, toneMapped: false, alphaTest: 0.3 });
   const geo = new T.PlaneGeometry(size, size * 1.3).rotateX(-Math.PI / 2);

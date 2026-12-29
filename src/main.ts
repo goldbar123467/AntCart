@@ -1586,7 +1586,7 @@ function makeCheckpointPoints(curve: THREE.CatmullRomCurve3, checkpointCount: nu
 }
 
 function makeTrackPickups() {
-  const coin = paintPickup(false);
+  const coin = paintPickup();
   if (!timeAttack)
     for (const t of itemRows)
       for (const lane of itemLanes(t)) {
