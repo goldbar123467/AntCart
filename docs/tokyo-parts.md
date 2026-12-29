@@ -64,7 +64,7 @@ Read `docs/mario-kart-essence.md` part 1 for timing, sound and feel, and "Part 1
 | 0 | grid | Bell an octave up, a drum, all lanterns green, music from bar one. Good starters leave with fire. |
 | 1.6 | 0 | Through the shop's front on the line. The curtain flies up over the pack. |
 | 1.8 to 3 | 10 to 42 | A soft S of coins, standing up and spinning, each a little higher in tone. |
-| 3.3 | 48 | A serving tray as a ramp. Over it, a trick, and down on the green pad. |
+| 3 to 3.3 | about 38 | A serving tray as a ramp. Over it, a trick, and down before the green pad. (At 48 m it clashes with the fish cake of lap three, so the checker wants it earlier.) |
 | 4 to 5 | 75 to 96 | Guests jump as you pass, the cook leans over, boxes. The first one is always a kind one. |
 | 5.4 | 105 | The queue opens ahead, still wide. |
 

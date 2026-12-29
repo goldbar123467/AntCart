@@ -23,7 +23,7 @@ What we learned is written down in `.claude/skills`. Read the one that fits befo
 | --- | --- |
 | `design-kart-track` | Lap stories, layouts, corners, shortcuts, jumps, the layout checker |
 | `build-kart-map` | Road kit, set pieces, scenery, rebuilding road meshes with Blender |
-| `kart-course-techniques` | Proven moves from about 170 Mario Kart courses, sorted by the moment they solve |
+| `kart-course-techniques` | Proven moves from 183 Mario Kart courses, sorted by the moment they solve |
 | `kart-game-soul` | Making a moment feel good, and judging honestly whether it does |
 
 `docs/track-engine.md` explains how the road, the laps and the physics fit together. `node scripts/photo.mjs` takes pictures from the driver's seat, of the start, or from a free camera.
