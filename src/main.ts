@@ -179,7 +179,7 @@ import { installControls } from "./ui/controls";
 import { formatPlacement, formatRaceTime } from "./ui/screens/resultsScreen";
 import {
   courses,
-  raceLimit,
+  raceLimitFor,
   laps as totalRaceLaps,
   rivals,
   place,
@@ -441,6 +441,7 @@ scene.add(sunLight, sunLight.target);
 const trackTemplateId = trackId;
 const seed = course.seed;
 const lapLengthMeters = routeLength();
+const raceLimit = raceLimitFor(lapLengthMeters);
 const checkpointPoints = makeCheckpointPoints(trackCurve, 12);
 const input: InputState = {
   forward: false,
@@ -945,7 +946,7 @@ screenManager.setOnChange((phase, previous) => {
     locker = loadTrails();
     setFlightTrail(kart, locker.equipped);
     startScreen.querySelector(".race-tag span")!.textContent = course.name.toUpperCase() + "   //   03 LAPS";
-    const best = recordFor(circuitKey);
+    const best = recordFor(circuitKey, undefined, lapLengthMeters);
     startScreen.querySelector(".record")!.textContent = best
       ? formatPlacement(best.place) + "  ·  PB " + formatRaceTime(best.time)
       : "";
@@ -3356,7 +3357,7 @@ function finishRace() {
     laps: raceState.lap,
     circuit: circuit.name,
     mode: course.name,
-    previousBest: trialHud ? trialBestAtStart : recordFor(circuitKey)?.time,
+    previousBest: trialHud ? trialBestAtStart : recordFor(circuitKey, undefined, lapLengthMeters)?.time,
     trialTimes: lapTape?.times,
     tapeBest: lapTape?.best ? lapTape.best.ticks / 60 : undefined,
     lapTimes,
@@ -3377,7 +3378,7 @@ function finishRace() {
     /* In a storage-restricted browser the race still finishes. */
   }
   if (!data.retired) {
-    recordFor(circuitKey, { place: data.placement, time: data.time });
+    recordFor(circuitKey, { place: data.placement, time: data.time }, lapLengthMeters);
     data.paintPrize = awardFinishPaint(trackId);
     addCoins(computeCoinsEarned(data));
     unlockAchievement("first-crumb");

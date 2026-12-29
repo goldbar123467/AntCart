@@ -1,5 +1,10 @@
 export const laps = 3;
-export const raceLimit = 215;
+/** No race on any circuit lasts longer. A saved time beyond it is broken. */
+export const longestRace = 330;
+/** Seconds on the clock for a lap of this many metres. Most circuits get 215.
+ * A longer one gets the same room per metre, so a beginner still finishes. */
+export const raceLimitFor = (lap: number) =>
+  lap <= 1550 ? 215 : Math.min(longestRace, Math.ceil((laps * lap) / 19.8 / 5) * 5);
 export const courses = [
   { id: "rookie", name: "Rookie", track: "tokyo", seed: 1, pace: 0, ease: 0.15 },
   { id: "pro", name: "Pro", track: "tokyo", seed: 1, pace: 1.5, ease: 0.09 },
@@ -77,8 +82,15 @@ export class Drift {
 export interface Best {
   time: number;
   place: number;
+  /** Metres of the lap it was driven on. */
+  lap?: number;
 }
-export function recordFor(id: string, result?: Best): Best | null {
+/** Roads that were drawn anew before records knew the length of their lap. */
+const redrawn = /-(tokyo|roof|metro)-/;
+/** Give the length of the lap to hear only of records on today's road. A time
+ * from a shorter one could never be beaten. Leave it out to ask whether this
+ * circuit was ever finished, whatever its road looked like. */
+export function recordFor(id: string, result?: Best, lap?: number): Best | null {
   const key = "antcarts:gp1:" + id;
   try {
     let old: Best | null = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -86,17 +98,20 @@ export function recordFor(id: string, result?: Best): Best | null {
       !old ||
       !(
         old.time > 0 &&
-        old.time <= raceLimit &&
+        old.time <= longestRace &&
         Number.isInteger(old.place) &&
         old.place >= 1 &&
         old.place <= 8
       )
     )
       old = null;
+    const metres = lap && Math.round(lap);
+    if (old && metres && (old.lap === undefined ? redrawn.test(id) : old.lap !== metres)) old = null;
     if (!result) return old;
-    const best = {
+    const best: Best = {
       time: Math.min(old?.time ?? Infinity, result.time),
       place: Math.min(old?.place ?? 8, result.place),
+      ...(metres ? { lap: metres } : {}),
     };
     localStorage.setItem(key, JSON.stringify(best));
     return best;

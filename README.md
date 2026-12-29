@@ -1,6 +1,6 @@
 # AntCarts | Night Shift
 
-After the last train, Tick flips over a soda can and opens his four-arm welding shop. Pick a driver and a salvaged kart at **Tab 13**, choose a circuit and class, then take on seven rivals. Quick Race uses the current setup. A race lasts three laps, with 215 seconds on the clock.
+After the last train, Tick flips over a soda can and opens his four-arm welding shop. Pick a driver and a salvaged kart at **Tab 13**, choose a circuit and class, then take on seven rivals. Quick Race uses the current setup. A race lasts three laps, with 215 seconds on the clock and more on a longer circuit.
 
 ## Run locally
 

@@ -1,7 +1,7 @@
 import {
   cups, cupStandings, cupTrack, validOrder, type CupId, type CupRun, type CupResult,
 } from "../simulation/cups";
-import { courses, raceLimit } from "../simulation/grandPrix";
+import { courses, longestRace } from "../simulation/grandPrix";
 import { chassis, drivers, type Build } from "../simulation/roster";
 import {
   grant, ownsLoadout, isWorkshop, loadout, newWorkshop, transact,
@@ -141,7 +141,7 @@ export interface StoryFinish {
 }
 
 function validTime(t: number | null): t is number {
-  return t !== null && Number.isFinite(t) && t > 0 && t <= raceLimit;
+  return t !== null && Number.isFinite(t) && t > 0 && t <= longestRace;
 }
 
 export function settleStory(s: StoryState, finish: StoryFinish): StoryState {

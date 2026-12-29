@@ -1,4 +1,4 @@
-import { raceLimit } from "./simulation/grandPrix";
+import { longestRace } from "./simulation/grandPrix";
 import { drivers, chassis, type Build } from "./simulation/roster";
 
 // 60 Hz physics, 15 Hz poses. The last sample can be less than four ticks
@@ -7,7 +7,7 @@ import { drivers, chassis, type Build } from "./simulation/roster";
 export const HZ = 60,
   PERIOD = 4,
   STRIDE = 12;
-const maxTicks = raceLimit * HZ;
+const maxTicks = longestRace * HZ;
 const maxWords = (Math.ceil(maxTicks / PERIOD) + 1) * STRIDE;
 export interface Tape extends Build {
   ticks: number;
